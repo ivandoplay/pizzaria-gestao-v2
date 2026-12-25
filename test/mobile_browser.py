@@ -17,8 +17,11 @@ def action(page, name, id=None):
     selector = '[data-action="' + name + '"]'
     if id is not None:
         selector += '[data-id="' + str(id) + '"]'
-    if name == "nav" and page.locator("#mobileSection").is_visible():
-        page.locator("#mobileSection").select_option(str(id))
+    if name == "nav" and page.locator("#menuToggle").is_visible():
+        if not page.locator("#adminDrawer").is_visible():
+            page.locator("#menuToggle").click()
+        page.locator("#adminDrawer "+selector).click()
+        expect(page.locator("#adminDrawer")).not_to_be_visible()
         return
     page.locator(selector).filter(visible=True).first.click()
 
@@ -116,7 +119,7 @@ try:
             assert not errors, errors
             print(f"PASS {width}x{height}: map, pizza, cart, cancel, pay, dark")
             context.close()
-        for width, height in [(320,568),(390,844),(1280,800)]:
+        for width, height in [(320,568),(390,844),(667,375),(1280,800)]:
             context = browser.new_context(viewport={"width":width,"height":height}, is_mobile=width<500, has_touch=width<500)
             page = context.new_page()
             errors = []
@@ -125,9 +128,26 @@ try:
             expect(page.locator("h1")).to_have_text("Visão geral")
             check_width(page,"admin dashboard")
             if width < 850:
-                expect(page.locator("#mobileSection")).to_be_visible()
-                expect(page.locator("#mobileSection option")).to_have_count(10)
-                assert page.locator(".mobile-nav").evaluate("(el)=>el.scrollWidth <= el.clientWidth + 1")
+                expect(page.locator("#menuToggle")).to_be_visible()
+                page.locator("#menuToggle").click()
+                drawer = page.locator("#adminDrawer")
+                expect(drawer).to_be_visible()
+                expect(drawer.locator('[data-action="nav"]')).to_have_count(10)
+                expect(drawer.locator('[aria-current="page"]')).to_have_text("Visão geral")
+                expect(page.locator("#menuToggle")).to_have_attribute("aria-expanded","true")
+                assert drawer.evaluate("(el)=>el.scrollWidth <= el.clientWidth + 1")
+                page.keyboard.press("Escape")
+                expect(drawer).not_to_be_visible()
+                expect(page.locator("#menuToggle")).to_have_attribute("aria-expanded","false")
+                page.locator("#menuToggle").click()
+                drawer.locator('[data-action="closeDrawer"]').click()
+                expect(drawer).not_to_be_visible()
+                page.locator("#menuToggle").click()
+                page.mouse.click(width-5,height//2)
+                expect(drawer).not_to_be_visible()
+            else:
+                expect(page.locator("aside .nav-group")).to_have_count(3)
+                expect(page.locator("#menuToggle")).not_to_be_visible()
             action(page,"nav","catalog")
             action(page,"catalogTab","sizes")
             check_width(page,"admin sizes")

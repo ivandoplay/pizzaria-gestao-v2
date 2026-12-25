@@ -1,0 +1,18 @@
+begin;
+create index if not exists pf_audit_actor_idx on public.pf_audit(actor);
+create index if not exists pf_cash_moves_actor_idx on public.pf_cash_moves(actor);
+create index if not exists pf_items_cancelled_by_idx on public.pf_items(cancelled_by);
+create index if not exists pf_items_product_id_idx on public.pf_items(product_id);
+create index if not exists pf_items_second_id_idx on public.pf_items(second_id);
+create index if not exists pf_message_events_order_id_idx on public.pf_message_events(order_id);
+create index if not exists pf_orders_created_by_idx on public.pf_orders(created_by);
+create index if not exists pf_orders_remitted_by_idx on public.pf_orders(remitted_by);
+create index if not exists pf_payments_actor_idx on public.pf_payments(actor);
+create index if not exists pf_print_jobs_claimed_by_idx on public.pf_print_jobs(claimed_by);
+create index if not exists pf_print_jobs_order_id_idx on public.pf_print_jobs(order_id);
+create index if not exists pf_shifts_closed_by_idx on public.pf_shifts(closed_by);
+create index if not exists pf_shifts_opened_by_idx on public.pf_shifts(opened_by);
+create index if not exists pf_stock_log_actor_idx on public.pf_stock_log(actor);
+alter policy pf_profiles_read on public.pf_profiles using(id=(select auth.uid()) or (select private.role_of())='admin');
+alter policy pf_orders_read on public.pf_orders using((select private.role_of()) in ('admin','cash') or ((select private.role_of())='waiter' and channel='salon' and status='open') or ((select private.role_of())='driver' and driver_id=(select auth.uid())));
+commit;

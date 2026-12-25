@@ -29,7 +29,7 @@ async function processEvent(ev){
  if(db.state.conversations.find(c=>c.jid===ev.jid)?.paused)return mutate(d=>{d.events[ev.id].status="human"});
  const t=db.threads[ev.jid];
  if(t.draft&&isConfirmation(text,t.draft.code)){
-  try{const order=prepareOrder(db.state,t.draft.payload);if(order.amount!==t.draft.amount){mutate(d=>{d.threads[ev.jid].draft={...order,code:String(randomInt(100000,1000000))}});reply="O valor mudou. Confira:\n"+summary(db.threads[ev.jid].draft,db.threads[ev.jid].draft.code)}
+  try{const order=prepareOrder(db.state,t.draft.payload);if(order.amount!==t.draft.amount||JSON.stringify(order.lines)!==JSON.stringify(t.draft.lines)||order.fee!==t.draft.fee){mutate(d=>{d.threads[ev.jid].draft={...order,code:String(randomInt(100000,1000000))}});reply="O valor mudou. Confira:\n"+summary(db.threads[ev.jid].draft,db.threads[ev.jid].draft.code)}
   else{mutate(d=>{if(d.state.conversations.find(c=>c.jid===ev.jid)?.paused)throw Error("Atendimento humano");d.state=change(d.state,{id:0,name:"WhatsApp IA",role:"cash"},"delivery",order.payload);d.threads[ev.jid].draft=null;d.events[ev.id].orderId=d.state.deliveries.at(-1).id});reply="Pedido #"+db.events[ev.id].orderId+" confirmado e encaminhado à cozinha. Pagamento na entrega."}}
   catch{mutate(d=>{d.threads[ev.jid].draft=null});reply="Algum item ficou indisponível. Envie novamente seu pedido para conferirmos."}
  }else{
@@ -48,7 +48,7 @@ const server=http.createServer(async(req,res)=>{
  const path=new URL(req.url,"http://localhost").pathname;
  if(path==="/webhook/evolution"&&req.method==="POST"){if(!secret(req,hook))return json(res,401,{error:"Não autorizado"});if(env.PF_ENABLE_WHATSAPP!=="1")return json(res,503,{error:"WhatsApp desativado"});const ev=normalizeEvent(await body(req));if(!ev||ev.instance!==env.EVOLUTION_INSTANCE)return json(res,200,{ignored:true});const work=webhookChain.then(()=>processEvent(ev));webhookChain=work.catch(()=>{});await work;return json(res,200,{received:true})}
  if(path.startsWith("/agent/")){if(!secret(req,agent)||req.method!=="POST")return json(res,401,{error:"Não autorizado"});const b=await body(req);
-  if(path==="/agent/claim"){let selected=null;mutate(d=>{for(const j of d.state.jobs)if(j.status==="claimed"&&Date.now()-Date.parse(j.claimedAt)>300000)j.status="uncertain";const j=d.state.jobs.find(j=>j.status==="pending");if(j){j.status="claimed";j.claimedAt=new Date().toISOString();selected=structuredClone(j)}});return json(res,200,selected?[selected]:[])}
+  if(path==="/agent/claim"){let selected=null;if(!db.state.jobs.some(j=>j.status==="pending"||(j.status==="claimed"&&Date.now()-Date.parse(j.claimedAt)>300000)))return json(res,200,[]);mutate(d=>{for(const j of d.state.jobs)if(j.status==="claimed"&&Date.now()-Date.parse(j.claimedAt)>300000)j.status="uncertain";const j=d.state.jobs.find(j=>j.status==="pending");if(j){j.status="claimed";j.claimedAt=new Date().toISOString();selected=structuredClone(j)}});return json(res,200,selected?[selected]:[])}
   if(path==="/agent/ack"){mutate(d=>{const j=d.state.jobs.find(j=>j.id===b.id&&j.status==="claimed");if(!j)throw Error("Job inválido");j.status=b.ok===true?"spooled":"uncertain";j.detail=String(b.detail||"").slice(0,300)});return json(res,200,{ok:true})}
   return json(res,404,{error:"Não encontrado"});
  }

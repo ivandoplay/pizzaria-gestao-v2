@@ -3,7 +3,7 @@ export const providers=["gemini","nvidia","groq"];
 export const methods=["Pix","Dinheiro","Cartão"];
 export function normalizeEvent(body){
  if(String(body?.event||"").toLowerCase().replaceAll("_",".")!=="messages.upsert")return null;
- const d=body.data,k=d?.key,m=d?.message;if(!k||k.fromMe||!k.id||!m||!(/^\d{8,16}@s\.whatsapp\.net$/.test(k.remoteJid||"")))return null;
+ const d=body.data,k=d?.key,m=d?.message;if(!k||k.fromMe||!/^[A-Za-z0-9_.:-]{1,160}$/.test(k.id||"")||["__proto__","constructor","prototype"].includes(k.id)||!m||!(/^\d{8,16}@s\.whatsapp\.net$/.test(k.remoteJid||"")))return null;
  return {id:String(k.id).slice(0,160),jid:k.remoteJid,name:String(d.pushName||"Cliente").slice(0,100),text:String(m.conversation||m.extendedTextMessage?.text||"").slice(0,4000),audio:!!m.audioMessage,raw:d,instance:String(body.instance||"")};
 }
 export function prepareOrder(state,input){

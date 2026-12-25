@@ -5,23 +5,35 @@ import json, os, time, urllib.request, urllib.error, logging
 import win32print
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-URL=os.environ["PF_SUPABASE_URL"].rstrip("/")
-KEY=os.environ["PF_SUPABASE_PUBLISHABLE_KEY"]
-EMAIL=os.environ["PF_AGENT_EMAIL"]
-PASSWORD=os.environ["PF_AGENT_PASSWORD"]
+GATEWAY=os.environ.get("PF_GATEWAY_URL","").rstrip("/")
+GATEWAY_TOKEN=os.environ.get("PF_PRINT_TOKEN","")
+URL=GATEWAY or os.environ["PF_SUPABASE_URL"].rstrip("/")
+KEY=os.environ.get("PF_SUPABASE_PUBLISHABLE_KEY","")
+EMAIL=os.environ.get("PF_AGENT_EMAIL","")
+PASSWORD=os.environ.get("PF_AGENT_PASSWORD","")
 PRINTER=os.environ.get("PF_PRINTER") or win32print.GetDefaultPrinter()
 TOKEN=None
 def request(path, body, authenticated=True):
-    headers={"apikey":KEY,"Content-Type":"application/json"}
-    if authenticated: headers["Authorization"]="Bearer "+TOKEN
+    headers={"Content-Type":"application/json"}
+    if GATEWAY: headers["Authorization"]="Bearer "+GATEWAY_TOKEN
+    else:
+        headers["apikey"]=KEY
+        if authenticated: headers["Authorization"]="Bearer "+TOKEN
     req=urllib.request.Request(URL+path,data=json.dumps(body).encode(),headers=headers,method="POST")
     with urllib.request.urlopen(req,timeout=20) as response:
         raw=response.read()
         return json.loads(raw) if raw else None
 def login():
     global TOKEN
+    if GATEWAY:
+        if len(GATEWAY_TOKEN)<16: raise ValueError("PF_PRINT_TOKEN inválido")
+        return
     TOKEN=request("/auth/v1/token?grant_type=password",{"email":EMAIL,"password":PASSWORD},False)["access_token"]
 def rpc(name, body):
+    if GATEWAY:
+        if name=="pf_print_claim": return request("/agent/claim",{})
+        if name=="pf_print_ack": return request("/agent/ack",{"id":body["p_job"],"ok":body["p_ok"],"detail":body["p_detail"]})
+        raise ValueError("RPC desconhecida")
     try:
         return request("/rest/v1/rpc/"+name,body)
     except urllib.error.HTTPError as e:

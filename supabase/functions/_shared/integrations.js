@@ -92,11 +92,11 @@ export async function evolutionManage(env,operation,input={},fetcher=fetch){
  else if(operation==="create"){path="/instance/create";body={instanceName:name,integration:"WHATSAPP-BAILEYS",qrcode:true,...(number?{number}:{}),syncFullHistory:false}}
  else throw Error("Operação Evolution inválida");
  const res=await fetcher(base.href.replace(/\/$/,"")+path,{method:body?"POST":"GET",headers:{apikey:env.EVOLUTION_API_KEY,"Content-Type":"application/json"},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(20000),redirect:"error"});
- if(!res.ok)throw Error("Evolution HTTP "+res.status);const d=await res.json();
+ if(!res.ok)throw Error("Evolution HTTP "+res.status);const d=await res.json();if(d?.error===true)throw Error("Evolution recusou a operação");
  if(operation==="list"){const rows=Array.isArray(d)?d:Array.isArray(d.instances)?d.instances:[];return {instances:rows.map(r=>({name:String(r.name||r.instanceName||r.instance?.instanceName||""),state:String(r.connectionStatus||r.state||r.instance?.state||"desconhecido").slice(0,40)})).filter(r=>/^[A-Za-z0-9_-]{1,64}$/.test(r.name)).slice(0,200)}}
  const q=d.qrcode||d;const raw=String(q.base64||"");const qr=/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(raw)&&raw.length<=1500000?raw:"";
  const pairing=String(q.pairingCode||d.pairingCode||"").slice(0,32);
- return {name,state:String(d.instance?.state||d.instance?.status||d.state||"desconhecido").slice(0,40),qr,pairing:/^[A-Za-z0-9 -]{4,32}$/.test(pairing)?pairing:""};
+ return {name,state:String(d.instance?.state||d.instance?.connectionStatus||d.instance?.status||d.state||(qr||pairing?"connecting":"desconhecido")).slice(0,40),qr,pairing:/^[A-Za-z0-9 -]{4,32}$/.test(pairing)?pairing:""};
 }
 
 export async function evolutionWebhook(env,operation,fetcher=fetch){
@@ -121,6 +121,33 @@ export async function evolutionDiagnostic(env,fetcher=fetch){
  const base=new URL(env.EVOLUTION_URL);if(base.protocol!=="https:"||base.username||base.password||base.search||base.hash||!base.hostname.includes(".")||/^(?:\d+\.|localhost\.|.*\.local$|.*\.internal$|.*\.localhost$)/i.test(base.hostname))throw Error("Evolution exige HTTPS público");
  const r=await fetcher(base.href.replace(/\/$/,"")+"/",{method:"GET",signal:AbortSignal.timeout(10000),redirect:"error"});if(!r.ok)throw Error("Servidor HTTP "+r.status);
  const d=await r.json(),version=String(d?.version||"").trim().replace(/^v/,"");if(!/^\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]{1,40})?$/.test(version))throw Error("Versão da Evolution não identificada");
- const list=await evolutionManage(env,"list",{},fetcher);
- return {version,expected:"2.3.8",versionMatch:version==="2.3.8",authenticated:true,instanceCount:list.instances.length};
+ const instance=await findPizzaFlow(env,fetcher);
+ return {version,expected:"2.3.8",versionMatch:version==="2.3.8",authenticated:true,instanceExists:!!instance};
+}
+
+export const PIZZA_FLOW_INSTANCE="pizzaflow";
+export async function findPizzaFlow(env,fetcher=fetch){
+ if(!env.EVOLUTION_URL||!env.EVOLUTION_API_KEY)throw Error("Cadastre URL e chave Master");
+ const base=new URL(env.EVOLUTION_URL);if(base.protocol!=="https:"||base.username||base.password||base.search||base.hash||!base.hostname.includes(".")||/^(?:\d+\.|localhost\.|.*\.local$|.*\.internal$|.*\.localhost$)/i.test(base.hostname))throw Error("Evolution exige HTTPS público");
+ const res=await fetcher(base.href.replace(/\/$/,"")+"/instance/fetchInstances?instanceName="+PIZZA_FLOW_INSTANCE,{method:"GET",headers:{apikey:env.EVOLUTION_API_KEY},signal:AbortSignal.timeout(10000),redirect:"error"});
+ let d;try{d=await res.json()}catch{throw Error("Resposta Evolution inválida")}
+ if(!res.ok){const msg=JSON.stringify(d?.response?.message??d?.message??"");if(res.status===404&&/Instance.{0,4}["']?pizzaflow["']?\s+not found/i.test(msg.replace(/\\/g,"")))return null;throw Error("Consulta Evolution HTTP "+res.status)}
+ const rows=Array.isArray(d)?d:Array.isArray(d?.instances)?d.instances:null;if(!rows)throw Error("Resposta Evolution inválida");
+ const exact=rows.filter(r=>(r.name||r.instanceName||r.instance?.instanceName)===PIZZA_FLOW_INSTANCE);
+ if(exact.length>1||rows.length!==exact.length)throw Error("Filtro da instância não confirmado");
+ if(!exact.length)return null;
+ const row=exact[0];if(row.integration&&row.integration!=="WHATSAPP-BAILEYS")throw Error("Instância incompatível com pareamento");
+ return {name:PIZZA_FLOW_INSTANCE,state:String(row.connectionStatus||row.state||row.instance?.state||row.instance?.status||"desconhecido")};
+}
+export async function connectPizzaFlow(env,operation,number="",fetcher=fetch){
+ if(!["status","connect"].includes(operation))throw Error("Operação inválida");
+ if(number&&!/^\d{8,16}$/.test(number))throw Error("Número inválido");
+ const name=PIZZA_FLOW_INSTANCE,found=await findPizzaFlow(env,fetcher);
+ if(!found&&operation==="status")return {name,state:"absent",exists:false};
+ if(found){const status=await evolutionManage(env,"status",{name},fetcher);if(status.state==="open"||operation==="status")return {...status,exists:true,created:false};}
+ if(env.settings?.enabled)throw Error("Desative a IA antes de conectar");
+ let created=false,result;
+ if(!found){result=await evolutionManage(env,"create",{name,number},fetcher);created=true;if(result.qr||result.pairing||result.state==="open")return {...result,exists:true,created};}
+ result=await evolutionManage(env,"connect",{name,number},fetcher);
+ return {...result,exists:true,created};
 }

@@ -86,3 +86,8 @@ Atualizado em 25/12/2026. Documento cumulativo, fonte de verdade para evolução
 ## 11. v0.6.3 — criação de mesas pelo garçom
 - Regra confirmada: garçom pode cadastrar mesas adicionais pelo mapa do salão, sem aprovação do caixa ou administrador. Acesso às demais funções administrativas permanece restrito.
 - Botão Nova mesa disponível também no perfil garçom, identificação sugerida e editável; após criar, mostrar todas as mesas. Banco já permitia a operação; teste transacional com perfil garçom confirmou criação, visibilidade e idempotência, com rollback. Nenhum registro de produção criado no teste.
+
+## 12. v0.6.4 — edição e exclusão de mesas
+- Garçom, caixa e administrador podem editar o nome de mesas e remover mesas sem comanda aberta, com confirmação. Ao editar uma mesa ocupada, avisar a cozinha; impressões anteriores não são alteradas. Ações auditadas, proteção contra alteração simultânea e nomes ativos duplicados sem distinção de maiúsculas/minúsculas.
+- Exclusão lógica (mesa inativa), histórico preservado e identificação reutilizável. Histórico de vendas retém nome registrado na abertura da comanda; registros anteriores foram preenchidos com a identificação vigente na migração.
+- Teste transacional no Supabase com garçom passou: renomear, repetir solicitação, impedir exclusão com comanda, preservar identificação histórica, arquivar e reutilizar nome. Teste revertido. Interface móvel inclui botão Gerenciar na comanda. Não houve exclusão de mesas reais nesta revisão.

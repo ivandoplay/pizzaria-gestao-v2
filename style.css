@@ -27,3 +27,5 @@
 @media(max-width:360px){.role-waiter .main{padding-inline:10px}.role-waiter .table-tile{padding:10px}.role-waiter .table-filters button{font-size:12px}.mobile-cart-bar{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}.cart-jump strong{font-size:16px}.mobile-cart-bar button{font-size:13px;padding:7px}.flavor-option{padding:9px;gap:6px}.flavor-option span{font-size:12px}.role-waiter .panel .line .row>strong{font-size:13px}}
 @media(max-height:440px) and (max-width:850px){.role-waiter .top{position:relative}dialog>form .dialog-heading{padding-block:6px}dialog>form .actions{padding-block:6px}}
 @media print{.mobile-cart-bar,.pending-banner{display:none!important}}
+
+.detail-actions{display:flex;flex-wrap:wrap;gap:8px}.detail-actions button{min-height:44px}@media(max-width:850px){.detail-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.detail-actions .new-order-control{grid-column:1/-1;min-height:48px}.detail-actions button{font-size:14px;min-width:0;padding:9px 10px}.role-waiter .panel .line>.row{align-self:center;display:grid;justify-items:end}.role-waiter .panel .line .pill{margin-top:4px}.role-waiter .grid .stat small:empty{display:none}}

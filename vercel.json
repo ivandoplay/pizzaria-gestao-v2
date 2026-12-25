@@ -1,8 +1,8 @@
 {
   "framework": null,
   "installCommand": "",
-  "buildCommand": "",
-  "outputDirectory": ".",
+  "buildCommand": "node scripts/build.mjs",
+  "outputDirectory": "dist",
   "headers": [
     {
       "source": "/(.*)",
@@ -14,6 +14,10 @@
         {
           "key": "Referrer-Policy",
           "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; connect-src 'self' https://zazwnxzwfnsetkfzbual.supabase.co; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
         }
       ]
     }

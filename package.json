@@ -1,10 +1,16 @@
 {
   "name": "pizza-flow",
-  "version": "0.3.0",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "test": "node --test",
-    "dev": "npx --yes serve . -l 3000"
+    "build": "node scripts/build.mjs",
+    "start": "node server/gateway.js",
+    "dev": "node --env-file=.env server/gateway.js",
+    "demo": "node server/static.js"
   }
 }

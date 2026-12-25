@@ -1,0 +1,1 @@
+import {mkdirSync,copyFileSync,rmSync} from "node:fs";rmSync("dist",{recursive:true,force:true});mkdirSync("dist");for(const f of ["index.html","app.js","core.js","cloud.js","style.css","icon.svg","manifest.webmanifest"])copyFileSync(f,"dist/"+f);console.log("Pizza Flow: static cloud bundle ready");

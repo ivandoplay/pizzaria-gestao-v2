@@ -42,8 +42,8 @@ Atualizado em 25/12/2026. Documento cumulativo, fonte de verdade para evolução
 - Entregador confirma forma de pagamento efetivamente recebida e troco quando em dinheiro; controle de repasse/prestação de contas.
 - Atendimento WhatsApp por Evolution API; integração de IA conversacional/voz com Gemini, NVIDIA e Groq conforme configuração. Credenciais e testes reais ainda pendentes.
 - **Estação central de balcão (confirmado):** computador ligado durante o funcionamento da pizzaria, com login de caixa/balcão para consultar contas, lançar pedidos e operar a impressora térmica USB. Não exige operador exclusivo.
-- O proprietário pretende usar essa estação também para receber e enviar eventos/webhooks da Evolution API e integrar Supabase e provedores de IA durante o expediente, sem depender de computador ligado 24 horas.
-- **Proposta técnica a validar, não decisão aprovada:** usar o endpoint HTTPS já existente no Supabase para receber webhooks externos e uma ponte local autenticada com conexões de saída, fila persistente e sinal de disponibilidade da estação. A comunicação externa não precisa expor portas do computador. A operação pode ser condicionada ao horário/estado da loja; definir comportamento fora do expediente, indisponibilidade e recuperação de mensagens. O endpoint em nuvem pode permanecer acessível mesmo com a estação desligada, sujeito aos limites e disponibilidade do serviço. Não confundir recebimento técnico de webhook com aceitação de pedido.
+- **Atendimento fora do expediente (confirmado):** responder automaticamente pelo WhatsApp informando o horário de funcionamento, sem aceitar pedidos. Horários configuráveis; não presumir horários específicos.
+- **Arquitetura recomendada, pendente de aprovação/implantação:** manter webhooks, chamadas de IA e respostas na nuvem 24/7, independentes do computador do balcão, desde que a Evolution API também esteja disponível na nuvem e a instância WhatsApp conectada. Cloudflare Workers pode receber eventos HTTPS e chamar APIs externas; Workers AI é opção adicional, não substituição obrigatória dos provedores escolhidos. Aproveitar o endpoint Supabase já existente como backend de regras e dados, sem duplicar processamento. A estação local permanece responsável pela operação e impressão USB, com fila persistente e sinal de disponibilidade. Validar assinatura/segredo, deduplicação, retentativas, horário America/Sao_Paulo e limites dos serviços. Não confundir recebimento de webhook com aceitação de pedido.
 - Estoque unitário para bebidas e outros produtos controlados por unidade. Não pressupor controle por ficha técnica de ingredientes como requisito confirmado.
 
 ## 6. Critérios de aceitação da próxima evolução
@@ -53,7 +53,7 @@ Atualizado em 25/12/2026. Documento cumulativo, fonte de verdade para evolução
 - Enviar lote de várias pizzas e bebidas, imprimir somente esse lote, evitar duplicação por duplo clique/reenvio; mostrar falha de impressão separadamente do registro do pedido.
 - Cancelar item impresso pelo garçom, manter registro e total atualizado; comunicação manual à cozinha.
 - Testar recebimento pelo garçom e pelo caixa, fechamento sem impressão e fechamento com impressão solicitada, mantendo o registro financeiro em ambos os casos.
-- Testar disponibilidade da estação de balcão, impressão USB, interrupção e retomada da conexão, deduplicação de eventos e comportamento do WhatsApp fora do expediente após definir a regra.
+- Testar disponibilidade da estação de balcão, impressão USB, interrupção e retomada da conexão, deduplicação de eventos e comportamento do WhatsApp fora do expediente: informar horários e impedir confirmação de pedidos, inclusive pelo backend.
 - Testar interface móvel, permissões, estoque, pagamentos parciais e regressão dos fluxos existentes.
 - Itens desta seção são critérios técnicos derivados das decisões, não confirmação de testes concluídos.
 

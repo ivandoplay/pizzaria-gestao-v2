@@ -115,3 +115,12 @@ export async function evolutionWebhook(env,operation,fetcher=fetch){
  if(!before.verified)await request("/webhook/set/"+n,{webhook:{enabled:true,url:target,byEvents:false,base64:false,headers:{Authorization:"Bearer "+secret},events}});
  const after=await read();return {instance:name,...after};
 }
+
+export async function evolutionDiagnostic(env,fetcher=fetch){
+ if(!env.EVOLUTION_URL||!env.EVOLUTION_API_KEY)throw Error("Cadastre URL e chave Master");
+ const base=new URL(env.EVOLUTION_URL);if(base.protocol!=="https:"||base.username||base.password||base.search||base.hash||!base.hostname.includes(".")||/^(?:\d+\.|localhost\.|.*\.local$|.*\.internal$|.*\.localhost$)/i.test(base.hostname))throw Error("Evolution exige HTTPS público");
+ const r=await fetcher(base.href.replace(/\/$/,"")+"/",{method:"GET",signal:AbortSignal.timeout(10000),redirect:"error"});if(!r.ok)throw Error("Servidor HTTP "+r.status);
+ const d=await r.json(),version=String(d?.version||"").trim().replace(/^v/,"");if(!/^\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]{1,40})?$/.test(version))throw Error("Versão da Evolution não identificada");
+ const list=await evolutionManage(env,"list",{},fetcher);
+ return {version,expected:"2.3.8",versionMatch:version==="2.3.8",authenticated:true,instanceCount:list.instances.length};
+}

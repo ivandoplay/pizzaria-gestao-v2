@@ -1,14 +1,19 @@
 import http from "node:http";
 import {readFileSync,writeFileSync,renameSync,mkdirSync,existsSync} from "node:fs";
 import {dirname,resolve} from "node:path";
-import {randomInt,timingSafeEqual} from "node:crypto";
+import {randomInt,timingSafeEqual,randomBytes,createCipheriv,createDecipheriv} from "node:crypto";
 import {seed,change} from "../core.js";
 import {normalizeEvent,prepareOrder,summary,isConfirmation,respond,evolution,transcribe} from "./integrations.js";
-const env=process.env,port=Number(env.PORT||3000),host=env.PF_HOST||"127.0.0.1";
+const env={...process.env},port=Number(env.PORT||3000),host=env.PF_HOST||"127.0.0.1";
 const statePath=resolve(env.PF_STATE_FILE||".runtime/state.json");
 const password=env.PF_OPERATOR_PASSWORD,hook=env.PF_WEBHOOK_SECRET,agent=env.PF_PRINT_TOKEN;
 if(!password||password.length<16)throw Error("Configure PF_OPERATOR_PASSWORD com pelo menos 16 caracteres.");
 let db=existsSync(statePath)?JSON.parse(readFileSync(statePath,"utf8")):{revision:0,state:seed(),threads:{},events:{}}; 
+const configFields=["GEMINI_API_KEY","GEMINI_MODEL","NVIDIA_API_KEY","NVIDIA_MODEL","GROQ_API_KEY","GROQ_MODEL","GROQ_AUDIO_MODEL","EVOLUTION_URL","EVOLUTION_API_KEY","EVOLUTION_INSTANCE"];
+const configKey=/^[a-f0-9]{64}$/i.test(env.PF_CONFIG_KEY||"")?Buffer.from(env.PF_CONFIG_KEY,"hex"):null;
+function openVault(v){if(!v)return {};if(!configKey)throw Error("Configure a chave PF_CONFIG_KEY original para ler o cofre");const decipher=createDecipheriv("aes-256-gcm",configKey,Buffer.from(v.iv,"hex"));decipher.setAuthTag(Buffer.from(v.tag,"hex"));return JSON.parse(Buffer.concat([decipher.update(Buffer.from(v.data,"hex")),decipher.final()]).toString())}
+function sealVault(v){const iv=randomBytes(12),cipher=createCipheriv("aes-256-gcm",configKey,iv),data=Buffer.concat([cipher.update(JSON.stringify(v),"utf8"),cipher.final()]);return {iv:iv.toString("hex"),tag:cipher.getAuthTag().toString("hex"),data:data.toString("hex")}}
+Object.assign(env,openVault(db.vault));
 function persist(next){mkdirSync(dirname(statePath),{recursive:true,mode:0o700});writeFileSync(statePath+".tmp",JSON.stringify(next),{mode:0o600});renameSync(statePath+".tmp",statePath);db=next}
 function mutate(fn){const draft=structuredClone(db);const result=fn(draft);draft.revision++;persist(draft);return result}
 function same(a,b){const x=Buffer.from(String(a||"")),y=Buffer.from(String(b||""));return y.length>=16&&x.length===y.length&&timingSafeEqual(x,y)}
@@ -19,7 +24,7 @@ async function body(req){let chunks=[],n=0;for await(const c of req){n+=c.length
 const assets={"/":"index.html","/index.html":"index.html","/app.js":"app.js","/core.js":"core.js","/style.css":"style.css","/icon.svg":"icon.svg","/manifest.webmanifest":"manifest.webmanifest","/sw.js":"sw.js"};
 const mime={html:"text/html; charset=utf-8",js:"text/javascript; charset=utf-8",css:"text/css; charset=utf-8",svg:"image/svg+xml",webmanifest:"application/manifest+json"};
 let webhookChain=Promise.resolve();
-function publicState(){return {revision:db.revision,state:db.state,live:true,aiEnabled:env.PF_ENABLE_WHATSAPP==="1",providers:{gemini:!!env.GEMINI_API_KEY,nvidia:!!env.NVIDIA_API_KEY,groq:!!env.GROQ_API_KEY,evolution:!!env.EVOLUTION_API_KEY}}}
+function publicState(){return {revision:db.revision,state:db.state,live:true,aiEnabled:env.PF_ENABLE_WHATSAPP==="1",vaultAvailable:!!configKey,models:{gemini:env.GEMINI_MODEL||"",nvidia:env.NVIDIA_MODEL||"",groq:env.GROQ_MODEL||"",audio:env.GROQ_AUDIO_MODEL||""},providers:{gemini:!!env.GEMINI_API_KEY,nvidia:!!env.NVIDIA_API_KEY,groq:!!env.GROQ_API_KEY,evolution:!!env.EVOLUTION_API_KEY}}}
 async function processEvent(ev){
  if(Object.hasOwn(db.events,ev.id))return;
  mutate(d=>{d.events[ev.id]={status:"processing",at:new Date().toISOString()};if(!Object.hasOwn(d.threads,ev.jid))d.threads[ev.jid]={history:[],draft:null};});
@@ -55,8 +60,9 @@ const server=http.createServer(async(req,res)=>{
  if(!auth(req)){res.writeHead(401,{"WWW-Authenticate":'Basic realm="Pizza Flow laboratório"',"Cache-Control":"no-store"});return res.end("Acesso ao laboratório")}
  if(path==="/api/state"&&req.method==="GET")return json(res,200,publicState());
  if(path==="/api/action"&&req.method==="POST"){if(req.headers["x-pf-client"]!=="pizza-flow")return json(res,403,{error:"Origem inválida"});const b=await body(req);if(b.revision!==db.revision)return json(res,409,{error:"Dados atualizados. Tente novamente.",...publicState()});mutate(d=>{const u=d.state.users.find(x=>x.id===b.actor&&x.active);if(!u)throw Error("Perfil inativo");d.state=change(d.state,u,b.action,b.payload)});return json(res,200,publicState())}
+ if(path==="/api/config"&&req.method==="POST"){if(req.headers["x-pf-client"]!=="pizza-flow")return json(res,403,{error:"Origem inválida"});const b=await body(req),u=db.state.users.find(x=>x.id===b.actor&&x.active&&x.role==="admin");if(!u||!configKey)throw Error("Cofre indisponível ou acesso negado");const next=openVault(db.vault);for(const k of configFields){const v=b.values?.[k];if(v===undefined||v==="")continue;if(typeof v!=="string"||v.length>2048)throw Error("Configuração inválida");if(k==="EVOLUTION_URL"){const url=new URL(v);if(url.protocol!=="https:"&&!(env.PF_ALLOW_HTTP_EVOLUTION==="1"&&url.protocol==="http:"))throw Error("Evolution exige HTTPS");if(url.username||url.password||url.search||url.hash)throw Error("URL inválida")}next[k]=v.trim()}mutate(d=>{d.vault=sealVault(next);d.state.audit.push({id:d.state.next++,action:"config_update",actor:u.name,at:new Date().toISOString()})});Object.assign(env,next);return json(res,200,publicState())}
  if(path==="/api/human-reply"&&req.method==="POST"){if(req.headers["x-pf-client"]!=="pizza-flow")return json(res,403,{error:"Origem inválida"});const b=await body(req),u=db.state.users.find(x=>x.id===b.actor&&x.active&&x.role==="admin"),c=db.state.conversations.find(x=>x.id===b.id&&x.paused&&x.jid);if(!u||!c||typeof b.text!=="string"||!b.text.trim()||b.text.length>1500)throw Error("Conversa ou mensagem inválida");await evolution(env,"message/sendText",{number:c.jid.split("@")[0],text:b.text});mutate(d=>{d.threads[c.jid].history.push({role:"human",text:b.text});d.state.conversations.find(x=>x.id===c.id).message=b.text});return json(res,200,publicState())}
- if(req.method==="GET"&&Object.hasOwn(assets,path)){const file=assets[path],data=readFileSync(new URL("../"+file,import.meta.url));res.writeHead(200,{"Content-Type":mime[file.split(".").at(-1)],"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"});return res.end(data)}
+ if(req.method==="GET"&&Object.hasOwn(assets,path)){const file=assets[path];let data=readFileSync(new URL("../"+file,import.meta.url));if(file==="index.html")data=data.toString().replace("<head>","<head><meta name=\"pf-runtime\" content=\"gateway\">");res.writeHead(200,{"Content-Type":mime[file.split(".").at(-1)],"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"});return res.end(data)}
  return json(res,404,{error:"Não encontrado"});
  }catch(e){return json(res,400,{error:e.message?.slice(0,250)||"Falha na operação"})}
 });

@@ -15,3 +15,5 @@
 }
 @media(max-width:360px){.top{padding:9px 10px;gap:7px}.mobile-brand .brand img{width:30px;height:30px}.mobile-brand .brand strong{font-size:17px}.mobile-brand .brand small{font-size:9px}.account-actions{gap:4px}.theme-control,.logout-control{padding:7px 8px;min-width:36px}.top-account select{max-width:87px}.main{padding:13px 10px 22px}.panel{padding:11px}.heading h1{font-size:23px}.table-grid{gap:7px}.table-tile{padding:9px}.order-split .product{padding:9px}.flavor-option strong{font-size:12px}.line .row button{padding:6px 8px}}
 @media print{.actions{position:static}}
+
+.mobile-user-name{display:none}@media(max-width:850px){.mobile-user-name{display:inline}.top-status .role-label{overflow:hidden;text-overflow:ellipsis;min-width:0;text-align:right}.top-status .pill{flex-shrink:0}}

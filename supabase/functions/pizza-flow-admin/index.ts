@@ -1,5 +1,5 @@
 import {authenticate,createUser,configuration,serviceEvent,json,parse,cors} from "../_shared/common.js";
-import {evolution,chat} from "../_shared/integrations.js";
+import {evolution,chat,listModels} from "../_shared/integrations.js";
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
  if(req.method!=="POST")return json({error:"Método não permitido"},405,true);
@@ -14,6 +14,11 @@ Deno.serve(async req=>{
    await evolution(cfg,"message/sendText",{number:c.jid.split("@")[0],text:b.text});
    await serviceEvent("human_sent",{id:b.id,text:b.text});
    return json({ok:true},200,true);
+  }
+  if(b.operation==="list_models"){
+   const cfg=await configuration(),p=b.provider;
+   if(!["gemini","groq","nvidia"].includes(p))return json({error:"Provedor inválido"},400,true);
+   try{return json(await listModels(p,cfg[p.toUpperCase()+"_API_KEY"]),200,true)}catch{return json({error:"Não foi possível listar modelos. Confira a chave e a disponibilidade da API."},400,true)}
   }
   if(b.operation==="test_provider"){
    const cfg=await configuration(),provider=b.provider;

@@ -17,6 +17,9 @@ def action(page, name, id=None):
     selector = '[data-action="' + name + '"]'
     if id is not None:
         selector += '[data-id="' + str(id) + '"]'
+    if name == "nav" and page.locator("#mobileSection").is_visible():
+        page.locator("#mobileSection").select_option(str(id))
+        return
     page.locator(selector).filter(visible=True).first.click()
 
 def submit(page):
@@ -113,7 +116,7 @@ try:
             assert not errors, errors
             print(f"PASS {width}x{height}: map, pizza, cart, cancel, pay, dark")
             context.close()
-        for width, height in [(390,844),(1280,800)]:
+        for width, height in [(320,568),(390,844),(1280,800)]:
             context = browser.new_context(viewport={"width":width,"height":height}, is_mobile=width<500, has_touch=width<500)
             page = context.new_page()
             errors = []
@@ -121,6 +124,10 @@ try:
             page.goto(URL)
             expect(page.locator("h1")).to_have_text("Visão geral")
             check_width(page,"admin dashboard")
+            if width < 850:
+                expect(page.locator("#mobileSection")).to_be_visible()
+                expect(page.locator("#mobileSection option")).to_have_count(10)
+                assert page.locator(".mobile-nav").evaluate("(el)=>el.scrollWidth <= el.clientWidth + 1")
             action(page,"nav","catalog")
             action(page,"catalogTab","sizes")
             check_width(page,"admin sizes")
@@ -154,6 +161,11 @@ try:
             expect(page.locator(".stock-quantity strong")).to_have_text("7")
             action(page,"nav","users")
             check_width(page,"admin team")
+            action(page,"editUser",3)
+            page.locator('dialog input[name="name"]').fill("Garcom editado teste")
+            check_width(page,"admin edit staff")
+            submit(page)
+            expect(page.get_by_text("Garcom editado teste",exact=True)).to_be_visible()
             action(page,"toggleUser",3)
             check_width(page,"admin deactivate")
             page.locator('dialog button[data-close]').first.click()

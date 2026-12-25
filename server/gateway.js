@@ -21,7 +21,7 @@ function auth(req){let value=req.headers.authorization||"";return value.startsWi
 function secret(req,value){return same(req.headers.authorization?.replace(/^Bearer /,""),value)}
 function json(res,status,data){res.writeHead(status,{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"});res.end(JSON.stringify(data))}
 async function body(req){let chunks=[],n=0;for await(const c of req){n+=c.length;if(n>1024*1024)throw Error("Payload excede limite");chunks.push(c)}return JSON.parse(Buffer.concat(chunks).toString()||"{}")}
-const assets={"/":"index.html","/index.html":"index.html","/app.js":"app.js","/core.js":"core.js","/style.css":"style.css","/icon.svg":"icon.svg","/manifest.webmanifest":"manifest.webmanifest","/sw.js":"sw.js"};
+const assets={"/":"index.html","/index.html":"index.html","/app.js":"app.js","/cloud.js":"cloud.js","/core.js":"core.js","/style.css":"style.css","/icon.svg":"icon.svg","/manifest.webmanifest":"manifest.webmanifest","/sw.js":"sw.js"};
 const mime={html:"text/html; charset=utf-8",js:"text/javascript; charset=utf-8",css:"text/css; charset=utf-8",svg:"image/svg+xml",webmanifest:"application/manifest+json"};
 let webhookChain=Promise.resolve();
 function publicState(){return {revision:db.revision,state:db.state,live:true,aiEnabled:env.PF_ENABLE_WHATSAPP==="1",vaultAvailable:!!configKey,models:{gemini:env.GEMINI_MODEL||"",nvidia:env.NVIDIA_MODEL||"",groq:env.GROQ_MODEL||"",audio:env.GROQ_AUDIO_MODEL||""},providers:{gemini:!!env.GEMINI_API_KEY,nvidia:!!env.NVIDIA_API_KEY,groq:!!env.GROQ_API_KEY,evolution:!!env.EVOLUTION_API_KEY}}}

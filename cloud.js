@@ -4,7 +4,7 @@ const KEY="sb_publishable_na-pJZyQjWaJU3S8If15Tg_IbRo0QnW";
 
 const SESSION_KEY="pf-cloud-session-v1";let session=null,refreshing=null;
 try{session=JSON.parse(sessionStorage.getItem(SESSION_KEY)||"null")}catch{}
-function store(s){session=s;try{if(s)sessionStorage.setItem(SESSION_KEY,JSON.stringify(s));else sessionStorage.removeItem(SESSION_KEY)}catch{}}
+function store(s){if(s&&!s.expires_at&&s.expires_in)s.expires_at=Math.floor(Date.now()/1000)+s.expires_in;session=s;try{if(s)sessionStorage.setItem(SESSION_KEY,JSON.stringify(s));else sessionStorage.removeItem(SESSION_KEY)}catch{}}
 export function hasSession(){return !!session?.access_token&&!!session?.refresh_token}
 async function request(path,body,token,method="POST"){
  const headers={apikey:KEY,"Content-Type":"application/json",Accept:"application/json"};if(token)headers.Authorization="Bearer "+token;

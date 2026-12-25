@@ -165,7 +165,7 @@ try:
             page.locator('dialog input[name="name"]').fill("Garcom editado teste")
             check_width(page,"admin edit staff")
             submit(page)
-            expect(page.get_by_text("Garcom editado teste",exact=True)).to_be_visible()
+            expect(page.get_by_role("heading",name="Garcom editado teste",exact=True)).to_be_visible()
             action(page,"toggleUser",3)
             check_width(page,"admin deactivate")
             page.locator('dialog button[data-close]').first.click()

@@ -24,5 +24,5 @@ export async function createUser(actor,data){
 }
 export async function configuration(){return rpc("pf_service_config")}
 export async function serviceEvent(operation,data){return rpc("pf_service_event",{p_operation:operation,p_data:data})}
-export async function catalog(){const [products,zones]=await Promise.all([select("pf_products","select=id,name,category,price,stock,min_stock,active&active=eq.true&order=id"),select("pf_zones","select=name,fee&active=eq.true&order=name")]);return {products,zones}}
+export async function catalog(){const [products,zones,sizes]=await Promise.all([select("pf_products","select=id,name,category,price,size_prices,stock,min_stock,active&active=eq.true&order=id"),select("pf_zones","select=name,fee&active=eq.true&order=name"),select("pf_pizza_sizes","select=code,name,max_flavors,active&active=eq.true&order=max_flavors,code")]);return {products,zones,sizes}}
 export async function equalSecret(a,b){if(typeof a!=="string"||typeof b!=="string"||b.length<32||a.length>2048)return false;const enc=new TextEncoder();const x=new Uint8Array(await crypto.subtle.digest("SHA-256",enc.encode(a))),y=new Uint8Array(await crypto.subtle.digest("SHA-256",enc.encode(b)));let diff=0;for(let i=0;i<x.length;i++)diff|=x[i]^y[i];return diff===0}

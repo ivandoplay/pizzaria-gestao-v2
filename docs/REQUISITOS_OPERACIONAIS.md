@@ -35,6 +35,9 @@ Atualizado em 25/12/2026. Documento cumulativo, fonte de verdade para evolução
 
 ## 5. Caixa, entrega e integrações (decisões anteriores)
 - Comandas e divisão de conta por pessoa e forma de pagamento; registrar totais por dinheiro, Pix e cartão.
+- **Recebimento no salão (confirmado):** tanto o garçom quanto o caixa podem registrar pagamentos e concluir a conta. Não exigir passagem obrigatória pelo caixa.
+- **Impressão da conta (confirmado):** oferecer a escolha de imprimir ou não, com opções Sim/Não. Salvar a operação independentemente da escolha; utilizar a impressora única do caixa quando solicitada.
+- Registrar o funcionário que recebeu e a forma de pagamento para rastreabilidade. A rotina de repasse/conciliação de valores recebidos pelo garçom ainda precisa ser definida.
 - Zonas de entrega configuráveis com taxa fixa.
 - Entregador confirma forma de pagamento efetivamente recebida e troco quando em dinheiro; controle de repasse/prestação de contas.
 - Atendimento WhatsApp por Evolution API; integração de IA conversacional/voz com Gemini, NVIDIA e Groq conforme configuração. Credenciais e testes reais ainda pendentes.
@@ -46,6 +49,7 @@ Atualizado em 25/12/2026. Documento cumulativo, fonte de verdade para evolução
 - Validar cálculo proporcional e preço de borda também no backend, mantendo preços históricos dos itens enviados. Proposta técnica: arredondar o total em centavos uma vez, sem erros de ponto flutuante.
 - Enviar lote de várias pizzas e bebidas, imprimir somente esse lote, evitar duplicação por duplo clique/reenvio; mostrar falha de impressão separadamente do registro do pedido.
 - Cancelar item impresso pelo garçom, manter registro e total atualizado; comunicação manual à cozinha.
+- Testar recebimento pelo garçom e pelo caixa, fechamento sem impressão e fechamento com impressão solicitada, mantendo o registro financeiro em ambos os casos.
 - Testar interface móvel, permissões, estoque, pagamentos parciais e regressão dos fluxos existentes.
 - Itens desta seção são critérios técnicos derivados das decisões, não confirmação de testes concluídos.
 

@@ -6,7 +6,7 @@ Atualizado em 25/12/2026. Documento cumulativo, fonte de verdade para evolução
 - Uma pizzaria, sistema web responsivo, atendimento presencial primeiro; delivery e WhatsApp integrados posteriormente.
 - Preservar a identidade visual atual, aprovada pelo proprietário. Prioridade: corrigir a lógica de pedidos, considerada insatisfatória na versão 0.5.
 - Cloudflare Workers Static Assets para frontend, Supabase para autenticação, dados e backend; GitHub como fonte do código.
-- Administrador cadastra funcionários e controla relatórios; perfis de caixa, garçom (celular) e entregador, com permissões distintas.
+- Administrador cadastra funcionários e controla relatórios; perfis de caixa/balcão, garçom (celular) e entregador, com permissões distintas. Não pressupor um funcionário exclusivo de caixa: a conta de balcão serve principalmente à estação central da pizzaria.
 
 ## 2. Fluxo de salão (confirmado)
 1. Garçom seleciona uma mesa no mapa/lista de mesas. Inicialmente dez mesas, quantidade configurável.
@@ -37,10 +37,13 @@ Atualizado em 25/12/2026. Documento cumulativo, fonte de verdade para evolução
 - Comandas e divisão de conta por pessoa e forma de pagamento; registrar totais por dinheiro, Pix e cartão.
 - **Recebimento no salão (confirmado):** tanto o garçom quanto o caixa podem registrar pagamentos e concluir a conta. Não exigir passagem obrigatória pelo caixa.
 - **Impressão da conta (confirmado):** oferecer a escolha de imprimir ou não, com opções Sim/Não. Salvar a operação independentemente da escolha; utilizar a impressora única do caixa quando solicitada.
-- Registrar o funcionário que recebeu e a forma de pagamento para rastreabilidade. A rotina de repasse/conciliação de valores recebidos pelo garçom ainda precisa ser definida.
+- Registrar a conta/funcionário que efetuou o recebimento e a forma de pagamento para rastreabilidade. Não exigir entrega de dinheiro a um funcionário exclusivo de caixa. A rotina física de guarda e conciliação dos valores ainda não foi definida.
 - Zonas de entrega configuráveis com taxa fixa.
 - Entregador confirma forma de pagamento efetivamente recebida e troco quando em dinheiro; controle de repasse/prestação de contas.
 - Atendimento WhatsApp por Evolution API; integração de IA conversacional/voz com Gemini, NVIDIA e Groq conforme configuração. Credenciais e testes reais ainda pendentes.
+- **Estação central de balcão (confirmado):** computador ligado durante o funcionamento da pizzaria, com login de caixa/balcão para consultar contas, lançar pedidos e operar a impressora térmica USB. Não exige operador exclusivo.
+- O proprietário pretende usar essa estação também para receber e enviar eventos/webhooks da Evolution API e integrar Supabase e provedores de IA durante o expediente, sem depender de computador ligado 24 horas.
+- **Proposta técnica a validar, não decisão aprovada:** usar o endpoint HTTPS já existente no Supabase para receber webhooks externos e uma ponte local autenticada com conexões de saída, fila persistente e sinal de disponibilidade da estação. A comunicação externa não precisa expor portas do computador. A operação pode ser condicionada ao horário/estado da loja; definir comportamento fora do expediente, indisponibilidade e recuperação de mensagens. O endpoint em nuvem pode permanecer acessível mesmo com a estação desligada, sujeito aos limites e disponibilidade do serviço. Não confundir recebimento técnico de webhook com aceitação de pedido.
 - Estoque unitário para bebidas e outros produtos controlados por unidade. Não pressupor controle por ficha técnica de ingredientes como requisito confirmado.
 
 ## 6. Critérios de aceitação da próxima evolução
@@ -50,6 +53,7 @@ Atualizado em 25/12/2026. Documento cumulativo, fonte de verdade para evolução
 - Enviar lote de várias pizzas e bebidas, imprimir somente esse lote, evitar duplicação por duplo clique/reenvio; mostrar falha de impressão separadamente do registro do pedido.
 - Cancelar item impresso pelo garçom, manter registro e total atualizado; comunicação manual à cozinha.
 - Testar recebimento pelo garçom e pelo caixa, fechamento sem impressão e fechamento com impressão solicitada, mantendo o registro financeiro em ambos os casos.
+- Testar disponibilidade da estação de balcão, impressão USB, interrupção e retomada da conexão, deduplicação de eventos e comportamento do WhatsApp fora do expediente após definir a regra.
 - Testar interface móvel, permissões, estoque, pagamentos parciais e regressão dos fluxos existentes.
 - Itens desta seção são critérios técnicos derivados das decisões, não confirmação de testes concluídos.
 

@@ -241,6 +241,13 @@ try:
                 assert page.locator(".admin-page-toolbar").evaluate("(el)=>Math.abs(el.children[0].getBoundingClientRect().top-el.children[1].getBoundingClientRect().top)<2")
             action(page,"nav","whatsapp")
             check_width(page,"admin WhatsApp")
+            expect(page.locator(".ai-provider")).to_have_count(3)
+            action(page,"settings")
+            page.locator('#modal input[name="attendant_name"]').fill("Lia")
+            page.locator('#modal select[name="route_gemini"]').select_option("groq")
+            check_width(page,"AI configuration")
+            submit(page)
+            expect(page.get_by_text("Lia",exact=True)).to_be_visible()
             action(page,"theme")
             check_width(page,"admin dark")
             assert not errors, errors

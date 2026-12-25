@@ -78,3 +78,23 @@ export async function listModels(provider,key,fetcher=fetch){
  }
  return {models:[...new Map(result.map(m=>[m.id,m])).values()].sort((a,b)=>a.id.localeCompare(b.id)),truncated:provider==="gemini"&&!!next};
 }
+
+export async function evolutionManage(env,operation,input={},fetcher=fetch){
+ if(!env.EVOLUTION_URL||!env.EVOLUTION_API_KEY)throw Error("Cadastre o servidor e a chave Evolution");
+ const base=new URL(env.EVOLUTION_URL);if(base.protocol!=="https:"||base.username||base.password||base.search||base.hash||!base.hostname.includes(".")||/^(?:\d+\.|localhost\.|.*\.local$|.*\.internal$|.*\.localhost$)/i.test(base.hostname))throw Error("Evolution exige HTTPS público");
+ const name=String(input.name||env.EVOLUTION_INSTANCE||"").trim(),number=String(input.number||"").trim();
+ if(operation!=="list"&&!/^[A-Za-z0-9_-]{1,64}$/.test(name))throw Error("Nome de instância inválido");
+ if(number&&!/^\d{8,16}$/.test(number))throw Error("Número inválido");
+ const n=encodeURIComponent(name);let path,body;
+ if(operation==="list")path="/instance/fetchInstances";
+ else if(operation==="status")path="/instance/connectionState/"+n;
+ else if(operation==="connect")path="/instance/connect/"+n+(number?"?number="+encodeURIComponent(number):"");
+ else if(operation==="create"){path="/instance/create";body={instanceName:name,integration:"WHATSAPP-BAILEYS",qrcode:true,...(number?{number}:{}),syncFullHistory:false}}
+ else throw Error("Operação Evolution inválida");
+ const res=await fetcher(base.href.replace(/\/$/,"")+path,{method:body?"POST":"GET",headers:{apikey:env.EVOLUTION_API_KEY,"Content-Type":"application/json"},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(20000),redirect:"error"});
+ if(!res.ok)throw Error("Evolution HTTP "+res.status);const d=await res.json();
+ if(operation==="list"){const rows=Array.isArray(d)?d:Array.isArray(d.instances)?d.instances:[];return {instances:rows.map(r=>({name:String(r.name||r.instanceName||r.instance?.instanceName||""),state:String(r.connectionStatus||r.state||r.instance?.state||"desconhecido").slice(0,40)})).filter(r=>/^[A-Za-z0-9_-]{1,64}$/.test(r.name)).slice(0,200)}}
+ const q=d.qrcode||d;const raw=String(q.base64||"");const qr=/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(raw)&&raw.length<=1500000?raw:"";
+ const pairing=String(q.pairingCode||d.pairingCode||"").slice(0,32);
+ return {name,state:String(d.instance?.state||d.instance?.status||d.state||"desconhecido").slice(0,40),qr,pairing:/^[A-Za-z0-9 -]{4,32}$/.test(pairing)?pairing:""};
+}

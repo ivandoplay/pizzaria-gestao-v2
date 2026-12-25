@@ -1,0 +1,55 @@
+# Pizza Flow — Requisitos operacionais e decisões do proprietário
+
+Atualizado em 25/12/2026. Documento cumulativo, fonte de verdade para evolução funcional. Antes de perguntar, consultar este arquivo e a conversa relevante. Registrar novas decisões aqui, sem duplicar arquivos. Requisitos confirmados não significam funcionalidades já implementadas ou homologadas.
+
+## 1. Direção do produto
+- Uma pizzaria, sistema web responsivo, atendimento presencial primeiro; delivery e WhatsApp integrados posteriormente.
+- Preservar a identidade visual atual, aprovada pelo proprietário. Prioridade: corrigir a lógica de pedidos, considerada insatisfatória na versão 0.5.
+- Cloudflare Workers Static Assets para frontend, Supabase para autenticação, dados e backend; GitHub como fonte do código.
+- Administrador cadastra funcionários e controla relatórios; perfis de caixa, garçom (celular) e entregador, com permissões distintas.
+
+## 2. Fluxo de salão (confirmado)
+1. Garçom seleciona uma mesa no mapa/lista de mesas. Inicialmente dez mesas, quantidade configurável.
+2. A comanda exibe itens anteriores, situação de envio/impressão e total acumulado.
+3. A ação explícita **Adicionar novo pedido** abre uma tela separada da comanda histórica, com categorias de cardápio (pizzas, bebidas, porções etc.).
+4. Garçom monta um carrinho temporário contendo várias pizzas, bebidas e porções, ajusta quantidades e observações, e revisa antes de enviar.
+5. Ao finalizar, o sistema registra os itens na mesma comanda e envia somente o novo lote à impressão. Não reimprimir itens antigos automaticamente.
+6. Voltar à comanda atualizada da mesa. Novos pedidos podem ser adicionados depois, repetindo o fluxo.
+7. Uma única impressora térmica USB ligada ao computador do caixa atende pedidos de cozinha e contas. Pizzas, bebidas e porções do mesmo lote saem juntas na mesma comanda de produção, com mesa, garçom, horário, borda e observações.
+
+## 3. Montador de pizzas (confirmado)
+- Ordem: categoria Pizza → tamanho → sabores → borda opcional → observações → adicionar ao carrinho.
+- Administrador cadastra tamanhos e máximo de sabores de cada tamanho (1, 2, 3 etc.). Não fixar os limites no código.
+- Cada sabor tem preço próprio para cada tamanho disponível. Sem multiplicadores automáticos.
+- Preço dos sabores é proporcional à fração da pizza. Com N sabores em partes iguais, somar os preços integrais cadastrados para o tamanho e dividir por N. Exemplo: três sabores de R$ 30, R$ 60 e R$ 45 → R$ 10 + R$ 20 + R$ 15 = R$ 45. Dois de R$ 50 e R$ 40 → R$ 45.
+- Borda recheada opcional: no máximo uma por pizza, preço único por tipo de borda, independente do tamanho e aplicado à pizza inteira.
+- Não criar adicionais por sabor nem um catálogo de ingredientes extras complexo: os adicionais mencionados pelo proprietário correspondem a bordas e opções semelhantes, aplicados à pizza inteira. Outros tipos, se necessários, serão definidos posteriormente.
+- Remoção de ingredientes e instruções especiais: texto livre nas observações, por exemplo “sem cebola na calabresa”. Não exigir seleção estruturada de ingredientes. Destacar observações na impressão.
+- Bebidas são produtos individuais por apresentação (350 ml, 600 ml, 2 L etc.), cada uma com preço, estoque em unidades e disponibilidade próprios.
+
+## 4. Cancelamento (confirmado)
+- O garçom cancela o item diretamente no sistema, inclusive se já impresso, sem autorização prévia do caixa.
+- O garçom informa manualmente à cozinha sobre o cancelamento. Não depender de impressão automática de cancelamento.
+- O sistema deve refletir o cancelamento na comanda; preservar histórico e autoria para auditoria. A obrigatoriedade de motivo não foi confirmada pelo proprietário; não introduzir como requisito obrigatório sem decisão.
+- Regras técnicas de estorno de estoque para produtos já preparados e itens pagos precisam ser verificadas antes da implementação; não presumir retorno físico de mercadoria.
+
+## 5. Caixa, entrega e integrações (decisões anteriores)
+- Comandas e divisão de conta por pessoa e forma de pagamento; registrar totais por dinheiro, Pix e cartão.
+- Zonas de entrega configuráveis com taxa fixa.
+- Entregador confirma forma de pagamento efetivamente recebida e troco quando em dinheiro; controle de repasse/prestação de contas.
+- Atendimento WhatsApp por Evolution API; integração de IA conversacional/voz com Gemini, NVIDIA e Groq conforme configuração. Credenciais e testes reais ainda pendentes.
+- Estoque unitário para bebidas e outros produtos controlados por unidade. Não pressupor controle por ficha técnica de ingredientes como requisito confirmado.
+
+## 6. Critérios de aceitação da próxima evolução
+- Abrir mesa com pedido anterior e iniciar novo lote sem misturar histórico e carrinho.
+- Tamanho com limite de um sabor impede selecionar dois; tamanho com limite de três permite um, dois ou três.
+- Validar cálculo proporcional e preço de borda também no backend, mantendo preços históricos dos itens enviados. Proposta técnica: arredondar o total em centavos uma vez, sem erros de ponto flutuante.
+- Enviar lote de várias pizzas e bebidas, imprimir somente esse lote, evitar duplicação por duplo clique/reenvio; mostrar falha de impressão separadamente do registro do pedido.
+- Cancelar item impresso pelo garçom, manter registro e total atualizado; comunicação manual à cozinha.
+- Testar interface móvel, permissões, estoque, pagamentos parciais e regressão dos fluxos existentes.
+- Itens desta seção são critérios técnicos derivados das decisões, não confirmação de testes concluídos.
+
+## 7. Pendências e gestão de decisões
+- Não repetir perguntas já respondidas neste documento.
+- Funcionalidades de concorrentes (KDS, fidelidade, ficha técnica, DRE, etc.) são referências, não requisitos aprovados automaticamente.
+- A definição funcional acima não equivale a implantação. Atualizar o arquivo quando houver nova decisão, distinguindo regra aprovada de proposta técnica e estado de homologação.

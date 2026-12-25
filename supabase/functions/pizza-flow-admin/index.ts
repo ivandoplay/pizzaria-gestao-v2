@@ -34,7 +34,7 @@ Deno.serve(async req=>{
     const result=await r.json();return json({ok:result.instance?.state==="open",state:result.instance?.state||"desconhecido"},200,true);
    }
    if(!["gemini","nvidia","groq"].includes(provider))return json({error:"Provedor inválido"},400,true);
-   const model=provider===cfg.settings.provider&&cfg.settings.model?cfg.settings.model:cfg[provider.toUpperCase()+"_MODEL"];
+   const model=cfg[provider.toUpperCase()+"_MODEL"]||(provider===cfg.settings.provider?cfg.settings.model:null);
    const result=await chat(provider,model,cfg[provider.toUpperCase()+"_API_KEY"],'Retorne apenas {"reply":"OK","order":null}. Não processe nenhum pedido.');
    return json({ok:!!result.reply},200,true);
   }

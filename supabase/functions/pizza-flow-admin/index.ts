@@ -1,5 +1,5 @@
 import {authenticate,createUser,configuration,serviceEvent,json,parse,cors} from "../_shared/common.js";
-import {evolution,chat,listModels,evolutionManage} from "../_shared/integrations.js";
+import {evolution,chat,listModels,evolutionManage,evolutionWebhook} from "../_shared/integrations.js";
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
  if(req.method!=="POST")return json({error:"Método não permitido"},405,true);
@@ -19,6 +19,9 @@ Deno.serve(async req=>{
    const cfg=await configuration(),p=b.provider;
    if(!["gemini","groq","nvidia"].includes(p))return json({error:"Provedor inválido"},400,true);
    try{return json(await listModels(p,typeof b.key==="string"&&b.key.trim()?b.key.trim().slice(0,2048):cfg[p.toUpperCase()+"_API_KEY"]),200,true)}catch{return json({error:"Não foi possível listar modelos. Confira a chave e a disponibilidade da API."},400,true)}
+  }
+  if(b.operation==="evolution_webhook"){
+   const cfg=await configuration();try{return json(await evolutionWebhook(cfg,b.action),200,true)}catch{return json({error:"Webhook não alterado ou não confirmado. Confira a instância exclusiva, o segredo e a versão Evolution. Não substituímos webhooks de outros sistemas."},400,true)}
   }
   if(b.operation==="evolution_manage"){
    const cfg=await configuration();

@@ -2,16 +2,29 @@
 Não confunde envio ao spooler com impressão física. Nenhuma chave service_role.
 """
 import json, os, time, urllib.request, urllib.error, logging
-import win32print
+import win32print, win32crypt
+import base64, argparse
+from pathlib import Path
+
+CONFIG=Path(os.environ.get('LOCALAPPDATA',str(Path.home())))/'PizzaFlow'/'printer.json'
+if CONFIG.exists():
+    config=json.loads(CONFIG.read_text(encoding='utf-8'))
+    for key,value in config.items():
+        if key=='protected_password':
+            os.environ.setdefault('PF_AGENT_PASSWORD',win32crypt.CryptUnprotectData(base64.b64decode(value),None,None,None,0)[1].decode('utf-8'))
+        elif key.startswith('PF_'):
+            os.environ.setdefault(key,str(value))
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 GATEWAY=os.environ.get("PF_GATEWAY_URL","").rstrip("/")
 GATEWAY_TOKEN=os.environ.get("PF_PRINT_TOKEN","")
-URL=GATEWAY or os.environ["PF_SUPABASE_URL"].rstrip("/")
+URL=GATEWAY or os.environ.get("PF_SUPABASE_URL","https://zazwnxzwfnsetkfzbual.supabase.co").rstrip("/")
 KEY=os.environ.get("PF_SUPABASE_PUBLISHABLE_KEY","")
 EMAIL=os.environ.get("PF_AGENT_EMAIL","")
 PASSWORD=os.environ.get("PF_AGENT_PASSWORD","")
-PRINTER=os.environ.get("PF_PRINTER") or win32print.GetDefaultPrinter()
+PRINTER=os.environ.get("PF_PRINTER") or ""
+ENCODING=os.environ.get("PF_PRINTER_ENCODING","cp850")
+CODEPAGE=int(os.environ.get("PF_ESC_POS_CODEPAGE","2"))
 TOKEN=None
 def request(path, body, authenticated=True):
     headers={"Content-Type":"application/json"}
@@ -45,8 +58,8 @@ def clean(text):
     return "".join(c if c.isprintable() or c=="\n" else " " for c in str(text))
 def print_job(job):
     text="\nPIZZA FLOW\n"+clean(job["title"])+"\n"+"-"*32+"\n"+"\n".join(clean(x) for x in job["lines"])+"\n"+"-"*32+"\nNÃO FISCAL\n\n\n"
-    data=b"\x1b\x40"+text.encode("cp850",errors="replace")
-    h=win32print.OpenPrinter(PRINTER)
+    data=b"\x1b\x40\x1b\x74"+bytes([CODEPAGE])+text.encode(ENCODING,errors="replace")
+    h=win32print.OpenPrinter(PRINTER or win32print.GetDefaultPrinter())
     try:
         doc=win32print.StartDocPrinter(h,1,("Pizza Flow #"+str(job["id"]),None,"RAW"))
         try:
@@ -62,8 +75,21 @@ def print_job(job):
     finally:
         win32print.ClosePrinter(h)
 def main():
-    login()
-    logging.info("Agente iniciado para %s",PRINTER)
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--test",action="store_true")
+    args=parser.parse_args()
+    if args.test:
+        print_job({"id":0,"title":"Teste USB","lines":["Acentuação: ação, pão, queijo, coração","TOTAL R$ 45,00","Confira papel e caracteres."]})
+        print("Teste enviado ao spooler; confira o papel.")
+        return
+    if not GATEWAY and (URL!="https://zazwnxzwfnsetkfzbual.supabase.co" or not KEY or not EMAIL or not PASSWORD):
+        raise SystemExit("Configure a conta do agente primeiro.")
+    while True:
+        try: login();break
+        except Exception:
+            logging.error("Sem conexão ou acesso inválido; nova tentativa em 20 segundos")
+            time.sleep(20)
+    logging.info("Agente iniciado para %s",PRINTER or "impressora padrão")
     while True:
         try:
             jobs=rpc("pf_print_claim",{}) or []

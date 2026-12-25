@@ -1,0 +1,7 @@
+# Supabase e agente USB — implementação parcial
+
+A migração é uma base SQL ainda não executada. Use um projeto de desenvolvimento novo. Crie usuários no Supabase Auth e atribua manualmente as linhas pf_profiles com UUID, nome e papel. Para o agente, crie uma conta exclusiva print_agent. Não use service_role no agente. As RPCs disponíveis cobrem abertura/fechamento, mesas, inclusão e cancelamento de itens, envio à cozinha, recebimento, sangria/reforço e fila de impressão. As tabelas de delivery e mensagens estão estruturadas, mas os fluxos cloud de delivery, gerenciamento de usuários, catálogo/estoque e IA ainda precisam de RPCs e ligação da interface. Não é uma migração pronta para produção. O frontend continua em localStorage para o demonstrativo.
+
+## Agente Windows
+
+Instale Python 3 e o driver da impressora térmica. Execute `python -m pip install -r print-agent/requirements.txt`. Configure as variáveis de ambiente PF_SUPABASE_URL, PF_SUPABASE_PUBLISHABLE_KEY, PF_AGENT_EMAIL, PF_AGENT_PASSWORD e opcionalmente PF_PRINTER (nome Windows). Execute `python print-agent/agent.py`. O agente utiliza RAW ESC/POS e CP850; confirme compatibilidade, caracteres, papel, corte e saída física. O status spooled significa entregue ao spooler, não impressão confirmada. Não tente novamente automaticamente um job incerto. Não guarde credenciais no Git. Serviço automático do Windows e armazenamento seguro de credenciais serão homologados na instalação.

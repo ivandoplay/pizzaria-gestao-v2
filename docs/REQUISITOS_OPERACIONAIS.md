@@ -109,3 +109,7 @@ Atualizado em 25/12/2026. Documento cumulativo, fonte de verdade para evolução
 
 ## 16. v0.7.3 — refinamento visual da visão geral
 - Evidência do proprietário: cabeçalho visualmente apertado, filtro de período dominante e botão Abrir mesas ocupando a largura. Nova composição com margens consistentes, título legível, filtro com ícone de calendário e atalho Mesas discreto na mesma linha. Indicadores de recebimentos separados dos operacionais, com hierarquia visual e ícones lineares. Menu lateral preservado, sem alterações de banco ou lógica financeira.
+
+## 17. v0.7.4 — padrão visual administrativo unificado
+- Proprietário aprovou a composição da Visão geral v0.7.3 e solicitou extensão às demais abas. Cabeçalhos administrativos compartilhados, título e subtítulo, identificação de seção, ações compactas com ícones, margens, filtros e indicadores consistentes. Atalhos de cadastro no topo de mesas, cardápio/tamanhos, equipe e delivery. Relatórios com filtro de período e exportação compactos. Mantidos layout aprovado da Visão geral, menu lateral e lógica de todos os módulos; garçom e demais perfis sem mudança de apresentação. Nenhuma alteração no banco.
+- Testes de navegador ampliados para verificar cabeçalhos, margens, filtros e ações em todos os módulos administrativos.

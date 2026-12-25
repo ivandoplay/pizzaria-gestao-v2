@@ -1,5 +1,5 @@
 import {authenticate,createUser,configuration,serviceEvent,json,parse,cors} from "../_shared/common.js";
-import {evolution,chat,listModels,evolutionManage,evolutionWebhook,evolutionDiagnostic} from "../_shared/integrations.js";
+import {evolution,chat,listModels,evolutionManage,evolutionWebhook,evolutionDiagnostic,connectPizzaFlow,PIZZA_FLOW_INSTANCE} from "../_shared/integrations.js";
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
  if(req.method!=="POST")return json({error:"Método não permitido"},405,true);
@@ -24,16 +24,16 @@ Deno.serve(async req=>{
    const cfg=await configuration();try{return json(await evolutionDiagnostic(cfg),200,true)}catch{return json({error:"Diagnóstico não concluído. Confira URL HTTPS, chave e resposta do servidor Evolution."},400,true)}
   }
   if(b.operation==="evolution_webhook"){
-   const cfg=await configuration();try{return json(await evolutionWebhook(cfg,b.action),200,true)}catch{return json({error:"Webhook não alterado ou não confirmado. Confira a instância exclusiva, o segredo e a versão Evolution. Não substituímos webhooks de outros sistemas."},400,true)}
+   const cfg=await configuration();if(cfg.EVOLUTION_INSTANCE!==PIZZA_FLOW_INSTANCE)return json({error:"Conecte primeiro a instância pizzaflow."},400,true);try{return json(await evolutionWebhook(cfg,b.action),200,true)}catch{return json({error:"Webhook não alterado ou não confirmado. Confira a instância exclusiva, o segredo e a versão Evolution. Não substituímos webhooks de outros sistemas."},400,true)}
   }
   if(b.operation==="evolution_manage"){
    const cfg=await configuration();
-   if(cfg.settings.enabled&&["create","connect"].includes(b.action))return json({error:"Desative a IA antes de alterar a conexão."},400,true);
-   try{return json(await evolutionManage(cfg,b.action,{name:b.name,number:b.number}),200,true)}catch{return json({error:"Evolution não concluiu a operação. Confira URL, chave global, instância e versão da API."},400,true)}
+   if(!["status","connect"].includes(b.action))return json({error:"Somente a instância pizzaflow é permitida."},400,true);
+   try{return json(await connectPizzaFlow(cfg,b.action,String(b.number||"")),200,true)}catch{return json({error:"Não foi possível concluir a conexão de pizzaflow. Confira a chave, a versão e o estado da instância; tente consultar o status antes de repetir."},400,true)}
   }
   if(b.operation==="test_provider"){
    const cfg=await configuration(),provider=b.provider;
-   if(provider==="evolution"){
+   if(provider==="evolution"){if(cfg.EVOLUTION_INSTANCE!==PIZZA_FLOW_INSTANCE)return json({ok:false,error:"Conecte a instância pizzaflow."},200,true);
     const u=new URL(cfg.EVOLUTION_URL);if(u.protocol!=="https:"||u.username||u.password||u.search||u.hash||!u.hostname.includes(".")||/^(?:\d+\.|localhost\.|.*\.local$|.*\.internal$|.*\.localhost$)/i.test(u.hostname))throw Error("Domínio inválido");
     const r=await fetch(u.href.replace(/\/$/,"")+"/instance/connectionState/"+encodeURIComponent(cfg.EVOLUTION_INSTANCE),{headers:{apikey:cfg.EVOLUTION_API_KEY},signal:AbortSignal.timeout(15000),redirect:"error"});
     if(!r.ok)return json({ok:false,error:"Evolution recusou o teste"},200,true);

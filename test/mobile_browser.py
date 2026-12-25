@@ -161,9 +161,17 @@ try:
             else:
                 expect(page.locator("aside .nav-group")).to_have_count(3)
                 expect(page.locator("#menuToggle")).not_to_be_visible()
+            for section in ["tables","cash","catalog","stock","users","delivery","print","whatsapp","reports"]:
+                action(page,"nav",section)
+                expect(page.locator(".admin-page-head")).to_be_visible()
+                expect(page.locator(".admin-page-head .dashboard-eyebrow")).to_be_visible()
+                check_width(page,"admin heading "+section)
+                if width < 850:
+                    assert page.locator(".admin-page-head").evaluate("(el)=>el.getBoundingClientRect().left>=12")
             action(page,"nav","catalog")
             action(page,"catalogTab","sizes")
             check_width(page,"admin sizes")
+            expect(page.locator(".admin-page-toolbar [data-action=pizzaSize]")).to_be_visible()
             action(page,"pizzaSize","G")
             check_width(page,"admin size editor")
             page.locator('#modal button[data-close]').first.click()
@@ -211,6 +219,10 @@ try:
             action(page,"nav","reports")
             page.locator("#reportPeriod").select_option("7")
             check_width(page,"admin reports")
+            expect(page.locator(".admin-page-toolbar #reportPeriod")).to_be_visible()
+            expect(page.locator(".admin-page-toolbar [data-action=export]")).to_be_visible()
+            if width < 850:
+                assert page.locator(".admin-page-toolbar").evaluate("(el)=>Math.abs(el.children[0].getBoundingClientRect().top-el.children[1].getBoundingClientRect().top)<2")
             action(page,"nav","whatsapp")
             check_width(page,"admin WhatsApp")
             action(page,"theme")

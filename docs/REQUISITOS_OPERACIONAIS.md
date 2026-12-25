@@ -106,3 +106,6 @@ Atualizado em 25/12/2026. Documento cumulativo, fonte de verdade para evolução
 ## 15. v0.7.2 — menu lateral administrativo
 - Preferência expressa do proprietário: menu lateral em vez de seletor suspenso. Desktop com barra fixa, grupos Gestão, Operação e Cardápio e configurações, ícones lineares e indicação da seção ativa. Celular com painel lateral modal, acionado pelo botão de menu, fechamento ao selecionar seção, pelo X, toque externo ou Escape; rolagem interna, foco e margens adequadas.
 - Mantida a navegação de garçom, caixa e entregador. Não houve alterações de banco ou regras de negócio. Verificação em Chromium inclui abertura/fechamento, dez opções e regressão dos fluxos, inclusive 320 px e modo horizontal.
+
+## 16. v0.7.3 — refinamento visual da visão geral
+- Evidência do proprietário: cabeçalho visualmente apertado, filtro de período dominante e botão Abrir mesas ocupando a largura. Nova composição com margens consistentes, título legível, filtro com ícone de calendário e atalho Mesas discreto na mesma linha. Indicadores de recebimentos separados dos operacionais, com hierarquia visual e ícones lineares. Menu lateral preservado, sem alterações de banco ou lógica financeira.

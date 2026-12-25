@@ -1,0 +1,33 @@
+import {authenticate,createUser,configuration,serviceEvent,json,parse,cors} from "../_shared/common.js";
+import {evolution,chat} from "../_shared/integrations.js";
+Deno.serve(async req=>{
+ if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
+ if(req.method!=="POST")return json({error:"Método não permitido"},405,true);
+ try{
+  const actor=await authenticate(req);
+  const b=await parse(req,32000);
+  if(b.operation==="create_user")return json({user:await createUser(actor,b)},200,true);
+  if(b.operation==="human_reply"){
+   if(!Number.isSafeInteger(b.id)||typeof b.text!=="string"||!b.text.trim()||b.text.length>1500)return json({error:"Mensagem inválida"},400,true);
+   const c=await serviceEvent("human_context",{id:b.id});
+   const cfg=await configuration();
+   await evolution(cfg,"message/sendText",{number:c.jid.split("@")[0],text:b.text});
+   await serviceEvent("human_sent",{id:b.id,text:b.text});
+   return json({ok:true},200,true);
+  }
+  if(b.operation==="test_provider"){
+   const cfg=await configuration(),provider=b.provider;
+   if(provider==="evolution"){
+    const u=new URL(cfg.EVOLUTION_URL);if(u.protocol!=="https:"||u.username||u.password||u.search||u.hash||!u.hostname.includes(".")||/^(?:\d+\.|localhost\.|.*\.local$|.*\.internal$|.*\.localhost$)/i.test(u.hostname))throw Error("Domínio inválido");
+    const r=await fetch(u.href.replace(/\/$/,"")+"/instance/connectionState/"+encodeURIComponent(cfg.EVOLUTION_INSTANCE),{headers:{apikey:cfg.EVOLUTION_API_KEY},signal:AbortSignal.timeout(15000),redirect:"error"});
+    if(!r.ok)return json({ok:false,error:"Evolution recusou o teste"},200,true);
+    const result=await r.json();return json({ok:result.instance?.state==="open",state:result.instance?.state||"desconhecido"},200,true);
+   }
+   if(!["gemini","nvidia","groq"].includes(provider))return json({error:"Provedor inválido"},400,true);
+   const model=provider===cfg.settings.provider&&cfg.settings.model?cfg.settings.model:cfg[provider.toUpperCase()+"_MODEL"];
+   const result=await chat(provider,model,cfg[provider.toUpperCase()+"_API_KEY"],'Retorne apenas {"reply":"OK","order":null}. Não processe nenhum pedido.');
+   return json({ok:!!result.reply},200,true);
+  }
+  return json({error:"Operação inválida"},400,true);
+ }catch(e){return json({error:e.status===401?"Sessão inválida":e.status===403?"Acesso negado":"Operação não concluída; verifique configuração e logs do projeto."},e.status===401?401:e.status===403?403:400,true)}
+});

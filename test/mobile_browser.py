@@ -127,6 +127,13 @@ try:
             page.goto(URL)
             expect(page.locator("h1")).to_have_text("Visão geral")
             check_width(page,"admin dashboard")
+            expect(page.locator(".admin-top .admin-connection")).to_be_visible()
+            expect(page.locator(".admin-top .admin-avatar")).to_be_visible()
+            expect(page.locator(".admin-top #actor")).to_be_visible()
+            assert page.locator(".admin-top").evaluate("(el)=>el.scrollWidth <= el.clientWidth + 1")
+            if width < 850:
+                expect(page.locator(".admin-top .brand img")).to_be_visible()
+                assert page.locator(".admin-top").evaluate("(el)=>el.querySelector('.admin-top-meta').getBoundingClientRect().top >= el.querySelector('.admin-brand').getBoundingClientRect().bottom")
             expect(page.locator(".dashboard-toolbar #reportPeriod")).to_be_visible()
             expect(page.locator(".dashboard-tables")).to_be_visible()
             expect(page.locator(".finance-kpis .dashboard-metric")).to_have_count(2)

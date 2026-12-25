@@ -1,11 +1,18 @@
-# Pizza Flow
+# Pizza Flow v0.5 — gestão de pizzarias
 
-**0.3 — demonstrativo operacional local.** Aplicação web responsiva, sem dependências de execução, com dados fictícios. Servir a raiz por HTTP (por exemplo, `python -m http.server 8000`), ou importar o repositório na Vercel como projeto estático. Não usar para vendas reais: localStorage não é banco central, e a troca de perfil é apenas simulação.
+Sistema web responsivo com temas claro/escuro, PDV, garçom, administração, estoque, delivery, IA e impressão USB. O Supabase Pizzaria está ligado ao código por chave publicável e autenticação individual.
 
-## Testar
+## Publicar na Vercel
+Importe ivandoplay/pizzaria-gestao-v2, branch main. Framework Other. Build: node scripts/build.mjs; saída: dist. A configuração versionada define esses parâmetros. O build copia apenas arquivos públicos; scripts, SQL, testes e backend local não são publicados. Não cadastre chave service_role na Vercel. O primeiro acesso utiliza a conta Auth preexistente no Supabase Pizzaria.
 
-Node 20+: `npm test`. No navegador, abrir turno como Caixa, selecionar Garçom, adicionar pizza meio a meio e bebida, enviar à cozinha, retornar Caixa, dividir o pagamento e fechar turno. Administrador gerencia catálogo, estoque, acessos simulados, bairros e configuração de IA sem segredos. Entregador confirma pagamento ou falha. A fila de impressão permite prévia e impressão manual; confirmação manual não garante saída física. Não há emissão fiscal.
+## Demonstrativo
+Node.js 22: npm run demo e abra http://127.0.0.1:3000/?demo=1. No site publicado acrescente ?demo=1 para simulação local sem banco. Não use esse modo para vendas reais. npm test e npm run build verificam regras e empacotamento.
 
-## Próxima integração
+## Ativação
+- Crie contas individuais no painel Acessos.
+- Ajuste catálogo, bairros, preços e estoque; faça teste de operação.
+- Instale o agente USB: [manual](print-agent/README.md).
+- Configure e teste WhatsApp: [integrações](docs/whatsapp.md).
+- Confira [auditoria e critérios de produção](docs/auditoria.md).
 
-Supabase Auth + políticas RLS por perfil, operações transacionais em PostgreSQL, controle de idempotência, fila com lease e agente USB autenticado. Evolution API: webhook autenticado, deduplicação por ID de mensagem, transcrição Groq, Gemini/NVIDIA, validação do pedido no servidor, confirmação explícita do cliente, fallback humano. Credenciais apenas no servidor, nunca no frontend. Vercel preview antes de produção. Ver `docs/architecture.md`.
+Banco é fonte de verdade. Operações usam UUID de idempotência, transações SQL e autorização por perfil. A interface consulta estado periodicamente; não grava vendas localmente no modo nuvem. O servidor Node antigo é somente laboratório e não deve ser exposto.

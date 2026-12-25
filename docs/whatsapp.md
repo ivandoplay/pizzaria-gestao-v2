@@ -1,0 +1,7 @@
+# WhatsApp e IA
+Edge Functions pizza-flow-admin e pizza-flow-whatsapp implantadas. A primeira valida a sessão e o perfil administrativo; a segunda usa segredo próprio para autenticar webhooks.
+1. Em WhatsApp e IA > Credenciais, configure URL HTTPS pública da Evolution, instância, chave Evolution, chaves e modelos de conversação Gemini/NVIDIA/Groq e Groq para áudio. Gere segredo de webhook com no mínimo 32 caracteres. Chaves ficam no Supabase Vault; nunca as envie ao Git ou chat.
+2. Use Testar provedor. O teste Groq de conversação não substitui teste real de áudio.
+3. Configure Evolution API v2 para MESSAGES_UPSERT, sem sufixo por evento, URL https://zazwnxzwfnsetkfzbual.supabase.co/functions/v1/pizza-flow-whatsapp e cabeçalho Authorization: Bearer SEU_SEGREDO (ou X-PF-Webhook-Secret). Confirme suporte a headers na versão instalada. Se necessário, use proxy que autentique a origem antes de acrescentar o segredo; não remova a autenticação.
+4. Ative somente em número de homologação. Teste texto, áudio, pizza meio a meio, bebidas, endereço, bairro, taxa, código exato, fila de impressão e deduplicação. Teste preço alterado, estoque insuficiente, pausa e retomada. O código expira em 30 minutos.
+5. Troca de credenciais ou instruções desativa IA para revalidação. Preços são recalculados no servidor, pagamentos são confirmados no ato da entrega. JIDs sem mapeamento para telefone são ignorados. Não ative clientes reais antes da homologação. Revise LGPD e políticas do WhatsApp.

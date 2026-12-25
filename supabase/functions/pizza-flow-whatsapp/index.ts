@@ -1,32 +1,33 @@
 import {configuration,serviceEvent,catalog,equalSecret,json,parse} from "../_shared/common.js";
 import {seed} from "../_shared/core.js";
-import {normalizeEvent,prepareOrder,summary,isConfirmation,respond,evolution,transcribe} from "../_shared/integrations.js";
+import {normalizeEvent,prepareOrder,summary,isConfirmation,respond,evolution,transcribe,isOpen,closedReply} from "../_shared/integrations.js";
 function code(){const n=new Uint32Array(1);crypto.getRandomValues(n);return String(100000+n[0]%900000)}
 async function process(ev,cfg){
  const init=await serviceEvent("begin",{event:ev.id,jid:ev.jid,name:ev.name,text:ev.audio?"[Áudio]":ev.text});
  if(init.status!=="ready")return init.status;
  const args={id:init.id,event:ev.id};let text=ev.text,reply="";
  try{
+  if(!isOpen(cfg.settings.hours)){reply=closedReply(cfg.settings.hours);await serviceEvent("draft",{...args,draft:null});if((await serviceEvent("check",args)).status!=="ready"){await serviceEvent("finish",{...args,text,reply:""});return "human"}await evolution(cfg,"message/sendText",{number:ev.jid.split("@")[0],text:reply});await serviceEvent("finish",{...args,text,reply});return "closed"}
   if(ev.audio)text=await transcribe(ev,cfg);
   if(!text.trim())text="[Mensagem sem texto reconhecível]";
   if(init.draft&&isConfirmation(text,init.draft.code)){
    try{
     const confirmed=await serviceEvent("confirm",{...args,text});
-    if(confirmed.status!=="ready"){await serviceEvent("finish",{...args,text,reply:""});return "human"}
-    reply="Pedido #"+confirmed.orderId+" confirmado e encaminhado à cozinha. Pagamento na entrega.";
+    if(confirmed.status==="closed"){await serviceEvent("draft",{...args,draft:null});reply=closedReply(cfg.settings.hours)}else if(confirmed.status!=="ready"){await serviceEvent("finish",{...args,text,reply:""});return "human"}
+    else reply="Pedido #"+confirmed.orderId+" confirmado e encaminhado à cozinha. Pagamento na entrega.";
    }catch{
     await serviceEvent("draft",{...args,draft:null});
     reply="O cardápio, o estoque ou o preço mudou. Envie novamente o pedido para eu conferir os valores.";
    }
   }else{
-   const db=await catalog(),state={...seed(),products:db.products.map(p=>({...p,min:p.min_stock})),zones:db.zones};
+   const db=await catalog(),state={...seed(),products:db.products.map(p=>({...p,min:p.min_stock,prices:p.size_prices})),pizzaSizes:db.sizes.map(z=>({...z,maxFlavors:z.max_flavors})),zones:db.zones};
    const conversation={history:[...(init.history||[]),{role:"customer",text}],draft:init.draft};
    const answer=await respond(state,conversation,cfg.settings,cfg);
    if(answer.order){
     try{const order=prepareOrder(state,answer.order),draft={...order,code:code()};
      const stored=await serviceEvent("draft",{...args,draft});
-     if(stored.status!=="ready"){await serviceEvent("finish",{...args,text,reply:""});return "human"}
-     reply=summary(order,draft.code);
+     if(stored.status==="closed"){await serviceEvent("draft",{...args,draft:null});reply=closedReply(cfg.settings.hours)}else if(stored.status!=="ready"){await serviceEvent("finish",{...args,text,reply:""});return "human"}
+     else reply=summary(order,draft.code);
     }catch(e){await serviceEvent("draft",{...args,draft:null});reply=String(e.message||"Confira os dados do pedido.").slice(0,1200)}
    }else{await serviceEvent("draft",{...args,draft:null});reply=answer.reply||"Pode me informar seu pedido e bairro?"}
   }

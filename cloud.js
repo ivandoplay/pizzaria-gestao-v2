@@ -12,7 +12,9 @@ async function request(path,body,token,method="POST"){
  const text=await r.text();let data;try{data=text?JSON.parse(text):null}catch{data=null}
  if(!r.ok){let e=new Error(data?.message||data?.error_description||data?.msg||data?.error||"Falha no servidor ("+r.status+")");e.status=r.status;throw e}return data;
 }
-export async function login(email,password){const d=await request("/auth/v1/token?grant_type=password",{email,password});if(!d?.access_token||!d?.refresh_token)throw Error("Sessão inválida");store(d);return d}
+const LOGIN_DOMAIN="login.pizzaflow.example.com";
+export function usernameEmail(value){const login=String(value??"").trim().toLowerCase();if(!/^[a-z0-9][a-z0-9._-]{2,31}$/.test(login)||login.endsWith(".")||login.includes(".."))throw Error("Usuário inválido: use de 3 a 32 caracteres, letras, números, ponto, hífen ou sublinhado.");return login+"@"+LOGIN_DOMAIN}
+export async function login(identifier,password){const value=String(identifier??"").trim();const email=value.includes("@")?value:usernameEmail(value);const d=await request("/auth/v1/token?grant_type=password",{email,password});if(!d?.access_token||!d?.refresh_token)throw Error("Sessão inválida");store(d);return d}
 async function token(){
  if(!hasSession())throw Object.assign(Error("Entre no sistema"),{status:401});
  if(session.expires_at&&session.expires_at*1000>Date.now()+60000)return session.access_token;

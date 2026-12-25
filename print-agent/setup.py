@@ -8,7 +8,10 @@ dest.mkdir(parents=True,exist_ok=True)
 match=re.search(r'const KEY="(sb_publishable_[^"]+)";',(root/"cloud.js").read_text(encoding="utf-8"))
 if not match: raise SystemExit("Chave publicável não localizada.")
 print("Crie uma conta de agente de impressão em Acessos.")
-email=input("E-mail: ").strip()
+email=input("Usuário ou e-mail: ").strip().lower()
+if "@" not in email:
+    if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{2,31}",email) or email.endswith(".") or ".." in email: raise SystemExit("Nome de usuário inválido.")
+    email += "@login.pizzaflow.example.com"
 password=getpass.getpass("Senha: ")
 if not email or not password: raise SystemExit("Dados obrigatórios.")
 printers=[p[2] for p in win32print.EnumPrinters(win32print.PRINTER_ENUM_LOCAL|win32print.PRINTER_ENUM_CONNECTIONS)]

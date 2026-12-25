@@ -13,14 +13,16 @@ export const rpc=(name,body={})=>call("/rest/v1/rpc/"+name,{body});
 export const select=(table,query)=>call("/rest/v1/"+table+"?"+query,{method:"GET"});
 export const insert=(table,body)=>call("/rest/v1/"+table,{body,prefer:"return=minimal"});
 export async function authenticate(req){const value=req.headers.get("authorization")||"";if(!value.startsWith("Bearer ")||value.length>10000)throw Object.assign(Error("Sessão inválida"),{status:401});const token=value.slice(7);const user=await call("/auth/v1/user",{token,apikey:ANON,method:"GET"});const snapshot=await call("/rest/v1/rpc/pf_snapshot",{token,apikey:ANON,body:{}});if(!user?.id||snapshot?.actor?.id!==user.id||snapshot.actor.role!=="admin"||!snapshot.actor.active)throw Object.assign(Error("Acesso administrativo necessário"),{status:403});return snapshot.actor;}
+const LOGIN_DOMAIN="login.pizzaflow.example.com";
+export function usernameEmail(value){const login=String(value??"").trim().toLowerCase();if(!/^[a-z0-9][a-z0-9._-]{2,31}$/.test(login)||login.endsWith(".")||login.includes(".."))throw Error("Usuário inválido: use de 3 a 32 caracteres, letras, números, ponto, hífen ou sublinhado.");return login+"@"+LOGIN_DOMAIN}
 export async function createUser(actor,data){
- const email=String(data.email||"").trim().toLowerCase(),name=String(data.name||"").trim(),password=String(data.password||""),role=String(data.role||"");
+ const email=data.username!==undefined?usernameEmail(data.username):String(data.email||"").trim().toLowerCase(),name=String(data.name||"").trim(),password=String(data.password||""),role=String(data.role||"");
  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)||email.length>254||!name||name.length>120||password.length<12||password.length>128||!["cash","waiter","driver","print_agent"].includes(role))throw Error("Dados do acesso inválidos");
  const user=await call("/auth/v1/admin/users",{body:{email,password,email_confirm:true}});
  if(!user?.id)throw Error("Falha ao criar conta");
  try{await insert("pf_profiles",{id:user.id,name,role,active:true})}catch(e){try{await call("/auth/v1/admin/users/"+encodeURIComponent(user.id),{method:"DELETE"})}catch{}throw Error("Não foi possível vincular o perfil; confira Auth antes de tentar novamente")}
  try{await insert("pf_audit",{actor:actor.id,action:"user_create",detail:{profile:user.id,role}})}catch{/* account is valid; do not retry creation */}
- return {id:user.id,name,role};
+ return {id:user.id,name,role,login:email.endsWith("@"+LOGIN_DOMAIN)?email.split("@")[0]:email};
 }
 export async function configuration(){return rpc("pf_service_config")}
 export async function serviceEvent(operation,data){return rpc("pf_service_event",{p_operation:operation,p_data:data})}

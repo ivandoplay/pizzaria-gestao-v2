@@ -98,3 +98,20 @@ export async function evolutionManage(env,operation,input={},fetcher=fetch){
  const pairing=String(q.pairingCode||d.pairingCode||"").slice(0,32);
  return {name,state:String(d.instance?.state||d.instance?.status||d.state||"desconhecido").slice(0,40),qr,pairing:/^[A-Za-z0-9 -]{4,32}$/.test(pairing)?pairing:""};
 }
+
+export async function evolutionWebhook(env,operation,fetcher=fetch){
+ const name=String(env.EVOLUTION_INSTANCE||""),secret=String(env.WEBHOOK_SECRET||"");
+ if(!/^[A-Za-z0-9_-]{1,64}$/.test(name)||!env.EVOLUTION_API_KEY||secret.length<32)throw Error("Salve a instância e o segredo antes de configurar");
+ const base=new URL(env.EVOLUTION_URL);if(base.protocol!=="https:"||base.username||base.password||base.search||base.hash||!base.hostname.includes(".")||/^(?:\d+\.|localhost\.|.*\.local$|.*\.internal$|.*\.localhost$)/i.test(base.hostname))throw Error("Evolution exige HTTPS público");
+ const target="https://zazwnxzwfnsetkfzbual.supabase.co/functions/v1/pizza-flow-whatsapp",events=["MESSAGES_UPSERT","SEND_MESSAGE"],n=encodeURIComponent(name);
+ const request=async(path,body)=>{const r=await fetcher(base.href.replace(/\/$/,"")+path,{method:body?"POST":"GET",headers:{apikey:env.EVOLUTION_API_KEY,"Content-Type":"application/json"},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(10000),redirect:"error"});if(!r.ok)throw Error("Webhook HTTP "+r.status);return r.json()};
+ const read=async()=>{const data=await request("/webhook/find/"+n);const w=data?.webhook??data; if(w===null)return {empty:true,foreign:false,verified:false};if(!w||typeof w!=="object"||Array.isArray(w)||(!Object.hasOwn(w,"url")&&!Object.hasOwn(w,"enabled")))throw Error("Formato do webhook não reconhecido");
+ const url=String(w.url||""),foreign=!!url&&url!==target;const headers=w.headers&&typeof w.headers==="object"?w.headers:{};
+ const auth=Object.entries(headers).find(([k])=>k.toLowerCase()==="authorization")?.[1],byEvents=w.webhookByEvents??w.byEvents,base64=w.webhookBase64??w.base64;
+ return {empty:!url&&w.enabled!==true,foreign,verified:url===target&&w.enabled===true&&byEvents===false&&base64===false&&auth==="Bearer "+secret&&events.every(e=>Array.isArray(w.events)&&w.events.includes(e)),ours:url===target,extraEvents:Array.isArray(w.events)?w.events.some(e=>!events.includes(e)):false}};
+ const before=await read();if(operation==="status")return {instance:name,...before};
+ if(operation!=="configure"||env.settings?.enabled)throw Error("Desative a IA antes de alterar webhook");
+ if(before.foreign||(!before.empty&&!before.ours)||before.extraEvents)throw Error("Webhook existente preservado; utilize instância exclusiva");
+ if(!before.verified)await request("/webhook/set/"+n,{webhook:{enabled:true,url:target,byEvents:false,base64:false,headers:{Authorization:"Bearer "+secret},events}});
+ const after=await read();return {instance:name,...after};
+}

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 // All network and Deno entrypoints are replaced before importing the real handler.
-let handler,seen=[],finished=[],cfg,mode="queue";
+let handler,seen=[],finished=[],cfg,mode="queue",threadCart=null;
 const secret="synthetic-test-secret-only-32-characters";
 globalThis.Deno={env:{get:k=>({SUPABASE_URL:"https://supabase.invalid",SUPABASE_SERVICE_ROLE_KEY:"synthetic-service",SUPABASE_ANON_KEY:"synthetic-anon"})[k]},serve:fn=>{handler=fn}};
 const json=x=>new Response(JSON.stringify(x),{headers:{"Content-Type":"application/json"}});
@@ -20,11 +20,14 @@ globalThis.fetch=async(url,opts={})=>{
   return json({status:"ok"});
  }
  if(u.endsWith("/rpc/pf_service_event")){
-  if(body.p_operation==="begin")return json({status:"ready",id:"test-thread",cart:null,history:[]});
+  if(body.p_operation==="begin")return json({status:"ready",id:"test-thread",cart:threadCart,history:[]});
   if(body.p_operation==="check")return json({status:"ready"});
-  if(body.p_operation==="finish"){finished.push(body.p_data);return json({status:"ready"})}
+  if(body.p_operation==="finish"){finished.push(body.p_data);threadCart=body.p_data.cart||threadCart;return json({status:"ready"})}
   throw Error("Unexpected operation "+body.p_operation);
  }
+ if(u.includes("/rest/v1/pf_products?"))return json([]);
+ if(u.includes("/rest/v1/pf_zones?"))return json([{name:"Centro",fee:500}]);
+ if(u.includes("/rest/v1/pf_pizza_sizes?"))return json([]);
  if(u.includes("evolution.invalid/message/sendText/"))return json({key:{id:"synthetic-send"}});
  if(u.includes("evolution.invalid/chat/getBase64FromMediaMessage/"))return json({base64:"YWJj",mimetype:"audio/ogg"});
  if(u.includes("api.groq.com/openai/v1/audio/transcriptions"))return json({text:"Meu pedido veio errado, quero falar com alguém"});
@@ -49,5 +52,15 @@ test("audit 17: closed store still records a human-support request, by text and 
   payload={id:"support",jid:"00000000000@s.whatsapp.net",name:"Synthetic",text:audio?"":"Meu pedido veio errado, quero falar com alguém",audio,raw:{key:{id:"support"}},instance:"pizzaflow"};
   const res=await request(event("support",payload.text,audio));assert.equal(res.status,200);
   assert.equal(finished.length,1);assert.match(finished[0].handoff,/humano|problema/i);assert.doesNotMatch(finished[0].reply,/imediatamente|agora mesmo/i);
+ }
+});
+
+test("audit 14: valid repeated replies never count as comprehension failures",async()=>{
+ mode="process";cfg=config();cfg.settings.test_mode=true;cfg.settings.hours={1:{open:"18:00",close:"23:00"}};
+ threadCart=null;finished=[];
+ for(const [i,text] of ["Horários?","Horários?","Horários?","Horários?","Qual a taxa de entrega no Centro?","Qual a taxa de entrega no Centro?","Qual a taxa de entrega no Centro?","Qual a taxa de entrega no Centro?","Oi","Oi","Oi","Oi","Boa noite"].entries()){
+  claimed=false;payload={id:"repeat-"+i,jid:"00000000000@s.whatsapp.net",name:"Synthetic",text,audio:false,instance:"pizzaflow"};
+  const res=await handler(new Request("https://test.invalid",{method:"POST",headers:{Authorization:"Bearer "+secret,"Content-Type":"application/json"},body:JSON.stringify({instance:"pizzaflow",event:"pf.queue.drain"})}));
+  assert.equal(res.status,200);assert.equal(threadCart.misses,0,text);assert.ok(!finished.at(-1).handoff,text);
  }
 });

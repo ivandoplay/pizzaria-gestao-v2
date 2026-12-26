@@ -1072,7 +1072,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  if(!/\b(?:adiciona|coloca|troca|tira|quero pedir|vou pedir|confirmar|fechar|cancelar|nao)\b/.test(recommendation)&&(/^(?:quais? (?:pizzas?|sabores?) (?:voces |vcs |vc )?(?:recomendam?|indicam?|sugerem?)|(?:me )?(?:recomenda|recomende|indica|indique|sugere|sugira)(?: uma| um| algum| alguma)?(?: (?:pizza|sabor|sabores|pizzas)(?: boa| bom| gostosa| gostoso)?)?|(?:qual|quais) (?:a |o |as |os )?(?:melhor(?:es)?|mais pedid[oa]s?|mais vendid[oa]s?) (?:pizza|pizzas|sabor|sabores))$/.test(recommendation)||/^(?:qual|quais|que) (?:a |o |as |os )?(?:pizza|pizzas|sabor|sabores)(?: (?:boa|bom|gostosa|gostoso))? (?:voce|voces|vc|vcs) (?:me )?(?:recomenda[m]?|indica[m]?|sugere[m]?)$/.test(recommendation)||/^(?:o que|qual) (?:vc|vcs|voce|voces) (?:me )?(?:recomenda[m]?|indica[m]?|sugere[m]?)(?: de (?:pizza|sabor))?$/.test(recommendation)||/^(?:qual|quais) (?:a |o |as |os )?(?:pizza|pizzas|sabor|sabores) (?:mais (?:pedid[oa]s?|vendid[oa]s?|populares?)|da casa)$/.test(recommendation)||/^(?:quero|queria|gostaria de) (?:uma|um|alguma) (?:sugestao|recomendacao|indicacao)(?: de (?:pizza|sabor))?$/.test(recommendation))){
   if(!aiPolicy(settings).recommendations)return {cart:c,reply:"Posso mostrar o cardápio para você escolher com calma.",preserveQuestion:true,sidePending:true,rule:"recommendations_disabled"};
   const choices=state.products.filter(p=>available(p)&&p.category==="Pizza"&&state.pizzaSizes.some(z=>z.active&&p.prices?.[z.code]>0)).slice(0,3);
-  if(choices.length)return {cart:c,reply:(/\b(?:mais (?:pedid[oa]s?|vendid[oa]s?|populares?))\b/.test(recommendation)?"Não tenho um ranking de vendas disponível. ":"")+"Posso sugerir "+choices.map(p=>p.name).join(", ")+". São opções disponíveis no cardápio. Alguma dessas te agrada?",preserveQuestion:true,catalogAnswer:true,sidePending:true,rule:"catalog_recommendations"};
+  if(choices.length){c.dialogue={lastAct:"recommend",at:Date.now(),turnsSinceAction:0,options:choices.map(p=>({id:p.id,name:p.name}))};return {cart:c,reply:(/\b(?:mais (?:pedid[oa]s?|vendid[oa]s?|populares?))\b/.test(recommendation)?"Não tenho um ranking de vendas disponível. ":"")+"Posso sugerir "+choices.map(p=>p.name).join(", ")+". São opções disponíveis no cardápio. Alguma dessas te agrada?",preserveQuestion:true,catalogAnswer:true,sidePending:true,rule:"dialogue_act"};}
  }
  // A restrictive restatement identifies one desired pizza and one explicitly
  // excluded flavor. Never treat rejection of half a pizza as removal of a line.
@@ -1363,6 +1363,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
    answer=await operationPlan(state,c,text,settings,env,fetcher,entry=>{
     // Keep diagnostics structured and free of customer message text or contact data.
     console.log("PF_AGENT_OPS_AUDIT",JSON.stringify(entry));
+    if(typeof settings.onDecision==="function")settings.onDecision(entry);
    });
    if(answer)answer.operations=true;
   }

@@ -65,8 +65,8 @@ function catalogPrices(state,c,text){
  const t=norm(text).replace(/[?!.,]+$/,"").replace(/\s+/g," ").trim()
   .replace(/^(?:oi|ola|opa|boa noite|bom dia|boa tarde|entendi|beleza|certo)[!,. ]+/,"")
   .replace(/,? (?:por favor|pfv|por gentileza)$/,"");
- const price=/\b(?:precos?|valores?|custos?|quanto (?:custam?|ficam?|e|sao|sai|cobram)|por quanto)\b/.test(t)||/^quanto$/.test(t);
- const inquiry=/^(?:qual|quais|quanto|por quanto|que|me (?:diz|diga|mostra|mostre|passa|informa|informe|manda|mande|fala|fale)|(?:pode|podem) (?:me )?(?:dizer|informar|mostrar|mandar|passar)|(?:quero|queria|gostaria de) (?:saber|ver|consultar)|precos?|valores?|custos?)\b/.test(t);
+ const price=/\b(?:precos?|valor(?:es)?|custos?|quanto (?:custam?|ficam?|e|sao|sai|cobram)|por quanto)\b/.test(t)||/^quanto$/.test(t);
+ const inquiry=/^(?:qual|quais|quanto|por quanto|que|me (?:diz|diga|mostra|mostre|passa|informa|informe|manda|mande|fala|fale)|(?:pode|podem) (?:me )?(?:dizer|informar|mostrar|mandar|passar)|(?:quero|queria|gostaria de) (?:saber|ver|consultar)|precos?|valor(?:es)?|custos?)\b/.test(t);
  if(!price||!inquiry||/\b(?:troco|taxa|frete|entrega|desconto|promocao|total|subtotal|meu pedido|meu carrinho|do pedido|do carrinho|adiantado|antecipado|pagamento|pix|dinheiro|cartao|adiciona|adicione|adicionar|troca|troque|trocar|retira|retire|tira|remove|cancela|confirmar|fechar|vou pedir|quero pedir|quero comprar|quero uma|quero duas|gostaria de pedir)\b/.test(t))return null;
  const allSizes=state.pizzaSizes.filter(z=>z.active);
  const sizes=allSizes.filter(z=>tokens(t).includes(tokens(z.name))||tokens(t).includes(tokens(norm(z.name)+"s"))||new RegExp("\\btamanho "+norm(z.code)+"\\b").test(t));

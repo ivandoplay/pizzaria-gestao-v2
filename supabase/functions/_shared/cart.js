@@ -243,6 +243,75 @@ function compoundCheckout(state,original,raw){
   return finishSelection(state,next);
  }catch{return null}
 }
+// Deterministic repairs are limited to one validated target. A consultation never adds an item.
+function localReference(state,c,text){
+ if(c.phase==="confirmed"||c.correction||c.needsReview||c.infoPending)return null;
+ const t=norm(text).replace(/[.!]+$/,"").trim();
+ if(t.includes("?"))return null;
+ const pending=pendingSize(state,c),options=c.optionsContext;
+ if((pending&&c.awaiting==="size"&&options?.kind==="size"&&options.lineId===(pending.lineId||null))||(c.pendingPizza&&!c.selectedSize&&c.awaiting==="menuSize"&&options?.kind==="menu_size")){
+  const current=pending?sizeOptions(state,pending):state.pizzaSizes.filter(z=>z.active).map(z=>({id:z.code}));
+  let ref=optionReference(t,options.options);
+  if(/^(?:a |o )?(?:maior|menor)$/.test(t)){
+   const standard={P:"pequena",M:"media",G:"grande"},all=current.map(o=>state.pizzaSizes.find(z=>z.code===o.id));
+   if(all.every(z=>z&&standard[z.code]===norm(z.name))){const order=t.endsWith("maior")?["G","M","P"]:["P","M","G"];ref={recognized:true,ids:[order.find(id=>current.some(o=>o.id===id))].filter(Boolean)};}
+   else ref={recognized:true,ids:[]};
+  }
+  if(ref.recognized){
+   if(!same(current,options.options)||ref.ids.length!==1)return {cart:c,reply:pending?sizeQuestion(state,pending):"Qual tamanho você deseja? Informe o nome de um tamanho disponível.",repair:true};
+   const z=state.pizzaSizes.find(z=>z.active&&z.code===ref.ids[0]);
+   if(!z)return {cart:c,reply:"Esse tamanho não está disponível. Qual outro tamanho prefere?",repair:true};
+   if(pending){try{const item={...pending,size:z.code},line=catalogItem(state,item);c.items=c.items.map(x=>x===pending?item:x);c.awaiting="";return finishSelection(state,c,"Anotei "+line.name+" — "+br(line.price*line.qty)+".");}catch{return {cart:c,reply:sizeQuestion(state,pending),repair:true};}}
+   c.selectedSize=z.code;c.awaiting="";return {cart:c,reply:pizzaMenu(state,z)};
+  }
+ }
+ if(c.pendingPizza||pending||c.pendingDrink)return null;
+ const pizzas=c.items.filter(i=>state.products.some(p=>p.id===i.product&&p.category==="Pizza"));
+ const drinks=c.items.filter(i=>state.products.some(p=>p.id===i.product&&p.category==="Bebida"));
+ let items=null,ack="";
+ const add=/^(?:coloca|coloque|adiciona|adicione|inclui|inclua|manda|mande) (?:uma|um|1)(?: (?:tambem|dessa|desse|dela|dele))$/.test(t);
+ if(add&&c.priceFocus?.kind==="drink"&&c.priceFocus.at&&Date.now()-c.priceFocus.at<15*60*1000){
+  const p=state.products.find(p=>p.id===c.priceFocus.productId&&available(p)&&p.category==="Bebida");
+  if(!p)return {cart:c,reply:"A bebida consultada não está disponível agora. Qual outra bebida deseja?",repair:true};
+  const line=c.items.find(i=>i.product===p.id);
+  items=line?c.items.map(i=>i===line?{...i,qty:i.qty+1}:i):[...c.items,{product:p.id,qty:1,size:null,extras:[],note:""}];
+  ack="Adicionei uma "+p.name+".";
+ }
+ const swap=/^(?:troca|troque|trocar) (?:a |o )?(?:coca(?:-cola)?|bebida|refrigerante) por (?:uma |um |a |o )?(?:de )?(350(?:\s*ml)?|2\s*l(?:itros?)?)$/.exec(t);
+ if(swap){
+  if(drinks.length!==1)return {cart:c,reply:"Qual bebida você quer trocar?",repair:true};
+  const old=state.products.find(p=>p.id===drinks[0].product);
+  const vol=swap[1].startsWith("350")?/\b350\s*ml\b/:/\b2\s*l\b|\b2 litros?\b/;
+  const ps=state.products.filter(p=>available(p)&&p.category==="Bebida"&&/\bcoca\b/.test(norm(p.name))&&vol.test(norm(p.name)));
+  if(!/\bcoca\b/.test(norm(old?.name))||ps.length!==1)return {cart:c,reply:"Qual apresentação de Coca-Cola deseja?",repair:true};
+  items=c.items.map(i=>i===drinks[0]?{...i,product:ps[0].id}:i);ack="Troquei a bebida por "+ps[0].name+".";
+ }
+ if(/^(?:tira|tire|remove|remova|retira|retire) (?:a |o )?(?:bebida|refrigerante|coca(?:-cola)?)$/.test(t)){
+  if(drinks.length!==1)return {cart:c,reply:drinks.length?"Qual bebida você deseja retirar?":"Não há bebida no pedido.",repair:true};
+  items=c.items.filter(i=>i!==drinks[0]);ack="Retirei a bebida.";
+ }
+ const qty=/^(?:na verdade|corrigindo)[, ]+(uma?|duas?|tres|quatro|cinco|seis|sete|oito|nove|dez|[1-9]\d?)$/.exec(t);
+ if(qty){
+  if(c.items.length!==1)return {cart:c,reply:"De qual item você quer alterar a quantidade?",repair:true};
+  const n=({um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,oito:8,nove:9,dez:10})[qty[1]]||Number(qty[1]);
+  if(!Number.isInteger(n)||n<1||n>99)return {cart:c,reply:"Qual quantidade você deseja?",repair:true};
+  items=[{...c.items[0],qty:n}];ack="Atualizei a quantidade para "+n+".";
+ }
+ const note=/^(?:(?:a |na )?(primeira|segunda|terceira|quarta|quinta)(?: pizza)?[, ]+)?(sem (?:cebola|azeitona|tomate|oregano|alho|pimentao|bacon|milho|ervilha|pimenta|queijo|presunto|catupiry|molho))(?:,? por favor)?$/.exec(t);
+ if(note){
+  const index=({primeira:0,segunda:1,terceira:2,quarta:3,quinta:4})[note[1]],target=note[1]?pizzas[index]:pizzas.length===1?pizzas[0]:null;
+  if(!target)return {cart:c,reply:"Em qual pizza você deseja essa observação?",repair:true};
+  const updated=[...new Set([...(target.note||"").split("; ").filter(Boolean),note[2]])].join("; ");
+  if(updated.length>200)return {cart:c,reply:"A observação está muito longa. Qual instrução deseja manter?",repair:true};
+  items=c.items.map(i=>i===target?{...i,note:updated}:i);ack="Anotei "+note[2]+" na "+(note[1]?note[1]+" pizza":"pizza")+".";
+ }
+ if(items===null)return null;
+ try{
+  const next={...c,items,offered:add||swap||drinks.length>0?true:c.offered,priceFocus:null,phase:"collect",quote:null,awaiting:"",optionsContext:null};
+  if(items.length)quote(state,next);
+  return finishSelection(state,next,ack);
+ }catch{return {cart:c,reply:"Não consegui aplicar essa alteração com a disponibilidade atual. Qual item deseja revisar?",repair:true};}
+}
 async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  let c=stored&&Array.isArray(stored.items)?{...empty(),...JSON.parse(JSON.stringify(stored))}:empty();
  if(settings.upsell===false)c.offered=true;
@@ -299,8 +368,9 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
   }
   return {cart:c.phase==="review"?{...c,awaiting:""}:c,reply:factual,preserveQuestion:true,catalogAnswer:true,rule:"grounded_information"};
  }
+ const local=localReference(state,c,text);if(local)return {...local,rule:"context_reference"};
  const prices=catalogPrices(state,c,text);
- if(prices!==null)return {cart:c,reply:prices,rule:"catalog_prices",catalogAnswer:true,preserveQuestion:!!(c.items.length||c.pendingPizza||c.pendingDrink||c.phase==="review"||c.phase==="confirmed")};
+ if(prices!==null){if(c.priceFocus)c.priceFocus.at=Date.now();return {cart:c,reply:prices,rule:"catalog_prices",catalogAnswer:true,preserveQuestion:!!(c.items.length||c.pendingPizza||c.pendingDrink||c.phase==="review"||c.phase==="confirmed")};}
  const browse=catalogBrowse(state,text);
  if(browse!==null)return {cart:c,reply:browse,rule:"catalog_browse",catalogAnswer:true,preserveQuestion:!!(c.items.length||c.pendingPizza||c.pendingDrink||c.phase==="review"||c.phase==="confirmed")};
  if(c.phase==="collect"&&!c.items.length&&!c.pendingPizza&&!c.pendingDrink&&/^o[.! ]*$/i.test(String(text).trim()))return {cart:c,reply:"Oi! Posso mostrar os sabores, tamanhos ou o cardápio completo. O que você prefere?"};
@@ -617,7 +687,7 @@ async function cartTurnInternal(state,stored,text,settings,env,fetcher=fetch){
  const pairs=[["name","Qual é o seu nome?"],["address","Me informe a rua e o número da entrega."],["number","Qual é o número do imóvel?"],["zone","Qual é o bairro da entrega?"],["method","Como prefere pagar:"],["change","Precisa de troco?"],["change","Para qual valor você precisa de troco?"],["upsell","Gostaria de acrescentar alguma bebida?"],["mode","Vai ser para entrega ou retirada"],["size","Qual tamanho da pizza você prefere?"],["menuSize","Qual tamanho deseja consultar?"],["menuSize","Qual tamanho você deseja?"],["flavor","Qual sabor você prefere?"],["drink","Qual opção você prefere?"],["drink","Qual opção de Coca-Cola você prefere:"],["review","Posso confirmar esse pedido?"]];
  const found=pairs.find(([k,v])=>r.includes(v));
  // Questions on catalog or transient failure must not erase the current question.
- if(found){c.awaiting=found[0];c.lastQuestion=r.slice(-400);c.optionsContext=null;const pending=pendingSize(state,c);if(found[0]==="size"&&pending)c.optionsContext={kind:"size",lineId:pending.lineId||null,options:sizeOptions(state,pending)};if(found[0]==="drink"&&c.pendingDrink)c.optionsContext={kind:"drink",options:state.products.filter(p=>available(p)&&p.category==="Bebida"&&/coca/i.test(p.name)).map(p=>({id:p.id,price:p.price}))};}
+ if(found){c.awaiting=found[0];c.lastQuestion=r.slice(-400);c.optionsContext=null;const pending=pendingSize(state,c);if(found[0]==="size"&&pending)c.optionsContext={kind:"size",lineId:pending.lineId||null,options:sizeOptions(state,pending)};if(found[0]==="menuSize"&&c.pendingPizza&&!c.selectedSize&&r.includes("Qual tamanho você prefere?"))c.optionsContext={kind:"menu_size",options:state.pizzaSizes.filter(z=>z.active).map(z=>({id:z.code}))};if(found[0]==="drink"&&c.pendingDrink)c.optionsContext={kind:"drink",options:state.products.filter(p=>available(p)&&p.category==="Bebida"&&/coca/i.test(p.name)).map(p=>({id:p.id,price:p.price}))};}
  else if(c.phase==="review"){c.awaiting="";c.lastQuestion=r.slice(-400)}
  else if(c.phase==="confirmed"||!c.items.length){if(!["menuSize","flavor","drink"].includes(c.awaiting))c.awaiting="";c.lastQuestion=r.slice(-400)}
  else if(!c.awaiting){c.lastQuestion=r.slice(-400)}
@@ -681,6 +751,7 @@ export async function cartTurn(state,stored,text,settings,env,fetcher=fetch){
  const input=stored?.catalogPage?{...stored,catalogPage:undefined}:stored;
  const result=await cartTurnInternal(state,input,text,settings,env,fetcher);
  if(!result.cart||result.silent)return result;
+ if(result.rule!=="catalog_prices"&&result.rule!=="catalog_page"&&result.cart.priceFocus)delete result.cart.priceFocus;
  const p=catalogPageData(result.reply);
  if(p){
   result.cart.catalogPage={...p,signature:await catalogSignature(state)};

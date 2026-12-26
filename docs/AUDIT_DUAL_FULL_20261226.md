@@ -822,3 +822,8 @@ Resultado: confirmed; falhas: nenhuma; fase: confirmed; total: 4900 centavos.
 - Consulta de preços sem induzir seleção de tamanho; despedidas sem reiniciar oferta.
 - Nome e pagamento combinados, retirada no local, confirmação de cortesia e prefixo Nome é.
 - Teste direto da transcrição 188 no motor da revisão final confirmou Ana Teste e R$49,00 sem rede.
+
+
+## Regressão relatada pelo proprietário: oferta de bebidas
+
+Versão candidata b1a59e4; CI 197/197, laboratório v22. Reprodução exata com preço fictício Coca 2 L R$18,00, pizza M Portuguesa/Quatro Queijos R$57,00; total R$75,00, confirmação sintética. Aceitação Sim e Quero adicionar alguma bebida abre escolha; duas respostas Sim subsequentes recebem esclarecimentos distintos, sem item implícito. Uma Coca Cola restringe opções e 2L escolhe volume. O teste HTTP 191 confirmou a transição para drinkChoice e preservação da pizza. Administração v15 e WhatsApp v25 continuam usando código anterior ao da branch; sem implantação comercial nesta etapa.

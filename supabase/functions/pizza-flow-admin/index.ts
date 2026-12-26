@@ -1,11 +1,23 @@
 import {authenticate,createUser,configuration,serviceEvent,json,parse,cors,catalog} from "../_shared/common.js";
 import {evolution,chat,listModels,evolutionManage,evolutionWebhook,evolutionDiagnostic,connectPizzaFlow,PIZZA_FLOW_INSTANCE,testNativeButtons,proposeAdminEdit} from "../_shared/integrations.js";
+import {cartTurn} from "../_shared/cart.js";
+import {seed} from "../_shared/core.js";
+import {humanRequest} from "../_shared/conversation.js";
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
  if(req.method!=="POST")return json({error:"Método não permitido"},405,true);
  try{
   const actor=await authenticate(req);
   const b=await parse(req,32000);
+  if(b.operation==="simulate"){
+   // Admin-only sandbox. Does not call serviceEvent, Evolution, queue, or any mutation RPC.
+   if(typeof b.text!=="string"||!b.text.trim()||b.text.length>2000||b.cart!=null&&(!Array.isArray(b.cart.items)||b.cart.items.length>30)||b.history!=null&&!Array.isArray(b.history))return json({error:"Mensagem ou sessão de teste inválida"},400,true);
+   const cfg=await configuration(),db=await catalog(),state={...seed(),products:db.products.map(p=>({...p,min:p.min_stock,prices:p.size_prices})),pizzaSizes:db.sizes.map(z=>({...z,maxFlavors:z.max_flavors})),zones:db.zones};
+   const settings={...cfg.settings,agent_ops:true,test_mode:true,customerMemory:null,history:(b.history||[]).slice(-12)};
+   if(humanRequest(b.text))return json({reply:"Vou encaminhar para nossa equipe. [Simulação: nenhum alerta enviado.]",cart:b.cart||null,handoff:true},200,true);
+   const result=await cartTurn(state,b.cart||null,b.text,settings,cfg);
+   return json({reply:result.reply||"",cart:result.cart,silent:!!result.silent,fallback:!!result.fallback,handoff:!!result.handoff},200,true);
+  }
   if(b.operation==="create_user")return json({user:await createUser(actor,b)},200,true);
   if(b.operation==="human_reply"){
    if(!Number.isSafeInteger(b.id)||typeof b.text!=="string"||!b.text.trim()||b.text.length>1500)return json({error:"Mensagem inválida"},400,true);

@@ -44,7 +44,7 @@ function patchItem(state,old,fields,text,cart,adding=false){
   if(has(fields,"flavors")){if(!Array.isArray(fields.flavors)||!fields.flavors.length)throw Error("Sabores inválidos");item.product=fields.flavors[0];for(const id of fields.flavors)if(!old?.flavors?.includes(id)&&!nameEvidence(state,product(state,id,"Pizza"),text))throw Error("Sabor sem escolha explícita")}
   else if(has(fields,"product")&&old&&fields.product!==old.product)throw Error("Use sabores para alterar pizza");
   if(adding&&!item.size&&cart.selectedSize)item.size=cart.selectedSize;
-  if(item.size&&item.size!==old?.size){const z=state.pizzaSizes.find(z=>z.active&&z.code===item.size);if(!z||!(phrase(text,z.name)||phrase(text,z.code)||cart.selectedSize===z.code))throw Error("Tamanho sem escolha explícita")}
+  if(item.size&&item.size!==old?.size){const z=state.pizzaSizes.find(z=>z.active&&z.code===item.size);if(!z||!(phrase(text,z.name)||phrase(text,z.name+"s")||phrase(text,z.code)||cart.selectedSize===z.code))throw Error("Tamanho sem escolha explícita")}
   if(has(fields,"extras"))for(const id of fields.extras)if(!old?.extras?.includes(id)&&!nameEvidence(state,product(state,id,"Adicional"),text))throw Error("Borda sem escolha explícita");
  }else{
   if((adding||item.product!==old?.product)&&!nameEvidence(state,p,text))throw Error("Produto ou volume sem escolha explícita");

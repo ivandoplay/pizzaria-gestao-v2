@@ -47,13 +47,14 @@ async function process(ev,cfg){
  const number=ev.jid.split("@")[0],before=async()=> (await serviceEvent("check",args)).status==="ready";
  const send=async(value)=>{stage="send";const result=await sendWhatsAppText(cfg,number,value,{before,onSending:t=>reserve(ev.jid,t),onSent:sent});return result.status==="sent"};
  try{
-  if(!cfg.settings.test_mode&&Object.keys(cfg.settings.hours||{}).length&&!isOpen(cfg.settings.hours)){reply=closedReply(cfg.settings.hours);if(await send(reply)){await serviceEvent("finish",{...args,text,reply});return "closed"}await serviceEvent("finish",{...args,text,reply:""});return "human"}
+  const closed=!cfg.settings.test_mode&&Object.keys(cfg.settings.hours||{}).length&&!isOpen(cfg.settings.hours);
   {
-   if(humanRequest(text)){handoff="Cliente solicitou atendimento humano ou relatou problema no pedido.";reply="Vou interromper o atendimento automático para que nossa equipe possa ajudar.";cart=init.cart?.phase==="review"?{...init.cart,phase:"collect",quote:null,awaiting:""}:init.cart;}
+   if(humanRequest(text)){handoff="Cliente solicitou atendimento humano ou relatou problema no pedido.";reply=closed?"Vou registrar sua solicitação para nossa equipe. Estamos fora do horário e o retorno ocorrerá quando houver atendimento.":"Vou interromper o atendimento automático para que nossa equipe possa ajudar.";cart=init.cart?.phase==="review"?{...init.cart,phase:"collect",quote:null,awaiting:""}:init.cart;}
    else if(ev.audio&&!cfg.GROQ_API_KEY)reply="Ainda não consigo transcrever áudio. Pode me escrever sua mensagem?";
    else{
     if(ev.audio){try{text=await transcribe(ev,cfg)}catch{text="";reply="Não consegui compreender esse áudio. Pode escrever sua mensagem?"}}
-    if(!reply&&ev.audio&&humanRequest(text)){handoff="Cliente solicitou atendimento humano ou relatou problema no pedido por áudio.";reply="Vou interromper o atendimento automático para que nossa equipe possa ajudar.";cart=init.cart?.phase==="review"?{...init.cart,phase:"collect",quote:null,awaiting:""}:init.cart;}
+    if(!reply&&ev.audio&&humanRequest(text)){handoff="Cliente solicitou atendimento humano ou relatou problema no pedido por áudio.";reply=closed?"Vou registrar sua solicitação para nossa equipe. Estamos fora do horário e o retorno ocorrerá quando houver atendimento.":"Vou interromper o atendimento automático para que nossa equipe possa ajudar.";cart=init.cart?.phase==="review"?{...init.cart,phase:"collect",quote:null,awaiting:""}:init.cart;}
+    if(!reply&&closed){reply=closedReply(cfg.settings.hours);if(await send(reply)){await serviceEvent("finish",{...args,text,reply});return "closed"}await serviceEvent("finish",{...args,text,reply:""});return "human"}
     if(!reply&&text.trim()){
      const db=await catalog(),state={...seed(),products:db.products.map(p=>({...p,min:p.min_stock,prices:p.size_prices})),pizzaSizes:db.sizes.map(z=>({...z,maxFlavors:z.max_flavors})),zones:db.zones};
      const settings={...cfg.settings,agent_ops:true,history:init.history||[],customerMemory:init.memory||null,instructions:String(cfg.settings.instructions||"")+(cfg.settings.test_mode?"\nMODO DE HOMOLOGAÇÃO: apenas simule o atendimento. Não confirme compra, pagamento ou entrega.":"\nATENDIMENTO REAL: Pix somente na entrega ou retirada. Não solicite chave, comprovante ou pagamento antecipado. Confirmação e registro são exclusivos do servidor.")};
@@ -104,7 +105,7 @@ Deno.serve(async req=>{
    const statuses=await drain(cfg);if(statuses.length)await rpc("pf_webhook_observe",{p_status:statuses.at(-1)});
    return json({status:"drained",statuses});
   }
-  const entries=Array.isArray(body.data)?body.data.slice(0,10):[body.data];let statuses=[],jids=new Set();
+  const entries=Array.isArray(body.data)?body.data:[body.data];let statuses=[],jids=new Set();
   for(const data of entries){const own=outbound(body,data);if(own){statuses.push((await queue("outbound",own)).status);continue}
    const ev=normalizeEvent({...body,data});if(!ev||ev.instance!==cfg.EVOLUTION_INSTANCE)continue;
    if(!cfg.settings.enabled){statuses.push("disabled");continue}

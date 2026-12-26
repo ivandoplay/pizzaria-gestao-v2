@@ -97,3 +97,49 @@
 
 /* Atendimento: painel e simulador textual, sem mídia decorativa. */
 .ai-tabs{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}.sim-log{max-height:45vh;overflow:auto;display:grid;gap:10px;background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:12px;min-height:90px}.sim-message{padding:10px 12px;border:1px solid var(--border);border-radius:10px;max-width:92%;background:var(--card);white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.45}.sim-message strong{font-size:11px;display:block;color:var(--muted);margin-bottom:4px}.sim-user{justify-self:end;border-color:var(--accent)}.sim-agent{justify-self:start}@media(max-width:850px){.ai-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.sim-log{max-height:38vh}.sim-message{max-width:97%}}
+
+/* AI3 visual audit: compact information architecture, shared mobile spacing and accessible state. */
+.ai-tabs{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:7px;margin-top:12px}
+.ai-tabs button{min-height:44px;justify-content:flex-start;text-align:left;padding:8px 10px;gap:7px;font-size:12px;font-weight:650}
+.ai-tabs button svg{width:16px;height:16px;flex:none}
+.ai-tabs button span{min-width:0;overflow-wrap:normal}
+.ai-tabs button.active{box-shadow:inset 0 -2px 0 var(--accent);border-color:var(--border)}
+.ai-hero-compact{padding:12px 14px;gap:10px}
+.ai-hero-compact .ai-hero-main{gap:10px}
+.ai-hero-compact .ai-hero-icon{width:34px;height:34px}
+.ai-hero-compact .ai-hero-main small,.ai-hero-compact .ai-hero-main p{display:none}
+.ai-hero-compact h2{font-size:16px;letter-spacing:-.2px}
+.ai-hero-compact .ai-hero-side{width:auto;margin-left:auto;flex-wrap:wrap;gap:6px}
+.sim-state{display:grid;gap:5px;padding:12px;background:var(--bg);border:1px solid var(--border);border-radius:12px;font-size:13px;overflow-wrap:anywhere}
+.sim-state small{color:var(--muted)}
+.sim-state div{border-top:1px solid var(--border);padding-top:5px}
+.sim-log{min-height:130px;max-height:42vh}
+.sim-user{background:var(--soft)}
+.admin-record h3,.admin-page-head h1,.dashboard-title h1{overflow-wrap:anywhere}
+.admin-record .record-actions button{min-height:40px}
+.admin-filters input,.admin-filters select{min-height:44px}
+.admin-record .size-price-list{padding:6px 10px}
+.audit-timeline{margin-top:5px}
+.audit-event time{font-variant-numeric:tabular-nums}
+@media(max-width:850px){
+ .admin-page-head,.dashboard-head{margin-bottom:12px}
+ .admin-page-head h1,.dashboard-title h1{font-size:clamp(24px,6.2vw,30px);letter-spacing:-.8px}
+ .admin-page-head p,.dashboard-title p{font-size:12px;line-height:1.4}
+ .ai-hero{padding:11px 12px;gap:8px}
+ .ai-hero h2{font-size:18px}
+ .ai-hero-main p{font-size:12px;line-height:1.35}
+ .ai-hero-side{gap:7px}
+ .ai-hero-compact{flex-wrap:wrap;align-items:center}
+ .ai-hero-compact .ai-hero-side{margin-left:auto;width:auto;justify-content:flex-end}
+ .ai-hero-compact h2{font-size:15px}
+ .ai-tabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:5px}
+ .ai-tabs button{min-height:40px;padding:7px 9px;font-size:12px}
+ .ai-tabs button svg{width:15px;height:15px}
+ .ai-overview{gap:10px}
+ .ai-step{min-height:58px}
+ .admin-record .record-actions button{min-height:44px}
+ .admin-cards{gap:9px}
+ .sim-log{max-height:32vh}
+}
+@media(max-width:350px){.ai-hero-compact .ai-hero-side{width:100%;justify-content:space-between}.ai-tabs button{font-size:11px;gap:5px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}

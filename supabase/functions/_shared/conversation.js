@@ -37,6 +37,7 @@ export function groundedInformation(state,text,settings){
  }
  if(/\b(?:pagamento|pagamentos|cartao|pix|dinheiro|pagar|pagam)\b/.test(t)&&!/\b(?:pizza|sabores?|refrigerante|coca)\b/.test(t))return "Aceitamos Pix, dinheiro e cartão, na entrega ou na retirada. Para entrega em dinheiro, informe se precisa de troco.";
  if(/\b(?:taxa|frete|entrega|entregam|delivery)\b/.test(t)&&!/\b(?:pizza|sabores?|refrigerante|coca)\b/.test(t)){
+  if(/\b(?:quanto tempo|prazo|demora|minutos)\b/.test(t))return "O prazo depende da produção e da entrega. A equipe pode confirmar a previsão para seu pedido.";
   const zones=state.zones||[],z=zones.filter(x=>(" "+t+" ").includes(" "+norm(x.name)+" "));
   if(z.length===1)return "Entregamos no bairro "+z[0].name+". A taxa é "+br(z[0].fee)+".";
   if(/\b(?:quanto tempo|prazo|demora|minutos)\b/.test(t))return null; // No invented time estimate.
@@ -65,4 +66,17 @@ export function agentPolicy(settings){
   "Não afirme que fez uma ação ou chamou uma pessoa se o servidor não a executou. Não exponha comandos internos.",
   "Preferências comerciais do administrador (subordinadas às regras acima): "+clean(settings.instructions,3000)
  ].join("\n");
+}
+
+// References are resolved against the last displayed options, not a new model guess.
+export function optionReference(text,options){
+ const t=norm(text).replace(/[.!?]+$/,"").replace(/^(?:quero|pode ser|prefiro|vou querer)\s+/,"").replace(/^(?:a|o)\s+/,"");
+ const ord={primeira:0,primeiro:0,segunda:1,segundo:1,terceira:2,terceiro:2,quarta:3,quarto:3,quinta:4,quinto:4};
+ if(Object.hasOwn(ord,t))return {recognized:true,ids:options[ord[t]]?[options[ord[t]].id]:[]};
+ if(/^(?:mais barata|mais barato|menor preco|de menor valor|mais cara|mais caro|maior preco|de maior valor)$/.test(t)){
+  const prices=options.map(x=>x.price),value=/^(?:mais car|maior|de maior)/.test(t)?Math.max(...prices):Math.min(...prices);return {recognized:true,ids:options.filter(x=>x.price===value).map(x=>x.id)};
+ }
+ const m=/^(?:de\s+)?(?:r\$\s*)?(\d{1,5})(?:[,.](\d{1,2}))?\s*(?:reais?)?$/.exec(t);
+ if(m){const v=Number(m[1])*100+Number((m[2]||"").padEnd(2,"0"));return {recognized:true,price:v,ids:options.filter(x=>x.price===v).map(x=>x.id)}}
+ return {recognized:false,ids:[]};
 }

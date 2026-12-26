@@ -1,7 +1,7 @@
 import {chat,providerOrder,simpleCustomerReply} from "./integrations.js";
 import {catalogItem} from "./core.js";
 import {operationPlan,identifyLines} from "./agent.js";
-import {groundedInformation,courtesy,trainingAnswer,optionReference} from "./conversation.js";
+import {groundedInformation,courtesy,informationalCourtesy,trainingAnswer,optionReference} from "./conversation.js";
 const norm=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
 const clean=(v,n=200)=>typeof v==="string"?v.trim().slice(0,n):"";
 const br=n=>(n/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
@@ -175,6 +175,10 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  if(c.phase==="confirmed"&&settings.test_mode===false&&/^(?:cancelar pedido|cancela tudo|cancelar tudo)[.! ]*$/i.test(text.trim()))return {cart:c,reply:"Seu pedido já foi registrado. A equipe precisa verificar o cancelamento.",handoff:true};
  if(/^(?:novo pedido|come[cç]ar de novo|cancelar pedido|cancela tudo|cancelar tudo)[.! ]*$/i.test(text.trim()))return {cart:empty(),reply:"Tudo certo. O carrinho anterior foi encerrado. O que deseja pedir?"};
  if(courtesy(text,c))return {cart:c,reply:"",silent:true};
+ if(informationalCourtesy(text,c)){
+  if(c.lastQuestion==="Por nada! Se precisar, estamos por aqui.")return {cart:c,reply:"",silent:true};
+  return {cart:c,reply:"Por nada! Se precisar, estamos por aqui."};
+ }
  if(c.phase==="confirmed"&&yes(text))return {cart:c,reply:settings.test_mode===false?"Seu pedido já foi registrado.":"Sua simulação já foi confirmada. Nenhum pedido real foi enviado."};
  const factual=groundedInformation(state,text,settings)??trainingAnswer(text,settings);if(factual!==null)return {cart:c,reply:factual,preserveQuestion:true};
  if(settings.test_mode===false&&c.phase==="confirmed")return {cart:c,reply:"Seu pedido #"+(c.orderId||"")+" já foi registrado. Para outro pedido, envie Novo pedido. Se precisar alterar o pedido confirmado, fale com nossa equipe."};

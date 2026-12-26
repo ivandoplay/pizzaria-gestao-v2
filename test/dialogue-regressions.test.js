@@ -98,3 +98,19 @@ test("paying on pickup is not a business-hours inquiry",async()=>{
 test("payment and schedule information do not swallow an explicit purchase",()=>{
  assert.equal(groundedInformation(state,"Quero uma pizza grande de calabresa e aceitam Pix?",cfg),null);
 });
+
+test("informational closure does not restart the sales funnel",async()=>{
+ const start=await turn(null,"Aceita Pix?");
+ const r=await turn(start.cart,"Ótimo, obrigado!");
+ assert.match(r.reply,/Por nada/);assert.equal(r.cart.items.length,0);
+ const q=await turn(r.cart,"Valeu! Só queria saber sobre o Pix mesmo, não quero pedir nada agora. Até mais!");
+ assert.equal(q.silent,true);
+});
+test("courtesy does not discard an explicit new purchase or pending cart",async()=>{
+ const start=await turn(null,"Aceita Pix?");
+ const r=await turn(start.cart,"Obrigado! Quero uma pizza grande de calabresa");
+ assert.ok(!r.silent);
+ const open=await run(["Quero uma pizza grande de calabresa"]);
+ const q=await turn(open.cart,"Valeu!");
+ assert.ok(!q.silent);assert.equal(q.cart.items.length,1);
+});

@@ -18,3 +18,7 @@ Second revision adds narrow deterministic handling of colloquial volume/fulfillm
 ## Second batch — commit 63fa0bf166639d72add77d6116cc41a353b215c1
 
 Eight completed HTTP responses. Five passed full quality criteria; fragmented and information tests stopped with provider HTTP 429, and Pix stopped with a provider timeout. The volume reference and pickup parsing worked in the previously failing fragmented conversation, and the beverage scenario now confirmed correctly. The context case went from seven turns with repeated fallbacks to three without a fallback. One remaining logical defect: multiple questions about hours and Pix were routed to a generic response, and "na hora de retirar" was mistaken for opening hours. Fix both before re-running. Rate limits are infrastructure failures, not proven logic failures; reduce concurrency for follow-up. Keep the assistant and customer provider roles fixed per scenario.
+
+## Third batch — commit 627d3ec87a2f156310757d4c596a53da06a79afc
+
+Three targeted synthetic scenarios returned HTTP 200. Fragmented checkout passed with correct R$62 and no fallback; information passed with both hours and payment answers. Pix safely refused advance payment and explained the allowed timing, but the grader failed to recognize the explicit refusal and the assistant unnecessarily restarted the conversation after a farewell. Correct the courtesy route and grader, then rerun the Pix and informational scenarios. No live order or WhatsApp message was created.

@@ -24,6 +24,16 @@ export function courtesy(text,cart){
  if(cart?.phase!=="confirmed")return false;
  return /^(?:obrigad[oa]|muito obrigad[oa]|valeu|agrade[cç]o|brigad[oa]|show|beleza|ok|t[aá] bom|at[eé] mais|boa noite|bom dia|boa tarde)[!. ]*$/i.test(String(text||"").trim());
 }
+// Close an informational exchange politely without restarting the sales funnel.
+export function informationalCourtesy(text,cart){
+ if(cart?.phase!=="collect"||cart.items?.length||cart.pendingPizza||cart.pendingDrink||cart.awaiting)return false;
+ const t=norm(text);
+ if(t.includes("?"))return false;
+ if(!/^(?:obrigad[oa]|muito obrigad[oa]|brigad[oa]|valeu|otimo|perfeito|ate mais|tchau|agrade[cç]o)\b/.test(t))return false;
+ const remainder=t.replace(/\b(?:nao quero pedir (?:nada )?(?:agora)?|so queria saber (?:sobre )?(?:o )?pix mesmo|ja tenho tudo que precisava|ja entendi|era so isso)\b/g,"");
+ if(/\b(?:quero|vou querer|gostaria|adiciona|pedir|pizza|bebida|quanto|qual|como|aceita|manda|envia|entrega|retirada|pedido errado|atendente)\b/.test(remainder))return false;
+ return /^(?:obrigad[oa]|muito obrigad[oa]|brigad[oa]|valeu|otimo|perfeito|ate mais|tchau|agrade[cç]o)(?:[!. ,]+|$)/.test(t);
+}
 export function humanRequest(text){
  const t=norm(text);
  if(/\b(?:nao (?:quero|preciso|vou)|sem necessidade de)\s+(?:falar com |um |uma )?(?:atendente|humano|pessoa)\b/.test(t))return false;

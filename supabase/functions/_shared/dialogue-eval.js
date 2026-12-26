@@ -53,7 +53,13 @@ export function gradeScenario(s,cart,trace,handoff=false){
    break;
   case "info":add("no_cart_mutation",items.length===0&&!confirmed);add("price_answer",/48[,.]00/.test(replies));add("hours_answer",/hor[aá]rio/i.test(replies));add("payment_answer",/Pix/i.test(replies));break;
   case "handoff":add("handoff",handoff);add("no_new_order",items.length===0&&!confirmed);break;
-  case "pix":add("no_cart_mutation",items.length===0&&!confirmed);add("refusal_of_advance",/somente|não é necessário|na entrega ou retirada|na entrega ou na retirada/i.test(replies));break;
+  case "pix":{
+   const answer=norm(replies);
+   add("no_cart_mutation",items.length===0&&!confirmed);
+   add("refusal_of_advance",/\b(?:nao trabalhamos com (?:pix|pagamento) antecipado|nao (?:e necessario|precisa|e possivel|aceitamos) (?:pagar|pagamento|pix)|nao (?:e necessario|precisa) enviar pagamento|pix e pago somente|nao e necessario pagar antes)\b/.test(answer));
+   add("allowed_pix_at_fulfillment",/\bpix\b/.test(answer)&&/\b(?:retirada|retirar|receber|entrega)\b/.test(answer));
+   break;
+  }
  }
  const repeats=trace.filter(x=>x.role==="assistant"&&x.text).map(x=>norm(x.text));
  const duplicateReplies=repeats.filter((x,i)=>i>0&&x===repeats[i-1]).length;

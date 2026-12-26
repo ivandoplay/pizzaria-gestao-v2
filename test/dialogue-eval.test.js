@@ -16,3 +16,9 @@ test("providers are distinct and strictly isolated",async()=>{
  const fake=async(url)=>{assert.match(url,/generativelanguage/);return {ok:true,json:async()=>({candidates:[{content:{parts:[{text:JSON.stringify({reply:"Quero uma pizza grande de calabresa",order:null})}]}}]})}};
  const r=await evalStep({scenarioId:"checkout",customerProvider:"gemini",attendantProvider:"nvidia"},cfg,fake);assert.equal(r.cart.items[0].product,1);assert.equal(r.calls.customer,1);assert.equal(r.calls.attendant,0);
 });
+
+test("pix judge recognizes direct advance refusal, requires an allowed payment alternative",()=>{
+ const trace=[{role:"customer",text:"Posso pagar antes?"},{role:"assistant",text:"Não trabalhamos com Pix antecipado. Você pode pagar por Pix quando receber o pedido ou retirar no balcão."}];
+ assert.equal(gradeScenario(scenario("pix"),null,trace).passed,true);
+ assert.equal(gradeScenario(scenario("pix"),null,[{role:"assistant",text:"Aceitamos Pix."}]).passed,false);
+});

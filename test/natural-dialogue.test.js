@@ -74,3 +74,16 @@ test("semantic topics remain constrained to supported categories",()=>{
  for(const topic of ["drinks","cart","hours"])assert.equal(applyOperations(s,c,"quais opções?",{intent:"info",topic,ops:[]}).topic,topic);
  assert.equal(applyOperations(s,c,"quais opções?",{intent:"info",topic:"unknown",ops:[]}).topic,"other");
 });
+
+test("explicit price conflicts cannot be masked by a full beverage name",()=>{
+ const s=seed(),c=identifyLines({items:[],phase:"collect"});
+ assert.throws(()=>applyOperations(s,c,"Coca-Cola 350 ml por 14 reais",plan(6,"Coca-Cola 350 ml por 14 reais")));
+});
+test("rejecting one uniquely identified complete pizza in review preserves the other",()=>{
+ const s=seed(),c=identifyLines({phase:"review",items:[{lineId:"i1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:""},{lineId:"i2",product:2,qty:1,size:"G",flavors:[2],extras:[],note:""}]});
+ const message="Só quero uma Margherita grande, não calabresa também.";
+ const r=applyOperations(s,c,message,{intent:"update",ops:[{op:"remove",lineId:"i1",evidence:message}]});
+ assert.deepEqual(r.items.map(i=>i.product),[2]);
+ const half={...c,items:[{...c.items[0],flavors:[1,4]},c.items[1]]};
+ assert.throws(()=>applyOperations(s,half,message,{intent:"update",ops:[{op:"remove",lineId:"i1",evidence:"não calabresa também"}]}));
+});

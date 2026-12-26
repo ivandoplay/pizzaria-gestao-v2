@@ -90,7 +90,7 @@ function pizzaRequest(state,t){
  if(z){try{catalogItem(state,item)}catch{return {item:{...item,size:null},invalidSize:true}}}
  return {item};
 }
-function missing(state,c){if(pendingSize(state,c))return sizeQuestion(state,pendingSize(state,c));if(c.pendingPizza)return c.selectedSize?pizzaMenu(state,state.pizzaSizes.find(z=>z.code===c.selectedSize)):pizzaMenu(state,null);if(c.pendingDrink)return drinkMenu(state);if(!c.items.length)return "O que você gostaria de pedir?";
+function missing(state,c){if(c.correction)return "Qual sabor você deseja colocar no lugar do sabor incorreto?";if(pendingSize(state,c))return sizeQuestion(state,pendingSize(state,c));if(c.pendingPizza)return c.selectedSize?pizzaMenu(state,state.pizzaSizes.find(z=>z.code===c.selectedSize)):pizzaMenu(state,null);if(c.pendingDrink)return drinkMenu(state);if(!c.items.length)return "O que você gostaria de pedir?";
  for(const x of c.items){const p=state.products.find(p=>p.id===x.product&&p.active);if(!p)return "Um item ficou indisponível. Qual produto deseja substituir?";if(p.category==="Pizza"&&!x.size)return "Qual tamanho da pizza você prefere?";if(p.category==="Pizza"&&!x.flavors?.length)return "Qual sabor você prefere?";}
  if(!c.offered&&!c.items.some(x=>state.products.find(p=>p.id===x.product)?.category==="Bebida")&&!c.customer&&!c.address&&!c.method)return "Gostaria de acrescentar alguma bebida?";
  if(!c.mode&&!c.address&&!c.zone)return "Vai ser para entrega ou retirada no balcão?";
@@ -144,7 +144,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  if(c.phase==="confirmed"&&/^(?:(?:oi|ola|opa|boa noite|bom dia|boa tarde)[,! .]+)?(?:(?:eu )?(?:quero|gostaria de|vou querer|me ve|me manda|vou pedir)\s+(?:uma? |duas? |[1-9]\d? )?(?:pizza|coca|refrigerante|bebida|porcao|fazer (?:um |outro )?pedido|encomendar|pedir)\b|(?:uma? |duas? |[1-9]\d? )pizza\b)/.test(norm(text))&&!/\b(?:alterar|cancelar|trocar|pedido confirmado|pedido anterior|mesmo pedido)\b/.test(norm(text))){c=empty();}
  const factual=groundedInformation(state,text,settings)??trainingAnswer(text,settings);if(factual!==null)return {cart:c.phase==="review"?{...c,awaiting:""}:c,reply:factual,preserveQuestion:true};
  if(settings.test_mode===false&&c.phase==="confirmed")return {cart:c,reply:"Seu pedido #"+(c.orderId||"")+" já foi registrado. Para outro pedido, envie Novo pedido. Se precisar alterar o pedido confirmado, fale com nossa equipe."};
- if(c.phase==="review"&&yes(text)){
+ if(c.phase==="review"&&yes(text)&&!c.correction){
   if(c.awaiting!=="review"){try{const m=missing(state,c);if(m)return {cart:{...c,phase:"collect",quote:null},reply:m};const q=quote(state,c);c.quote=q;return {cart:c,reply:render(q,c)}}catch{return {cart:{...c,phase:"collect",quote:null},reply:"Vamos revisar seu pedido antes de confirmar."}}}
   try{const q=quote(state,c);if(needsChange(c)&&c.changeFor>0&&c.changeFor<q.total){c.phase="collect";c.quote=null;c.changeFor=null;return {cart:c,reply:"O total atualizado é "+br(q.total)+". Para qual valor você precisa de troco?"}}if(!same(q,c.quote)||missing(state,c)){c.quote=q;c.phase="collect";const m=missing(state,c);if(m)return {cart:c,reply:m};c.phase="review";return {cart:c,reply:"Os valores foram atualizados.\n\n"+render(q,c)}}c.phase="confirmed";return {cart:c,reply:"Pedido confirmado na simulação! Total: *"+br(q.total)+"*.\n\nNenhum pedido real foi enviado à cozinha."}}catch{return {cart:{...c,phase:"collect",quote:null},reply:"Um item do cardápio mudou. Vamos revisar seu pedido antes de confirmar."}}
  }
@@ -152,8 +152,18 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  // Keep a pending slot when the customer acknowledges, greets, or asks a generic follow-up.
  const acknowledge=/^(?:si+m+|ok+|ta bom|beleza|certo|isso|pode ser|show)$/.test(short);
  const greeting=/^(?:oi+|ola+|opa+|boa noite|bom dia|boa tarde|e ai|tudo bem)$/.test(short);
- if(c.phase==="collect"&&(c.pendingPizza||c.pendingDrink||pendingSize(state,c))&&(acknowledge||greeting||short==="montagem")){
+ if(c.phase==="collect"&&(c.correction||c.pendingPizza||c.pendingDrink||pendingSize(state,c))&&(acknowledge||greeting||short==="montagem")){
   return {cart:c,reply:(greeting?"Oi! Vamos continuar seu pedido.\n\n":"")+(missing(state,c)||"O que deseja acrescentar?"),repair:true};
+ }
+ // Repair a rejected flavor without deleting the entire line or other flavors.
+ if(c.correction&&c.phase!=="confirmed"&&!/\b(?:quanto|preco|valor|quais|cardapio|menu)\b/.test(short)){
+  const target=c.items.find(x=>x.lineId===c.correction.lineId),candidate=state.products.filter(p=>available(p)&&p.category==="Pizza"&&mentioned(p,short,state)&&!c.correction.denied.includes(p.id));
+  if(target&&candidate.length===1&&!/\b(?:nao|cancela|retira|tira|remove)\b/.test(short)){
+   const id=candidate[0].id,flavors=target.flavors.map(v=>c.correction.denied.includes(v)?id:v);if(new Set(flavors).size!==flavors.length)return {cart:c,reply:"Esse sabor já faz parte da pizza. Qual outro sabor prefere?",repair:true};
+   const item={...target,product:flavors[0],flavors};try{if(item.size)catalogItem(state,item)}catch{return {cart:c,reply:"Esse sabor não está disponível no tamanho escolhido. Qual outro sabor prefere?",repair:true}}
+   c.items=c.items.map(x=>x===target?item:x);delete c.correction;c.quote=null;c.awaiting="";return finishSelection(state,c,"Corrigi os sabores dessa pizza. Os demais itens continuam no pedido.");
+  }
+  if(!target||candidate.length!==1)return {cart:c,reply:missing(state,c),repair:true};
  }
  // Explicit request for a pizza with unspecified fields, including another pizza.
  if(/^(?:(?:eu )?(?:quero|gostaria de|vou|vamos|pode|preciso)\s+)?(?:(?:fazer|montar|comecar|iniciar)\s+(?:um |o )?pedido|montagem|(?:encomendar|pedir|adicionar|adiciona|adicione|acrescentar|colocar|coloca|inclui|incluir)?\s*(?:mais |outra |uma |uma segunda |a segunda |1 )?pizza)$/.test(short)&&c.phase!=="confirmed"){
@@ -193,7 +203,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  }
  // A size answer resolves only the pizza that was waiting for size.
  if(pending&&psize&&(contextualSize||/^(?:(?:quero|pode ser|tamanho|a|uma)\s+)?[a-z]+$/.test(short))){
-  try{const resolved={...pending,size:psize.code},line=catalogItem(state,resolved);c.items=c.items.map(x=>x===pending?resolved:x);c.pendingPizza=false;c.selectedSize="";return finishSelection(state,c,"Pizza "+psize.name.toLowerCase()+" de "+resolved.flavors.map(id=>state.products.find(p=>p.id===id).name).join(" e ")+" — "+br(line.price*line.qty)+".")}catch{return {cart:c,reply:sizeQuestion(state,pending)}}
+  try{const resolved={...pending,size:psize.code},line=catalogItem(state,resolved);c.items=c.items.map(x=>x===pending?resolved:x);if(!c.pendingPizza)c.selectedSize="";return finishSelection(state,c,"Pizza "+psize.name.toLowerCase()+" de "+resolved.flavors.map(id=>state.products.find(p=>p.id===id).name).join(" e ")+" — "+br(line.price*line.qty)+".")}catch{return {cart:c,reply:sizeQuestion(state,pending)}}
  }
  // Complaints and edit requests invalidate the old quote, even when the item is missing.
  if(c.phase!=="confirmed"&&/^(?:mas e a pizza|ta faltando (?:a |uma )?pizza|esta faltando (?:a |uma )?pizza|faltou (?:a |uma )?pizza|alterar quero adicionar uma pizza|quero adicionar uma pizza|adicionar uma pizza|adiciona uma pizza|coloca uma pizza)[?! .]*$/.test(short)){
@@ -219,7 +229,9 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  if(negPizza&&denied.length&&c.items.some(x=>x.flavors?.some(id=>denied.some(p=>p.id===id)))){
   const rejected=c.items.filter(x=>x.flavors?.some(id=>denied.some(p=>p.id===id)));
   c.phase="collect";c.quote=null;c.awaiting="";
-  return {cart:c,reply:"Entendi que há um sabor incorreto. "+(rejected.length>1?"Qual das pizzas deseja corrigir?":"Qual sabor deve substituir o que você não pediu?")+" Seu carrinho está preservado até a correção.",repair:true};
+  if(rejected.length===1){c.correction={lineId:rejected[0].lineId,denied:denied.map(p=>p.id)};}
+  else{c.needsReview=true;return {cart:c,reply:"Esse sabor aparece em mais de uma pizza. Qual delas deseja corrigir? Seu carrinho está preservado.",fallback:true};}
+  return {cart:c,reply:"Entendi que há um sabor incorreto. Qual sabor deve substituir o que você não pediu? Seu carrinho está preservado até a correção.",repair:true};
  }
  if(negPizza&&denied.length&&!/\b(?:troca|troque|substitui|substitua|em vez|ao inves)\b/.test(short)){return {cart:c,reply:"Tudo bem, não vou acrescentar esse sabor.\n\n"+pizzaMenu(state,state.pizzaSizes.find(z=>z.code===c.selectedSize))}}
  if(menuQuestion){const z=psize||state.pizzaSizes.find(z=>z.code===c.selectedSize);return {cart:c,reply:pizzaMenu(state,z)}}
@@ -349,8 +361,8 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
 }
 
 export async function cartTurn(state,stored,text,settings,env,fetcher=fetch){
- const result=await rawTurn(state,settings.agent_ops&&stored&&Array.isArray(stored.items)?identifyLines(stored):stored,text,settings,env,fetcher);
- if(settings.agent_ops&&result.cart)result.cart=identifyLines(result.cart);
+ const result=await rawTurn(state,stored&&Array.isArray(stored.items)?identifyLines(stored):stored,text,settings,env,fetcher);
+ if(result.cart)result.cart=identifyLines(result.cart);
 
  if(result.fallback||result.silent||result.preserveQuestion)return result;
  let r=result.reply||"";const c=result.cart;

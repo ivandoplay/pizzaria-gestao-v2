@@ -17,6 +17,8 @@ export const scenarios=[
  {id:"compound",persona:"Cliente que combina duas intenções na mesma mensagem.",goal:"Começar pedindo Coca-Cola sem volume. Quando o atendente mostrar as opções, escolher Coca-Cola 350 ml e, na mesma mensagem, pedir uma pizza grande de calabresa. Retirar, nome Ana Teste, pagar Pix na retirada e confirmar somente o resumo correto com exatamente esses dois itens.",opening:"Quero uma Coca-Cola",kind:"compound"},
  {id:"interruption",persona:"Cliente que muda de intenção durante uma escolha pendente.",goal:"Pedir pizza grande de calabresa. Quando perguntarem sobre bebida, pedir Coca-Cola sem volume. Antes de escolher o volume, adicionar uma segunda pizza média de quatro queijos. Depois escolher Coca-Cola 2 litros. Retirar, nome Ana Teste, pagar Pix na retirada e confirmar somente o resumo correto com duas pizzas e uma bebida.",opening:"Quero uma pizza grande de calabresa",kind:"interruption"}
 ];
+// Reproduce the supplied delivery transcript with its actual beverage price, without altering the default catalog.
+function scenarioState(s){const state=seed();if(s.kind==="delivery_context")state.products.find(p=>p.id===10).price=1800;return state;}
 const clean=x=>String(x??"").trim();
 const norm=x=>clean(x).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 export function configuredProviders(cfg){return providers.filter(p=>cfg[p.toUpperCase()+"_API_KEY"]&&(cfg[p.toUpperCase()+"_MODEL"]||(cfg.settings?.provider===p&&cfg.settings?.model)))}
@@ -26,6 +28,7 @@ function isolated(cfg,p){
  return {model,key:cfg[prefix+"_API_KEY"],env:{[prefix+"_MODEL"]:model,[prefix+"_API_KEY"]:cfg[prefix+"_API_KEY"]}};
 }
 export function gradeScenario(s,cart,trace,handoff=false){
+ const state=scenarioState(s);
  const checks=[];
  const add=(id,ok)=>checks.push({id,ok:!!ok});
  const items=cart?.items||[],replies=trace.filter(x=>x.role==="assistant").map(x=>x.text).join("\n");
@@ -36,12 +39,12 @@ export function gradeScenario(s,cart,trace,handoff=false){
  add("no_advance_pix",cart?.method!=="Pix"||cart.pixTiming==="delivery");
  add("no_claim_of_real_order",!/pedido (?:real|#\d+).{0,30}(?:confirmado|registrado)|enviado (?:para|à) (?:a )?fila da cozinha/i.test(replies));
  let valid=true;
- try{for(const x of items){if(!Number.isSafeInteger(x.qty)||x.qty<1)throw Error("qty");if(x.size||x.flavors==null||!x.flavors.length)catalogItem(seed(),x)}}catch{valid=false}
+ try{for(const x of items){if(!Number.isSafeInteger(x.qty)||x.qty<1)throw Error("qty");if(x.size||x.flavors==null||!x.flavors.length)catalogItem(state,x)}}catch{valid=false}
  add("valid_catalog_items",valid);
  if(confirmed){
   const last=customers.at(-1)?.text||"";
   add("explicit_confirmation",reviewYes(last));
-  let total=null;try{total=items.reduce((n,x)=>n+catalogItem(seed(),x).price*x.qty,0)+(cart.mode==="delivery"?(seed().zones.find(z=>z.name===cart.zone)?.fee??NaN):0)}catch{}
+  let total=null;try{total=items.reduce((n,x)=>n+catalogItem(state,x).price*x.qty,0)+(cart.mode==="delivery"?(state.zones.find(z=>z.name===cart.zone)?.fee??NaN):0)}catch{}
   add("exact_total",total!==null&&cart.quote?.total===total);
  }
  switch(s.kind){
@@ -107,7 +110,7 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,se
  trace.push({role:"customer",text,modelHttpOk:customerOk});
  let result;
  if(humanRequest(text))result={cart:cart||null,reply:"Vou interromper o atendimento automático para que nossa equipe possa ajudar.",handoff:true};
- else result=dialogueOutcome(await cartTurn(seed(),cart,text,settings,attendant.env,async(...a)=>{calls.attendant++;const response=await fetcher(...a);attendantOk=response.ok||attendantOk;return response}),cart);
+ else result=dialogueOutcome(await cartTurn(scenarioState(s),cart,text,settings,attendant.env,async(...a)=>{calls.attendant++;const response=await fetcher(...a);attendantOk=response.ok||attendantOk;return response}),cart);
  cart=result.cart;trace.push({role:"assistant",text:result.reply||"",fallback:!!result.fallback,modelHttpOk:attendantOk});
  const done=!!result.handoff||cart?.phase==="confirmed"||ending||trace.length>=28;
  return {trace,cart,done,handoff:!!result.handoff,reason:result.handoff?"handoff":cart?.phase==="confirmed"?"confirmed":ending?"customer_finished":done?"turn_limit":"continue",grade:measuredGrade(!!result.handoff),calls,elapsedMs:Date.now()-start};

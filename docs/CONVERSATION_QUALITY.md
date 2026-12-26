@@ -25,3 +25,9 @@ Base: c70e46df66f2b61f2765f1bed6588809018eae51. Only Pizza Flow. Ienvia was cons
 - https://developers.facebook.com/documentation/business-messaging/whatsapp/overview
 - https://playwright.dev/docs/test-snapshots
 - https://playwright.dev/docs/best-practices
+
+## Dual-provider laboratory
+
+Run synthetic scenarios with two distinct configured providers; the customer sees a private persona and goal, the attendant uses the actual cart engine with other provider credentials excluded, and deterministic grading validates items, fulfillment, totals, payment and confirmation. Each run is bounded to ten turns. The browser supports individual steps, stopping between calls and all scenarios; internal authenticated requests support a bounded whole scenario. No serviceEvent, Evolution, live catalog or order write is invoked. Synthetic outcomes do not replace human review.
+
+Research: https://github.com/sierra-research/tau2-bench/ ; https://developers.openai.com/api/docs/guides/agent-evals ; https://www.anthropic.com/research/demystifying-evals-for-ai-agents .

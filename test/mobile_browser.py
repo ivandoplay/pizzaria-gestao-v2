@@ -291,7 +291,7 @@ try:
                     check_width(page,theme+" "+section)
                     page.screenshot(path=str(out / f"{width}-{theme}-{section}.png"),full_page=True,animations="disabled")
                     if section == "whatsapp":
-                        for tab in ("overview","connection","providers","personality","training","memory","simulator","diagnostic","assistant"):
+                        for tab in ("overview","connection","providers","personality","training","memory","simulator","eval","diagnostic","assistant"):
                             action(page,"aiSection",tab)
                             expect(page.locator('.ai-tabs [aria-current="page"]')).to_have_count(1)
                             check_width(page,theme+" AI "+tab)

@@ -1,11 +1,13 @@
 import {configuration,serviceEvent,catalog,equalSecret,json,parse,rpc} from "../_shared/common.js";
 import {seed} from "../_shared/core.js";
-import {normalizeEvent,prepareOrder,summary,isConfirmation,respond,evolution,transcribe,isOpen,closedReply} from "../_shared/integrations.js";
+import {normalizeEvent,prepareOrder,summary,isConfirmation,respond,evolution,transcribe,isOpen,closedReply,whatsappText,sendWhatsAppText,wantsMenuImage,sendMenuImage} from "../_shared/integrations.js";
 function code(){const n=new Uint32Array(1);crypto.getRandomValues(n);return String(100000+n[0]%900000)}
 async function process(ev,cfg){
  const init=await serviceEvent("begin",{event:ev.id,jid:ev.jid,name:ev.name,text:ev.audio?"[Áudio]":ev.text});
  if(init.status!=="ready")return init.status;
  const args={id:init.id,event:ev.id};let text=ev.text,reply="";
+ const number=ev.jid.split("@")[0],before=async()=> (await serviceEvent("check",args)).status==="ready";
+ const send=async(value)=>{const result=await sendWhatsAppText(cfg,number,value,{before});return result.status==="sent"};
  try{
   if(cfg.settings.test_mode){
    if(ev.audio&&!cfg.GROQ_API_KEY)reply="Ainda não consigo transcrever áudio neste teste. Pode me escrever sua mensagem?";
@@ -14,17 +16,24 @@ async function process(ev,cfg){
     if(!reply&&text.trim()){
      const db=await catalog(),state={...seed(),products:db.products.map(p=>({...p,min:p.min_stock,prices:p.size_prices})),pizzaSizes:db.sizes.map(z=>({...z,maxFlavors:z.max_flavors})),zones:db.zones};
      const settings={...cfg.settings,instructions:String(cfg.settings.instructions||"")+"\nMODO DE HOMOLOGAÇÃO: apenas simule o atendimento. Não confirme compra, pagamento ou entrega. Não solicite dados pessoais desnecessários."};
-     const answer=await respond(state,{history:[...(init.history||[]),{role:"customer",text}],draft:null},settings,cfg);
-     reply=answer.order?"Consigo simular esse pedido, mas neste momento não estamos registrando compras reais.":answer.reply||"Como posso ajudar?";
+     if(wantsMenuImage(text)&&cfg.settings.menu_media_available){
+      const media=await rpc("pf_menu_media_get");
+      if(media&&await before()){await sendMenuImage(cfg,number,media);reply="Enviei a imagem do cardápio. Quer que eu ajude a escolher um sabor?"}
+     }
+     if(!reply){
+      const answer=await respond(state,{history:[...(init.history||[]),{role:"customer",text}],draft:null},settings,cfg);
+      if(answer.order){try{const order=prepareOrder(state,answer.order);reply=["*Simulação do pedido*",...order.lines,"Entrega: "+(order.fee/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"}),"*Total: "+(order.amount/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})+"*","Nenhum pedido real foi registrado. Quer alterar algum item?"].join("\n")}catch(e){reply=String(e.message||"Vamos conferir os dados do pedido.")}}
+      else reply=answer.reply||"Como posso ajudar?";
+     }
     }
     if(!reply)reply="Pode me enviar sua mensagem em texto?";
    }
-   reply="[Teste Pizza Flow] "+reply;
+   reply="[Teste Pizza Flow] "+whatsappText(reply);
    if((await serviceEvent("check",args)).status!=="ready"){await serviceEvent("finish",{...args,text,reply:""});return "human"}
-   await evolution(cfg,"message/sendText",{number:ev.jid.split("@")[0],text:reply});
+   if(!await send(reply)){await serviceEvent("finish",{...args,text,reply:""});return "human"}
    await serviceEvent("finish",{...args,text,reply});return "test_reply";
   }
-  if(!isOpen(cfg.settings.hours)){reply=closedReply(cfg.settings.hours);await serviceEvent("draft",{...args,draft:null});if((await serviceEvent("check",args)).status!=="ready"){await serviceEvent("finish",{...args,text,reply:""});return "human"}await evolution(cfg,"message/sendText",{number:ev.jid.split("@")[0],text:reply});await serviceEvent("finish",{...args,text,reply});return "closed"}
+  if(!isOpen(cfg.settings.hours)){reply=closedReply(cfg.settings.hours);await serviceEvent("draft",{...args,draft:null});if((await serviceEvent("check",args)).status!=="ready"){await serviceEvent("finish",{...args,text,reply:""});return "human"}if(!await send(reply)){await serviceEvent("finish",{...args,text,reply:""});return "human"}await serviceEvent("finish",{...args,text,reply});return "closed"}
   if(ev.audio)text=await transcribe(ev,cfg);
   if(!text.trim())text="[Mensagem sem texto reconhecível]";
   if(init.draft&&isConfirmation(text,init.draft.code)){
@@ -49,7 +58,7 @@ async function process(ev,cfg){
    }else{await serviceEvent("draft",{...args,draft:null});reply=answer.reply||"Pode me informar seu pedido e bairro?"}
   }
   if((await serviceEvent("check",args)).status!=="ready"){await serviceEvent("finish",{...args,text,reply:""});return "human"}
-  await evolution(cfg,"message/sendText",{number:ev.jid.split("@")[0],text:reply});
+  if(!await send(reply)){await serviceEvent("finish",{...args,text,reply:""});return "human"}
   await serviceEvent("finish",{...args,text,reply});return "done";
  }catch{try{await serviceEvent("fail",{...args,reason:"Atendimento pausado: integração ou entrega de mensagem incerta."})}catch{}return "uncertain"}
 }

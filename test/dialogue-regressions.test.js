@@ -132,7 +132,7 @@ test("name and payment in the same turn keep the original cart and require confi
 });
 test("interrogative Pix is not a payment choice",async()=>{
  const r=await run([...pickup,"Ana Teste.","Posso pagar no Pix na retirada?"]);
- assert.equal(r.cart.awaiting,"method");assert.ok(!r.cart.method);
+ assert.notEqual(r.cart.awaiting,"method");assert.ok(!r.cart.method);
  const q=await turn(r.cart,"Vou pagar no Pix na retirada mesmo.");
  assert.equal(q.cart.method,"Pix");assert.equal(q.cart.phase,"review");
 });

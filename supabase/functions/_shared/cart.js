@@ -401,6 +401,7 @@ function adjustPizza(state,c,target,action){
  if(action.kind==="border"){
   if(action.id!=null&&(!product(action.id)||!available(product(action.id))||product(action.id).category!=="Adicional"||!/^borda\b/.test(norm(product(action.id).name))))
    return {cart:c,reply:"Essa borda não está disponível agora. Quer manter a pizza como estava?",repair:true};
+  if(action.id==null&&!target.extras?.length)return {cart:c,reply:"Essa pizza já está sem borda. Quer alterar mais alguma coisa?",preserveQuestion:true,sidePending:true,rule:"edit_pizza_focus"};
   const extras=action.id==null?[]:[action.id];
   return commitLine(state,c,target,{...target,extras},extras.length?"Incluí "+product(action.id).name+" nessa pizza.":"Retirei a borda dessa pizza.");
  }
@@ -746,6 +747,7 @@ function localReference(state,c,text){
  let items=null,ack="";
  if(/^(?:hoje )?sem borda(?:,? por favor)?$/.test(t)){
   if(pizzas.length!==1)return {cart:c,reply:"Em qual pizza deseja retirar a borda?",repair:true};
+  if(!pizzas[0].extras?.length)return {cart:c,reply:"Essa pizza já está sem borda. Quer alterar mais alguma coisa?",preserveQuestion:true,sidePending:true,rule:"edit_pizza_focus"};
   items=c.items.map(i=>i===pizzas[0]?{...i,extras:[]}:i);ack="Retirei a borda desta pizza.";
  }
  const add=/^(?:coloca|coloque|adiciona|adicione|inclui|inclua|manda|mande) (?:uma|um|1)(?: (?:tambem|dessa|desse|dela|dele))$/.test(t);
@@ -945,7 +947,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  }
  if(c.phase!=="confirmed"&&!c.correction&&!c.needsReview&&!c.infoPending){
   if(settings.agent_ops&&!c.editPizza&&(!c.pendingDrink||c.drinkList)){
-   const localText=norm(text).replace(/\bqu+e+ro\b/g,"quero").replace(/[.!]+$/,"").replace(/^agora[, ]+/,"").replace(/^(adiciona|coloca|quero|manda) mais /,"$1 ");
+   const localText=norm(text).replace(/\bqu+e+ro\b/g,"quero").replace(/[.!]+$/,"").replace(/\s+(?:tbm|tb|tambem)$/,"").replace(/^agora[, ]+/,"").replace(/^(adiciona|coloca|quero|manda) mais /,"$1 ");
    const portion=/^(?:quero |me ve |adiciona |coloca |mais |e )?(?:(uma|duas|tres|[1-9]) )?(?:porcao de )?(.+)$/.exec(localText);
    if(portion&&!localText.includes("?")&&/^(?:quero |me ve |adiciona |coloca |mais |e |uma |duas |tres |[1-9] )/.test(localText)){
     const products=state.products.filter(p=>p.category==="Porção"&&available(p)&&norm(p.name)===portion[2]);
@@ -1140,7 +1142,8 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
   }
   return {cart:c,reply:"Não encontrei essa apresentação disponível.\n\n"+drinkMenu(state),preserveQuestion:true,sidePending:true};
  }
- const coke=/^(?:(?:eu )?(?:quero|gostaria de|vou querer|me ve|me manda|adiciona|adiciona tambem|coloca|coloca tambem) )?(?:uma |1 )?coca(?:[ -]cola)?$/.test(short);
+ const cokeClean=short.replace(/^(?:(?:sim|claro|ah|oh|ok|beleza|blz|certo|pode ser|quero sim)[,!\s]+)+/,"").replace(/\s+(?:pfv|por favor|tambem|tbm|tb)$/,"").trim();
+ const coke=/^(?:(?:eu )?(?:quero|queria|gostaria de|vou querer|me ve|me manda|adiciona|adiciona tambem|coloca|coloca tambem|manda) )?(?:uma |1 )?coca(?:[ -]cola)?$/.test(cokeClean);
  const cokeOptions=state.products.filter(p=>available(p)&&p.category==="Bebida"&&/coca/i.test(p.name));
  if(coke&&cokeOptions.length>1){c.pendingDrink=true;c.phase="collect";c.quote=null;return {cart:c,reply:drinkMenu(state)}}
  if(c.pendingDrink){
@@ -1368,6 +1371,11 @@ async function cartTurnInternal(state,stored,text,settings,env,fetcher=fetch){
    if(pizzaRequest(state,candidate)?.item?.size)source=(stored?.items?.length?"adiciona ":"")+candidate;
   }
   if(/^e (?:uma |um )?(?:coca|guarana|agua)\b/.test(t))source=t.slice(2).replace(/\s+(?:tbm|tb|tambem)$/,"");
+ }
+ // Declining the upsell and requesting a precise edit in the same turn is not a cancellation.
+ if(stored?.phase==="collect"&&stored.awaiting==="upsell"){
+  const decline=/^(?:n[aã]o)(?:,\s*obrigad[oa])?[.!;,]\s*((?:pode |quero )?(?:troca|trocar|troque|muda|mudar|mude)\s+(?:por|pra|para)\s+.+)$/i.exec(source);
+  if(decline){source=decline[1].replace(/\?$/,"");stored={...stored,offered:true};}
  }
  let side=null,beverageSide=false;
  // Resolve clear purchase prefixes with omitted noun, and separate an explicit request from browsing or closing.

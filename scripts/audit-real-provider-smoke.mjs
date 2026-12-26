@@ -6,7 +6,7 @@ const out="real-provider-evidence";
 mkdirSync(out,{recursive:true});
 const report={mode:"real provider requests with synthetic catalog; no Supabase or Evolution access",runs:[],missing,callBudget:40,calls:0};
 const finish=()=>{writeFileSync(out+"/report.json",JSON.stringify(report,null,2)+"\n");console.log("PF_REAL_EVAL",JSON.stringify({status:report.status,missing:report.missing,calls:report.calls,runs:report.runs.map(({scenarioId,customerProvider,attendantProvider,passed,failed,reason})=>({scenarioId,customerProvider,attendantProvider,passed,failed,reason}))}));};
-if(missing.length){report.status="blocked_missing_configuration";finish();process.exit(0);}
+if(missing.length){report.status="blocked_missing_configuration";finish();process.exit(2);}
 const cfg={settings:{provider:"gemini",model:process.env.GEMINI_MODEL},...Object.fromEntries(names.map(k=>[k,process.env[k]]))};
 const allowed=new Set(["generativelanguage.googleapis.com","integrate.api.nvidia.com"]);
 const fetcher=async(url,opts)=>{
@@ -24,3 +24,4 @@ for(const scenarioId of ["checkout","context"]){
 }
 report.status=report.runs.length===4&&report.runs.every(x=>x.passed)?"smoke_passed":"smoke_incomplete_or_failed";
 finish();
+if(report.status!=="smoke_passed")process.exitCode=1;

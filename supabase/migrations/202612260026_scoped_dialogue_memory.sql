@@ -3,7 +3,7 @@ create or replace function private.pf_dialogue_history(p_history jsonb,p_scope t
  select case when p_updated is null or p_updated<now()-interval '24 hours' then '[]'::jsonb else coalesce(jsonb_agg(h order by n),'[]'::jsonb) end from jsonb_array_elements(coalesce(p_history,'[]'::jsonb)) with ordinality a(h,n) where h->>'scope'=p_scope and (h->>'at')::timestamptz>now()-interval '24 hours'
 $$;
 create or replace function private.pf_resume_cart(p_cart jsonb,p_updated timestamptz) returns jsonb language sql stable set search_path='' as $$
- select case when p_updated is null or p_updated<now()-interval '24 hours' then null when p_cart->>'phase'='review' and p_updated<now()-interval '15 minutes' then p_cart||'{"phase":"collect","quote":null,"awaiting":"","optionsContext":null}'::jsonb else p_cart end
+ select case when p_updated is null or p_updated<now()-interval '24 hours' then null when p_cart->>'phase'='review' and p_updated<now()-interval '15 minutes' then p_cart||'{"phase":"collect","quote":null,"awaiting":"refreshReview","optionsContext":null}'::jsonb else p_cart end
 $$;
 revoke all on function private.pf_dialogue_history(jsonb,text,timestamptz),private.pf_resume_cart(jsonb,timestamptz) from public,anon,authenticated;
 CREATE OR REPLACE FUNCTION private.pf_service_event(p_operation text, p_data jsonb)

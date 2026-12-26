@@ -113,7 +113,7 @@ export async function runScenario(options,cfg,fetcher=fetch){
 
 // A full conversation can close using only catalog rules. These independent,
 // one-turn probes also exercise the real model planner, in both directions.
-// Only internal runs can use them. No contact, live catalog or storage access.
+// Available to authenticated administrators and internal jobs. No contact, live catalog or storage access.
 import {operationPlan} from "./agent.js";
 const probes={
  checkout:{request:"Uma pizza grande de calabresa para retirar no balcão, vou pagar no Pix.",items:["G:1"],mode:"pickup",method:"Pix",subtotal:4800},
@@ -122,6 +122,7 @@ const probes={
  fragmented:{request:"Uma pizza grande de calabresa e uma Coca-Cola de 2 litros.",items:["G:1","p10"],subtotal:6200},
  correction:{request:"Troque a calabresa por Margherita, mantendo o tamanho e a bebida.",items:["G:2","p6"],subtotal:6800},
 };
+export const probeIds=Object.keys(probes);
 export async function probe({scenarioId,customerProvider,attendantProvider},cfg,fetcher=fetch){
  const spec=Object.hasOwn(probes,scenarioId)?probes[scenarioId]:null;
  if(!spec||customerProvider===attendantProvider)throw Error("Caso inválido");

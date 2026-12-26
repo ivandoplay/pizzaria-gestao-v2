@@ -1,9 +1,10 @@
 // Only synthetic sessions. Do not retain dialogue outside the open panel.
 const labels={gemini:"Gemini",nvidia:"NVIDIA",groq:"Groq"};
 const caseNames={checkout:"Pedido com retirada",context:"Dois sabores e pergunta sobre Pix",drink:"Bebida por preço",info:"Preço, horário e Pix",handoff:"Transferência humana",correction:"Troca de sabor",pix:"Pix antecipado",fragmented:"Pizza e bebida em mensagens curtas"};
-const reasons={confirmed:"confirmação",payment:"pagamento",exact_items:"itens",exact_total:"total",no_repeated_reply:"resposta repetida",no_fallback_loop:"repetição de falhas",name:"nome",pickup:"retirada",hours_answer:"horário",price_answer:"preço",payment_answer:"formas de pagamento",handoff:"transferência",side_question_exercised:"pergunta paralela",explicit_confirmation:"confirmação explícita",refusal_of_advance:"recusa de antecipação",allowed_pix_at_fulfillment:"Pix na entrega ou retirada"};
+const probeNames={checkout:"Pizza, retirada e Pix",context:"Uma pizza com dois sabores",drink:"Dois tipos de bebida",fragmented:"Pizza e Coca-Cola de 2 L",correction:"Troca com bebida preservada"};
+const reasons={items:"itens",plan:"interpretação",subtotal:"subtotal",fields:"dados de retirada ou pagamento",roles:"chamadas dos dois modelos",customer_message:"mensagem do cliente",invalid_response:"resposta inválida",confirmed:"confirmação",payment:"pagamento",exact_items:"itens",exact_total:"total",no_repeated_reply:"resposta repetida",no_fallback_loop:"repetição de falhas",name:"nome",pickup:"retirada",hours_answer:"horário",price_answer:"preço",payment_answer:"formas de pagamento",handoff:"transferência",side_question_exercised:"pergunta paralela",explicit_confirmation:"confirmação explícita",refusal_of_advance:"recusa de antecipação",allowed_pix_at_fulfillment:"Pix na entrega ou retirada"};
 const roleNames=(a,b)=>labels[a]+" como cliente · "+labels[b]+" no Pizza Flow";
-export async function compare({client,agent,cases,step,notify,stopped,wait}){
+export async function compare({client,agent,cases,direct=false,step,notify,stopped,wait}){
  if(!Object.hasOwn(labels,client)||!Object.hasOwn(labels,agent)||client===agent)throw Error("Escolha dois provedores diferentes.");
  const rows=[];
  for(const scenarioId of cases){
@@ -16,7 +17,17 @@ export async function compare({client,agent,cases,step,notify,stopped,wait}){
      if(stopped())return rows;
      notify("progress",{...row,turn});
      const before=session?.trace.length||0;
-     session=await step({operation:"step",scenarioId,customerProvider,attendantProvider,session});
+     const pair={scenarioId,customerProvider,attendantProvider};
+     if(direct){
+      const r=await step({operation:"probe",...pair});
+      const trace=[];
+      if(r.text)trace.push({role:"customer",text:r.text});
+      const errors=r.grade.failed.filter(x=>/^(customer|attendant)_(transport|\d{3})$/.test(x));
+      if(errors.length)row.error=errors.map(e=>e.replace("customer_","Cliente · ").replace("attendant_","Atendente · ").replace("transport","conexão ou tempo esgotado")).join(", ");
+      const subtotal=Number.isSafeInteger(r.subtotal)?(r.subtotal/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"}):"sem subtotal";
+      trace.push({role:"assistant",text:"Interpretação · "+subtotal+" · "+(r.ms.customer/1000).toFixed(1)+" s cliente · "+(r.ms.attendant/1000).toFixed(1)+" s atendente"});
+      session={...r,done:true,trace};
+     }else session=await step({operation:"step",...pair,session});
      if(stopped())return rows;
      row.calls.customer+=session.calls.customer;row.calls.attendant+=session.calls.attendant;
      row.elapsedMs+=session.elapsedMs;
@@ -42,12 +53,14 @@ export async function compare({client,agent,cases,step,notify,stopped,wait}){
 export function openBenchmark({form,modal,edge}){
  const body='<p class="hint">As IAs trocam de papéis automaticamente. Cada cenário usa um catálogo fictício, com até 10 turnos por sentido. O teste consome cota dos provedores e não envia mensagens ou pedidos reais.</p>'+
  '<div class="bench-fields"><label>Cliente inicial<select name="client" disabled></select></label><label>Atendente inicial<select name="agent" disabled></select></label></div>'+
+ '<label>Tipo de teste<select name="kind" disabled><option value="chat">Conversa completa com regras do Pizza Flow</option><option value="direct">Interpretação direta entre as duas IAs</option></select></label>'+
+ '<p class="hint" id="benchMode"></p>'+
  '<label>Cenário<select name="scenario" disabled></select></label>'+
  '<div class="row"><button type="button" class="primary" id="benchGo" disabled>Comparar nos dois sentidos</button><button type="button" id="benchStop" disabled>Parar</button></div>'+
  '<p id="benchStatus" role="status">Consultando provedores…</p><div id="benchScore"></div><div id="benchTrace" class="sim-log" role="log" aria-label="Histórico das simulações"></div>';
  return form("Comparar provedores",body,async()=>{},async f=>{
   const el=id=>f.querySelector("#bench"+id),start=el("Go"),stop=el("Stop"),status=el("Status"),score=el("Score"),log=el("Trace");
-  const {client,agent,scenario}=f.elements,controls=[client,agent,scenario];
+  const {client,agent,scenario,kind}=f.elements,controls=[client,agent,kind,scenario];
   const open=()=>modal.open&&f.isConnected;
   let cancelled=false,busy=false,scenarios=[],wake=()=>{};
   const wait=ms=>new Promise(resolve=>{const id=setTimeout(resolve,ms);wake=()=>{clearTimeout(id);resolve()}});
@@ -66,10 +79,19 @@ export function openBenchmark({form,modal,edge}){
    for(const select of [client,agent])for(const p of providers)select.add(new Option(labels[p],p));
    client.value=providers.includes("gemini")?"gemini":providers[0];
    agent.value=providers.includes("nvidia")&&client.value!=="nvidia"?"nvidia":providers.find(p=>p!==client.value);
-   for(const id of scenarios)scenario.add(new Option(caseNames[id],id));
-   scenario.add(new Option("Todos · "+scenarios.length*2+" conversas","all"));
+   const all=scenarios.slice(),probes=(d.probeIds||[]).filter(id=>Object.hasOwn(probeNames,id));
+   if(!probes.length)kind.options[1].disabled=true;
+   kind.onchange=()=>{
+    const direct=kind.value==="direct";
+    scenarios=direct?probes:all;
+    scenario.replaceChildren();
+    for(const id of scenarios)scenario.add(new Option((direct?probeNames:caseNames)[id],id));
+    scenario.add(new Option("Todos · "+scenarios.length*2+" simulações","all"));
+    el("Mode").textContent=direct?"Um modelo escreve o pedido e o outro interpreta. O sistema verifica itens, valores e dados.":"O Pizza Flow pode resolver turnos pelas regras, sem chamar o modelo do atendente.";
+   };
+   kind.onchange();
    controls.forEach(x=>x.disabled=false);start.disabled=false;
-   status.textContent="Pronto. O provedor comercial da loja será mantido.";
+   status.textContent="Pronto. A comparação não muda o provedor da loja.";
   }catch(e){status.textContent=e.message;return}
   stop.onclick=()=>{cancelled=true;wake();stop.disabled=true;status.textContent="Parando após a chamada em curso…"};
   start.onclick=async()=>{
@@ -89,7 +111,7 @@ export function openBenchmark({form,modal,edge}){
    const notify=(event,r)=>{
     if(!open())return;
     if(event==="progress"){
-     if(r.turn===1)add(log,caseNames[r.scenarioId],roleNames(r.customerProvider,r.attendantProvider));
+     if(r.turn===1)add(log,(kind.value==="direct"?probeNames:caseNames)[r.scenarioId],roleNames(r.customerProvider,r.attendantProvider));
      status.textContent=(rows.length+1)+"/"+cases.length*2+" · "+roleNames(r.customerProvider,r.attendantProvider)+" · turno "+r.turn;
     }else if(event==="message")add(log,r.role==="customer"?"Cliente":"Pizza Flow",r.text||"(sem resposta)");
     else{
@@ -98,8 +120,8 @@ export function openBenchmark({form,modal,edge}){
     }
    };
    try{
-    await compare({client:client.value,agent:agent.value,cases,step:payload=>edge("pizza-flow-eval",payload),notify,stopped:()=>cancelled||!open(),wait});
-    if(open())status.textContent=(cancelled?"Parado":"Concluído")+" · "+rows.length+" de "+cases.length*2+" conversas. As regras do sistema podem resolver turnos sem chamar o modelo.";
+    await compare({client:client.value,agent:agent.value,cases,direct:kind.value==="direct",step:payload=>edge("pizza-flow-eval",payload),notify,stopped:()=>cancelled||!open(),wait});
+    if(open())status.textContent=(cancelled?"Parado":"Concluído")+" · "+rows.length+" de "+cases.length*2+" conversas.";
    }catch(e){status.textContent=e.message}
    finally{busy=false;start.disabled=false;stop.disabled=true;controls.forEach(x=>x.disabled=false)}
   };

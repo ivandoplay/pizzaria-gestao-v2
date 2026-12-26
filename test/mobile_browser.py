@@ -286,7 +286,9 @@ try:
                 export async function snapshot(){const state=seed();return {state,actor:state.users[0],revision:1}}
                 export async function edge(name,p){
                   if(name!=="pizza-flow-eval")throw Error("Unexpected service");
-                  if(p.operation==="list")return {providers:["gemini","nvidia"],scenarios:[{id:"checkout"}]};
+                  if(p.operation==="list")return {providers:["gemini","nvidia"],probeIds:["checkout"],scenarios:[{id:"checkout"}]};
+                  if(p.operation==="probe")return {text:"Pedido por "+p.customerProvider,subtotal:4800,
+                    elapsedMs:200,calls:{customer:1,attendant:1},ms:{customer:100,attendant:100},grade:{passed:true,failed:[]}};
                   if(p.operation!=="step"||p.session)throw Error("Unexpected session");
                   return {trace:[{role:"customer",text:"Olá"},{role:"assistant",text:"Teste "+p.attendantProvider}],
                     done:true,elapsedMs:125,calls:{customer:1,attendant:1},grade:{passed:true,failed:[]}};
@@ -304,6 +306,11 @@ try:
             expect(page.locator("#benchTrace")).to_contain_text("Teste nvidia")
             expect(page.locator("#benchScore article")).to_have_count(2)
             check_width(page,"Benchmark results")
+            page.locator('select[name="kind"]').select_option("direct")
+            page.locator("#benchGo").click()
+            expect(page.locator("#benchTrace")).to_contain_text("Pedido por nvidia",timeout=14000)
+            expect(page.locator("#benchScore article")).to_have_count(2)
+            check_width(page,"Direct results")
             assert not errors, errors
             print(f"PASS BENCHMARK {width}x{height}")
             context.close()

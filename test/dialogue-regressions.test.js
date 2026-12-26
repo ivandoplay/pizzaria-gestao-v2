@@ -160,3 +160,10 @@ test("volume, pickup and card accept polite suffixes without a model",async()=>{
  const q=await run(["Quero uma Coca-Cola","Vou querer a de 350 ml, por favor.","Retirada no balcão, por favor.","Ana Teste.","Cartão, por favor."]);
  assert.equal(q.cart.phase,"review");assert.equal(q.cart.method,"Cartão");assert.equal(q.cart.quote.total,800);
 });
+test("a colloquial opening after an information request captures both halves without a provider",async()=>{
+ for(const msg of ["Beleza. Queria uma pizza média metade calabresa e metade quatro queijos.","Oi, gostaria de pedir uma pizza média, sendo metade calabresa e metade quatro queijos, por favor.","Beleza. Queria uma pizza média de calabresa com quatro queijos, pode ser?"]){
+  const r=await run(["Oi, aceita Pix?",msg]);
+  assert.equal(r.cart.items.length,1,msg);assert.deepEqual(r.cart.items[0].flavors,[1,5]);assert.equal(r.cart.items[0].size,"M");
+  assert.equal(r.cart.awaiting,"upsell");assert.ok(!r.cart.method);
+ }
+});

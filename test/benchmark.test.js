@@ -20,3 +20,13 @@ test("stop prevents additional calls and identical providers are rejected",async
  assert.equal(n,1);assert.deepEqual(rows,[]);
  await assert.rejects(()=>compare({...options,agent:options.client}),/diferentes/);
 });
+test("direct comparison sends exactly two probes and isolates service errors",async()=>{
+ const pairs=[];
+ const rows=await compare({...options,direct:true,step:async p=>{
+  pairs.push(p);
+  const passed=p.attendantProvider==="gemini";
+  return {text:"Olá",grade:{passed,failed:passed?[]:["attendant_503","plan"]},calls:{customer:1,attendant:1},elapsedMs:50,ms:{customer:30,attendant:20},subtotal:passed?4800:null};
+ }});
+ assert.deepEqual(pairs.map(p=>[p.operation,p.attendantProvider]),[["probe","nvidia"],["probe","gemini"]]);
+ assert.match(rows[0].error,/503/);assert.equal(rows[1].passed,true);
+});

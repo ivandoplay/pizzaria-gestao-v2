@@ -75,7 +75,7 @@ function finishSelection(state,c,ack=""){
 }
 // Parse only unambiguous, simple pizza phrases; retain incomplete pizza instead of guessing size.
 function pizzaRequest(state,t){
- const m=/^(?:(?:eu )?(?:quero|gostaria de|vou querer|me ve|me manda|pode ser|adiciona|adicionar|adicione|coloca|colocar|inclui|inclua|alterar quero adicionar) (?:uma |1 )?|(?:uma |1 ))?pizza\b(.*)$/.exec(t);
+ const m=/^(?:(?:eu )?(?:quero|queria|gostaria de|gostaria de pedir|vou querer|me ve|me manda|pode ser|adiciona|adicionar|adicione|coloca|colocar|inclui|inclua|alterar quero adicionar) (?:uma |1 )?|(?:uma |1 ))?pizza\b(.*)$/.exec(t);
  if(!m)return null;
  let rest=m[1],flavors=[];
  const ps=state.products.filter(p=>available(p)&&p.category==="Pizza").sort((a,b)=>b.name.length-a.name.length);
@@ -419,7 +419,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  if(!answer&&declinedBeverage&&awaiting==="upsell"&&/^(?:ja (?:disse|falei) (?:que )?)?nao quero bebida(?: nenhuma)?[,.! ]+(?:so a pizza(?: mesmo)?|pode anotar)[.!? ]*$/.test(short)){c.offered=true;return finishSelection(state,c);}
  if(!answer&&settings.agent_ops){answer=await operationPlan(state,c,text,settings,env,fetcher);if(answer)answer.operations=true;}
  if(!answer&&!settings.agent_ops)for(const p of providerOrder(settings)){const model=env[p.toUpperCase()+"_MODEL"]||(p===settings.provider?settings.model:null),key=env[p.toUpperCase()+"_API_KEY"];if(!model||!key)continue;try{const candidate=await chat(p,model,key,prompt,fetcher);if(candidate.order&&!["info","update","new","cancel","checkout"].includes(candidate.order.intent))throw Error("INVALID_INTENT");answer=candidate;console.log("PF_CART_PROVIDER",p);break}catch{console.warn("PF_CART_PROVIDER_FAILED",p)}}
- const pizzaIntent=c.phase!=="confirmed"&&/\bpizza\b/.test(short)&&/\b(?:quero|gostaria|adiciona|adicionar|adicione|coloca|colocar|inclui|inclua|faltando|faltou|pedir)\b/.test(short)&&!/\b(?:nao|sem|tira|retira|troca|troque|quanto|preco|valor|cardapio)\b/.test(short);
+ const pizzaIntent=c.phase!=="confirmed"&&/\bpizza\b/.test(short)&&/\b(?:quero|queria|gostaria|adiciona|adicionar|adicione|coloca|colocar|inclui|inclua|faltando|faltou|pedir)\b/.test(short)&&!/\b(?:nao|sem|tira|retira|troca|troque|quanto|preco|valor|cardapio)\b/.test(short);
  const askedFlavors=pizzaIntent?state.products.filter(p=>available(p)&&p.category==="Pizza"&&mentioned(p,short,state)).map(p=>p.id):[];
  if(pizzaIntent&&(!answer?.order||!["update","new","checkout"].includes(answer.order.intent)||!Array.isArray(answer.order.items)||!answer.order.items.some(x=>state.products.some(p=>p.id===x.product&&p.category==="Pizza"))||askedFlavors.some(id=>!answer.order.items.some(x=>(x.flavors||[x.product]).includes(id))))){
   c.phase="collect";c.quote=null;c.pendingPizza=true;c.selectedSize=psize?.code||c.selectedSize;
@@ -470,7 +470,9 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
 export async function cartTurn(state,stored,text,settings,env,fetcher=fetch){
  // A greeting is not part of a purchase intent; a trailing factual question
  // can be answered alongside an explicit order without overwriting pending slots.
- let source=String(text||"").trim().replace(/^(?:oi|ol[aá]|opa|bom dia|boa tarde|boa noite)[!,.\s]+(?=(?:quero|gostaria|vou querer|me v[eê]|adiciona)\b)/i,"");
+ let source=String(text||"").trim().replace(/^(?:oi|ol[aá]|opa|beleza|certo|entendi|ok|bom dia|boa tarde|boa noite)[!,.\s]+(?=(?:quero|queria|gostaria|vou querer|me v[eê]|adiciona)\b)/i,"");
+ if(/^(?:eu )?(?:queria|quero|gostaria de|vou querer) (?:pedir )?(?:(?:uma|1) )?pizza\b/i.test(source))
+  source=source.replace(/,\s*sendo\s+(?=metade\b)/i," ").replace(/,\s*pode ser\?$/i,"");
  // Strip politeness only for slot filling. Never turn "sim, por favor" into an
  // authorized confirmation, or remove the question from a payment inquiry.
  if(stored?.phase!=="review" && stored?.phase!=="confirmed"){

@@ -31,11 +31,11 @@ export function groundedInformation(state,text,settings){
  const query=/^(?:qual|quais|quanto|como|quando|ate|tem |voces tem|voces aceitam|aceitam|entregam|fazem|esta |estao |ta |horario|horarios|formas de pagamento|me (?:diz|diga|informa|informe)|ainda esta)/.test(t);
  if(!query)return null;
  if(/\b(?:quero|adiciona|adicione|inclua|coloca|vou querer|troque|tira)\b/.test(t))return null;
- if(/\b(?:horarios?|abrem|abre|fecham|fecha|aberto|aberta|funcionamento|funciona)\b/.test(t)){
+ if(/\b(?:horarios?|abrem|abre|fecham|fecha|aberto|aberta|funcionamento|funciona)\b/.test(t)&&!/\b(?:pizza|sabores?|refrigerante|coca|pedido)\b/.test(t)){
   const days=["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"],rows=days.flatMap((d,i)=>settings.hours?.[i]?.open&&settings.hours?.[i]?.close?[d+": "+settings.hours[i].open+"–"+settings.hours[i].close]:[]);
   return rows.length?"*Horários de atendimento*\n"+rows.join("\n")+"\n\nHorário de Brasília.":"Ainda não temos horários cadastrados. Posso ajudar com o cardápio e o pedido por aqui.";
  }
- if(/\b(?:pagamento|pagamentos|cartao|pix|dinheiro|pagar|pagam)\b/.test(t))return "Aceitamos Pix, dinheiro e cartão, na entrega ou na retirada. Para entrega em dinheiro, informe se precisa de troco.";
+ if(/\b(?:pagamento|pagamentos|cartao|pix|dinheiro|pagar|pagam)\b/.test(t)&&!/\b(?:pizza|sabores?|refrigerante|coca)\b/.test(t))return "Aceitamos Pix, dinheiro e cartão, na entrega ou na retirada. Para entrega em dinheiro, informe se precisa de troco.";
  if(/\b(?:taxa|frete|entrega|entregam|delivery)\b/.test(t)&&!/\b(?:pizza|sabores?|refrigerante|coca)\b/.test(t)){
   const zones=state.zones||[],z=zones.filter(x=>(" "+t+" ").includes(" "+norm(x.name)+" "));
   if(z.length===1)return "Entregamos no bairro "+z[0].name+". A taxa é "+br(z[0].fee)+".";
@@ -43,6 +43,16 @@ export function groundedInformation(state,text,settings){
   if(zones.length)return ["*Áreas de entrega*",...zones.map(x=>"• "+x.name+" — "+br(x.fee)),"","Qual é o seu bairro?"].join("\n");
   return "Não encontrei áreas de entrega cadastradas. Você pode consultar a equipe ou optar pela retirada.";
  }
+ return null;
+}
+// Administrative FAQ is a factual, exact-match answer, never permission to modify a cart.
+export function trainingAnswer(text,settings){
+ const t=norm(text).replace(/[?!.,]+$/,"");
+ if(!/^(?:qual|quais|como|onde|quando|tem|voces|aceita|existe|sobre|a pizzaria|me (?:diz|diga|fala|fale))\b/.test(t)||/\b(?:pedido|preco|valor|estoque|cardapio|sabores?|pizza|pagamento|pix|cartao|dinheiro|taxa|frete|horario|entrega|retirada|confirmar|cancelar|desconto|promocao)\b/.test(t))return null;
+ const training=settings.training||{},faq=Array.isArray(training.faq)?training.faq:[];
+ const found=faq.filter(x=>norm(x.q).replace(/[?!.,]+$/,"")===t&&typeof x.a==="string"&&x.a.trim());
+ if(found.length===1&&!/\b(?:pix|chave|comprovante|pagamento antecipado|desconto|promocao)\b|r\$/i.test(norm(found[0].a)))return clean(found[0].a,600);
+ if(/^(?:sobre a pizzaria|me (?:fala|fale) sobre a pizzaria)$/.test(t)&&training.about&&!/\b(?:pix|chave|comprovante|pagamento antecipado|desconto|promocao)\b|r\$/i.test(norm(training.about)))return clean(training.about,1500);
  return null;
 }
 // Separate trusted policy from data; conversation history is context, not permission to mutate.

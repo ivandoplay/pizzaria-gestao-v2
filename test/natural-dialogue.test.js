@@ -18,7 +18,7 @@ test("ZIP: selects shorthand price after asking what drinks are available",async
 });
 test("ZIP: customer requests more items without forcing checkout",async()=>{
  const s=seed();const r=await run(s,["Quero uma coca-cola","A de 14","Quero colocar mais itens"]);
- assert.equal(r.cart.items.length,1);assert.match(r.reply,/salvo|acrescentar/i);assert.doesNotMatch(r.reply,/entrega ou retirada/i);
+ assert.equal(r.cart.items.length,1);assert.match(r.reply,/salvo|acrescentar/i);assert.doesNotMatch(r.reply,/entrega, retirada/i);
 });
 test("ZIP: informal subtotal and adding water",async()=>{
  const s=seed();const r=await run(s,["Pizza calabresa e portuguesa M","quanto tá dando?"]);assert.match(r.reply,/48,00/);

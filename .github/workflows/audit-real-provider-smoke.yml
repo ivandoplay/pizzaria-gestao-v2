@@ -4,6 +4,7 @@ on:
     branches: [audit-dialogue-17-20261226]
     paths:
       - '.github/workflows/audit-real-provider-smoke.yml'
+      - 'scripts/audit-real-provider-smoke.mjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,8 +23,8 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
-          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
-          NVIDIA_MODEL: ${{ vars.NVIDIA_MODEL }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.1-flash-lite' }}
+          NVIDIA_MODEL: ${{ vars.NVIDIA_MODEL || 'nvidia/nemotron-3.5-super-vl-120b-a12b' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

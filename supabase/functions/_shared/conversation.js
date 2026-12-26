@@ -148,7 +148,8 @@ export function dialogueResponse(state,cart,text,settings,act=null){
  else if(/^(?:voce e (?:uma )?(?:ia|robo|inteligencia artificial)|vc e (?:uma )?(?:ia|robo)|estou falando com (?:um robo|uma ia))$/.test(t))selected="identity";
  // The model may classify a conversational paraphrase, but only to one
  // allowlisted act. Guard commercial words and names of catalog products.
- if(!selected&&act&&["greeting","thanks","recommend","wait","identity"].includes(act)&&!state.products.some(p=>norm(p.name).split(" ").filter(w=>w.length>=4).some(w=>new RegExp("\\b"+w.replace(/[.*+?^$(){}|[\]\\]/g,"\\// Separate trusted policy from data; conversation history is context, not permission to mutate.")+"\\b").test(t)))&&!/\d/.test(t))selected=act;
+ const cues={greeting:/\b(?:oi|ola|bom|boa|bem|vai|esta|salve|eai)\b/,thanks:/\b(?:valeu|obrigad[oa]|agradec|gentil|agradeco|brigad[oa])\b/,recommend:/\b(?:duvida|indecis[oa]|escolher|sugere|sugestao|recomenda|indica|decidir|primeira|preferencia|melhor)\b/,wait:/\b(?:calma|minuto|momento|espera|pensar|olhando|vendo|decidindo|depois)\b/,identity:/\b(?:robo|virtual|ia|inteligencia|humano|atendente|automatico)\b/};
+ if(!selected&&act&&Object.hasOwn(cues,act)&&cues[act].test(t)&&!/^\s*(?:quero|vou|me ve|manda|coloca|inclui|uma|um|duas|dois)\b/.test(t)&&!state.products.some(p=>norm(p.name).split(" ").filter(w=>w.length>=4).some(w=>new RegExp("\\b"+w.replace(/[.*+?^$(){}|[\]\\]/g,"\\// Separate trusted policy from data; conversation history is context, not permission to mutate.")+"\\b").test(t)))&&!/\d/.test(t))selected=act;
  if(!selected)return null;
  const hasOrder=!!cart?.items?.length||!!cart?.pendingPizza||!!cart?.pendingDrink;
  if(selected==="greeting")return {reply:"Tudo bem, e com você? "+(hasOrder?"Seu pedido continua salvo.":"Posso te ajudar a escolher algo."),act:selected};
@@ -156,7 +157,7 @@ export function dialogueResponse(state,cart,text,settings,act=null){
  if(selected==="wait")return {reply:hasOrder?"Tudo bem, pode decidir com calma. Mantive seu pedido.":"Tudo bem, fique à vontade. Posso ajudar quando quiser.",act:selected};
  if(selected==="identity")return {reply:"Sou a atendente virtual da pizzaria. Posso consultar o cardápio, ajudar com escolhas e montar seu pedido. Se precisar, você pode pedir para falar com a equipe.",act:selected};
  const options=availableRecommendations(state);
- return {reply:options.length?"Posso sugerir "+options.map(p=>p.name).join(", ")+". Alguma dessas te agrada?":"Não encontrei pizzas disponíveis no momento. Posso ajudar a consultar outras opções.",act:selected};
+ return {reply:options.length?"Posso sugerir "+options.map(p=>p.name).join(", ")+". Alguma dessas te agrada?":"Não encontrei pizzas disponíveis no momento. Posso ajudar a consultar outras opções.",act:selected,options:options.map(p=>({id:p.id,name:p.name}))};
 }
 
 // Separate trusted policy from data; conversation history is context, not permission to mutate.

@@ -143,3 +143,8 @@
 }
 @media(max-width:350px){.ai-hero-compact .ai-hero-side{width:100%;justify-content:space-between}.ai-tabs button{font-size:11px;gap:5px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
+
+.bench-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));gap:12px}
+#benchScore{display:grid;gap:8px}#benchScore:empty,#benchTrace:empty{display:none}
+#benchScore .sim-message,#benchTrace .sim-message{max-width:100%;overflow-wrap:anywhere;white-space:pre-line}
+#benchGo{white-space:normal;height:auto;min-height:44px}

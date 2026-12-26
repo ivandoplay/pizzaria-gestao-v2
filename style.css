@@ -148,3 +148,13 @@
 #benchScore{display:grid;gap:8px}#benchScore:empty,#benchTrace:empty{display:none}
 #benchScore .sim-message,#benchTrace .sim-message{max-width:100%;overflow-wrap:anywhere;white-space:pre-line}
 #benchGo{white-space:normal;height:auto;min-height:44px}
+
+/* Scoped memory workspace: responsive and consistent with existing theme tokens. */
+.pf-memory-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}
+.pf-memory-grid article{min-width:0;overflow-wrap:anywhere;padding:16px;background:var(--bg);border:1px solid var(--border);border-radius:12px}
+.pf-memory-grid small{color:var(--accent);font-size:11px;font-weight:700;letter-spacing:.4px}
+.pf-memory-grid h3{font-size:16px;line-height:1.35;margin:6px 0}
+.pf-memory-grid p{font-size:13px;color:var(--muted);line-height:1.55}
+.ai-tabs button:focus-visible,.ai-step:focus-visible,.ai-provider button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ai-tabs button span{overflow-wrap:anywhere}
+@media(max-width:550px){.pf-memory-grid{grid-template-columns:minmax(0,1fr);gap:8px}.pf-memory-grid article{padding:12px}}

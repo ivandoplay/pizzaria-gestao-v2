@@ -1,19 +1,20 @@
 name: Pizza Flow Visual Audit
 on:
   push:
-    branches: [ai3-context-visual-audit]
+    branches: [main, ai-consolidacao-20261226]
     paths:
       - 'app.js'
       - 'style.css'
       - 'test/visual_audit.py'
       - '.github/workflows/visual-audit.yml'
+  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   visual:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

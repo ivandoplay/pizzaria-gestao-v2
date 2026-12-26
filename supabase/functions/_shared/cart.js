@@ -1110,7 +1110,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  let answer;const step=missing(state,c);
  const awaiting=c.awaiting||"";
  const nameMatch=/^(?:meu nome (?:e|é)|me chamo|sou o|sou a|nome(?:\s*(?:é|e|:))?)[ ]+(.+)$/i.exec(raw.replace(/[.!?]+$/,""));
- const nameValue=nameMatch?.[1]||((awaiting==="name"||step==="Qual é o seu nome?")&&/^[\p{L}][\p{L} '-]{1,79}[.!]?$/u.test(raw)&&!/^(?:sim|nao|oi|ola|boa noite|bom dia|boa tarde|pix|dinheiro|cartao|entrega|retirada|cardapio|quero|pode|cancelar|obrigado|obrigada|qual|quais|quanto|como|quando|onde|tem|voces|voce|me|manda|mostra|espera|aguarde|valeu|beleza|ok|ta|tudo|certo|demora|prazo|ainda|troca|tira|adiciona)(?:\b|$)/.test(short)?raw.replace(/[.!]$/,""):null);
+ const nameValue=nameMatch?.[1]||((awaiting==="name"||step==="Qual é o seu nome?")&&/^[\p{L}][\p{L} '-]{1,79}[.!]?$/u.test(raw)&&!/^(?:si+m+|nao|oi|ola|boa noite|bom dia|boa tarde|pix|dinheiro|cartao|entrega|retirada|cardapio|quero|pode|cancelar|obrigado|obrigada|qual|quais|quanto|como|quando|onde|tem|voces|voce|me|manda|mostra|espera|aguarde|valeu|beleza|ok|ta|tudo|certo|demora|prazo|ainda|troca|tira|adiciona)(?:\b|$)/.test(short)?raw.replace(/[.!]$/,""):null);
  const zoneMatch=state.zones.find(z=>norm(z.name)===short.replace(/^(?:bairro|no bairro|fica no bairro|e no bairro|é no bairro)\s+/,""));
  const street=/^(?:rua|r\.|avenida|av\.|travessa|alameda|estrada|rodovia|praça|praca)\s+\S.*/i.test(raw);
  const cash=/^(?:(?:troco )?(?:para|pra) )?(?:r\$\s*)?(\d{1,6})(?:[,.](\d{1,2}))?(?:\s*reais)?$/i.exec(raw);
@@ -1208,6 +1208,10 @@ async function cartTurnInternal(state,stored,text,settings,env,fetcher=fetch){
  // A greeting is not part of a purchase intent; a trailing factual question
  // can be answered alongside an explicit order without overwriting pending slots.
  let source=String(text||"").trim().replace(/^(?:oi|ol[aá]|opa|beleza|certo|entendi|ok|bom dia|boa tarde|boa noite)[!,.\s]+(?=(?:quero|queria|gostaria|vou querer|me v[eê]|adiciona)\b)/i,"");
+ // An elongated affirmative is a normal yes for a pending collection slot,
+ // but it is never rewritten outside collection or used as a name.
+ if(stored?.phase==="collect"&&["menuSize","size","flavor","upsell","drink","drinkChoice","mode","name","address","number","zone","method","change"].includes(stored.awaiting)&&/^(?:si{2,4}m{1,3}|sim{2,4})[.! ]*$/.test(norm(source)))source="sim";
+
  // Correct a narrow menu vocabulary typo only inside an explicit menu request.
  if(/^(?:(?:eu )?(?:quero(?: ver| consultar)?|queria(?: ver)?|gostaria de ver|me (?:manda|envia|mostra|passa)|manda|envia|mostra|pode (?:me )?(?:mandar|enviar|mostrar)) (?:o |um |seu )?)?(?:cardapaio|cardapío|cardapoi|cardapio|cardápio|cardápiao|cardapiao|cardaipo|cadapio|cadápio|cardpio|cardápío|cardápoi|cardapío|cardapioo|cardápioo)(?: (?:completo|de voces|de vocês|por favor))?[.!? ]*$/i.test(source)){
   source="cardapio completo";

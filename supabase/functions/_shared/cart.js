@@ -1344,7 +1344,9 @@ async function cartTurnInternal(state,stored,text,settings,env,fetcher=fetch){
  if(compoundFact&&/^(?:(?:eu )?(?:quero|queria|vou querer|prefiro|gostaria de)|adiciona|coloca|me v[eê])\b/i.test(compoundFact[1])&&!/\b(?:se|talvez|não|nao|quanto|será|sera)\b|\?/i.test(compoundFact[1])){
   const tail=compoundFact[2].trim(),normalized=norm(tail);
   if(/\b(?:pedacos?|fatias?|cortes?|diametro|quantas pessoas|serve quantas)\b/.test(normalized)&&/\b(?:quant[oa]s?|qual|saber)\b/.test(normalized)&&! /\b(?:adiciona|troca|retira|tira|cancela|se tiver|somente se|so se)\b/.test(normalized)){
-   const question=tail.replace(/^.*?\b(?=quant[oa]s?\b|qual\b)/i,"");
+   let question=tail.replace(/^.*?\b(?=quant[oa]s?\b|qual\b)/i,"");
+   const requestedSizes=sizeOf(state,norm(compoundFact[1]));
+   if(!sizeOf(state,norm(question)).length&&requestedSizes.length===1)question+=" "+requestedSizes[0].name;
    const fact=characteristicQuery(state,stored||empty(),question);
    if(fact&&!fact.sidePending){source=compoundFact[1].replace(/\s+ent[aã]o$/i,"").trim();side=fact.reply;}
   }

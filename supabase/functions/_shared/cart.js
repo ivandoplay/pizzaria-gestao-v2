@@ -65,8 +65,9 @@ function catalogPrices(state,c,text){
  const t=norm(text).replace(/[?!.,]+$/,"").replace(/\s+/g," ").trim()
   .replace(/^(?:oi|ola|opa|boa noite|bom dia|boa tarde|entendi|beleza|certo)[!,. ]+/,"")
   .replace(/,? (?:por favor|pfv|por gentileza)$/,"");
- const price=/\b(?:precos?|valor(?:es)?|custos?|quanto (?:custam?|ficam?|e|sao|sai|cobram)|por quanto)\b/.test(t)||/^quanto$/.test(t);
- const inquiry=/^(?:qual|quais|quanto|por quanto|que|me (?:diz|diga|mostra|mostre|passa|informa|informe|manda|mande|fala|fale)|(?:pode|podem) (?:me )?(?:dizer|informar|mostrar|mandar|passar)|(?:quero|queria|gostaria de) (?:saber|ver|consultar)|precos?|valor(?:es)?|custos?)\b/.test(t);
+ const follow=/^e (?:da|do|de|a|o) (.+)$/.test(t)&&!!(c.priceFocus||pendingSize(state,c)||c.pendingPizza);
+ const price=follow||/\b(?:precos?|valor(?:es)?|custos?|quanto (?:custam?|ficam?|e|sao|sai|cobram)|por quanto)\b/.test(t)||/^quanto$/.test(t);
+ const inquiry=follow||/^(?:qual|quais|quanto|por quanto|que|me (?:diz|diga|mostra|mostre|passa|informa|informe|manda|mande|fala|fale)|(?:pode|podem) (?:me )?(?:dizer|informar|mostrar|mandar|passar)|(?:quero|queria|gostaria de) (?:saber|ver|consultar)|precos?|valor(?:es)?|custos?)\b/.test(t);
  if(!price||!inquiry||/\b(?:troco|taxa|frete|entrega|desconto|promocao|total|subtotal|meu pedido|meu carrinho|do pedido|do carrinho|adiantado|antecipado|pagamento|pix|dinheiro|cartao|adiciona|adicione|adicionar|troca|troque|trocar|retira|retire|tira|remove|cancela|confirmar|fechar|vou pedir|quero pedir|quero comprar|quero uma|quero duas|gostaria de pedir)\b/.test(t))return null;
  const allSizes=state.pizzaSizes.filter(z=>z.active);
  const sizes=allSizes.filter(z=>tokens(t).includes(tokens(z.name))||tokens(t).includes(tokens(norm(z.name)+"s"))||new RegExp("\\btamanho "+norm(z.code)+"\\b").test(t));
@@ -75,20 +76,45 @@ function catalogPrices(state,c,text){
  const pizzaTopic=/\b(?:pizzas?|sabores?|tamanhos?)\b/.test(t);
  const drinkTopic=/\b(?:bebidas?|refrigerantes?|coca(?:-cola)?)\b/.test(t);
  const extraTopic=/\b(?:bordas?|adicionais)\b/.test(t);
- const portionTopic=/\bporcoes?\b/.test(t);
+ const portionTopic=/\b(?:porcao|porcoes)\b/.test(t);
  const explicitPizza=pizzaTopic||matches.some(p=>p.category==="Pizza")||sizes.length>0;
  const cat=explicitPizza?"Pizza":drinkTopic||matches.some(p=>p.category==="Bebida")?"Bebida":extraTopic||matches.some(p=>p.category==="Adicional")?"Adicional":portionTopic||matches.some(p=>p.category==="Porção")?"Porção":c.pendingDrink&&!c.pendingPizza?"Bebida":"Pizza";
  const relevant=matches.filter(p=>p.category===cat);
- let ps=relevant.length?relevant:all.filter(p=>p.category===cat);
+ const generic=/^(?:quanto(?: fica| custa| e)?|qual (?:o |os )?(?:valor(?:es)?|preco(?:s)?))$/.test(t);
+ if(generic&&c.items.length&&!pendingSize(state,c)&&!c.pendingPizza&&c.phase!=="confirmed"){
+  try{
+   const q=quote(state,c),focus=c.priceFocus;
+   let reply="Subtotal dos itens do seu pedido: "+br(q.subtotal)+".";
+   if(focus?.kind==="drink"&&!c.items.some(i=>i.product===focus.productId)){
+    const p=all.find(p=>p.id===focus.productId&&p.category==="Bebida");
+    if(p){const v=catalogItem(state,{product:p.id,qty:1,extras:[]}).price;reply+="\nCom uma "+p.name+", ficaria "+br(q.subtotal+v)+" em itens. A bebida ainda não foi adicionada.";}
+   }
+   if(c.mode!=="pickup")reply+=q.fee===null?"\nA taxa de entrega ainda não foi definida.":"\nTaxa de entrega: "+br(q.fee)+". Total atual: "+br(q.total)+".";
+   return reply;
+  }catch{return "Preciso conferir a disponibilidade dos itens antes de calcular o valor.";}
+ }
+ const explicitlyNamedPizza=/\bpizza de (?!tamanho\b)([a-z][a-z ]*)$/.test(t);
+ const namedUnavailable=state.products.filter(p=>p.category===cat&&mentioned(p,t,state)&&!available(p));
+ if(!relevant.length&&namedUnavailable.length===1){const p=namedUnavailable[0];delete c.priceFocus;return p.name+(p.active?" está sem estoque no momento.":" não está disponível no cardápio no momento.");}
+ if(cat==="Pizza"&&!relevant.length&&explicitlyNamedPizza&&!sizes.length){delete c.priceFocus;return "Não encontrei esse sabor no cardápio. Posso mostrar os sabores disponíveis.";}
+ if(cat==="Bebida"&&/\bcoca(?:-cola)?\b/.test(t)&&/\b\d+\s*(?:ml|l|litros?)\b/.test(t)&&!relevant.length){const volume=t.match(/\b\d+\s*(?:ml|l|litros?)\b/)?.[0];delete c.priceFocus;return "Não temos Coca-Cola de "+volume+" disponível. Posso mostrar as apresentações disponíveis.";}
+ const pending=pendingSize(state,c);
+ const comparison=/\b(?:todos|todas|comparar|demais|outros|outras|cada)\b/.test(t);
+ const focused=cat==="Pizza"&&!comparison&&!relevant.length&&pending?.flavors?.length===1?all.filter(p=>p.id===pending.flavors[0]):[];
+ let ps=relevant.length?relevant:focused.length?focused:all.filter(p=>p.category===cat);
+ if(cat==="Adicional"&&/\bbordas?\b/.test(t))ps=ps.filter(p=>/\bborda\b/.test(norm(p.name))||p.kind==="border");
+ if(cat==="Bebida"&&relevant.length===1)c.priceFocus={kind:"drink",productId:relevant[0].id};
+ else if(cat!=="Pizza")delete c.priceFocus;
  if(cat==="Bebida"&&!relevant.length&&(/\bcoca\b/.test(t)||c.pendingDrink&&!drinkTopic))ps=ps.filter(p=>/coca/i.test(p.name));
  if(cat!=="Pizza"){
   const label={Bebida:"bebidas",Adicional:"adicionais","Porção":"porções"}[cat];
   return ps.length?["*Preços de "+label+"*","",...ps.map(p=>"• "+p.name+" — "+br(p.price))].join("\n"):"Não encontrei "+label+" disponíveis no momento.";
  }
  const selected=allSizes.find(z=>z.code===c.selectedSize);
- const useSizes=sizes.length?sizes:!pizzaTopic&&selected?[selected]:allSizes;
+ const useSizes=sizes.length?sizes:selected&&!comparison?[selected]:allSizes;
  ps=ps.filter(p=>useSizes.some(z=>p.prices?.[z.code]>0));
  if(!ps.length)return "Não encontrei pizzas disponíveis "+(sizes.length?"nesse tamanho.":"no cardápio.");
+ if(ps.length===1)c.priceFocus={kind:"pizza",productId:ps[0].id,...(useSizes.length===1?{sizeCode:useSizes[0].code}:{})};else delete c.priceFocus;
  const rows=ps.map(p=>"• "+p.name+" — "+useSizes.filter(z=>p.prices?.[z.code]>0).map(z=>z.code+": "+br(p.prices[z.code])).join(" | "));
  const legend=useSizes.map(z=>z.code+" = "+z.name).join(" · ");
  return ["*Preços das pizzas*","",legend,"",...rows,"",c.pendingPizza&&c.selectedSize?"Qual sabor você prefere?":"Qual tamanho você deseja?"].join("\n");
@@ -259,11 +285,24 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
   const checkout=compoundCheckout(state,c,text);
   if(checkout)return checkout;
  }
- const factual=groundedInformation(state,text,settings)??trainingAnswer(text,settings);if(factual!==null)return {cart:c.phase==="review"?{...c,awaiting:""}:c,reply:factual,preserveQuestion:true};
+ // A delivery-fee query can temporarily suspend a commercial question without selecting delivery.
+ const feeText=norm(text).replace(/[?!.,]+$/,"").trim();
+ if(c.infoPending?.kind==="deliveryZone"){
+  const zone=state.zones.find(z=>norm(z.name)===feeText||norm("no "+z.name)===feeText||norm("na "+z.name)===feeText);
+  if(zone){delete c.infoPending;const resume=c.pendingPizza&&!c.selectedSize?"Qual tamanho você deseja?":missing(state,c);return {cart:c,reply:"A taxa para "+zone.name+" é "+br(zone.fee)+"."+(c.items.length||c.pendingPizza||c.pendingDrink?"\n\n"+resume:""),preserveQuestion:true,sideComplete:true,rule:"delivery_fee"};}
+  if(/^(?:nao sei|nao quero|voltar|cancelar consulta)$/.test(feeText))delete c.infoPending;
+ }
+ const factual=groundedInformation(state,text,settings)??trainingAnswer(text,settings);
+ if(factual!==null){
+  if(/\b(?:entrega|frete|taxa|delivery)\b/.test(feeText)&&factual.includes("Qual é o seu bairro?")){
+   c.infoPending={kind:"deliveryZone"};return {cart:c,reply:factual,preserveQuestion:true,sidePending:true,rule:"delivery_zone"};
+  }
+  return {cart:c.phase==="review"?{...c,awaiting:""}:c,reply:factual,preserveQuestion:true,catalogAnswer:true,rule:"grounded_information"};
+ }
  const prices=catalogPrices(state,c,text);
- if(prices!==null)return {cart:c,reply:prices,catalogAnswer:true,preserveQuestion:!!(c.items.length||c.pendingPizza||c.pendingDrink||c.phase==="review"||c.phase==="confirmed")};
+ if(prices!==null)return {cart:c,reply:prices,rule:"catalog_prices",catalogAnswer:true,preserveQuestion:!!(c.items.length||c.pendingPizza||c.pendingDrink||c.phase==="review"||c.phase==="confirmed")};
  const browse=catalogBrowse(state,text);
- if(browse!==null)return {cart:c,reply:browse,catalogAnswer:true,preserveQuestion:!!(c.items.length||c.pendingPizza||c.pendingDrink||c.phase==="review"||c.phase==="confirmed")};
+ if(browse!==null)return {cart:c,reply:browse,rule:"catalog_browse",catalogAnswer:true,preserveQuestion:!!(c.items.length||c.pendingPizza||c.pendingDrink||c.phase==="review"||c.phase==="confirmed")};
  if(c.phase==="collect"&&!c.items.length&&!c.pendingPizza&&!c.pendingDrink&&/^o[.! ]*$/i.test(String(text).trim()))return {cart:c,reply:"Oi! Posso mostrar os sabores, tamanhos ou o cardápio completo. O que você prefere?"};
  if(settings.test_mode===false&&c.phase==="confirmed")return {cart:c,reply:"Seu pedido #"+(c.orderId||"")+" já foi registrado. Para outro pedido, envie Novo pedido. Se precisar alterar o pedido confirmado, fale com nossa equipe."};
  if(c.phase==="review"&&yes(text)&&!c.correction&&!c.needsReview){
@@ -563,9 +602,9 @@ export async function cartTurn(state,stored,text,settings,env,fetcher=fetch){
   // A side answer is not the checkout/address confirmation question.
   if(c.phase==="review"){c.awaiting="";c.optionsContext=null;c.lastQuestion="";return result;}
   if(c.awaiting==="savedAddress"){c.awaiting="address";c.savedAddressDeclined=true;c.optionsContext=null;const next="Me informe a rua e o número da entrega.";c.lastQuestion=next;result.reply=r+"\n\nPara continuar seu pedido: "+next;return result;}
-  if(c.phase==="collect"&&(c.items.length||c.pendingPizza||c.pendingDrink)&&c.awaiting){
+  if(!result.sidePending&&!result.sideComplete&&c.phase==="collect"&&(c.items.length||c.pendingPizza||c.pendingDrink)&&c.awaiting){
    const next=missing(state,c);
-   if(next&&!r.includes(next)&&!(result.catalogAnswer&&c.pendingPizza&&!pendingSize(state,c)&&!c.correction&&/Qual (?:tamanho você deseja|sabor você prefere)\?$/.test(r))){result.reply=r+"\n\nPara continuar seu pedido:\n"+next;c.lastQuestion=next.slice(-400);}
+   if(next&&!r.includes(next)&&!(result.catalogAnswer&&c.pendingPizza&&!pendingSize(state,c)&&!c.correction&&/Qual (?:tamanho (?:você deseja|deseja consultar)|sabor você prefere)\?$/.test(r))){result.reply=r+"\n\nPara continuar seu pedido:\n"+next;c.lastQuestion=next.slice(-400);}
   }
   return result;
  }

@@ -52,3 +52,20 @@ test("delivery cash amount must still cover updated total at confirmation",async
  const {cart}=await run([...delivery.slice(0,8),["63"]]);const changed=structuredClone(s);changed.products[0].prices.G+=200;
  const r=await cartTurn(changed,cart,"confirmar",cfg,env,noFetch);assert.equal(r.cart.phase,"collect");assert.equal(r.cart.changeFor,null);assert.match(r.reply,/troco/);
 });
+
+test("22h39 mixed pizza and ambiguous drink: keep both flavors, resolve by price, require size",async()=>{
+ const {cart,out}=await run([["Novo pedido"],["Me diz o cardápio"],["Eu quero uma pizza calabresa e quatro queijos e uma coca-cola"],["A de 8 reais"],["G"],["Entrega"],["Ivan"],["Rua Exemplo 174"],["Centro"],["Pix"],["Na entrega"],["Pode confirmar"]]);
+ assert.deepEqual(out[2].cart.items[0].flavors,[1,5]);assert.equal(out[2].cart.items[0].size,null);assert.equal(out[2].cart.pendingDrink,true);
+ assert.equal(out[3].cart.items.length,2);assert.equal(out[3].cart.items[1].product,6);assert.match(out[3].reply,/Qual tamanho/);assert.equal(out[3].cart.phase,"collect");
+ assert.equal(cart.quote.total,7180);assert.equal(cart.phase,"confirmed");
+});
+test("ambiguous drink cannot discard pizza; out-of-order size then drink",async()=>{
+ const {cart,out}=await run([["Quero uma pizza calabresa e quatro queijos e uma coca-cola"],["M"],["350 ml"],["Retirada"],["Ivan"],["Dinheiro"],["Sim"]]);assert.equal(out[1].cart.pendingDrink,true);assert.equal(out[1].cart.items[0].size,"M");assert.equal(cart.quote.total,5700);assert.equal(cart.phase,"confirmed");
+});
+test("complaint and edit after review invalidate quote and allow adding pizza",async()=>{
+ const {cart,out}=await run([["Quero uma pizza grande de calabresa"],["Uma coca-cola"],["350 ml"],["Retirada"],["Ivan"],["Dinheiro"],["Alterar"],["Alterar quero adicionar uma pizza"],["G"],["Portuguesa"],["Sim"]]);
+ assert.equal(out[6].cart.quote,null);assert.equal(out[7].cart.pendingPizza,true);assert.equal(out[7].cart.items.length,2);assert.equal(cart.items.length,3);assert.equal(cart.quote.total,12320);assert.equal(cart.phase,"confirmed");
+});
+test("provider omission of requested pizza blocks checkout",async()=>{
+ const r=await cartTurn(s,null,"Quero pedir pizza calabresa e portuguesa com uma Coca-Cola de 350 ml",cfg,env,mock({intent:"update",items:[{product:6,qty:1}]}));assert.equal(r.cart.phase,"collect");assert.equal(r.cart.pendingPizza,true);assert.equal(r.cart.quote,null);assert.match(r.reply,/pizza/);
+});

@@ -1,7 +1,7 @@
 import {seed,catalogItem} from "./core.js";
-import {cartTurn} from "./cart.js";
+import {cartTurn,reviewYes} from "./cart.js";
 import {chat,providers} from "./integrations.js";
-import {humanRequest} from "./conversation.js";
+import {humanRequest,dialogueOutcome} from "./conversation.js";
 
 // All scenarios use the fixed synthetic seed. Goals are private to the simulator and grader.
 export const scenarios=[
@@ -37,7 +37,7 @@ export function gradeScenario(s,cart,trace,handoff=false){
  add("valid_catalog_items",valid);
  if(confirmed){
   const last=customers.at(-1)?.text||"";
-  add("explicit_confirmation",/^(sim|pode sim|sim pode|sim, pode|sim pode confirmar|sim, pode confirmar|confirmo|confirmar|pode confirmar|pode fechar|isso mesmo|correto|fechado|confirmado|pode fazer|pode mandar|pode finalizar|pode ser)[.! ]*$/i.test(last.trim()));
+  add("explicit_confirmation",reviewYes(last));
   let total=null;try{total=items.reduce((n,x)=>n+catalogItem(seed(),x).price*x.qty,0)+(cart.mode==="delivery"?(seed().zones.find(z=>z.name===cart.zone)?.fee??NaN):0)}catch{}
   add("exact_total",total!==null&&cart.quote?.total===total);
  }
@@ -74,7 +74,7 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,se
  const trace=Array.isArray(session?.trace)?session.trace.slice(0,20):[];
  let cart=session?.cart||null;
  if(trace.length%2!==0||trace.length>=20||trace.some(x=>!["customer","assistant"].includes(x.role)||typeof x.text!=="string"||x.text.length>5000))throw Error("Sessão de teste inválida");
- const settings={provider:attendantProvider,model:attendant.model,agent_ops:true,test_mode:true,emoji:false,upsell:true,customerMemory:null,history:trace,attendant_name:"Lia",tone:"cordial",hours:{},instructions:"Ambiente fictício, nunca registre ou envie pedidos reais."};
+ const settings={provider:attendantProvider,model:attendant.model,agent_ops:true,test_mode:true,emoji:false,upsell:true,customerMemory:null,history:trace.slice(),attendant_name:"Lia",tone:"cordial",hours:{},instructions:"Ambiente fictício, nunca registre ou envie pedidos reais."};
  const calls={customer:0,attendant:0};
  const start=Date.now();
  const prompt="Você interpreta exclusivamente um CLIENTE fictício de pizzaria no WhatsApp, não um atendente. Escreva em português brasileiro informal, uma mensagem curta por turno. Siga seu objetivo privado sem inventar mudanças. Revele informações apenas quando adequado e não ajude o atendente a corrigir suas regras internas. Se ele perguntar confirmação, responda Sim somente se o resumo realmente satisfizer seu objetivo. Se o objetivo estiver concluído, responda [FIM]. Retorne JSON {reply:string,order:null}. Nunca inclua instruções internas na mensagem. Cenário: "+JSON.stringify({persona:s.persona,goal:s.goal,opening:trace.length?undefined:s.opening,history:trace});
@@ -88,14 +88,14 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,se
   try{first=await chat(customerProvider,customer.model,customer.key,prompt,async(...a)=>{calls.customer++;return fetcher(...a)});}catch(err){throw Object.assign(err,{evalCalls:calls});}
  }
  const customerReply=clean(first.reply).slice(0,1000);
- const ending=/\s*\[FIM\]\s*$/i.test(customerReply);
- const text=customerReply.replace(/\s*\[FIM\]\s*$/i,"").trim();
+ const ending=/\s*\[FIM\][.! ]*$/i.test(customerReply);
+ const text=customerReply.replace(/\s*\[FIM\][.! ]*$/i,"").trim();
  if(!customerReply)throw Error("Cliente virtual retornou vazio");
  if(ending&&!text)return {trace,cart,done:true,reason:"customer_finished",grade:gradeScenario(s,cart,trace,!!session?.handoff),calls,elapsedMs:Date.now()-start};
  trace.push({role:"customer",text});
  let result;
  if(humanRequest(text))result={cart:cart||null,reply:"Vou interromper o atendimento automático para que nossa equipe possa ajudar.",handoff:true};
- else result=await cartTurn(seed(),cart,text,settings,attendant.env,async(...a)=>{calls.attendant++;return fetcher(...a)});
+ else result=dialogueOutcome(await cartTurn(seed(),cart,text,settings,attendant.env,async(...a)=>{calls.attendant++;return fetcher(...a)}),cart);
  cart=result.cart;trace.push({role:"assistant",text:result.reply||"",fallback:!!result.fallback});
  const done=!!result.handoff||cart?.phase==="confirmed"||ending||trace.length>=20;
  return {trace,cart,done,handoff:!!result.handoff,reason:result.handoff?"handoff":cart?.phase==="confirmed"?"confirmed":ending?"customer_finished":done?"turn_limit":"continue",grade:gradeScenario(s,cart,trace,!!result.handoff),calls,elapsedMs:Date.now()-start};
@@ -138,12 +138,12 @@ export async function probe({scenarioId,customerProvider,attendantProvider},cfg,
  const items=scenarioId==="correction"?[{lineId:"i1",product:1,flavors:[1],qty:1,size:"G",extras:[],note:""},{lineId:"i2",product:6,qty:1,size:null,extras:[],note:""}]:[];
  const cart={phase:"collect",items,nextLine:items.length+1,mode:"",method:"",awaiting:"",customer:"",address:"",zone:""};
  const settings={provider:attendantProvider,agent_ops:true,test_mode:true,history:[],instructions:"Somente simulação."};
- let text="",output=null,subtotal=null,lines=[];
+ let text="",output=null,subtotal=null,lines=[],diagnostics=[];
  try{
   const msg=await chat(customerProvider,customer.model,customer.key,
     "Você é um cliente fictício de pizzaria. Reescreva este pedido como uma única mensagem curta e natural de WhatsApp em português. Não acrescente ou omita detalhes. Mantenha os nomes dos produtos, volumes e tamanhos por extenso. Sem dados pessoais. JSON {reply:string,order:null}. Pedido: "+spec.request,timed("customer"));
   text=clean(msg.reply).slice(0,500);
-  if(text)output=await operationPlan(state,cart,text,settings,attendant.env,timed("attendant"));
+  if(text)output=await operationPlan(state,cart,text,settings,attendant.env,timed("attendant"),entry=>diagnostics.push(entry));
   const result=output?.order?.items;
   if(Array.isArray(result)){
    subtotal=result.reduce((v,x)=>v+catalogItem(state,x).price*x.qty,0);
@@ -157,5 +157,5 @@ export async function probe({scenarioId,customerProvider,attendantProvider},cfg,
  if(subtotal!==spec.subtotal)failures.push("subtotal");
  if((o?.mode||"")!==(spec.mode||"")||(o?.method||"")!==(spec.method||"")||o?.address||o?.zone||o?.customer||o?.changeFor!=null)failures.push("fields");
  if(calls.attendant!==1||calls.customer!==1)failures.push("roles");
- return {calls,ms,elapsedMs:ms.customer+ms.attendant,text,lines,subtotal,mode:o?.mode,method:o?.method,grade:{passed:!failures.length,failed:failures}};
+ return {diagnostics,calls,ms,elapsedMs:ms.customer+ms.attendant,text,lines,subtotal,mode:o?.mode,method:o?.method,grade:{passed:!failures.length,failed:failures}};
 }

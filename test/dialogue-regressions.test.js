@@ -248,3 +248,251 @@ test("asking prices in review requires a fresh confirmation and never changes it
  const b=await turn(a.cart,"qual valor das pizzas??");assert.equal(b.cart.awaiting,"");assert.deepEqual(b.cart.items,a.cart.items);
  const c=await turn(b.cart,"Sim");assert.equal(c.cart.phase,"review");assert.match(c.reply,/Posso confirmar/);
 });
+
+
+test("audit 02: focused pending flavor price is read-only",async()=>{
+ const a=await run(["Quero uma pizza de calabresa"]);
+ const b=await turn(a.cart,"quanto fica a grande?");
+ assert.match(b.reply,/48,00/);assert.doesNotMatch(b.reply,/Margherita|Portuguesa/);assert.equal(b.cart.items[0].size,null);
+});
+test("audit 02: selected size restricts pizza price inquiry",async()=>{
+ const a=await run(["Quero uma pizza","Grande"]);
+ const b=await turn(a.cart,"qual o valor das pizzas?");
+ assert.match(b.reply,/48,00/);assert.doesNotMatch(b.reply,/P = Pequena|32,00/);assert.equal(b.cart.selectedSize,"G");
+});
+test("audit 03: hypothetical drink total does not mutate cart",async()=>{
+ const a=await run(["Quero uma pizza grande de calabresa","quanto custa a coca 2l?"]);
+ const b=await turn(a.cart,"quanto fica?");
+ assert.match(b.reply,/48,00/);assert.match(b.reply,/62,00/);assert.equal(b.cart.items.length,1);
+});
+test("audit 04: singular portion and border are distinct",async()=>{
+ const a=await turn(null,"Qual valor da porção?");assert.match(a.reply,/Batata frita/);assert.doesNotMatch(a.reply,/Calabresa/);
+ const b=await turn(null,"Qual valor da borda?");assert.match(b.reply,/Borda catupiry/);assert.doesNotMatch(b.reply,/Bacon extra/);
+});
+test("audit 05: unavailable product or presentation is not replaced",async()=>{
+ const a=await turn(null,"Quanto fica a pizza de camarão?");assert.match(a.reply,/não (?:encontrei|temos)/i);assert.equal(a.cart.items.length,0);
+ const b=await turn(null,"Quanto custa a Coca 600ml?");assert.match(b.reply,/600\s*ml/i);assert.match(b.reply,/não (?:encontrei|temos)/i);assert.equal(b.cart.items.length,0);
+});
+test("audit 06: delivery fee question suspends size, then resumes",async()=>{
+ const a=await run(["Quero uma pizza"]);
+ const b=await turn(a.cart,"qual o valor da entrega?");assert.equal((b.reply.match(/\?/g)||[]).length,1);assert.match(b.reply,/bairro/i);assert.ok(b.cart.pendingPizza);
+ const c=await turn(b.cart,"Centro");assert.match(c.reply,/5,00/);assert.match(c.reply,/tamanho/i);assert.equal(c.cart.items.length,0);
+});
+test("audit 08: mixed address and culinary note retains safe instruction",()=>{
+ const h=recentDialogue([{role:"customer",text:"Rua das Flores 23 e a pizza sem cebola, por favor"}]);
+ assert.match(JSON.stringify(h),/sem cebola/);assert.doesNotMatch(JSON.stringify(h),/Flores|23/);
+});
+
+
+import {whatsappText,whatsappParts} from "../supabase/functions/_shared/integrations.js";
+test("audit 09: catalog of 100 pizzas pages by complete product, no missing or repeated rows",async()=>{
+ const custom=seed(),base=custom.products[0];
+ custom.products=Array.from({length:100},(_,i)=>({...base,id:1000+i,name:"Pizza especial "+(i+1)}));
+ let r=await cartTurn(custom,null,"qual valor das pizzas??",cfg,env,noFetch),seen=[];
+ const first=r.reply;
+ for(let i=0;i<25;i++){
+  assert.ok(whatsappText(r.reply).length<=4000);assert.equal(whatsappParts(r.reply).join("\n\n"),whatsappText(r.reply));
+  for(const row of r.reply.split("\n").filter(l=>l.startsWith("• Pizza especial "))){
+   assert.match(row,/G: R\$\s*48,00$/);seen.push(Number(row.match(/Pizza especial (\d+)/)[1]));
+  }
+  if(!/mais.*(?:página|opções)|(?:página|opções).*mais/i.test(r.reply))break;
+  r=await cartTurn(custom,r.cart,"mais",cfg,env,noFetch);
+ }
+ assert.deepEqual(seen,Array.from({length:100},(_,i)=>i+1));assert.equal(r.cart.items.length,0);
+ const back=await cartTurn(custom,r.cart,"voltar",cfg,env,noFetch);assert.match(back.reply,/Página/);assert.notEqual(back.reply,r.reply);assert.match(first,/Página 1/);
+});
+
+
+test("audit 07: reference to largest size resolves only the current pending pizza",async()=>{
+ const a=await run(["Quero uma pizza de calabresa"]);
+ const b=await turn(a.cart,"a maior");assert.equal(b.cart.items[0].size,"G");assert.equal(b.cart.items.length,1);
+});
+test("audit 07: consult then explicitly add, swap presentation and remove beverage",async()=>{
+ const a=await run(["Quero uma pizza grande de calabresa","quanto custa a Coca 2 L?"]);
+ const b=await turn(a.cart,"coloca uma também");assert.deepEqual(b.cart.items.map(x=>x.product),[1,10]);
+ const c=await turn(b.cart,"troca a Coca por uma de 350");assert.deepEqual(c.cart.items.map(x=>x.product),[1,6]);
+ const d=await turn(c.cart,"tira a bebida");assert.deepEqual(d.cart.items.map(x=>x.product),[1]);
+ assert.deepEqual(d.cart.items[0].flavors,[1]);
+});
+test("audit 07: quantity correction and culinary note preserve line identity",async()=>{
+ const a=await run(["Quero uma pizza grande de calabresa"]);
+ const b=await turn(a.cart,"na verdade duas");assert.equal(b.cart.items.length,1);assert.equal(b.cart.items[0].qty,2);assert.equal(b.cart.items[0].lineId,a.cart.items[0].lineId);
+ const c=await turn(b.cart,"sem cebola");assert.match(c.cart.items[0].note,/sem cebola/i);assert.equal(c.cart.items[0].qty,2);
+});
+test("audit 07: second displayed size and targeted culinary note never touch unrelated lines",async()=>{
+ const a=await run(["Quero uma pizza"]);
+ const b=await turn(a.cart,"a segunda");assert.equal(b.cart.selectedSize,"M");assert.equal(b.cart.items.length,0);
+ const c=await run(["Quero uma pizza grande de calabresa","Adiciona uma pizza média de portuguesa"]);
+ const d=await turn(c.cart,"a segunda sem cebola");assert.equal(d.cart.items[0].note,"");assert.match(d.cart.items[1].note,/sem cebola/);
+});
+
+
+test("audit 01: a planner hours topic uses configured hours, other asks a concrete clarification",async()=>{
+ const settings={...cfg,model:"fake",hours:{1:{open:"18:00",close:"23:00"}}},environment={GEMINI_MODEL:"fake",GEMINI_API_KEY:"synthetic"};
+ const fake=topic=>async()=>({ok:true,json:async()=>({candidates:[{content:{parts:[{text:JSON.stringify({reply:"Preço R$ 0,01 inventado",order:{intent:"info",topic,ops:[]}})}]}}]})});
+ const a=await cartTurn(state,null,"Até mais tarde funciona o atendimento?",settings,environment,fake("hours"));
+ assert.match(a.reply,/18:00/);assert.doesNotMatch(a.reply,/0,01/);
+ const b=await cartTurn(state,null,"Me esclareça aquele negócio",settings,environment,fake("other"));
+ assert.doesNotMatch(b.reply,/Posso ajudar com o cardápio, preços, entrega ou montagem do pedido/);assert.match(b.reply,/\?/);
+});
+test("audit 01: availability and ingredients never guess unknown products or composition",async()=>{
+ const a=await turn(null,"Tem pizza de camarão?");assert.match(a.reply,/não (?:temos|encontrei)/i);assert.equal(a.cart.items.length,0);
+ const b=await turn(null,"Quais ingredientes vêm na portuguesa?");assert.match(b.reply,/composição|ingredientes/i);assert.match(b.reply,/cadastrad|confirmar/i);assert.equal(b.cart.items.length,0);
+});
+test("audit 06: focused price question contains one actionable question",async()=>{
+ const a=await run(["Quero uma pizza de calabresa"]);
+ const b=await turn(a.cart,"quanto fica a grande?");assert.equal((b.reply.match(/\?/g)||[]).length,1);assert.equal(b.cart.items[0].size,null);
+});
+test("audit 11: persistent pending line survives more than 20 turns and provider switch",async()=>{
+ let a=await run(["Quero uma pizza de calabresa"]);
+ for(let i=0;i<21;i++){
+  a=await turn(a.cart,"Aceita Pix?",{...cfg,provider:i%2?"nvidia":"gemini"});
+  assert.equal(a.cart.items[0].size,null);assert.deepEqual(a.cart.items[0].flavors,[1]);
+ }
+ const b=await turn(a.cart,"Grande",{...cfg,provider:"nvidia"});assert.equal(b.cart.items[0].size,"G");assert.equal(b.cart.items.length,1);
+});
+import {context as localContext} from "../server/integrations.js";
+test("audit 15: legacy local planner context uses explicit non-proportional prices",()=>{
+ const custom=seed();custom.products[0].prices={P:1234,M:9876,G:2222};
+ const ctx=localContext(custom,{history:[]});
+ assert.deepEqual(ctx.catalog.find(p=>p.id===1).pricesBySize,{P:1234,M:9876,G:2222});
+ assert.doesNotMatch(JSON.stringify(ctx),/80%|120%/);
+});
+
+
+test("audit residual 02/07: sequential size quotes retain the displayed order and require explicit selection",async()=>{
+ const a=await run(["Quero uma pizza de calabresa","quanto fica a grande?","e da média?"]);
+ assert.match(a.reply,/40,00/);assert.equal(a.cart.items[0].size,null);
+ const z=await turn(a.cart,"fica a primeira");
+ assert.equal(z.cart.items[0].size,"G");assert.equal(z.cart.items.length,1);
+});
+test("audit residual 03: explicit subtotal uses validated items, not product list",async()=>{
+ const a=await run(["Quero uma pizza grande de calabresa"]);
+ const b=await turn(a.cart,"qual o total do meu pedido?");
+ assert.match(b.reply,/48,00/);assert.match(b.reply,/taxa/i);assert.doesNotMatch(b.reply,/Margherita/);assert.equal(b.cart.items.length,1);
+});
+test("audit residual 07: conditional flavor question never changes an existing pizza",async()=>{
+ const a=await run(["Quero uma pizza grande de calabresa"]);
+ const b=await turn(a.cart,"E se for meia portuguesa?");
+ assert.match(b.reply,/57,60/);assert.deepEqual(b.cart.items,a.cart.items);
+});
+test("audit residual 11/12: repeat familiar pizza, reprice and never persist temporary border preference",async()=>{
+ const memory={customer:"Cliente Fictício",address:"Rua Fictícia 10",zone:"Centro",items:[{product:1,qty:1,size:"G",flavors:[1],extras:[11],note:"",price:1}]};
+ const custom=seed();custom.products[0].prices.G=5100;
+ const settings={...cfg,test_mode:true,syntheticMemory:true,customerMemory:memory};
+ let a=await cartTurn(custom,null,"Quero a de sempre",settings,env,noFetch);
+ assert.equal(a.cart.items.length,1);assert.equal(a.cart.items[0].size,"G");assert.match(a.reply,/60,00/);assert.notEqual(a.cart.phase,"confirmed");
+ a=await cartTurn(custom,a.cart,"hoje sem borda",settings,env,noFetch);
+ assert.deepEqual(a.cart.items[0].extras,[]);assert.deepEqual(memory.items[0].extras,[11]);
+ const other=await cartTurn(custom,null,"Quero a de sempre",{...cfg,test_mode:true,customerMemory:null},env,noFetch);assert.equal(other.cart.items.length,0);
+});
+test("audit residual 06: abandoning a fee consultation resumes pending size without changing delivery mode",async()=>{
+ const a=await run(["Quero uma pizza","qual o valor da entrega?","voltar"]);
+ assert.equal(a.cart.infoPending,undefined);assert.equal(a.cart.mode,"");assert.match(a.reply,/tamanho/i);assert.equal((a.reply.match(/\?/g)||[]).length,1);
+});
+
+
+import {operationPlan} from "../supabase/functions/_shared/agent.js";
+test("audit residual 08: planner context excludes stored customer/address and previous rendered quote",async()=>{
+ const custom=seed(),secret="Rua das Acácias Secretas 912",name="Pessoa Fictícia Identificável";
+ const a=await run(["Quero uma pizza grande de calabresa"]);
+ const cart={...a.cart,customer:name,address:secret,lastQuestion:"Cliente: "+name+"\nEndereço: "+secret,quote:{lines:[{name:secret}]},lastReply:secret};
+ let data;
+ const fetcher=async(url,opts)=>{data=JSON.parse(JSON.parse(opts.body).contents[0].parts[0].text.split("Dados: ").at(-1));return {ok:true,json:async()=>({candidates:[{content:{parts:[{text:JSON.stringify({reply:"",order:{intent:"info",topic:"other",ops:[]}})}]}}]})}};
+ await operationPlan(custom,cart,"Quero conferir um detalhe",{...cfg,model:"fake",history:[{role:"customer",text:"Meu nome é "+name}]},{GEMINI_MODEL:"fake",GEMINI_API_KEY:"fake"},fetcher);
+ assert.ok(data);assert.doesNotMatch(JSON.stringify(data),/Acácias Secretas|912|Pessoa Fictícia Identificável/);assert.equal(data.cart.items[0].product,1);
+});
+
+
+test("audit residual 07: yes to explicit hypothetical changes only the proposed line, never confirms sale",async()=>{
+ const a=await run(["Quero uma pizza grande de calabresa"]);
+ const b=await turn(a.cart,"E se for meia portuguesa?");
+ const c=await turn(b.cart,"Sim");assert.deepEqual(c.cart.items[0].flavors,[1,4]);assert.notEqual(c.cart.phase,"confirmed");assert.equal(c.cart.items.length,1);
+});
+test("audit residual 07: hypothetical acceptance after price change must ask again",async()=>{
+ const a=await run(["Quero uma pizza grande de calabresa"]);
+ const b=await turn(a.cart,"E se for meia portuguesa?");
+ const custom=seed();custom.products.find(p=>p.id===4).prices.G=8000;
+ const c=await cartTurn(custom,b.cart,"Sim",cfg,env,noFetch);assert.deepEqual(c.cart.items[0].flavors,[1]);assert.match(c.reply,/mudaram|atualizad/i);
+});
+
+
+import {syntheticCustomer} from "../supabase/functions/_shared/conversation.js";
+test("synthetic profiles use a fresh fixture and cannot access real memory",async()=>{
+ const custom=seed(),first=syntheticCustomer(custom,"returning"),second=syntheticCustomer(custom,"returning");
+ assert.notEqual(first,second);assert.deepEqual(first,second);first.items[0].qty=99;assert.equal(second.items[0].qty,1);
+ assert.equal(syntheticCustomer(custom,"none"),null);assert.equal(syntheticCustomer(custom,"arbitrary-contact"),null);
+ const a=await cartTurn(custom,null,"Quero a de sempre",{...cfg,test_mode:true,syntheticMemory:true,customerMemory:second},env,noFetch);
+ assert.equal(a.cart.items.length,1);assert.equal(a.cart.items[0].qty,1);assert.notEqual(a.cart.phase,"confirmed");
+ const b=await cartTurn(custom,null,"Quero a de sempre",{...cfg,test_mode:true,customerMemory:null},env,noFetch);assert.equal(b.cart.items.length,0);
+ custom.products[0].active=false;
+ const unavailable=await cartTurn(custom,null,"Quero a de sempre",{...cfg,test_mode:true,syntheticMemory:true,customerMemory:second},env,noFetch);assert.equal(unavailable.cart.items.length,0);
+});
+test("synthetic returning customer can decline saved address without copying it into current checkout",async()=>{
+ const custom=seed(),memory=syntheticCustomer(custom,"changed-address");
+ const settings={...cfg,test_mode:true,syntheticMemory:true,customerMemory:memory};
+ let a=await cartTurn(custom,null,"Quero a de sempre",settings,env,noFetch);
+ a=await cartTurn(custom,a.cart,"Entrega",settings,env,noFetch);assert.equal(a.cart.awaiting,"savedAddress");assert.equal(a.cart.address,"");
+ a=await cartTurn(custom,a.cart,"Não",settings,env,noFetch);assert.equal(a.cart.address,"");assert.match(a.reply,/rua e o número/i);
+ a=await cartTurn(custom,a.cart,"Rua Nova 456",settings,env,noFetch);assert.equal(a.cart.address,"Rua Nova 456");assert.equal(memory.address,"Rua Exemplo 10");
+});
+
+
+import {prepareOrder as localPrepareOrder} from "../server/integrations.js";
+import {prepareOrder as edgePrepareOrder} from "../supabase/functions/_shared/integrations.js";
+import {catalogItem as localCatalogItem} from "../core.js";
+test("cross-channel price parity for three flavors and one border with nonproportional prices",()=>{
+ const custom=seed();custom.products[0].prices.G=3000;custom.products[1].prices.G=6000;custom.products[2].prices.G=4500;
+ const item={product:1,qty:2,size:"G",flavors:[1,2,3],extras:[11],note:"sem cebola"};
+ const input={customer:"Cliente Teste",address:"Rua Exemplo 10",zone:"Centro",method:"Pix",items:[item]};
+ const local=localPrepareOrder(custom,input),edge=edgePrepareOrder(custom,input);
+ assert.equal(localCatalogItem(custom,item).price,5400);
+ assert.equal(local.amount,11300);assert.equal(edge.amount,11300);
+ assert.deepEqual(local.payload.items[0].flavors,[1,2,3]);assert.deepEqual(edge.payload.items[0].flavors,[1,2,3]);
+ assert.deepEqual(local.lines,edge.lines);
+ assert.throws(()=>localPrepareOrder(custom,{...input,items:[{...item,size:null}]}),/tamanho/i);
+});
+
+
+test("owner: slice inquiry with size abbreviation answers exactly and does not choose M",async()=>{
+ const custom=seed();custom.pizzaSizes.find(z=>z.code==="M").slices=8;
+ let c=null;
+ for(const text of ["oi","quero pedir uma pizza","quantos pedaços é a M"]){
+  const res=await cartTurn(custom,c,text,cfg,env,noFetch);c=res.cart;
+  if(text.includes("pedaços")){assert.match(res.reply,/Média.*8.*pedaços/i);assert.equal((res.reply.match(/\?/g)||[]).length,1);assert.ok(!res.fallback);assert.equal(c.selectedSize,"");assert.equal(c.awaiting,"menuSize");assert.equal(c.items.length,0)}
+ }
+});
+test("owner: missing slices and servings are explicit unknown facts, not guessed or mistaken for edits",async()=>{
+ const a=await run(["oi","quero pedir uma pizza"]);
+ const b=await turn(a.cart,"quantos pedaços é a M");assert.match(b.reply,/não.*cadastrad/i);assert.match(b.reply,/Média/);assert.equal(b.cart.selectedSize,"");assert.ok(!b.fallback);
+ const c=await turn(b.cart,"serve quantas pessoas a grande?");assert.match(c.reply,/não.*cadastrad/i);assert.match(c.reply,/Grande/);assert.ok(!c.fallback);assert.deepEqual(c.cart.items,[]);
+});
+test("owner: conversation keeps two pizzas and Coke; ambiguous edit requires selection",async()=>{
+ const a=await run(["Quero uma pizza M de calabresa e quatro queijos","uma coca cola 2l","quero pedir uma segunda pizza","grande","portuguesa"]);
+ assert.deepEqual(a.cart.items.map(x=>x.product),[1,10,4]);assert.deepEqual(a.cart.items[0].flavors,[1,5]);
+ const b=await turn(a.cart,"quero mexer na pizza");
+ assert.match(b.reply,/qual (?:das|pizza)/i);assert.match(b.reply,/Calabresa/);assert.match(b.reply,/Portuguesa/);assert.deepEqual(b.cart.items,a.cart.items);assert.equal(b.cart.pendingPizza,false);
+ const c=await turn(b.cart,"a segunda");assert.match(c.reply,/Portuguesa/);assert.deepEqual(c.cart.items,b.cart.items);
+ const d=await turn(c.cart,"troca por Margherita");
+ assert.deepEqual(d.cart.items.map(x=>x.product),[1,10,2]);assert.deepEqual(d.cart.items[0],a.cart.items[0]);assert.deepEqual(d.cart.items[1],a.cart.items[1]);assert.equal(d.cart.items[2].size,"G");assert.equal(d.cart.items[2].lineId,a.cart.items[2].lineId);
+});
+test("owner: direct explicit second pizza request adds a line instead of rewriting earlier items",async()=>{
+ const a=await run(["Quero uma pizza M de calabresa e quatro queijos","uma coca cola 2l"]);
+ const b=await turn(a.cart,"quero uma segunda pizza grande de portuguesa");
+ assert.deepEqual(b.cart.items.map(x=>x.product),[1,10,4]);assert.deepEqual(b.cart.items.slice(0,2),a.cart.items);
+});
+
+
+test("owner: natural choice after characteristic query keeps pending pizza",async()=>{
+ const a=await run(["oi","quero pedir uma pizza","quantos pedaços é a M"]);
+ const b=await turn(a.cart,"então quero a M");assert.equal(b.cart.selectedSize,"M");assert.equal(b.cart.pendingPizza,true);assert.match(b.reply,/Sabores de pizza — Média/);
+ const c=await turn(b.cart,"metade calabresa e metade quatro queijos");assert.deepEqual(c.cart.items[0].flavors,[1,5]);assert.equal(c.cart.items[0].size,"M");
+});
+
+
+test("owner: total of two pizzas and Coke after a focused edit is a cart query",async()=>{
+ const a=await run(["Quero uma pizza M de calabresa e quatro queijos","uma coca cola 2l","quero pedir uma segunda pizza","a grande de portuguesa","quero mexer na pizza","a segunda","troca por Margherita"]);
+ for(const q of ["quanto fica tudo?","quanto dá tudo?","quanto fica tudo junto?","qual o total de tudo?"]){
+  const b=await turn(a.cart,q);assert.match(b.reply,/123,00/,q);assert.doesNotMatch(b.reply,/Preços das pizzas/,q);assert.deepEqual(b.cart.items,a.cart.items);assert.match(b.reply,/taxa/i);
+ }
+});

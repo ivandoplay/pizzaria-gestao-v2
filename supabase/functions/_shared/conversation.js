@@ -9,8 +9,8 @@ export function recentDialogue(history){
   // Preserve the actionable question even when a preceding line has personal data.
   let text=clean(h.text,2000).split(/\r?\n/).map(line=>{
    const t=norm(line);
-   return /\b(?:rua|avenida|travessa|alameda|estrada|rodovia|endereco|cep)\b/.test(t)||/^cliente\s*:/.test(t)||/(?:\+?55\s*)?\(?\d{2}\)?[\s-]*\d{4,5}[\s-]*\d{4}\b|\b\d{8,16}\b/.test(line)
-    ?"[Dado de identificação ou entrega omitido.]" : line;
+   return /\b(?:rua|avenida|travessa|alameda|estrada|rodovia|endereco|cep)\b/.test(t)||/^(?:cliente\s*:|meu nome (?:e|:)|me chamo\b|nome\s*:)/.test(t)||/(?:\+?55\s*)?\(?\d{2}\)?[\s-]*\d{4,5}[\s-]*\d{4}\b|\b\d{8,16}\b/.test(line)
+    ?"[Dado de identificação ou entrega omitido.]"+(h.role==="customer"?[...t.matchAll(/\b(?:sem|retirar|tirar|nao colocar)\s+(?:cebola|azeitona|tomate|oregano|alho|pimentao|bacon|milho|ervilha|pimenta|queijo|presunto|catupiry|borda|molho)\b/g)].map(m=>" "+m[0]).join(""):"") : line;
   }).join("\n").slice(-1000).trim();
   if(!text)continue;
   const role=h.role==="customer"?"cliente":"atendente";
@@ -29,10 +29,11 @@ export function informationalCourtesy(text,cart){
  if(cart?.phase!=="collect"||cart.items?.length||cart.pendingPizza||cart.pendingDrink||cart.awaiting)return false;
  const t=norm(text);
  if(t.includes("?"))return false;
- if(!/^(?:obrigad[oa]|muito obrigad[oa]|brigad[oa]|valeu|otimo|perfeito|ate mais|tchau|agrade[cç]o)\b/.test(t))return false;
- const remainder=t.replace(/\b(?:nao quero pedir (?:nada )?(?:agora)?|so queria saber (?:sobre )?(?:o )?pix mesmo|ja tenho tudo que precisava|ja entendi|era so isso)\b/g,"");
- if(/\b(?:quero|vou querer|gostaria|adiciona|pedir|pizza|bebida|quanto|qual|como|aceita|manda|envia|entrega|retirada|pedido errado|atendente)\b/.test(remainder))return false;
- return /^(?:obrigad[oa]|muito obrigad[oa]|brigad[oa]|valeu|otimo|perfeito|ate mais|tchau|agrade[cç]o)(?:[!. ,]+|$)/.test(t);
+ const closing=/\b(?:ja (?:consegui|tenho) (?:tudo |as informacoes |o )?(?:que (?:eu )?(?:queria|precisava)|de que precisava)|era so isso(?: mesmo)?|so isso mesmo|tenho tudo que precisava|obrigad[oa] pela atencao|vou (?:ver|procurar) em outro lugar|ate mais|tchau)\b/;
+ const starts=/^(?:obrigad[oa]|muito obrigad[oa]|brigad[oa]|valeu|otimo|perfeito|ate mais|tchau|agrade[cç]o)\b/;
+ if(!starts.test(t)&&!closing.test(t))return false;
+ const remainder=t.replace(/\b(?:nao quero pedir (?:nada )?(?:agora)?|so queria saber (?:sobre )?(?:o )?pix mesmo|ja (?:consegui|tenho) (?:tudo |as informacoes |o )?(?:que (?:eu )?(?:queria|precisava)|de que precisava)|ja entendi|era so isso(?: mesmo)?(?: que (?:eu )?queria saber)?|so isso mesmo|tenho tudo que precisava|obrigad[oa] pela atencao)\b/g,"");
+ return !/\b(?:quero|vou querer|gostaria|adiciona|pedir|pizza|bebida|quanto|qual|como (?!eu disse)|aceita|manda|envia|entrega|retirada|pedido errado|atendente)\b/.test(remainder);
 }
 export function humanRequest(text){
  const t=norm(text);
@@ -113,4 +114,37 @@ export function optionReference(text,options){
  const m=/^(?:de\s+)?(?:r\$\s*)?(\d{1,5})(?:[,.](\d{1,2}))?\s*(?:reais?)?$/.exec(t);
  if(m){const v=Number(m[1])*100+Number((m[2]||"").padEnd(2,"0"));return {recognized:true,price:v,ids:options.filter(x=>x.price===v).map(x=>x.id)}}
  return {recognized:false,ids:[]};
+}
+
+// Shared outcome policy across live transport, sandbox and evaluator.
+// Text equality is not evidence of failure: legitimate FAQ answers can repeat.
+export function dialogueOutcome(result,previous){
+ if(!result?.cart||result.silent)return result;
+ let cart={...result.cart,choice:null},reply=result.reply||"",handoff=!!result.handoff,handoffReason=handoff?"Cliente solicitou atendimento humano.":"";
+ const failed=result.fallback===true;
+ const misses=failed?(Number(previous?.misses)||0)+1:0;
+ cart.misses=misses;cart.lastReply=reply.slice(0,4000);
+ if(misses>=3&&cart.phase!=="confirmed"){
+  handoff=true;handoffReason="Três dificuldades consecutivas de compreensão.";
+  cart={...cart,phase:"collect",quote:null,awaiting:"",needsReview:true};
+  reply="Não consegui entender seu pedido com segurança. Vou interromper o atendimento automático para nossa equipe ajudar.";
+ }else if(misses===2&&cart.phase!=="confirmed"){
+  reply="Para eu acertar seu pedido, me diga o produto, o tamanho ou volume e o que deseja mudar. Seu carrinho continua salvo.";
+  if(cart.phase==="review")cart={...cart,phase:"collect",quote:null,awaiting:""};
+ }else if(!failed&&!result.catalogAnswer&&!result.preserveQuestion&&!result.repair){
+  // Keep an explicit unresolved repair state until the actual repair clears it.
+  if(!previous?.needsReview||cart.needsReview===false)cart.needsReview=false;
+ }
+ return {...result,cart,reply,handoff,handoffReason};
+}
+
+
+// Synthetic customer fixtures are generated from the current catalog, never from contact records.
+// The caller must explicitly select a named fixture; no client-supplied memory is accepted.
+export function syntheticCustomer(state,profile){
+ if(!["returning","changed-address","previous-order"].includes(profile))return null;
+ const pizza=(state.products||[]).find(p=>p.active&&p.category==="Pizza"&&(p.stock===null||p.stock>0)&&(state.pizzaSizes||[]).some(z=>z.active&&p.prices?.[z.code]>0));
+ const size=pizza&&(state.pizzaSizes||[]).filter(z=>z.active&&pizza.prices?.[z.code]>0).at(-1);
+ const zone=state.zones?.[0]?.name||"";
+ return {customer:"Cliente Fictício",address:profile==="previous-order"?"":"Rua Exemplo 10",zone:profile==="previous-order"?"":zone,items:pizza&&size?[{product:pizza.id,qty:1,size:size.code,flavors:[pizza.id],extras:[],note:""}]:[]};
 }

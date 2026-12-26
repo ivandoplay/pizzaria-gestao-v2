@@ -22,7 +22,7 @@ export function prepareOrder(state,input){
 const br=n=>new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(n/100);
 export function summary(order,code){return [...order.lines,"Entrega: "+br(order.fee),"Total: "+br(order.amount),"Endereço: "+order.payload.address+" — "+order.payload.zone,"Pagamento na entrega: "+order.payload.method,"Para confirmar, responda exatamente: CONFIRMAR "+code].join("\n")}
 export function isConfirmation(text,code){return typeof code==="string"&&text.trim().toUpperCase()==="CONFIRMAR "+code}
-export function context(state,conversation){return {catalog:state.products.filter(x=>x.active&&(x.stock===null||x.stock>0)).map(({id,name,category,price,stock})=>({id,name,category,priceCents:price,availableUnits:stock})),sizes:{P:"80% do preço base",M:"100%",G:"120%"},zones:state.zones,history:conversation.history.slice(-16),draft:conversation.draft?.payload||null}}
+export function context(state,conversation){return {catalog:state.products.filter(x=>x.active&&(x.stock===null||x.stock>0)).map(({id,name,category,price,prices,stock})=>({id,name,category,priceCents:category==="Pizza"?undefined:price,pricesBySize:category==="Pizza"?prices:undefined,availableUnits:stock})),sizes:(state.pizzaSizes||[]).filter(z=>z.active),zones:state.zones,history:conversation.history.slice(-16),draft:conversation.draft?.payload||null}}
 export async function httpJson(url,body,headers={},fetcher=fetch){
  const res=await fetcher(url,{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(body),signal:AbortSignal.timeout(25000),redirect:"error"});
  if(!res.ok)throw Error("Provedor HTTP "+res.status);

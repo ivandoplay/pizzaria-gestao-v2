@@ -59,7 +59,7 @@ function contextualDrinkMatch(state,cart,p,text){
  return matches.length===1&&matches[0].id===p.id;
 }
 function nameEvidence(state,p,text,cart=null){
- if(phrase(text,p.name))return true;
+ if(p.category!=="Bebida"&&phrase(text,p.name))return true;
  if(p.category==="Pizza")return phrase(text,p.name.split(" ")[0])&&p.name.split(" ")[0].length>=4&&state.products.filter(x=>x.active&&x.category==="Pizza"&&norm(x.name).startsWith(norm(p.name.split(" ")[0])+" ")).length<=1||norm(p.name)==="quatro queijos"&&phrase(text,"4 queijos");
  if(p.category==="Bebida"){
   const brand=norm(p.name).split(" ")[0];if(!phrase(text,brand))return contextualDrinkMatch(state,cart,p,text);
@@ -71,7 +71,7 @@ function nameEvidence(state,p,text,cart=null){
    if(volume&&actual){const toMl=m=>Number(m[1])*(/^(?:l|litros?)$/.test(m[2])?1000:1);if(toMl(volume)!==toMl(actual))return false;}
    return true;
   }
-  return peers.length===1||/\b2\s*l\b/.test(norm(p.name))&&/\b(?:2|dois)\s*(?:l|litros?)\b/.test(norm(text))||/\b350\s*ml\b/.test(norm(p.name))&&/\b(?:(?:350|trezentos e cinquenta)\s*(?:ml|mililitros?)|lata|latinha)\b/.test(norm(text));
+  return phrase(text,p.name)||peers.length===1||/\b2\s*l\b/.test(norm(p.name))&&/\b(?:2|dois)\s*(?:l|litros?)\b/.test(norm(text))||/\b350\s*ml\b/.test(norm(p.name))&&/\b(?:(?:350|trezentos e cinquenta)\s*(?:ml|mililitros?)|lata|latinha)\b/.test(norm(text));
  }
  if(p.category==="Adicional")return phrase(text,p.name)||norm(p.name).split(" ").filter(w=>w!=="borda").every(w=>phrase(text,w))&&phrase(text,"borda");
  return false;

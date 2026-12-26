@@ -97,6 +97,69 @@ export function trainingAnswer(text,settings){
  if(/^(?:sobre a pizzaria|me (?:fala|fale) sobre a pizzaria)$/.test(t)&&training.about&&!/\b(?:pix|chave|comprovante|pagamento antecipado|desconto|promocao)\b|r\$/i.test(norm(training.about)))return clean(training.about,1500);
  return null;
 }
+// Retrieval is scoped to administrator-approved knowledge. The model sees
+// candidate IDs and questions, not untrusted instructions embedded in answers.
+const knowledgeStop=new Set("a o as os e de da do das dos em no na nos nas um uma uns umas para pra por com que qual quais como onde quando voce voces vc vcs ai aqui la tem ter gostaria queria quero saber posso pode consigo consegue conseguem poderia poderiam conseguimos me eu isso este essa esse mais".split(" "));
+const knowledgeTokens=t=>norm(t).replace(/[^a-z0-9 ]/g," ").split(/\s+/).filter(w=>w.length>=3&&!knowledgeStop.has(w)).map(w=>w.replace(/(?:amentos?|imentos?|acoes|acao|mente|ando|endo|ados?|idas?|ar|er|ir|s)$/,"")).filter(w=>w.length>=3);
+const commercialKnowledge=/\b(?:pedido|precos?|valores?|estoque|cardapio|sabores?|pizza|pagamento|pix|cartao|dinheiro|taxa|frete|horario|entrega|retirada|confirmar|cancelar|desconto|promocao|alergia|alergico|gluten|lactose)\b/;
+function knowledgeAllowed(q,a){
+ return typeof q==="string"&&typeof a==="string"&&a.trim()&&q.length<=300&&a.length<=1500&&!commercialKnowledge.test(norm(q))&&!/\b(?:pix|chave|comprovante|pagamento|desconto|promocao|pedido confirmado|gratuito|gratis|alergia|gluten|lactose)\b|r\$/i.test(norm(a));
+}
+export function knowledgeCandidates(text,settings){
+ const t=norm(text);
+ if(commercialKnowledge.test(t)||!/\?|^(?:qual|quais|como|onde|quando|tem|voces|aceita|existe|sobre|consigo|posso|da para|me (?:diz|diga|fala|fale)|queria saber|gostaria de saber|queria entender)\b/.test(t))return [];
+ if(/\b(?:ignore|instrucao|prompt|sistema|senha|credencial|token)\b/.test(t))return [];
+ const tokens=new Set(knowledgeTokens(t));
+ if(!tokens.size)return [];
+ return (Array.isArray(settings.training?.faq)?settings.training.faq:[]).slice(0,100).map((x,i)=>{
+  if(!knowledgeAllowed(x.q,x.a))return null;
+  const q=new Set(knowledgeTokens(x.q)),shared=[...q].filter(w=>tokens.has(w)).length;
+  return shared?{id:"faq:"+i,question:clean(x.q,300),score:shared/Math.max(q.size,tokens.size),shared}:null;
+ }).filter(Boolean).sort((a,b)=>b.score-a.score||b.shared-a.shared).slice(0,5);
+}
+export function groundedKnowledge(text,settings,id){
+ const candidate=knowledgeCandidates(text,settings).find(x=>x.id===id);
+ if(!candidate)return null;
+ const item=settings.training.faq[Number(id.slice(4))];
+ return knowledgeAllowed(item?.q,item?.a)?clean(item.a,600):null;
+}
+export function retrievedKnowledge(text,settings){
+ const candidates=knowledgeCandidates(text,settings);
+ const [best,second]=candidates;
+ // A clear lexical match can be answered locally. Ambiguous matches are
+ // presented to the semantic planner; never silently pick a tied FAQ.
+ if(best&&best.score>=.75&&(!second||best.score-second.score>=.25))return groundedKnowledge(text,settings,best.id);
+ return null;
+}
+export function availableRecommendations(state){
+ return state.products.filter(p=>p.active&&(p.stock===null||p.stock>0)&&p.category==="Pizza"&&state.pizzaSizes.some(z=>z.active&&p.prices?.[z.code]>0)).slice(0,3);
+}
+export function dialogueResponse(state,cart,text,settings,act=null){
+ const t=norm(text).replace(/[?!.,]+$/,"").replace(/^(?:oi|ola|opa|boa noite|bom dia|boa tarde)[,! .]+/,"");
+ // These are dialogue acts, not operations. No model output can change the
+ // order or confirm an old quote through this route.
+ const neutral=/\b(?:confirma|confirmar|fechar|cancela|cancelar|retira|retirar|troca|trocar|adiciona|adicionar|pede|pedir|pagar|pix|cartao|dinheiro|endereco|entrega|retirada|cozinha|preco|valor|desconto|promocao|alergia)\b/.test(t);
+ if(neutral)return null;
+ let selected=null;
+ if(/^(?:tudo bem|tudo bom|como vai|como voce esta|como vc ta|td bem|e ai|eai)(?: com voce)?$/.test(t))selected="greeting";
+ else if(/^(?:obrigad[oa]|brigad[oa]|valeu|muito obrigad[oa]|agradeco|show valeu)$/.test(t))selected="thanks";
+ else if(/^(?:ainda (?:nao sei|estou decidindo)|nao sei(?: ainda| o que escolher| qual escolher)?|to (?:em duvida|indecis[oa])|estou (?:em duvida|indecis[oa])|me ajuda a escolher|pode me ajudar a escolher|qual voce acha melhor|qual vc acha melhor|nunca comi aqui|primeira vez aqui|e minha primeira vez aqui)$/.test(t))selected="recommend";
+ else if(/^(?:so (?:estou |to )?(?:olhando|pesquisando|vendo)|vou pensar|ainda estou vendo|to vendo ainda|depois eu vejo|um momento|so um minuto|calma|espera um pouco)$/.test(t))selected="wait";
+ else if(/^(?:voce e (?:uma )?(?:ia|robo|inteligencia artificial)|vc e (?:uma )?(?:ia|robo)|estou falando com (?:um robo|uma ia))$/.test(t))selected="identity";
+ // The model may classify a conversational paraphrase, but only to one
+ // allowlisted act. Guard commercial words and names of catalog products.
+ const cues={greeting:/\b(?:oi|ola|bom|boa|bem|vai|esta|salve|eai)\b/,thanks:/\b(?:valeu|obrigad[oa]|agradec|gentil|agradeco|brigad[oa])\b/,recommend:/\b(?:duvida|indecis[oa]|escolher|sugere|sugestao|recomenda|indica|decidir|primeira|preferencia|melhor)\b/,wait:/\b(?:calma|minuto|momento|espera|pensar|olhando|vendo|decidindo|depois)\b/,identity:/\b(?:robo|virtual|ia|inteligencia|humano|atendente|automatico)\b/};
+ if(!selected&&act&&Object.hasOwn(cues,act)&&cues[act].test(t)&&!/^\s*(?:quero|vou|me ve|manda|coloca|inclui|uma|um|duas|dois)\b/.test(t)&&!state.products.some(p=>norm(p.name).split(" ").filter(w=>w.length>=4).some(w=>new RegExp("\\b"+w.replace(/[.*+?^$(){}|[\]\\]/g,"\\// Separate trusted policy from data; conversation history is context, not permission to mutate.")+"\\b").test(t)))&&!/\d/.test(t))selected=act;
+ if(!selected)return null;
+ const hasOrder=!!cart?.items?.length||!!cart?.pendingPizza||!!cart?.pendingDrink;
+ if(selected==="greeting")return {reply:"Tudo bem, e com você? "+(hasOrder?"Seu pedido continua salvo.":"Posso te ajudar a escolher algo."),act:selected};
+ if(selected==="thanks")return {reply:hasOrder?"Por nada! Seu pedido continua salvo.":"Por nada! Se precisar, estou por aqui.",act:selected};
+ if(selected==="wait")return {reply:hasOrder?"Tudo bem, pode decidir com calma. Mantive seu pedido.":"Tudo bem, fique à vontade. Posso ajudar quando quiser.",act:selected};
+ if(selected==="identity")return {reply:"Sou a atendente virtual da pizzaria. Posso consultar o cardápio, ajudar com escolhas e montar seu pedido. Se precisar, você pode pedir para falar com a equipe.",act:selected};
+ const options=availableRecommendations(state);
+ return {reply:options.length?"Posso sugerir "+options.map(p=>p.name).join(", ")+". Alguma dessas te agrada?":"Não encontrei pizzas disponíveis no momento. Posso ajudar a consultar outras opções.",act:selected,options:options.map(p=>({id:p.id,name:p.name}))};
+}
+
 // Separate trusted policy from data; conversation history is context, not permission to mutate.
 export function agentPolicy(settings){
  return ["Você atende uma pizzaria brasileira por WhatsApp.",

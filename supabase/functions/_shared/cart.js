@@ -1,7 +1,7 @@
 import {chat,providerOrder,simpleCustomerReply} from "./integrations.js";
 import {catalogItem} from "./core.js";
 import {operationPlan,identifyLines} from "./agent.js";
-import {agentPolicy,recentDialogue,groundedInformation,courtesy,informationalCourtesy,trainingAnswer,optionReference,safeModelReply} from "./conversation.js";
+import {agentPolicy,recentDialogue,groundedInformation,courtesy,informationalCourtesy,trainingAnswer,optionReference,safeModelReply,retrievedKnowledge,groundedKnowledge,dialogueResponse} from "./conversation.js";
 const norm=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
 const clean=(v,n=200)=>typeof v==="string"?v.trim().slice(0,n):"";
 const br=n=>(n/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
@@ -1003,12 +1003,26 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  }
  const ingredient=ingredientTurn(state,c,text);
  if(ingredient)return {cart:c,...ingredient,preserveQuestion:true,catalogAnswer:true,rule:"catalog_facts"};
- const factual=groundedInformation(state,text,settings)??trainingAnswer(text,settings);
+ const factual=groundedInformation(state,text,settings)??trainingAnswer(text,settings)??retrievedKnowledge(text,settings);
  if(factual!==null){
   if(/\b(?:entrega|frete|taxa|delivery)\b/.test(feeText)&&factual.includes("Qual é o seu bairro?")){
    c.infoPending={kind:"deliveryZone"};return {cart:c,reply:factual,preserveQuestion:true,sidePending:true,rule:"delivery_zone"};
   }
   return {cart:c.phase==="review"?{...c,awaiting:""}:c,reply:factual,preserveQuestion:true,catalogAnswer:true,rule:"grounded_information"};
+ }
+ // Conversation has its own short-lived focus, distinct from the commercial
+ // slots. A social or knowledge turn must not consume a name/payment answer.
+ const social=dialogueResponse(state,c,text,settings);
+ if(social){c.dialogue={lastAct:social.act,at:Date.now(),turnsSinceAction:0,options:social.options||[]};return {cart:c,reply:social.reply,preserveQuestion:true,sidePending:true,catalogAnswer:social.act==="recommend",rule:"dialogue_act"};}
+ const focus=c.dialogue;
+ if(focus?.lastAct==="recommend"&&Number.isFinite(focus.at)&&Date.now()-focus.at>=0&&Date.now()-focus.at<900000&&focus.turnsSinceAction===0&&Array.isArray(focus.options)&&c.phase==="collect"&&!c.items.length&&!c.pendingPizza&&!c.pendingDrink&&!c.drinkList&&!c.portionChoice&&!c.infoPending&&!c.correction&&!c.editPizza&&!c.needsReview&&!c.awaiting){
+  const choice=/^(?:(?:quero|prefiro|vou querer|escolho|pode ser) )?(?:a |o )?(primeir[ao]|segund[ao]|terceir[ao]|[1-3])[.! ]*$/.exec(norm(text));
+  if(choice){const i=/^\d$/.test(choice[1])?Number(choice[1])-1:["primeir","segund","terceir"].findIndex(x=>choice[1].startsWith(x));const option=focus.options[i];const p=state.products.find(p=>p.id===option?.id&&p.name===option?.name&&p.category==="Pizza"&&available(p)&&state.pizzaSizes.some(z=>z.active&&p.prices?.[z.code]>0));
+   delete c.dialogue;
+   if(!p)return {cart:c,reply:"Essa sugestão mudou. Qual sabor deseja consultar?",repair:true,preserveQuestion:true,sidePending:true};
+   const next={...c,items:[{product:p.id,flavors:[p.id],qty:1,size:null,extras:[],note:""}],awaiting:"",optionsContext:null};
+   return {...finishSelection(state,next,"Você escolheu "+p.name+"."),rule:"dialogue_selection"};
+  }
  }
  const pendingFact=c.infoPending?.kind==="pizza_characteristic"?c.infoPending:null;
  let attributeText=text;
@@ -1365,6 +1379,8 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  const o=answer.order;if(!o||!["info","update","new","cancel","checkout"].includes(o.intent))return {cart:c,reply:c.items.length?(missing(state,c)||"Seu pedido está salvo. O que deseja alterar?"):(safeModelReply(answer.reply,state,c)||"Pode me explicar melhor o que deseja?")};
  if(o.intent==="info"&&answer.operations){
   const topic=o.topic;
+  if(topic==="knowledge"){const reply=groundedKnowledge(text,settings,o.knowledgeId);if(reply!==null){c.dialogue={lastAct:"knowledge",at:Date.now(),turnsSinceAction:0};return {cart:c,reply,preserveQuestion:true,sidePending:true,catalogAnswer:true,rule:"dialogue_knowledge"};}}
+  if(topic==="dialogue"){const social=dialogueResponse(state,c,text,settings,o.dialogueAct);if(social){c.dialogue={lastAct:social.act,at:Date.now(),turnsSinceAction:0,options:social.options||[]};return {cart:c,reply:social.reply,preserveQuestion:true,sidePending:true,catalogAnswer:social.act==="recommend",rule:"dialogue_act"};}}
   if(topic==="menu"||topic==="prices")return {cart:c,reply:topic==="prices"?(catalogPrices(state,c,"quais os preços das pizzas")||fullMenu(state)):fullMenu(state),preserveQuestion:true,catalogAnswer:true,rule:"planner_catalog"};
   if(topic==="hours")return {cart:c,reply:groundedInformation(state,"Quais são os horários?",settings),preserveQuestion:true,catalogAnswer:true,rule:"planner_hours"};
   if(topic==="drinks"&&c.phase!=="confirmed"){const selection=drinkSelection(state,c,"quais bebidas tem");if(selection)return selection;}
@@ -1614,6 +1630,7 @@ export async function cartTurn(state,stored,text,settings,env,fetcher=fetch){
  const input=stored?.catalogPage?{...stored,catalogPage:undefined}:stored;
  const result=await cartTurnInternal(state,input,text,settings,env,fetcher);
  if(!result.cart||result.silent)return result;
+ if(result.cart.dialogue&&result.rule!=="dialogue_act"&&result.rule!=="dialogue_knowledge"){const d=result.cart.dialogue;d.turnsSinceAction=(Number(d.turnsSinceAction)||0)+1;if(d.turnsSinceAction>3||!Number.isFinite(d.at)||Date.now()-d.at>=900000||result.cart.phase==="confirmed")delete result.cart.dialogue;}
  if(result.rule!=="catalog_prices"&&result.rule!=="catalog_page"&&result.cart.priceFocus)delete result.cart.priceFocus;
  if(result.rule!=="catalog_prices"&&result.cart.priceChoices)delete result.cart.priceChoices;
  const p=catalogPageData(result.reply);

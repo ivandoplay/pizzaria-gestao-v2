@@ -158,3 +158,32 @@
 .ai-tabs button:focus-visible,.ai-step:focus-visible,.ai-provider button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .ai-tabs button span{overflow-wrap:anywhere}
 @media(max-width:550px){.pf-memory-grid{grid-template-columns:minmax(0,1fr);gap:8px}.pf-memory-grid article{padding:12px}}
+
+
+/* Consolidated AI workspace: operation first, advanced controls on demand. */
+.ai-workspace{display:grid;gap:14px;min-width:0}
+.ai-workspace .ai-workspace-tabs{grid-template-columns:repeat(4,minmax(0,1fr));margin:0}
+.ai-workspace .ai-workspace-status{margin:0;background:var(--bg);border:1px solid var(--border);box-shadow:none}
+.ai-workspace .ai-status-detail{font-size:12px;color:var(--muted);display:block;margin-top:3px}
+.ai-workspace-content{display:grid;gap:14px;min-width:0}
+.ai-workspace-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.ai-workspace-grid>*{min-width:0;margin:0}
+.ai-quick-actions{display:grid;gap:9px}
+.ai-quick-actions button{text-align:left;justify-content:flex-start;min-height:42px}
+.ai-contact-list{display:grid;gap:0}
+.ai-contact{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--border)}
+.ai-contact:last-child{border-bottom:0}
+.ai-contact-copy{min-width:0;flex:1}
+.ai-contact-copy strong{display:block;overflow-wrap:anywhere}
+.ai-contact-copy p{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:4px 0}
+.ai-contact .row{flex-shrink:0;gap:6px}
+.ai-advanced{margin-top:14px;padding-top:10px;border-top:1px solid var(--border)}
+.ai-advanced summary{cursor:pointer;font-weight:600;font-size:13px;padding:8px 0}
+.ai-advanced .row{margin-top:8px}
+.ai-lab-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+.ai-lab-actions article{padding:16px;border:1px solid var(--border);border-radius:12px;background:var(--bg);min-width:0}
+.ai-lab-actions h3{font-size:16px;margin:0 0 6px}
+.ai-lab-actions p{font-size:13px;line-height:1.5;color:var(--muted);margin:0 0 14px}
+.ai-workspace .ai-providers{margin-bottom:14px}
+.ai-workspace .ai-memory-compact{margin:6px 0 12px}
+@media(max-width:700px){.ai-workspace-grid,.ai-lab-actions{grid-template-columns:minmax(0,1fr)}.ai-workspace .ai-workspace-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.ai-contact{align-items:flex-start;flex-direction:column}.ai-contact-copy{width:100%}.ai-contact .row{width:100%}.ai-contact .row button{flex:1}.ai-workspace-content,.ai-workspace-grid{gap:10px}}

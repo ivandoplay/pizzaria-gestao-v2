@@ -251,7 +251,9 @@ function localReference(state,c,text){
  const pending=pendingSize(state,c),options=c.optionsContext;
  if((pending&&c.awaiting==="size"&&options?.kind==="size"&&options.lineId===(pending.lineId||null))||(c.pendingPizza&&!c.selectedSize&&c.awaiting==="menuSize"&&options?.kind==="menu_size")){
   const current=pending?sizeOptions(state,pending):state.pizzaSizes.filter(z=>z.active).map(z=>({id:z.code}));
-  let ref=optionReference(t,options.options);
+  if(!Array.isArray(options.options))return null;
+  // Numeric prices remain in the existing beverage/size disambiguation path.
+  let ref=/^(?:a |o )?(?:primeir[ao]|segund[ao]|terceir[ao]|quart[ao]|quint[ao])$/.test(t)?optionReference(t,options.options):{recognized:false,ids:[]};
   if(/^(?:a |o )?(?:maior|menor)$/.test(t)){
    const standard={P:"pequena",M:"media",G:"grande"},all=current.map(o=>state.pizzaSizes.find(z=>z.code===o.id));
    if(all.every(z=>z&&standard[z.code]===norm(z.name))){const order=t.endsWith("maior")?["G","M","P"]:["P","M","G"];ref={recognized:true,ids:[order.find(id=>current.some(o=>o.id===id))].filter(Boolean)};}

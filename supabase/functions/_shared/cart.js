@@ -12,10 +12,12 @@ const normalizeBR=v=>{
  t=t.replace(/\bvc\b/g,"voces").replace(/\bvcs\b/g,"voces").replace(/\bce\b/g,"voce").replace(/\bvoce\b/g,"voces");
  t=t.replace(/\btbm\b/g,"tambem").replace(/\btb\b/g,"tambem").replace(/\bpfv\b/g,"por favor").replace(/\bpf\b/g,"por favor");
  t=t.replace(/\bblz\b/g,"beleza").replace(/\bblza\b/g,"beleza").replace(/\brefri\b/g,"refrigerante");
+ t=t.replace(/\bqto\b/g,"quanto").replace(/\bqt\b/g,"quanto").replace(/\bqtd\b/g,"quantidade");
  t=t.replace(/\bq\b/g,"que").replace(/\bta\b/g,"esta").replace(/\bto\b/g,"estou");
  // typos frequentes
  t=t.replace(/\bqais\b/g,"quais").replace(/\bquai\b/g,"quais").replace(/\bbebidaa\b/g,"bebida");
- t=t.replace(/\bcoca cola\b/g,"coca-cola");
+ t=t.replace(/\bcalabersa\b/g,"calabresa").replace(/\bmaguerita\b/g,"margherita").replace(/\bmagarita\b/g,"margherita");
+ t=t.replace(/\bcoca cola\b/g,"coca-cola").replace(/\bcocacola\b/g,"coca-cola");
  return t;
 };
 const empty=()=>({items:[],customer:"",address:"",zone:"",method:"",changeFor:null,pixTiming:"",phase:"collect",quote:null,mode:"",offered:false,awaiting:"",lastQuestion:"",pendingPizza:false,selectedSize:"",pendingDrink:false});
@@ -961,7 +963,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
   if(checkout)return checkout;
  }
  // A delivery-fee query can temporarily suspend a commercial question without selecting delivery.
- const feeText=norm(text).replace(/[?!.,]+$/,"").trim().replace(/^(?:(?:blz|beleza|ok|certo|entendi|ta bom)[, .!]+)+/,"").replace(/^(?:e )?(?:quanto (?:ta|esta) dando|(?:ta|esta) dando quanto|deu quanto|ficou quanto)(?: ate agora| no total)?$/,"quanto ficou");
+ const feeText=normalizeBR(text).replace(/[?!.,]+$/,"").trim().replace(/^(?:(?:blz|beleza|ok|certo|entendi|ta bom)[, .!]+)+/,"").replace(/^(?:e )?(?:quanto (?:ta|esta) dando|(?:ta|esta) dando quanto|deu quanto|ficou quanto)(?: ate agora| no total)?$/,"quanto ficou");
  if(c.infoPending?.kind==="deliveryZone"){
   const zone=state.zones.find(z=>norm(z.name)===feeText||norm("no "+z.name)===feeText||norm("na "+z.name)===feeText);
   if(zone){delete c.infoPending;const resume=c.pendingPizza&&!c.selectedSize?"Qual tamanho você deseja?":missing(state,c);return {cart:c,reply:"A taxa para "+zone.name+" é "+br(zone.fee)+"."+(c.items.length||c.pendingPizza||c.pendingDrink?"\n\n"+resume:""),preserveQuestion:true,sideComplete:true,rule:"delivery_fee"};}
@@ -981,7 +983,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
   }
   return {cart:c,reply,preserveQuestion:true,catalogAnswer:true,rule:"cart_contents"};
  }
- const totalQuery=/^quanto (?:ficou|fica|deu|da|sai) (?:meu |nosso )?(?:pedido|carrinho)(?: ate agora)?$/.test(feeText)||(c.items.length>0&&/^(?:e )?quanto (?:ficou|deu)(?: ate agora)?$/.test(feeText))||/^(?:quanto (?:fica|ficou|da|deu|sai|vai ficar|vai dar) (?:tudo(?: junto)?|o total)|qual (?:e )?(?:o )?(?:total|valor|subtotal) de tudo(?: junto)?)$/.test(feeText)||/^(?:qual (?:e )?(?:o )?(?:total|subtotal|valor)|quanto (?:fica|ficou|da|deu))(?: (?:do|de|o) (?:meu |nosso )?(?:pedido|carrinho|itens))?(?: (?:ate agora|no total))?$/.test(feeText)&&/\b(?:total|subtotal|pedido|carrinho|itens)\b/.test(feeText);
+ const totalQuery=/^quanto (?:ficou|fica|deu|da|sai) (?:meu |nosso )?(?:pedido|carrinho)(?: ate agora)?$/.test(feeText)||(c.items.length>0&&/^(?:e )?quanto (?:ficou|deu)(?: ate agora)?$/.test(feeText))||/^(?:quanto (?:fica|ficou|da|deu|sai|vai ficar|vai dar) (?:tudo(?: junto)?|o total)|qual (?:e )?(?:o )?(?:total|valor|subtotal) de tudo(?: junto)?)$/.test(feeText)||/^(?:qual (?:e )?(?:o )?(?:total|subtotal|valor)|quanto (?:fica|ficou|da|deu))(?: (?:do|de|o) (?:meu |nosso )?(?:pedido|carrinho|itens))?(?: (?:ate agora|no total))?$/.test(feeText)&&/\b(?:total|subtotal|pedido|carrinho|itens)\b/.test(feeText)||(c.items.length>0&&/^[^a-z]*qto\b/.test(feeText));
  if(totalQuery){
   let answer="Ainda não há itens com preço definido no seu pedido.";
   if(c.items.length&&!pendingSize(state,c)){try{const q=quote(state,c);answer="Subtotal dos itens: "+br(q.subtotal)+"."+(onsite(c)?(c.mode==="dine_in"?" Consumo no local sem taxa. Total: ":" Retirada sem taxa. Total: ")+br(q.subtotal)+".":q.fee===null?" A taxa de entrega ainda não foi definida.":" Taxa de entrega: "+br(q.fee)+". Total: "+br(q.total)+".");}catch{answer="Preciso conferir a disponibilidade antes de calcular o total.";}}

@@ -27,4 +27,48 @@ begin
  if position('ingredients' in pg_get_functiondef('private.pf_action(text,jsonb,uuid)'::regprocedure))=0 then raise exception 'Action missing metadata';end if;
  raise notice 'PF_CATALOG_DB_CHECKS_PASSED';
 end $$;
+
+-- Exercise actual RPCs as synthetic authenticated admins and ordinary staff.
+insert into auth.users(id,aud,role,email) values
+ ('f11c0000-0000-4000-8000-000000000001','authenticated','authenticated','audit-admin@example.invalid'),
+ ('f11c0000-0000-4000-8000-000000000002','authenticated','authenticated','audit-waiter@example.invalid');
+insert into public.pf_profiles(id,name,role,active) values
+ ('f11c0000-0000-4000-8000-000000000001','Admin fictício','admin',true),
+ ('f11c0000-0000-4000-8000-000000000002','Garçom fictício','waiter',true)
+ on conflict(id) do update set name=excluded.name,role=excluded.role,active=true;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','f11c0000-0000-4000-8000-000000000001',true);
+select set_config('request.jwt.claims','{"sub":"f11c0000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+do $
+declare s jsonb; z jsonb; p jsonb; rid uuid:='f11c0000-0000-4000-8000-000000000011';
+begin
+ perform public.pf_action('pizzaSize','{"code":"AUDIT_X","name":"Teste isolado","maxFlavors":2,"active":true,"slices":8,"diameterCm":32,"servesMin":2,"servesMax":3}',rid);
+ if not coalesce((public.pf_action('pizzaSize','{"code":"AUDIT_X","name":"Teste isolado","maxFlavors":2,"active":true,"slices":8,"diameterCm":32,"servesMin":2,"servesMax":3}',rid)->>'duplicate')::boolean,false) then raise exception 'Idempotency missing';end if;
+ perform public.pf_action('product','{"name":"Pizza fictícia auditoria","category":"Pizza","price":3200,"min":0,"control":false,"prices":{"AUDIT_X":3200},"ingredients":["Queijo","Tomate"]}','f11c0000-0000-4000-8000-000000000012');
+ s=public.pf_snapshot()->'state';
+ select value into z from jsonb_array_elements(s->'pizzaSizes') where value->>'code'='AUDIT_X';
+ select value into p from jsonb_array_elements(s->'products') where value->>'name'='Pizza fictícia auditoria';
+ if z is null or (z->>'slices')::int is distinct from 8 or (z->>'diameterCm')::numeric is distinct from 32 or (z->>'servesMax')::int is distinct from 3 then raise exception 'RPC size metadata mismatch';end if;
+ if p is null or p->'ingredients' is distinct from '["Queijo","Tomate"]'::jsonb then raise exception 'RPC ingredient metadata mismatch';end if;
+ -- Legacy clients updating the size do not erase previously supplied facts.
+ perform public.pf_action('pizzaSize','{"code":"AUDIT_X","name":"Renomeado","maxFlavors":2,"active":true}','f11c0000-0000-4000-8000-000000000013');
+ select value into z from jsonb_array_elements(public.pf_snapshot()->'state'->'pizzaSizes') where value->>'code'='AUDIT_X';
+ if (z->>'slices')::int is distinct from 8 then raise exception 'Legacy write erased slices';end if;
+ begin
+  perform public.pf_action('pizzaSize','{"code":"AUDIT_X","name":"Renomeado","maxFlavors":2,"active":true,"servesMin":10,"servesMax":2}','f11c0000-0000-4000-8000-000000000014');
+  raise exception 'Invalid RPC update accepted';
+ exception when check_violation then null;end;
+ raise notice 'PF_ADMIN_CATALOG_RPC_PASSED';
+end $;
+select set_config('request.jwt.claim.sub','f11c0000-0000-4000-8000-000000000002',true);
+select set_config('request.jwt.claims','{"sub":"f11c0000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+do $
+begin
+ begin
+  perform public.pf_action('pizzaSize','{"code":"AUDIT_X","name":"Forbidden","maxFlavors":1,"active":true,"slices":1}','f11c0000-0000-4000-8000-000000000015');
+  raise exception 'Unauthorized staff write accepted';
+ exception when insufficient_privilege then null;end;
+ raise notice 'PF_CATALOG_ROLE_BOUNDARY_PASSED';
+end $;
+reset role;
 rollback;

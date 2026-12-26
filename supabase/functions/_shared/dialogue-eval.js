@@ -138,12 +138,12 @@ export async function probe({scenarioId,customerProvider,attendantProvider},cfg,
  const items=scenarioId==="correction"?[{lineId:"i1",product:1,flavors:[1],qty:1,size:"G",extras:[],note:""},{lineId:"i2",product:6,qty:1,size:null,extras:[],note:""}]:[];
  const cart={phase:"collect",items,nextLine:items.length+1,mode:"",method:"",awaiting:"",customer:"",address:"",zone:""};
  const settings={provider:attendantProvider,agent_ops:true,test_mode:true,history:[],instructions:"Somente simulação."};
- let text="",output=null,subtotal=null,lines=[];
+ let text="",output=null,subtotal=null,lines=[],diagnostics=[];
  try{
   const msg=await chat(customerProvider,customer.model,customer.key,
     "Você é um cliente fictício de pizzaria. Reescreva este pedido como uma única mensagem curta e natural de WhatsApp em português. Não acrescente ou omita detalhes. Mantenha os nomes dos produtos, volumes e tamanhos por extenso. Sem dados pessoais. JSON {reply:string,order:null}. Pedido: "+spec.request,timed("customer"));
   text=clean(msg.reply).slice(0,500);
-  if(text)output=await operationPlan(state,cart,text,settings,attendant.env,timed("attendant"));
+  if(text)output=await operationPlan(state,cart,text,settings,attendant.env,timed("attendant"),entry=>diagnostics.push(entry));
   const result=output?.order?.items;
   if(Array.isArray(result)){
    subtotal=result.reduce((v,x)=>v+catalogItem(state,x).price*x.qty,0);
@@ -157,5 +157,5 @@ export async function probe({scenarioId,customerProvider,attendantProvider},cfg,
  if(subtotal!==spec.subtotal)failures.push("subtotal");
  if((o?.mode||"")!==(spec.mode||"")||(o?.method||"")!==(spec.method||"")||o?.address||o?.zone||o?.customer||o?.changeFor!=null)failures.push("fields");
  if(calls.attendant!==1||calls.customer!==1)failures.push("roles");
- return {calls,ms,elapsedMs:ms.customer+ms.attendant,text,lines,subtotal,mode:o?.mode,method:o?.method,grade:{passed:!failures.length,failed:failures}};
+ return {diagnostics,calls,ms,elapsedMs:ms.customer+ms.attendant,text,lines,subtotal,mode:o?.mode,method:o?.method,grade:{passed:!failures.length,failed:failures}};
 }

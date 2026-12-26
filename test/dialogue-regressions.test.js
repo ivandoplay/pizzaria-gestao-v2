@@ -248,3 +248,37 @@ test("asking prices in review requires a fresh confirmation and never changes it
  const b=await turn(a.cart,"qual valor das pizzas??");assert.equal(b.cart.awaiting,"");assert.deepEqual(b.cart.items,a.cart.items);
  const c=await turn(b.cart,"Sim");assert.equal(c.cart.phase,"review");assert.match(c.reply,/Posso confirmar/);
 });
+
+
+test("audit 02: focused pending flavor price is read-only",async()=>{
+ const a=await run(["Quero uma pizza de calabresa"]);
+ const b=await turn(a.cart,"quanto fica a grande?");
+ assert.match(b.reply,/48,00/);assert.doesNotMatch(b.reply,/Margherita|Portuguesa/);assert.equal(b.cart.items[0].size,null);
+});
+test("audit 02: selected size restricts pizza price inquiry",async()=>{
+ const a=await run(["Quero uma pizza","Grande"]);
+ const b=await turn(a.cart,"qual o valor das pizzas?");
+ assert.match(b.reply,/48,00/);assert.doesNotMatch(b.reply,/P = Pequena|32,00/);assert.equal(b.cart.selectedSize,"G");
+});
+test("audit 03: hypothetical drink total does not mutate cart",async()=>{
+ const a=await run(["Quero uma pizza grande de calabresa","quanto custa a coca 2l?"]);
+ const b=await turn(a.cart,"quanto fica?");
+ assert.match(b.reply,/48,00/);assert.match(b.reply,/62,00/);assert.equal(b.cart.items.length,1);
+});
+test("audit 04: singular portion and border are distinct",async()=>{
+ const a=await turn(null,"Qual valor da porção?");assert.match(a.reply,/Batata frita/);assert.doesNotMatch(a.reply,/Calabresa/);
+ const b=await turn(null,"Qual valor da borda?");assert.match(b.reply,/Borda catupiry/);assert.doesNotMatch(b.reply,/Bacon extra/);
+});
+test("audit 05: unavailable product or presentation is not replaced",async()=>{
+ const a=await turn(null,"Quanto fica a pizza de camarão?");assert.match(a.reply,/não (?:encontrei|temos)/i);assert.equal(a.cart.items.length,0);
+ const b=await turn(null,"Quanto custa a Coca 600ml?");assert.match(b.reply,/600\s*ml/i);assert.match(b.reply,/não (?:encontrei|temos)/i);assert.equal(b.cart.items.length,0);
+});
+test("audit 06: delivery fee question suspends size, then resumes",async()=>{
+ const a=await run(["Quero uma pizza"]);
+ const b=await turn(a.cart,"qual o valor da entrega?");assert.equal((b.reply.match(/\?/g)||[]).length,1);assert.match(b.reply,/bairro/i);assert.ok(b.cart.pendingPizza);
+ const c=await turn(b.cart,"Centro");assert.match(c.reply,/5,00/);assert.match(c.reply,/tamanho/i);assert.equal(c.cart.items.length,0);
+});
+test("audit 08: mixed address and culinary note retains safe instruction",()=>{
+ const h=recentDialogue([{role:"customer",text:"Rua das Flores 23 e a pizza sem cebola, por favor"}]);
+ assert.match(JSON.stringify(h),/sem cebola/);assert.doesNotMatch(JSON.stringify(h),/Flores|23/);
+});

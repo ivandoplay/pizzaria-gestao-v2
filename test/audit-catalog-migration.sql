@@ -39,7 +39,7 @@ insert into public.pf_profiles(id,name,role,active) values
 set local role authenticated;
 select set_config('request.jwt.claim.sub','f11c0000-0000-4000-8000-000000000001',true);
 select set_config('request.jwt.claims','{"sub":"f11c0000-0000-4000-8000-000000000001","role":"authenticated"}',true);
-do $
+do $$
 declare s jsonb; z jsonb; p jsonb; rid uuid:='f11c0000-0000-4000-8000-000000000011';
 begin
  perform public.pf_action('pizzaSize','{"code":"AUDIT_X","name":"Teste isolado","maxFlavors":2,"active":true,"slices":8,"diameterCm":32,"servesMin":2,"servesMax":3}',rid);
@@ -59,16 +59,16 @@ begin
   raise exception 'Invalid RPC update accepted';
  exception when check_violation then null;end;
  raise notice 'PF_ADMIN_CATALOG_RPC_PASSED';
-end $;
+end $$;
 select set_config('request.jwt.claim.sub','f11c0000-0000-4000-8000-000000000002',true);
 select set_config('request.jwt.claims','{"sub":"f11c0000-0000-4000-8000-000000000002","role":"authenticated"}',true);
-do $
+do $$
 begin
  begin
   perform public.pf_action('pizzaSize','{"code":"AUDIT_X","name":"Forbidden","maxFlavors":1,"active":true,"slices":1}','f11c0000-0000-4000-8000-000000000015');
   raise exception 'Unauthorized staff write accepted';
  exception when insufficient_privilege then null;end;
  raise notice 'PF_CATALOG_ROLE_BOUNDARY_PASSED';
-end $;
+end $$;
 reset role;
 rollback;

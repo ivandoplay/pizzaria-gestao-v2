@@ -283,7 +283,7 @@ function ingredientTurn(state,c,text){
  return {reply:"De qual sabor você quer saber os ingredientes?",sidePending:true};
 }
 function catalogFacts(state,text){
- const t=norm(text).replace(/[?!.,]+$/,"").replace(/\s+/g," ").trim();
+ const t=norm(text).replace(/[?!.,]+$/,"").replace(/\s+/g," ").trim().replace(/^(?:(?:oi|ola|opa|ah entendi|entendi|beleza|certo)[,! .]+)+/,"").replace(/^mas\s+/,"").replace(/^(?:vc|vcs|voce)\s+/,"voces ");
  const composition=/\b(?:ingredientes?|composicao|o que vem|que vem|o que leva|que leva)\b/.test(t)&&/^(?:qual|quais|o que|que|como|tem|me (?:diz|diga|fala|fale|informa))\b/.test(t);
  const availability=/^(?:tem|voces tem|vcs tem|vende[m]?|ainda tem|esta disponivel|tem disponivel|tem em estoque)\b/.test(t);
  if(!composition&&!availability)return null;
@@ -296,6 +296,16 @@ function catalogFacts(state,text){
   if(!available(p))return p.name+" está sem estoque no momento.";
   if(p.category==="Pizza"&&!state.pizzaSizes.some(z=>z.active&&p.prices?.[z.code]>0))return p.name+" não tem tamanho disponível no momento.";
   return "Sim, temos "+p.name+" disponível.";
+ }
+ if(availability&&found.length>1&&!composition){
+  const enabled=found.filter(p=>available(p)&&(p.category!=="Pizza"||state.pizzaSizes.some(z=>z.active&&p.prices?.[z.code]>0)));
+  const disabled=found.filter(p=>!enabled.includes(p));
+  let reply=(enabled.length?"Temos "+enabled.map(p=>p.name).join(" e ")+" disponíveis.":"")+ (disabled.length?" "+disabled.map(p=>p.name).join(" e ")+" não está disponível agora.":"");
+  if(/\b(?:meio a meio|metade)\b/.test(t)&&enabled.length>=2&&enabled.every(p=>p.category==="Pizza")){
+   const sizes=state.pizzaSizes.filter(z=>z.active&&z.maxFlavors>=enabled.length&&enabled.every(p=>p.prices?.[z.code]>0));
+   reply+=" "+(sizes.length?"Pode combinar esses sabores em uma pizza "+sizes.map(z=>z.name.toLowerCase()).join(", ")+". Qual tamanho você prefere?":"Essa combinação não está disponível nos tamanhos cadastrados.");
+  }
+  return reply.trim();
  }
  if(availability&&/\bpizza de (?!tamanho\b)[a-z][a-z ]+$/.test(t)&&!found.length)return "Não encontrei esse sabor no cardápio. Posso mostrar as opções disponíveis.";
  if(composition&&/\bpizzas?\b/.test(t))return "De qual sabor você gostaria de saber os ingredientes?";

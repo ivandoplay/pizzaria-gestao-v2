@@ -88,8 +88,8 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,se
   try{first=await chat(customerProvider,customer.model,customer.key,prompt,async(...a)=>{calls.customer++;return fetcher(...a)});}catch(err){throw Object.assign(err,{evalCalls:calls});}
  }
  const customerReply=clean(first.reply).slice(0,1000);
- const ending=/\s*\[FIM\]\s*$/i.test(customerReply);
- const text=customerReply.replace(/\s*\[FIM\]\s*$/i,"").trim();
+ const ending=/\s*\[FIM\][.! ]*$/i.test(customerReply);
+ const text=customerReply.replace(/\s*\[FIM\][.! ]*$/i,"").trim();
  if(!customerReply)throw Error("Cliente virtual retornou vazio");
  if(ending&&!text)return {trace,cart,done:true,reason:"customer_finished",grade:gradeScenario(s,cart,trace,!!session?.handoff),calls,elapsedMs:Date.now()-start};
  trace.push({role:"customer",text});

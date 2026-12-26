@@ -40,7 +40,7 @@ Deno.serve(async req=>{
    const result=humanRequest(b.text)?{cart:b.cart,handoff:true,reply:"Vou chamar a equipe."}:await cartTurn(seed(),b.cart,b.text,settings,env,async(url:string,options:RequestInit)=>{
     const r=await fetch(url,options);statuses.push(r.status);return r;
    });
-   return json({...dialogueOutcome(result,b.cart),statuses},200,true);
+   return json({...dialogueOutcome(result,b.cart,settings),statuses},200,true);
   }
   if(b.operation==="list")return json({providers:configuredProviders(cfg),probeIds,scenarios:scenarios.map(({id,persona})=>({id,persona}))},200,true);
   if(!scenarios.some(s=>s.id===b.scenarioId)||b.customerProvider===b.attendantProvider||!configuredProviders(cfg).includes(b.customerProvider)||!configuredProviders(cfg).includes(b.attendantProvider))return json({error:"Cenário ou provedores inválidos"},400,true);

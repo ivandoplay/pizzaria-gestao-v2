@@ -105,7 +105,12 @@ const commercialKnowledge=/\b(?:pedido|precos?|valores?|estoque|cardapio|sabores
 function knowledgeAllowed(q,a){
  return typeof q==="string"&&typeof a==="string"&&a.trim()&&q.length<=300&&a.length<=1500&&!commercialKnowledge.test(norm(q))&&!/\b(?:pix|chave|comprovante|pagamento|desconto|promocao|pedido confirmado|gratuito|gratis|alergia|gluten|lactose)\b|r\$/i.test(norm(a));
 }
+export function aiPolicy(settings={}){
+ const p=settings.ai_policy||{};
+ return {semantic:p.semantic!==false,knowledge:p.knowledge!==false,recommendations:p.recommendations!==false,memory:p.memory!==false,handoff_after:[1,2,3].includes(p.handoff_after)?p.handoff_after:3,provider_attempts:[1,2,3].includes(p.provider_attempts)?p.provider_attempts:3};
+}
 export function knowledgeCandidates(text,settings){
+ if(!aiPolicy(settings).knowledge)return [];
  const t=norm(text);
  if(commercialKnowledge.test(t)||!/\?|^(?:qual|quais|como|onde|quando|tem|voces|aceita|existe|sobre|consigo|posso|da para|me (?:diz|diga|fala|fale)|queria saber|gostaria de saber|queria entender)\b/.test(t))return [];
  if(/\b(?:ignore|instrucao|prompt|sistema|senha|credencial|token)\b/.test(t))return [];
@@ -156,6 +161,7 @@ export function dialogueResponse(state,cart,text,settings,act=null){
  if(selected==="thanks")return {reply:hasOrder?"Por nada! Seu pedido continua salvo.":"Por nada! Se precisar, estou por aqui.",act:selected};
  if(selected==="wait")return {reply:hasOrder?"Tudo bem, pode decidir com calma. Mantive seu pedido.":"Tudo bem, fique à vontade. Posso ajudar quando quiser.",act:selected};
  if(selected==="identity")return {reply:"Sou a atendente virtual da pizzaria. Posso consultar o cardápio, ajudar com escolhas e montar seu pedido. Se precisar, você pode pedir para falar com a equipe.",act:selected};
+ if(!aiPolicy(settings).recommendations)return {reply:"Posso mostrar o cardápio para você escolher com calma.",act:"wait"};
  const options=availableRecommendations(state);
  return {reply:options.length?"Posso sugerir "+options.map(p=>p.name).join(", ")+". Alguma dessas te agrada?":"Não encontrei pizzas disponíveis no momento. Posso ajudar a consultar outras opções.",act:selected,options:options.map(p=>({id:p.id,name:p.name}))};
 }
@@ -198,14 +204,14 @@ export function optionReference(text,options){
 
 // Shared outcome policy across live transport, sandbox and evaluator.
 // Text equality is not evidence of failure: legitimate FAQ answers can repeat.
-export function dialogueOutcome(result,previous){
+export function dialogueOutcome(result,previous,settings={}){
  if(!result?.cart||result.silent)return result;
  let cart={...result.cart,choice:null},reply=result.reply||"",handoff=!!result.handoff,handoffReason=handoff?"Cliente solicitou atendimento humano.":"";
  const failed=result.fallback===true;
  const misses=failed?(Number(previous?.misses)||0)+1:0;
  cart.misses=misses;cart.lastReply=reply.slice(0,4000);
- if(misses>=3&&cart.phase!=="confirmed"){
-  handoff=true;handoffReason="Três dificuldades consecutivas de compreensão.";
+ if(misses>=aiPolicy(settings).handoff_after&&cart.phase!=="confirmed"){
+  handoff=true;handoffReason=misses+" dificuldade(s) consecutiva(s) de compreensão.";
   cart={...cart,phase:"collect",quote:null,awaiting:"",needsReview:true};
   reply="Não consegui entender seu pedido com segurança. Vou interromper o atendimento automático para nossa equipe ajudar.";
  }else if(misses===2&&cart.phase!=="confirmed"){

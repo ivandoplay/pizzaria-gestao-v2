@@ -14,5 +14,5 @@ test("usuário normalizado, domínio reservado e validação consistente",()=>{
 test("cadastro demonstrativo sem senha persistida, usuário único, permissão administrativa",()=>{
  let s=seed();const a=s.users[0],w=s.users[2],p={name:"Teste",username:"Joao.Silva",password:"EXEMPLO_NAO_REAL",role:"waiter"};
  s=change(s,a,"user",p);const u=s.users.at(-1);assert.equal(u.login,"joao.silva");assert.ok(!Object.hasOwn(u,"password"));
- assert.throws(()=>change(s,a,"user",{...p,username:"JOAO.SILVA"}));assert.throws(()=>change(s,w,"user",{...p,username:"outro"}));assert.throws(()=>change(s,a,"user",{...p,username:"outro",role:"admin"}));
+ assert.throws(()=>change(s,a,"user",{...p,username:"JOAO.SILVA"}));assert.throws(()=>change(s,w,"user",{...p,username:"outro"}));const next=change(s,a,"user",{...p,username:"outro",role:"admin"});assert.equal(next.users.at(-1).role,"admin");assert.throws(()=>change(s,w,"user",{...p,username:"outro",role:"admin"}));
 });

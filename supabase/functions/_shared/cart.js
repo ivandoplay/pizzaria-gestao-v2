@@ -365,18 +365,26 @@ function drinkSelection(state,c,t){
  if(replaceId)t=t.replace(/^(?:troca|trocar|muda) (?:por|para) /,"");
  const sodas=/\b(?:refri|refris|refrigerantes?)\b/.test(t)||pending?.sodas&&!/\bbebidas?\b/.test(t);
  const all=sodas?drinks.filter(p=>/coca|guarana|fanta|sprite|pepsi|refrigerante|soda|schweppes|kuat|sukita/i.test(norm(p.name))):drinks;
- const ask=/^(?:(?:eu )?(?:quero|queria|me ve|coloca|adiciona|manda|vou querer) (?:um |uma )?(?:refri|refrigerante|bebida)|quais (?:refrigerantes|refris|bebidas) (?:tem|voces tem))$/.test(t.replace(/\?+$/,""));
+ const accept=c.awaiting==="upsell"&&/^(?:sim(?:[, ]+(?:quero|por favor|pode|obrigad[oa]))?|quero(?: sim)?|pode(?: sim)?|claro|com certeza|isso|gostaria(?: sim)?)$/.test(t);
+ const ask=/^(?:(?:eu )?(?:quero|queria|gostaria de|vou querer|pode|me ve|coloca|adiciona|manda)(?: (?:adicionar|acrescentar|incluir|pedir|colocar))? (?:um |uma |algum |alguma |mais um |mais uma )?(?:refri|refrigerante|bebida)s?|(?:mais um|mais uma|adicionar|acrescentar|inclua|adicione|acrescenta)(?: uma| alguma)? (?:refri|refrigerante|bebida)s?|quais (?:refrigerantes|refris|bebidas) (?:tem|voces tem))$/.test(t.replace(/\?+$/,""));
+ const wants=accept||ask&&!/^(?:quais|qual)\b/.test(t);
  const choose=(ps,lead)=>{
   c.drinkList={at:Date.now(),sodas,replaceId,options:ps.map(p=>({id:p.id,price:p.price}))};
-  c.phase="collect";c.quote=null;c.awaiting="";
+  c.phase="collect";c.quote=null;c.awaiting="drinkChoice";if(wants)c.offered=true;
   return {cart:c,reply:[lead,...ps.map((p,i)=>(i+1)+". "+p.name+" — "+br(p.price))].join("\n"),preserveQuestion:true,sidePending:true,catalogAnswer:true,rule:"drink_options"};
  };
- if(exchange||ask||pending&&/^(?:quais tem|quais|quais as opcoes)\??$/.test(t)){
-  if(!all.length)return {cart:c,reply:"Não há bebidas disponíveis agora.",preserveQuestion:true};
+ if(exchange||accept||ask||pending&&/^(?:quais tem|quais|quais as opcoes)\??$/.test(t)){
+  if(!all.length){if(wants){delete c.drinkList;c.offered=true;c.pendingDrink=false;return finishSelection(state,c,"Não há bebidas disponíveis agora.");}return {cart:c,reply:"Não há bebidas disponíveis agora.",preserveQuestion:true};}
   return choose(all,replaceId?"Por qual bebida deseja trocar?":"Qual bebida você prefere?");
  }
  if(t.includes("?"))return null;
- if(pending&&/^(?:nao|nenhuma|sem bebida|deixa pra la)$/.test(t)){
+ if(pending&&/^(?:sim|sim por favor|sim, por favor|quero|pode|isso|claro|ok|beleza|certo)$/.test(t)){
+  const listed=pending.options.map(o=>drinks.find(p=>p.id===o.id&&p.price===o.price)).filter(Boolean);
+  if(listed.length!==pending.options.length)return choose(all,"As opções foram atualizadas. Qual bebida você prefere?");
+  if(!listed.length){delete c.drinkList;c.offered=true;return finishSelection(state,c,"Não há bebidas disponíveis agora.");}
+  return choose(listed,"Certo! Me diga o nome da bebida ou o número da opção.");
+ }
+ if(pending&&/^(?:nao|nenhuma|sem bebida|deixa pra la|nao quero (?:mais )?(?:nenhuma |a )?bebida|dispenso a bebida)$/.test(t)){
   delete c.drinkList;c.pendingDrink=false;c.offered=true;
   return finishSelection(state,c,"Tudo bem, não acrescentei bebida.");
  }
@@ -386,6 +394,16 @@ function drinkSelection(state,c,t){
  const key=s=>norm(s).replace(/coca[ -]cola/g,"coca").replace(/\bde\b/g,"").replace(/\blitros?\b/g,"l").replace(/\s+/g,"");
  const ordinal=pending&&/^(?:a |o )?(primeir[ao]|segund[ao]|terceir[ao]|quart[ao]|quint[ao]|[1-9]\d?)$/.exec(t);
  let ps=all.filter(p=>[key(p.name),key(p.name).replace(/\d+(ml|l)$/,"")].includes(key(m[1])));
+ if(pending){
+  const listed=pending.options.map(o=>drinks.find(p=>p.id===o.id&&p.price===o.price)).filter(Boolean);
+  const volume=/^(?:(?:a|o) )?(?:de )?(\d+)\s*(ml|l|litros?)$/.exec(t);
+  if(volume){
+   if(listed.length!==pending.options.length)return choose(all,"As opções foram atualizadas. Qual bebida você prefere?");
+   const suffix=volume[1]+(volume[2]==="ml"?"ml":"l");ps=listed.filter(p=>key(p.name).endsWith(suffix));
+   if(ps.length!==1)return choose(listed,"Qual bebida desse volume você prefere?");
+  }
+  if(ps.length===1&&pending.options.some(o=>o.id===ps[0].id&&o.price!==ps[0].price))return choose(all,"As opções foram atualizadas. Qual bebida você prefere?");
+ }
  if(ordinal){
   const k=ordinal[1],index=["primeir","segund","terceir","quart","quint"].findIndex(s=>k.startsWith(s));
   const ref=pending.options[index<0?Number(k)-1:index];
@@ -1169,7 +1187,7 @@ async function cartTurnInternal(state,stored,text,settings,env,fetcher=fetch){
  if(result.silent)return result;
  // A short yes belongs only to the immediately preceding ingredient question.
  if(stored?.editPizza?.noteProposal&&result.cart?.editPizza?.noteProposal&&!result.sidePending)delete result.cart.editPizza;
- if(result.cart&&stored?.drinkList&&result.rule!=="drink_options"&&!result.repair)delete result.cart.drinkList;
+ if(result.cart&&stored?.drinkList&&result.rule!=="drink_options"&&!result.repair&&!(result.catalogAnswer&&result.preserveQuestion&&same(stored.items,result.cart.items)))delete result.cart.drinkList;
  if(result.cart&&stored?.editPizza&&!result.sidePending&&(!same(stored.items,result.cart.items)||result.cart.phase!=="collect"||result.rule==="drink_options"))delete result.cart.editPizza;
  let r=result.reply||"";const c=result.cart;
  if(result.preserveQuestion){

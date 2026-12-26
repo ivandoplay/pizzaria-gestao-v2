@@ -1,0 +1,23 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {makeChoices,resolveChoice,sendChoices,fallbackChoices} from "../supabase/functions/_shared/choices.js";
+import {interactiveReply} from "../supabase/functions/_shared/integrations.js";
+const token="12345678-1234-1234-1234-123456789abc";
+const cfg={EVOLUTION_URL:"https://example.com",EVOLUTION_API_KEY:"fake",EVOLUTION_INSTANCE:"pizzaflow"};
+test("menu buttons, fallback text and old confirmation rejection",async()=>{
+ const cart={items:[],phase:"collect"};
+ cart.choice=makeChoices("Boa noite!\n\nComo posso te ajudar?",cart,token);
+ assert.equal(cart.choice.kind,"menu");
+ assert.match(fallbackChoices(cart.choice),/Cardápio/);
+ const id="pf:choice:"+token+":soda";
+ assert.equal(interactiveReply({buttonsResponseMessage:{selectedButtonId:id}}),id);
+ assert.equal(resolveChoice(id,cart).text,"Quais refrigerantes vocês têm?");
+ assert.equal(resolveChoice(id,{...cart,choice:null}).valid,false);
+ let payload;
+ assert.equal(await sendChoices(cfg,"5500000000000",cart.choice,async(url,opt)=>{payload=JSON.parse(opt.body);return {ok:true,json:async()=>({})}}),true);
+ assert.equal(payload.buttons.length,3);
+ assert.equal(await sendChoices(cfg,"5500000000000",cart.choice,async()=>{throw Error("offline")}),false);
+ const review={items:[{}],phase:"review",choice:{token,kind:"review"}};
+ assert.equal(resolveChoice("pf:choice:"+token+":confirm",review).text,"Pode confirmar");
+ assert.equal(resolveChoice("pf:choice:"+token+":confirm",{...review,phase:"confirmed"}).valid,false);
+});

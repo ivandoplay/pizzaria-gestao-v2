@@ -114,3 +114,25 @@ export function optionReference(text,options){
  if(m){const v=Number(m[1])*100+Number((m[2]||"").padEnd(2,"0"));return {recognized:true,price:v,ids:options.filter(x=>x.price===v).map(x=>x.id)}}
  return {recognized:false,ids:[]};
 }
+
+// Shared outcome policy across live transport, sandbox and evaluator.
+// Text equality is not evidence of failure: legitimate FAQ answers can repeat.
+export function dialogueOutcome(result,previous){
+ if(!result?.cart||result.silent)return result;
+ let cart={...result.cart,choice:null},reply=result.reply||"",handoff=!!result.handoff,handoffReason=handoff?"Cliente solicitou atendimento humano.":"";
+ const failed=result.fallback===true;
+ const misses=failed?(Number(previous?.misses)||0)+1:0;
+ cart.misses=misses;cart.lastReply=reply.slice(0,4000);
+ if(misses>=3&&cart.phase!=="confirmed"){
+  handoff=true;handoffReason="Três dificuldades consecutivas de compreensão.";
+  cart={...cart,phase:"collect",quote:null,awaiting:"",needsReview:true};
+  reply="Não consegui entender seu pedido com segurança. Vou interromper o atendimento automático para nossa equipe ajudar.";
+ }else if(misses===2&&cart.phase!=="confirmed"){
+  reply="Para eu acertar seu pedido, me diga o produto, o tamanho ou volume e o que deseja mudar. Seu carrinho continua salvo.";
+  if(cart.phase==="review")cart={...cart,phase:"collect",quote:null,awaiting:""};
+ }else if(!failed&&!result.catalogAnswer&&!result.preserveQuestion&&!result.repair){
+  // Keep an explicit unresolved repair state until the actual repair clears it.
+  if(!previous?.needsReview||cart.needsReview===false)cart.needsReview=false;
+ }
+ return {...result,cart,reply,handoff,handoffReason};
+}

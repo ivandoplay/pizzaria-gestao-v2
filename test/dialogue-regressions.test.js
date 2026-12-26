@@ -481,3 +481,10 @@ test("owner: direct explicit second pizza request adds a line instead of rewriti
  const b=await turn(a.cart,"quero uma segunda pizza grande de portuguesa");
  assert.deepEqual(b.cart.items.map(x=>x.product),[1,10,4]);assert.deepEqual(b.cart.items.slice(0,2),a.cart.items);
 });
+
+
+test("owner: natural choice after characteristic query keeps pending pizza",async()=>{
+ const a=await run(["oi","quero pedir uma pizza","quantos pedaços é a M"]);
+ const b=await turn(a.cart,"então quero a M");assert.equal(b.cart.selectedSize,"M");assert.equal(b.cart.pendingPizza,true);assert.match(b.reply,/Sabores de pizza — Média/);
+ const c=await turn(b.cart,"metade calabresa e metade quatro queijos");assert.deepEqual(c.cart.items[0].flavors,[1,5]);assert.equal(c.cart.items[0].size,"M");
+});

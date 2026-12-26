@@ -99,7 +99,7 @@ export function trainingAnswer(text,settings){
 }
 // Retrieval is scoped to administrator-approved knowledge. The model sees
 // candidate IDs and questions, not untrusted instructions embedded in answers.
-const knowledgeStop=new Set("a o as os e de da do das dos em no na nos nas um uma uns umas para pra por com que qual quais como onde quando voce voces vc vcs ai aqui la tem ter gostaria queria quero saber posso pode me eu isso este essa esse mais".split(" "));
+const knowledgeStop=new Set("a o as os e de da do das dos em no na nos nas um uma uns umas para pra por com que qual quais como onde quando voce voces vc vcs ai aqui la tem ter gostaria queria quero saber posso pode consigo consegue conseguem poderia poderiam conseguimos me eu isso este essa esse mais".split(" "));
 const knowledgeTokens=t=>norm(t).replace(/[^a-z0-9 ]/g," ").split(/\s+/).filter(w=>w.length>=3&&!knowledgeStop.has(w)).map(w=>w.replace(/(?:amentos?|imentos?|acoes|acao|mente|ando|endo|ados?|idas?|ar|er|ir|s)$/,"")).filter(w=>w.length>=3);
 const commercialKnowledge=/\b(?:pedido|precos?|valores?|estoque|cardapio|sabores?|pizza|pagamento|pix|cartao|dinheiro|taxa|frete|horario|entrega|retirada|confirmar|cancelar|desconto|promocao|alergia|alergico|gluten|lactose)\b/;
 function knowledgeAllowed(q,a){

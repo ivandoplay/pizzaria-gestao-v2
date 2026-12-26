@@ -209,3 +209,9 @@ test("real customer: name and declared Pix at pickup survive a courtesy question
   await s.send("Sim, está tudo certo.");assert.equal(s.cart.phase,"confirmed");
  }
 });
+
+
+test("real customer: combined pickup declaration does not store copula as part of name",async()=>{
+ const s=session();await s.run("Quero uma pizza média metade calabresa e metade quatro queijos","Não, obrigado. Vou retirar no local. Nome é Ana Teste.");
+ assert.equal(s.cart.customer,"Ana Teste");assert.equal(s.cart.mode,"pickup");await s.run("Pix","Sim, está tudo certo.");assert.equal(s.cart.phase,"confirmed");
+});

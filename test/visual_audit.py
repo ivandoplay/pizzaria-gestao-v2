@@ -53,7 +53,7 @@ try:
             def login_route(route):
                 response=route.fetch()
                 import re
-                body=re.sub(r\'<meta[^>]+name=["\\\']pf-runtime["\\\'][^>]*>\', "", response.text(), flags=re.I)
+                body=re.sub(r'<meta[^>]*pf-runtime[^>]*>', "", response.text(), flags=re.I)
                 route.fulfill(response=response,body=body)
             page.route(ROOT,login_route)
             page.goto(ROOT)

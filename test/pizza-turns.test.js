@@ -287,3 +287,30 @@ test("ambiguous 350ml lists only matching volumes and unavailable beverage upsel
  await s.send("Guaraná");assert.equal(s.items[1].product,7);
  const q=session();q.state.products.filter(p=>p.category==="Bebida").forEach(p=>{p.active=false});await q.run(first);assert.equal(q.cart.awaiting,"mode");
 });
+
+
+test("owner transcript: menu transposition, contextual Coca volume plus price, informal confirmation",async()=>{
+ const s=session();s.state.products.find(p=>p.id===10).price=1800;
+ await s.send("oi");assert.match(await s.send("quero o cardapaio"),/Cardápio/);
+ await s.run("cardapio completo","quero uma pizza G quatro queijos e portuguesa","uma coca cola","a de 2l de 18 reais","retirada","ivan","dinheiro");
+ assert.deepEqual(s.items.map(i=>i.product),[5,10]);assert.equal(s.cart.quote.total,8640);assert.equal(s.cart.phase,"review");
+ await s.send("siim");assert.equal(s.cart.phase,"confirmed");
+});
+test("beverage reference uses price AND volume AND brand in both option contexts",async()=>{
+ for(const legacy of [true,false])for(const [phrase,id] of [["quero a de 18 reais a coca cola",10],["a de 2 l por R$ 18,00",10],["a de 18 reais e 2 litros",10],["a de 350 ml de 8 reais",6],["a de R$ 18,00",10],["a de 350 ml de 18 reais",null],["2l de 20 reais",null],["quero a de 18 reais a guaraná",null],["a de 18,50 reais",null]]){
+  const s=session();s.state.products.find(p=>p.id===10).price=1800;await s.run(first,...(legacy?["uma coca cola"]:["Sim","uma coca cola"]));const previous=structuredClone(s.items);
+  await s.send(phrase);assert.deepEqual(s.items.slice(0,1),previous,phrase);
+  if(id!==null){assert.equal(s.items.length,2,phrase);assert.equal(s.items[1].product,id,phrase)}
+  else{assert.equal(s.items.length,1,phrase);assert.ok(s.cart.pendingDrink||s.cart.drinkList,phrase)}
+ }
+});
+test("elongated yes is never a name, selection without choice, or question authorizing sale",async()=>{
+ const s=session();await s.run(first,"Não","Retirada","siim");assert.equal(s.cart.customer,"");assert.equal(s.cart.awaiting,"name");assert.notEqual(s.cart.phase,"confirmed");
+ await s.run("Ivan","Dinheiro");assert.equal(s.cart.phase,"review");await s.send("simm");assert.equal(s.cart.phase,"confirmed");
+ const q=session();await q.run(first,"siim");assert.equal(q.cart.items.length,1);assert.equal(q.cart.awaiting,"drinkChoice");
+});
+test("stale price does not silently resolve a contextual drink",async()=>{
+ const s=session();await s.run(first,"uma coca cola");s.state.products.find(p=>p.id===10).price=1800;
+ assert.match(await s.send("a de 2l de 14 reais"),/atualizadas/);assert.equal(s.items.length,1);
+ await s.send("a de 2l de 18 reais");assert.equal(s.items[1].product,10);
+});

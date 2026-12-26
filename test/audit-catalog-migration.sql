@@ -72,3 +72,18 @@ begin
 end $$;
 reset role;
 rollback;
+
+
+-- Check the exact production authorization predicate, not a second hand-written regex.
+do $test$
+declare v text; def text:=pg_get_functiondef('private.pf_service_event(text,jsonb)'::regprocedure);
+begin
+ if position($guard$translate(lower(regexp_replace(trim(c.last_message),'[.! ]+$','','g')),'áàâãäéèêëíìîïóòôõöúùûüç','aaaaaeeeeiiiiooooouuuuc') !~ '^((sim|si{2,4}m{1,3}|sim{2,4}|pode sim|sim pode|sim, pode|sim pode confirmar|sim, pode confirmar|confirmo|confirmar|pode confirmar|pode fechar|isso mesmo|correto|fechado|confirmado|pode fazer|pode mandar|pode finalizar|pode ser)|((sim[, ]+)?(esta tudo certo|ta tudo certo|tudo certo|esta correto|ta correto|esta tudo correto|tudo correto|esta certinho|ta certinho|esta tudo certinho|ta tudo certinho|tudo certinho)([, ]+(pode confirmar|pode fechar))?))$'$guard$ in def)=0 then raise exception 'Missing elongated confirmation guard';end if;
+ foreach v in array array['siim','siiim','simm','Sim','SIMM!','Sim, está tudo certo'] loop
+  if translate(lower(regexp_replace(trim(v),'[.! ]+$','','g')),'áàâãäéèêëíìîïóòôõöúùûüç','aaaaaeeeeiiiiooooouuuuc') !~ '^((sim|si{2,4}m{1,3}|sim{2,4}|pode sim|sim pode|sim, pode|sim pode confirmar|sim, pode confirmar|confirmo|confirmar|pode confirmar|pode fechar|isso mesmo|correto|fechado|confirmado|pode fazer|pode mandar|pode finalizar|pode ser)|((sim[, ]+)?(esta tudo certo|ta tudo certo|tudo certo|esta correto|ta correto|esta tudo correto|tudo correto|esta certinho|ta certinho|esta tudo certinho|ta tudo certinho|tudo certinho)([, ]+(pode confirmar|pode fechar))?))$' then raise exception 'Explicit confirmation rejected: %',v;end if;
+ end loop;
+ foreach v in array array['siim?','siim mas troca','nao','sim quero outra','siiiiim','simmmmmm'] loop
+  if not (translate(lower(regexp_replace(trim(v),'[.! ]+$','','g')),'áàâãäéèêëíìîïóòôõöúùûüç','aaaaaeeeeiiiiooooouuuuc') !~ '^((sim|si{2,4}m{1,3}|sim{2,4}|pode sim|sim pode|sim, pode|sim pode confirmar|sim, pode confirmar|confirmo|confirmar|pode confirmar|pode fechar|isso mesmo|correto|fechado|confirmado|pode fazer|pode mandar|pode finalizar|pode ser)|((sim[, ]+)?(esta tudo certo|ta tudo certo|tudo certo|esta correto|ta correto|esta tudo correto|tudo correto|esta certinho|ta certinho|esta tudo certinho|ta tudo certinho|tudo certinho)([, ]+(pode confirmar|pode fechar))?))$') then raise exception 'Invalid confirmation accepted: %',v;end if;
+ end loop;
+ raise notice 'PF_REVIEW_TYPOS_PASSED';
+end $test$;

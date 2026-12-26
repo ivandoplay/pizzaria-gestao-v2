@@ -28,15 +28,15 @@ export async function httpJson(url,body,headers={},fetcher=fetch){
  if(!res.ok)throw Error("Provedor HTTP "+res.status);
  return res.json();
 }
-export async function chat(provider,model,key,prompt,fetcher=fetch){
+export async function chat(provider,model,key,prompt,fetcher=fetch,policy=""){
  if(!providers.includes(provider)||!model||!key)throw Error("Provedor não configurado");
  let text;
  if(provider==="gemini"){
-  const r=await httpJson("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model.replace(/^models\//,""))+":generateContent",{contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:"application/json",temperature:0.2}},{ "x-goog-api-key":key},fetcher);
+  const r=await httpJson("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model.replace(/^models\//,""))+":generateContent",{...(policy?{systemInstruction:{parts:[{text:policy}]}}:{}),contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:"application/json",temperature:0.2}},{ "x-goog-api-key":key},fetcher);
   text=r.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("");
  }else{
   const url=provider==="groq"?"https://api.groq.com/openai/v1/chat/completions":"https://integrate.api.nvidia.com/v1/chat/completions";
-  const r=await httpJson(url,{model,messages:[{role:"system",content:"Responda somente com um objeto JSON válido."},{role:"user",content:prompt}],temperature:0.2,max_tokens:provider==="nvidia"&&model==="nvidia/nemotron-3.5-super-vl-120b-a12b"?2048:1024,stream:false,...(provider==="nvidia"&&model==="nvidia/nemotron-3.5-super-vl-120b-a12b"?{chat_template_kwargs:{enable_thinking:false}}:{})},{Authorization:"Bearer "+key},fetcher);
+  const r=await httpJson(url,{model,messages:[{role:"system",content:"Responda somente com um objeto JSON válido."+(policy?"\n"+policy:"")},{role:"user",content:prompt}],temperature:0.2,max_tokens:provider==="nvidia"&&model==="nvidia/nemotron-3.5-super-vl-120b-a12b"?2048:1024,stream:false,...(provider==="nvidia"&&model==="nvidia/nemotron-3.5-super-vl-120b-a12b"?{chat_template_kwargs:{enable_thinking:false}}:{})},{Authorization:"Bearer "+key},fetcher);
   text=r.choices?.[0]?.message?.content;
   if(typeof text!=="string"||!text.trim())throw Error(r.choices?.[0]?.finish_reason==="length"?"MODEL_LENGTH":"MODEL_EMPTY");
  }
@@ -183,11 +183,19 @@ export function whatsappText(value){
 }
 export function whatsappParts(value){
  const text=whatsappText(value);if(!text)return [];
- // Split only at complete paragraph boundaries; no split inside prices, links or lists.
- if(text.length<=460)return [text];
- const paragraphs=text.split(/\n\n+/),out=[];let current="";
- for(const p of paragraphs){if(current&&current.length+p.length+2>460&&out.length<2){out.push(current);current=p}else current+=(current?"\n\n":"")+p}
- if(current)out.push(current);return out;
+ // Quotes and menus are cohesive commercial documents: keep them together.
+ if(/^\*(?:Resumo do pedido|Pedido atualizado|Cardápio|Sabores de pizza|Coca-Cola|Refrigerantes|Áreas de entrega|Horários de atendimento)\b/i.test(text)&&text.length<=4000)return [text];
+ const paragraphs=text.split(/\n\s*\n/).map(p=>p.trim()).filter(Boolean);
+ if(paragraphs.length>3)return [paragraphs[0],paragraphs.slice(1,-1).join("\n\n"),paragraphs.at(-1)];
+ if(paragraphs.length>1)return paragraphs;
+ if(text.length<=220||/\n|https?:\/\/|R\$|(?:\b(?:rua|avenida|cep)\b)/i.test(text))return [text];
+ const sentences=text.split(/(?<=[.!?…])\s+/).filter(Boolean);
+ if(sentences.length<3)return [text];
+ const target=Math.ceil(text.length/(text.length>440?3:2)),parts=[];let cur="";
+ for(const sentence of sentences){if(cur&&cur.length+sentence.length+1>target&&parts.length<(text.length>440?2:1)){parts.push(cur);cur=sentence}else cur+=(cur?" ":"")+sentence}
+ if(cur)parts.push(cur);
+ for(let i=0;i<parts.length&&parts.length>1;i++){if(parts[i].length<40){if(i===0)parts[1]=parts[0]+" "+parts[1];else parts[i-1]+=" "+parts[i];parts.splice(i,1);i--}}
+ return parts;
 }
 function safeIntegrationError(e){const msg=String(e?.message||"");return /^(?:MODEL_(?:LENGTH|EMPTY|JSON|SCHEMA)|Provedor HTTP [1-5][0-9]{2})$/.test(msg)?msg:e?.name==="TimeoutError"||e?.name==="AbortError"?"TIMEOUT":"OTHER"}
 export async function sendWhatsAppText(env,number,value,{before=async()=>true,onSending=async()=>null,onSent=async()=>{},fetcher=fetch}={}){

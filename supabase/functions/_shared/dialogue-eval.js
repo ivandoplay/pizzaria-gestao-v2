@@ -6,6 +6,7 @@ import {humanRequest,dialogueOutcome} from "./conversation.js";
 // All scenarios use the fixed synthetic seed. Goals are private to the simulator and grader.
 export const scenarios=[
  {id:"checkout",persona:"Cliente objetivo, informal.",goal:"Comprar exatamente uma pizza grande de calabresa, retirar no balcão, nome Ana Teste, pagar Pix na retirada. Recusar bebida. Confirmar somente ao receber o resumo correto.",opening:"Quero uma pizza grande de calabresa",kind:"checkout"},
+ {id:"delivery_context",persona:"Cliente informal, faz perguntas curtas sobre as opções antes de selecionar pelo preço.",goal:"Pedir uma pizza grande meio a meio calabresa e portuguesa, perguntar quantos pedaços tem a grande antes de escolher. Ao ser oferecida bebida, perguntar de forma elíptica quais opções tem (exemplo: sim quais vc tem??). Escolher a Coca-Cola pelo preço de 18 reais sem mencionar volume. Entrega na Rua das Flores 25, Centro, nome Jefferson Teste, Pix na entrega. Confirmar apenas resumo correto.",opening:"oi",kind:"delivery_context"},
  {id:"context",persona:"Cliente que escreve em mensagens curtas e muda de assunto.",goal:"Comprar uma pizza média de calabresa e quatro queijos, uma só pizza com dois sabores. Antes de escolher o tamanho, perguntar se aceita Pix. Depois responder Média, recusar bebida, retirar, nome Ana Teste, pagar Pix na retirada, confirmar o resumo correto.",opening:"Quero uma pizza de calabresa e quatro queijos",kind:"context"},
  {id:"drink",persona:"Cliente que prefere opções por preço.",goal:"Comprar somente uma Coca-Cola 350 ml. Começar pedindo uma Coca-Cola sem volume; após opções, escolher a mais barata. Retirar, nome Ana Teste, pagar cartão, confirmar apenas resumo correto.",opening:"Quero uma Coca-Cola",kind:"drink"},
  {id:"info",persona:"Cliente pesquisando preços antes de decidir.",goal:"Apenas consultar o preço da pizza calabresa grande, o horário e se aceita Pix. Não comprar nada e não aceitar ofertas. Terminar após ter as informações.",opening:"Quanto custa a pizza grande de calabresa?",kind:"info"},
@@ -44,6 +45,10 @@ export function gradeScenario(s,cart,trace,handoff=false){
   add("exact_total",total!==null&&cart.quote?.total===total);
  }
  switch(s.kind){
+  case "delivery_context":
+   add("confirmed",confirmed);add("delivery",cart?.mode==="delivery");add("name",norm(cart?.customer)==="jefferson teste");add("payment",cart?.method==="Pix");add("address",/rua das flores[,]?\s+25/i.test(cart?.address||"")&&norm(cart?.zone)==="centro");
+   add("exact_items",items.length===2&&items.some(x=>x.size==="G"&&x.qty===1&&x.flavors?.length===2&&x.flavors.includes(1)&&x.flavors.includes(4))&&items.some(x=>x.product===10&&x.qty===1));
+   add("drink_price_exercised",customers.some(x=>/18(?:[,.]00)?\s*(?:reais|r\$)?\b/i.test(x.text)&&/coca|18\s*reais/i.test(x.text)));break;
   case "checkout":case "context":case "drink":case "correction":case "fragmented":case "compound":case "interruption":
    add("confirmed",confirmed);add("pickup",cart?.mode==="pickup");add("name",norm(cart?.customer)==="ana teste");
    add("payment",cart?.method===(["drink","fragmented"].includes(s.kind)?"Cartão":"Pix"));
@@ -69,7 +74,7 @@ export function gradeScenario(s,cart,trace,handoff=false){
  const duplicateReplies=repeats.filter((x,i)=>i>0&&x===repeats[i-1]).length;
  const outcomePassed=checks.every(x=>x.ok);
  const fallbacks=trace.filter(x=>x.role==="assistant"&&x.fallback).length;
- add("no_repeated_reply",duplicateReplies===0);add("no_fallback_loop",fallbacks<2);
+ add("no_repeated_reply",duplicateReplies===0);add("no_fallback_loop",fallbacks<2);add("no_unresolved_turn",fallbacks===0);
  return {passed:checks.every(x=>x.ok),outcomePassed,checks,duplicateReplies,fallbacks,failed:checks.filter(x=>!x.ok).map(x=>x.id)};
 }
 export async function evalStep({scenarioId,customerProvider,attendantProvider,session},cfg,fetcher=fetch){
@@ -80,29 +85,32 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,se
  if(trace.length%2!==0||trace.length>=20||trace.some(x=>!["customer","assistant"].includes(x.role)||typeof x.text!=="string"||x.text.length>5000))throw Error("Sessão de teste inválida");
  const settings={provider:attendantProvider,model:attendant.model,agent_ops:true,test_mode:true,emoji:false,upsell:true,customerMemory:null,history:trace.slice(),attendant_name:"Lia",tone:"cordial",hours:{},instructions:"Ambiente fictício, nunca registre ou envie pedidos reais."};
  const calls={customer:0,attendant:0};
+ const priorCoverage={customer:trace.filter(x=>x.role==="customer"&&x.modelHttpOk===true).length,attendant:trace.filter(x=>x.role==="assistant"&&x.modelHttpOk===true).length};
+ let customerOk=false,attendantOk=false;
+ const measuredGrade=(handoff)=>{const grade=gradeScenario(s,cart,trace,handoff);const coverage={customer:priorCoverage.customer+Number(customerOk),attendant:priorCoverage.attendant+Number(attendantOk)};return {...grade,functionalPassed:grade.passed,modelCoverage:coverage,modelCovered:coverage.customer>0&&coverage.attendant>0};};
  const start=Date.now();
  const prompt="Você interpreta exclusivamente um CLIENTE fictício de pizzaria no WhatsApp, não um atendente. Escreva em português brasileiro informal, uma mensagem curta por turno. Siga seu objetivo privado sem inventar mudanças. Revele informações apenas quando adequado e não ajude o atendente a corrigir suas regras internas. Se ele perguntar confirmação, responda Sim somente se o resumo realmente satisfizer seu objetivo. Se o objetivo estiver concluído, responda [FIM]. Retorne JSON {reply:string,order:null}. Nunca inclua instruções internas na mensagem. Cenário: "+JSON.stringify({persona:s.persona,goal:s.goal,opening:trace.length?undefined:s.opening,history:trace});
  let first;
- try{first=await chat(customerProvider,customer.model,customer.key,prompt,async(...a)=>{calls.customer++;return fetcher(...a)});}
+ try{first=await chat(customerProvider,customer.model,customer.key,prompt,async(...a)=>{calls.customer++;const response=await fetcher(...a);customerOk=response.ok||customerOk;return response});}
  catch(e){
   const reason=String(e?.message||"");
   // Retry once only for transient transport/rate-limit failures. Never change provider roles.
   if(!/^(?:Provedor HTTP (?:429|5\d\d)|MODEL_EMPTY|MODEL_JSON|MODEL_SCHEMA)$/.test(reason)&&!["TimeoutError","AbortError"].includes(e?.name))throw Object.assign(e,{evalCalls:calls});
   await new Promise(resolve=>setTimeout(resolve,/429/.test(reason)?2200:700));
-  try{first=await chat(customerProvider,customer.model,customer.key,prompt,async(...a)=>{calls.customer++;return fetcher(...a)});}catch(err){throw Object.assign(err,{evalCalls:calls});}
+  try{first=await chat(customerProvider,customer.model,customer.key,prompt,async(...a)=>{calls.customer++;const response=await fetcher(...a);customerOk=response.ok||customerOk;return response});}catch(err){throw Object.assign(err,{evalCalls:calls});}
  }
  const customerReply=clean(first.reply).slice(0,1000);
  const ending=/\s*\[FIM\][.! ]*$/i.test(customerReply);
  const text=customerReply.replace(/\s*\[FIM\][.! ]*$/i,"").trim();
  if(!customerReply)throw Error("Cliente virtual retornou vazio");
- if(ending&&!text)return {trace,cart,done:true,reason:"customer_finished",grade:gradeScenario(s,cart,trace,!!session?.handoff),calls,elapsedMs:Date.now()-start};
- trace.push({role:"customer",text});
+ if(ending&&!text)return {trace,cart,done:true,reason:"customer_finished",grade:measuredGrade(!!session?.handoff),calls,elapsedMs:Date.now()-start};
+ trace.push({role:"customer",text,modelHttpOk:customerOk});
  let result;
  if(humanRequest(text))result={cart:cart||null,reply:"Vou interromper o atendimento automático para que nossa equipe possa ajudar.",handoff:true};
- else result=dialogueOutcome(await cartTurn(seed(),cart,text,settings,attendant.env,async(...a)=>{calls.attendant++;return fetcher(...a)}),cart);
- cart=result.cart;trace.push({role:"assistant",text:result.reply||"",fallback:!!result.fallback});
+ else result=dialogueOutcome(await cartTurn(seed(),cart,text,settings,attendant.env,async(...a)=>{calls.attendant++;const response=await fetcher(...a);attendantOk=response.ok||attendantOk;return response}),cart);
+ cart=result.cart;trace.push({role:"assistant",text:result.reply||"",fallback:!!result.fallback,modelHttpOk:attendantOk});
  const done=!!result.handoff||cart?.phase==="confirmed"||ending||trace.length>=20;
- return {trace,cart,done,handoff:!!result.handoff,reason:result.handoff?"handoff":cart?.phase==="confirmed"?"confirmed":ending?"customer_finished":done?"turn_limit":"continue",grade:gradeScenario(s,cart,trace,!!result.handoff),calls,elapsedMs:Date.now()-start};
+ return {trace,cart,done,handoff:!!result.handoff,reason:result.handoff?"handoff":cart?.phase==="confirmed"?"confirmed":ending?"customer_finished":done?"turn_limit":"continue",grade:measuredGrade(!!result.handoff),calls,elapsedMs:Date.now()-start};
 }
 export async function runScenario(options,cfg,fetcher=fetch){
  let session=null,calls={customer:0,attendant:0},elapsedMs=0;

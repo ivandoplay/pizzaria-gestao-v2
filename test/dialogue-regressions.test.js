@@ -301,3 +301,27 @@ test("audit 09: catalog of 100 pizzas pages by complete product, no missing or r
  assert.deepEqual(seen,Array.from({length:100},(_,i)=>i+1));assert.equal(r.cart.items.length,0);
  const back=await cartTurn(custom,r.cart,"voltar",cfg,env,noFetch);assert.match(back.reply,/Página/);assert.notEqual(back.reply,r.reply);assert.match(first,/Página 1/);
 });
+
+
+test("audit 07: reference to largest size resolves only the current pending pizza",async()=>{
+ const a=await run(["Quero uma pizza de calabresa"]);
+ const b=await turn(a.cart,"a maior");assert.equal(b.cart.items[0].size,"G");assert.equal(b.cart.items.length,1);
+});
+test("audit 07: consult then explicitly add, swap presentation and remove beverage",async()=>{
+ const a=await run(["Quero uma pizza grande de calabresa","quanto custa a Coca 2 L?"]);
+ const b=await turn(a.cart,"coloca uma também");assert.deepEqual(b.cart.items.map(x=>x.product),[1,10]);
+ const c=await turn(b.cart,"troca a Coca por uma de 350");assert.deepEqual(c.cart.items.map(x=>x.product),[1,6]);
+ const d=await turn(c.cart,"tira a bebida");assert.deepEqual(d.cart.items.map(x=>x.product),[1]);
+ assert.deepEqual(d.cart.items[0].flavors,[1]);
+});
+test("audit 07: quantity correction and culinary note preserve line identity",async()=>{
+ const a=await run(["Quero uma pizza grande de calabresa"]);
+ const b=await turn(a.cart,"na verdade duas");assert.equal(b.cart.items.length,1);assert.equal(b.cart.items[0].qty,2);assert.equal(b.cart.items[0].lineId,a.cart.items[0].lineId);
+ const c=await turn(b.cart,"sem cebola");assert.match(c.cart.items[0].note,/sem cebola/i);assert.equal(c.cart.items[0].qty,2);
+});
+test("audit 07: second displayed size and targeted culinary note never touch unrelated lines",async()=>{
+ const a=await run(["Quero uma pizza"]);
+ const b=await turn(a.cart,"a segunda");assert.equal(b.cart.selectedSize,"M");assert.equal(b.cart.items.length,0);
+ const c=await run(["Quero uma pizza grande de calabresa","Adiciona uma pizza média de portuguesa"]);
+ const d=await turn(c.cart,"a segunda sem cebola");assert.equal(d.cart.items[0].note,"");assert.match(d.cart.items[1].note,/sem cebola/);
+});

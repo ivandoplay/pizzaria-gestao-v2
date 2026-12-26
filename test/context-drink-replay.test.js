@@ -50,3 +50,24 @@ test("evaluation does not imply attendee model coverage when rules do all work",
  const r=await evalStep({scenarioId:"checkout",customerProvider:"gemini",attendantProvider:"nvidia"},providers,fake);
  assert.equal(r.calls.attendant,0);assert.equal(r.grade.modelCovered,false);assert.deepEqual(r.grade.modelCoverage,{customer:1,attendant:0});
 });
+
+test("multiple factual questions answer both topics without adding items",async()=>{
+ const q=await turn(null,"oi, queria saber quais sabores vcs tem e quantos pedaços vem na pizza grande?");
+ assert.match(q.reply,/Calabresa/);assert.match(q.reply,/pedaços/);assert.equal(q.cart.items.length,0);assert.ok(!q.fallback);
+ const r=await turn(null,"Tem calabresa e portuguesa. Quanto custa a grande? E quantos pedaços tem?");
+ assert.match(r.reply,/Calabresa.*48,00/);assert.match(r.reply,/Portuguesa.*67,20/);assert.match(r.reply,/pedaços/);assert.equal(r.cart.items.length,0);assert.ok(!r.fallback);
+ const s=await turn(null,"Grande custa quanto? E quantos pedaços tem?");
+ assert.match(s.reply,/48,00/);assert.match(s.reply,/pedaços/);assert.equal(s.cart.items.length,0);assert.ok(!s.fallback);
+ const available=await turn(null,"ah entendi, mas vcs tem calabresa e portuguesa? queria meio a meio");
+ assert.match(available.reply,/Calabresa e Portuguesa/i);assert.match(available.reply,/combinar/i);assert.equal(available.cart.items.length,0);assert.ok(!available.fallback);
+});
+test("explicit beverage choice plus factual question adds one item and answers the question",async()=>{
+ const a=await run(["Quero uma pizza grande de calabresa","sim quais vc tem??"]);
+ for(const message of ["vou querer a coca de 18 reais então, mas ainda não me falaram quantos pedaços tem a grande?","eu quero a coca de 18 reais, mas preciso saber quantos pedaços vem na grande antes de fechar, consegue ver?"]){
+  const b=await turn(a.cart,message);assert.ok(!b.fallback,b.reply);assert.match(b.reply,/pedaços/);assert.deepEqual(b.cart.items.map(i=>i.product),[1,10]);assert.equal(b.cart.items[1].qty,1);assert.match(b.reply,/entrega ou retirada/i);
+ }
+});
+test("purchase plus characteristic question uses catalog without inferring missing facts",async()=>{
+ const r=await turn(null,"eu quero uma pizza grande meio a meio de calabresa e portuguesa, mas antes de fechar preciso saber quantos pedaços ela tem, vcs conseguem ver isso?");
+ assert.ok(!r.fallback,r.reply);assert.match(r.reply,/pedaços/);assert.equal(r.cart.items.length,1);assert.deepEqual(r.cart.items[0].flavors,[1,4]);assert.equal(r.cart.items[0].size,"G");
+});

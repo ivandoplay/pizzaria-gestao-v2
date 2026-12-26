@@ -5,8 +5,7 @@ import {resolveChoice} from "../_shared/choices.js";
 import {normalizeEvent,transcribe,isOpen,closedReply,whatsappText,sendWhatsAppText,wantsMenuImage,sendMenuImage,evolution} from "../_shared/integrations.js";
 const queue=(op,data={})=>rpc("pf_queue",{p_op:op,p_data:data});
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-const norm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
-const handoffIntent=t=>/\b(?:atendente humano|atendimento humano|falar com (?:um |uma )?(?:atendente|pessoa|humano|gerente)|quero (?:um |uma )?(?:atendente|humano|pessoa)|chama (?:o |um )?atendente|pedido veio errado|pedido esta errado|reclamacao|cancelar (?:o |meu )?pedido confirmado)\b/.test(norm(t));
+import {humanRequest} from "../_shared/conversation.js";
 async function reserve(jid,text){return (await queue("reserve",{jid,text})).id}
 async function sent(reservation,response){if(reservation)await queue("sent",{reservation,id:response?.key?.id||response?.data?.key?.id||""})}
 async function sendAlert(cfg){
@@ -50,13 +49,13 @@ async function process(ev,cfg){
  try{
   if(!cfg.settings.test_mode&&Object.keys(cfg.settings.hours||{}).length&&!isOpen(cfg.settings.hours)){reply=closedReply(cfg.settings.hours);if(await send(reply)){await serviceEvent("finish",{...args,text,reply});return "closed"}await serviceEvent("finish",{...args,text,reply:""});return "human"}
   {
-   if(handoffIntent(text)){handoff="Cliente solicitou atendimento humano ou relatou problema no pedido.";reply="Vou interromper o atendimento automático para que nossa equipe possa ajudar.";cart=init.cart?.phase==="review"?{...init.cart,phase:"collect",quote:null,awaiting:""}:init.cart;}
+   if(humanRequest(text)){handoff="Cliente solicitou atendimento humano ou relatou problema no pedido.";reply="Vou interromper o atendimento automático para que nossa equipe possa ajudar.";cart=init.cart?.phase==="review"?{...init.cart,phase:"collect",quote:null,awaiting:""}:init.cart;}
    else if(ev.audio&&!cfg.GROQ_API_KEY)reply="Ainda não consigo transcrever áudio. Pode me escrever sua mensagem?";
    else{
     if(ev.audio){try{text=await transcribe(ev,cfg)}catch{text="";reply="Não consegui compreender esse áudio. Pode escrever sua mensagem?"}}
     if(!reply&&text.trim()){
      const db=await catalog(),state={...seed(),products:db.products.map(p=>({...p,min:p.min_stock,prices:p.size_prices})),pizzaSizes:db.sizes.map(z=>({...z,maxFlavors:z.max_flavors})),zones:db.zones};
-     const settings={...cfg.settings,agent_ops:true,customerMemory:init.memory||null,instructions:String(cfg.settings.instructions||"")+(cfg.settings.test_mode?"\nMODO DE HOMOLOGAÇÃO: apenas simule o atendimento. Não confirme compra, pagamento ou entrega.":"\nATENDIMENTO REAL: Pix somente na entrega ou retirada. Não solicite chave, comprovante ou pagamento antecipado. Confirmação e registro são exclusivos do servidor.")};
+     const settings={...cfg.settings,agent_ops:true,history:init.history||[],customerMemory:init.memory||null,instructions:String(cfg.settings.instructions||"")+(cfg.settings.test_mode?"\nMODO DE HOMOLOGAÇÃO: apenas simule o atendimento. Não confirme compra, pagamento ou entrega.":"\nATENDIMENTO REAL: Pix somente na entrega ou retirada. Não solicite chave, comprovante ou pagamento antecipado. Confirmação e registro são exclusivos do servidor.")};
      if(wantsMenuImage(text)){
       const media=cfg.settings.menu_media_available?await rpc("pf_menu_media_get"):null;
       if(media&&await before()){stage="media_send";const reservation=await reserve(ev.jid,"Cardápio da pizzaria. Confirme os preços e a disponibilidade no atendimento.");const response=await sendMenuImage(cfg,number,media);await sent(reservation,response);reply="Enviei a imagem do cardápio. Quer que eu ajude a escolher um sabor?"}
@@ -66,9 +65,9 @@ async function process(ev,cfg){
       stage="generation";const selected=resolveChoice(text,init.cart);
       if(!selected.valid){reply="Essa opção não está mais disponível. Pode escrever o que deseja?";cart=init.cart||null;}
       else{
-       const result=await cartTurn(state,init.cart,selected.text,settings,cfg);cart=result.cart;reply=result.reply;generationFallback=!!result.fallback;if(cart){cart={...cart,choice:null};const repeated=String(reply||"")===String(init.cart?.lastReply||"")&&cart.phase!=="confirmed";const misses=generationFallback||repeated?(Number(init.cart?.misses)||0)+1:0;cart.misses=misses;cart.lastReply=String(reply||"").slice(0,4000);if(misses>=3){handoff="Três dificuldades consecutivas de compreensão.";cart={...cart,phase:"collect",quote:null,awaiting:"",needsReview:true};reply="Não consegui entender seu pedido com segurança. Vou interromper o atendimento automático para nossa equipe ajudar.";}else if(misses===2){reply="Para eu acertar seu pedido, me diga o produto, o tamanho ou volume e o que deseja mudar. Seu carrinho continua salvo.";if(cart.phase==="review"){cart.phase="collect";cart.quote=null;cart.awaiting=""}}else if(!generationFallback&&!repeated)cart.needsReview=false;}
+       const result=await cartTurn(state,init.cart,selected.text,settings,cfg);cart=result.cart;reply=result.reply;if(result.silent){await serviceEvent("finish",{...args,text,reply:"",test_mode:!!cfg.settings.test_mode,cart});return "silent"}generationFallback=!!result.fallback;if(result.handoff)handoff="Cliente solicitou cancelamento de pedido registrado.";if(cart){cart={...cart,choice:null};const repeated=String(reply||"")===String(init.cart?.lastReply||"")&&cart.phase!=="confirmed";const misses=generationFallback||repeated?(Number(init.cart?.misses)||0)+1:0;cart.misses=misses;cart.lastReply=String(reply||"").slice(0,4000);if(misses>=3){handoff="Três dificuldades consecutivas de compreensão.";cart={...cart,phase:"collect",quote:null,awaiting:"",needsReview:true};reply="Não consegui entender seu pedido com segurança. Vou interromper o atendimento automático para nossa equipe ajudar.";}else if(misses===2){reply="Para eu acertar seu pedido, me diga o produto, o tamanho ou volume e o que deseja mudar. Seu carrinho continua salvo.";if(cart.phase==="review"){cart.phase="collect";cart.quote=null;cart.awaiting=""}}else if(!generationFallback&&!repeated)cart.needsReview=false;}
        if(!cfg.settings.test_mode&&!handoff&&cart?.phase==="confirmed"){
-        if(init.cart?.phase==="confirmed"){reply=init.cart.orderId?"Seu pedido #"+init.cart.orderId+" já está confirmado.":"Seu pedido já está confirmado."}
+        if(init.cart?.phase==="confirmed"){if(!result.preserveQuestion&&/já foi registrado|já está confirmado/.test(reply))reply=init.cart.orderId?"Seu pedido #"+init.cart.orderId+" já está confirmado. Para outro pedido, envie Novo pedido.":"Seu pedido já está confirmado."}
         else if(ev.audio||ev.fragmentCount>1){cart={...init.cart,choice:null};reply="Para confirmar o orçamento, envie uma mensagem separada com Sim."}
         else{stage="commit_cart";const committed=await serviceEvent("commit_cart",{...args,text});
          if(committed.status==="closed"){cart=init.cart;reply=closedReply(cfg.settings.hours)}

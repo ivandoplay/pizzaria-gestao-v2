@@ -31,25 +31,43 @@ export function humanRequest(text){
 }
 const br=n=>(n/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 export function groundedInformation(state,text,settings){
- const t=norm(text).replace(/[?!.,]+$/,"");
- const query=/^(?:qual|quais|quanto|como|quando|ate|tem |voces |aceita(?:m)?|entregam|fazem|esta |estao |ta |horario|horarios|formas de pagamento|me (?:diz|diga|informa|informe)|ainda esta|posso pagar|da pra pagar|demora|prazo|(?:ah|entendi)[, ]+|mas nao tem como|nao tem como|e se eu)/.test(t);
+ const raw=String(text??""),t=norm(raw).replace(/[?!.,]+$/,"");
+ // A request to buy or modify an item is not an informational query. Preserve
+ // the full message for the commercial planner; never swallow a compound order.
+ const action=t.replace(/\b(?:quero|queria|gostaria de)\s+(?:saber|consultar|entender)\b/g,"consultar");
+ if(/\b(?:quero|adiciona|adicione|inclua|coloca|vou querer|troque|tira)\b/.test(action))return null;
+ const query=raw.includes("?")||/^(?:qual|quais|quanto|como|quando|ate|tem |voces |aceita(?:m)?|entregam|fazem|esta |estao |ta |horario|horarios|formas de pagamento|me (?:diz|diga|informa|informe)|ainda esta|posso pagar|da pra pagar|demora|prazo|(?:ah|entendi)[, .]+|mas nao tem como|nao tem como|e se eu)/.test(t)||/\b(?:me (?:responder|informar|confirmar|dizer)|queria saber|quero saber|gostaria de saber|manda (?:a )?chave)\b/.test(t);
  if(!query)return null;
- if(/\b(?:quero|adiciona|adicione|inclua|coloca|vou querer|troque|tira)\b/.test(t))return null;
- if(/\b(?:horarios?|horas?|abrem|abre|fecham|fecha|abertos?|abertas?|funcionamento|funciona)\b/.test(t)&&!/\b(?:pizza|sabores?|refrigerante|coca|pedido)\b/.test(t)){
+ const product=/\b(?:pizzas?|sabores?|refrigerante|coca)\b/.test(t);
+ const hours=/\b(?:horarios?|abrem|abre|aberto(?:s)?|aberta(?:s)?|fecham|fecha|fechamento|funcionamento|funciona(?:m)?|ate que horas?|a que horas?|que horas (?:abre|fecha|funciona))\b/.test(t);
+ const payment=/\b(?:pagamento|pagamentos|cartao|pix|dinheiro|pagar|pagam|pago|adiantad[oa]|antecipad[oa])\b/.test(t);
+ const advance=/\b(?:adiantad[oa]|antecipad[oa]|antecipadamente|antes de (?:buscar|retirar|receber|entregar)|pagar antes|pix (?:agora|antes)|chave(?: pix)?|comprovante|deixar pago|deixar pago ja)\b/.test(t);
+ const answers=[];
+ if(hours&&!product){
   const days=["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"],rows=days.flatMap((d,i)=>settings.hours?.[i]?.open&&settings.hours?.[i]?.close?[d+": "+settings.hours[i].open+"–"+settings.hours[i].close]:[]);
-  return rows.length?"*Horários de atendimento*\n"+rows.join("\n")+"\n\nHorário de Brasília.":"Ainda não temos horários cadastrados. Posso ajudar com o cardápio e o pedido por aqui.";
+  answers.push(rows.length?"*Horários de atendimento*\n"+rows.join("\n")+"\n\nHorário de Brasília.":"Ainda não temos os horários de atendimento cadastrados. A equipe pode confirmar o horário de hoje.");
  }
- if(/\b(?:pagamento|pagamentos|cartao|pix|dinheiro|pagar|pagam)\b/.test(t)&&!/\b(?:pizza|sabores?|refrigerante|coca)\b/.test(t))return "Aceitamos Pix, dinheiro e cartão, na entrega ou na retirada. Para entrega em dinheiro, informe se precisa de troco.";
- if(/\b(?:quanto tempo|qual (?:o )?prazo|quanto demora|demora quanto|prazo de entrega)\b/.test(t)&&!/\b(?:quero|adiciona|troca)\b/.test(t))return "O prazo depende da produção e da entrega. A equipe pode confirmar a previsão para seu pedido.";
- if(/\b(?:taxa|frete|entrega|entregam|delivery)\b/.test(t)&&!/\b(?:pizza|sabores?|refrigerante|coca)\b/.test(t)){
-  if(/\b(?:quanto tempo|prazo|demora|minutos)\b/.test(t))return "O prazo depende da produção e da entrega. A equipe pode confirmar a previsão para seu pedido.";
+ if(payment&&!product){
+  if(advance){
+   if(/\b(?:na (?:hora|retirada)|quando (?:eu )?(?:for|chegar|retirar|buscar|receber))\b/.test(t))answers.push("Sim, você pode pagar por Pix no momento da retirada ou da entrega. Não é necessário pagar antes.");
+   else answers.push("Não trabalhamos com Pix antecipado. Você pode pagar por Pix quando receber o pedido ou retirar no balcão.");
+  }else if(/\bpix\b/.test(t)&&/\b(?:na retirada|no balcao|na hora que (?:eu )?(?:for|chegar)|quando (?:eu )?(?:retirar|buscar))\b/.test(t))answers.push("Sim, aceitamos Pix no momento da retirada.");
+  else answers.push("Aceitamos Pix, dinheiro e cartão, na entrega ou na retirada. Para entrega em dinheiro, informe se precisa de troco.");
+ }
+ if(/\b(?:quanto tempo|qual (?:o )?prazo|quanto demora|demora quanto|prazo de entrega)\b/.test(t))answers.push("O prazo depende da produção e da entrega. A equipe pode confirmar a previsão para seu pedido.");
+ else if(/\b(?:taxa|frete|entregam|delivery|areas de entrega|bairros atendidos)\b/.test(t)&&!product){
   const zones=state.zones||[],z=zones.filter(x=>(" "+t+" ").includes(" "+norm(x.name)+" "));
-  if(z.length===1)return "Entregamos no bairro "+z[0].name+". A taxa é "+br(z[0].fee)+".";
-  if(/\b(?:quanto tempo|prazo|demora|minutos)\b/.test(t))return null; // No invented time estimate.
-  if(zones.length)return ["*Áreas de entrega*",...zones.map(x=>"• "+x.name+" — "+br(x.fee)),"","Qual é o seu bairro?"].join("\n");
-  return "Não encontrei áreas de entrega cadastradas. Você pode consultar a equipe ou optar pela retirada.";
+  if(z.length===1)answers.push("Entregamos no bairro "+z[0].name+". A taxa é "+br(z[0].fee)+".");
+  else if(zones.length)answers.push(["*Áreas de entrega*",...zones.map(x=>"• "+x.name+" — "+br(x.fee)),"","Qual é o seu bairro?"].join("\n"));
+  else answers.push("Não encontrei áreas de entrega cadastradas. Você pode consultar a equipe ou optar pela retirada.");
  }
- return null;
+ // "Tem entrega?" without a payment question is a delivery query.
+ else if(!payment&&!product&&/\bentrega\b/.test(t)){
+  const zones=state.zones||[];
+  if(zones.length)answers.push(["*Áreas de entrega*",...zones.map(x=>"• "+x.name+" — "+br(x.fee)),"","Qual é o seu bairro?"].join("\n"));
+  else answers.push("Não encontrei áreas de entrega cadastradas. Você pode consultar a equipe ou optar pela retirada.");
+ }
+ return answers.length?answers.join("\n\n"):null;
 }
 // Administrative FAQ is a factual, exact-match answer, never permission to modify a cart.
 export function trainingAnswer(text,settings){

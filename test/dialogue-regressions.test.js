@@ -86,3 +86,15 @@ test("a compound drink plus new pizza never silently discards the pizza request"
  const r=await turn(start.cart,"Vou querer a de 350 ml e uma pizza grande de calabresa");
  assert.ok(r.cart.items.length===0||r.cart.items.some(x=>x.product===1),"must not silently process only drink");
 });
+
+test("combined hours and payment question answers both topics",async()=>{
+ const messages=["Entendi. E vocês funcionam até que horas? Também queria saber se aceitam Pix.","Pois é, mas você não respondeu minha pergunta. Até que horas vocês funcionam e aceitam Pix?","Poxa, mas é só me responder o horário de fechamento e se aceitam Pix, por favor."];
+ for(const msg of messages){const r=await turn(null,msg);assert.match(r.reply,/hor[aá]rio/i,msg);assert.match(r.reply,/Pix/i,msg);assert.equal(r.cart.items.length,0);}
+});
+test("paying on pickup is not a business-hours inquiry",async()=>{
+ const r=await turn(null,"Entendi, então não tem como pagar adiantado? E se eu quiser pagar no Pix na hora que eu for retirar, pode ser?");
+ assert.match(r.reply,/Pix.*retirada/i);assert.doesNotMatch(r.reply,/hor[aá]rio/i);assert.equal(r.cart.items.length,0);
+});
+test("payment and schedule information do not swallow an explicit purchase",()=>{
+ assert.equal(groundedInformation(state,"Quero uma pizza grande de calabresa e aceitam Pix?",cfg),null);
+});

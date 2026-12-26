@@ -14,3 +14,7 @@ Commit 7d9be2b58bce4f836e6dc09d6a2eeb8fce500500; eight responses returned HTTP 2
 | pix | Gemini / NVIDIA | incomplete | refused advance Pix but one generic reply and provider/runtime failure |
 
 Second revision adds narrow deterministic handling of colloquial volume/fulfillment, explicit compound checkout, greeting + trailing payment question, quality gates for repeated fallbacks, and sanitized provider error codes. An outcome pass with a fallback loop is not a full quality pass. Re-run the same cases, compare exact state and review transcripts. Model call counts distinguish actual inference from deterministic rules.
+
+## Second batch — commit 63fa0bf166639d72add77d6116cc41a353b215c1
+
+Eight completed HTTP responses. Five passed full quality criteria; fragmented and information tests stopped with provider HTTP 429, and Pix stopped with a provider timeout. The volume reference and pickup parsing worked in the previously failing fragmented conversation, and the beverage scenario now confirmed correctly. The context case went from seven turns with repeated fallbacks to three without a fallback. One remaining logical defect: multiple questions about hours and Pix were routed to a generic response, and "na hora de retirar" was mistaken for opening hours. Fix both before re-running. Rate limits are infrastructure failures, not proven logic failures; reduce concurrency for follow-up. Keep the assistant and customer provider roles fixed per scenario.

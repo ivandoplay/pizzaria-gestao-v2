@@ -78,19 +78,21 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,se
   const reason=String(e?.message||"");
   // Retry once only for transient transport/rate-limit failures. Never change provider roles.
   if(!/^(?:Provedor HTTP (?:429|5\d\d)|MODEL_EMPTY|MODEL_JSON|MODEL_SCHEMA)$/.test(reason)&&!["TimeoutError","AbortError"].includes(e?.name))throw Object.assign(e,{evalCalls:calls});
-  await new Promise(resolve=>setTimeout(resolve,350));
+  await new Promise(resolve=>setTimeout(resolve,/429/.test(reason)?2200:700));
   try{first=await chat(customerProvider,customer.model,customer.key,prompt,async(...a)=>{calls.customer++;return fetcher(...a)});}catch(err){throw Object.assign(err,{evalCalls:calls});}
  }
- const text=clean(first.reply).slice(0,1000);
- if(!text)throw Error("Cliente virtual retornou vazio");
- if(text==="[FIM]")return {trace,cart,done:true,reason:"customer_finished",grade:gradeScenario(s,cart,trace,!!session?.handoff),calls,elapsedMs:Date.now()-start};
+ const customerReply=clean(first.reply).slice(0,1000);
+ const ending=/\s*\[FIM\]\s*$/i.test(customerReply);
+ const text=customerReply.replace(/\s*\[FIM\]\s*$/i,"").trim();
+ if(!customerReply)throw Error("Cliente virtual retornou vazio");
+ if(ending&&!text)return {trace,cart,done:true,reason:"customer_finished",grade:gradeScenario(s,cart,trace,!!session?.handoff),calls,elapsedMs:Date.now()-start};
  trace.push({role:"customer",text});
  let result;
  if(humanRequest(text))result={cart:cart||null,reply:"Vou interromper o atendimento automático para que nossa equipe possa ajudar.",handoff:true};
  else result=await cartTurn(seed(),cart,text,settings,attendant.env,async(...a)=>{calls.attendant++;return fetcher(...a)});
  cart=result.cart;trace.push({role:"assistant",text:result.reply||"",fallback:!!result.fallback});
- const done=!!result.handoff||cart?.phase==="confirmed"||trace.length>=20;
- return {trace,cart,done,handoff:!!result.handoff,reason:result.handoff?"handoff":cart?.phase==="confirmed"?"confirmed":done?"turn_limit":"continue",grade:gradeScenario(s,cart,trace,!!result.handoff),calls,elapsedMs:Date.now()-start};
+ const done=!!result.handoff||cart?.phase==="confirmed"||ending||trace.length>=20;
+ return {trace,cart,done,handoff:!!result.handoff,reason:result.handoff?"handoff":cart?.phase==="confirmed"?"confirmed":ending?"customer_finished":done?"turn_limit":"continue",grade:gradeScenario(s,cart,trace,!!result.handoff),calls,elapsedMs:Date.now()-start};
 }
 export async function runScenario(options,cfg,fetcher=fetch){
  let session=null,calls={customer:0,attendant:0},elapsedMs=0;

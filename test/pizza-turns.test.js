@@ -1,0 +1,126 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {seed} from "../supabase/functions/_shared/core.js";
+import {cartTurn} from "../supabase/functions/_shared/cart.js";
+
+function session(){
+ const state=seed(),history=[];
+ let cart=null;
+ async function send(text){
+  const snapshot=JSON.stringify(cart);
+  const result=await cartTurn(state,cart,text,{history,provider:"gemini",agent_ops:true,test_mode:true,emoji:false,upsell:true},{},()=>{throw Error("network disabled")});
+  assert.equal(JSON.stringify(cart),snapshot,"input changed: "+text);
+  cart=JSON.parse(JSON.stringify(result.cart));
+  assert.ok(!result.fallback,text+" → "+result.reply);
+  history.push({role:"customer",text},{role:"assistant",text:result.reply});
+  return result.reply;
+ }
+ return {send,state,get cart(){return cart},get items(){return cart.items},async run(...messages){for(const text of messages)await send(text)}};
+}
+const half="Boa noite, quero uma grande metade calabresa e metade portuguesa";
+const first="uma pizza grande de calabresa",drink="e uma coca 2l",second="mais uma média de quatro queijos";
+test("real phrasing: mixed pizza, drink, second pizza, replacement, crust, revised quote and pickup",async()=>{
+ const s=session();
+ await s.run(half,drink,second);
+ const original=s.items;
+ assert.match(await s.send("quero mexer na pizza que eu tinha falado"),/Qual das pizzas/);
+ await s.run("a primeira","troca por margherita");
+ assert.deepEqual(s.items,original);
+ await s.send("a portuguesa");
+ assert.deepEqual(s.items[0].flavors,[1,2]);
+ assert.deepEqual(s.items.slice(1),original.slice(1));
+ await s.run("coloca borda de catupiry","na segunda","troca a coca por guaraná");
+ assert.deepEqual(s.items.map(x=>x.extras),[[],[],[11]]);
+ assert.match(await s.send("quanto ficou?"),/128,00/);
+ await s.run("vou retirar","Carlos Teste","pix");
+ assert.equal(s.cart.quote.total,12800);
+ await s.send("na segunda muda pra grande");
+ assert.equal(s.cart.quote.total,13960);
+ await s.send("tira o guaraná");
+ assert.equal(s.cart.phase,"review");assert.equal(s.cart.quote.total,13260);
+ await s.send("sim");assert.equal(s.cart.phase,"confirmed");
+});
+test("ordinal references count pizzas only, including explicit removal",async()=>{
+ const s=session();await s.run(first,drink,"quero uma segunda pizza","a segunda grande de portuguesa");
+ assert.deepEqual(s.items.map(i=>i.product),[1,10,4]);
+ const initial=s.items;
+ await s.run("quero alterar a primeira pizza","troca por margherita");
+ assert.deepEqual(s.items.slice(1),initial.slice(1));
+ assert.equal(s.items[0].product,2);
+ await s.run("quero tirar a segunda pizza");
+ assert.deepEqual(s.items.map(i=>i.product),[2,10]);
+});
+test("a temporary drink list excludes water and retains replacement intent",async()=>{
+ const s=session();await s.run(first,drink,second);
+ const old=s.items;
+ const answer=await s.send("agora quero mudar o refri");assert.doesNotMatch(answer,/água/i);
+ assert.deepEqual(s.items,old);
+ await s.send("troca por guaraná");
+ assert.deepEqual(s.items.map(i=>i.product),[1,7,5]);
+ assert.equal(s.items[1].lineId,old[1].lineId);
+});
+test("ordinal after drink selection uses the displayed price and product",async()=>{
+ const s=session();await s.run(first,"quero um refri");
+ const old=s.items;const p=s.state.products.find(p=>p.id===7);p.price++;
+ await s.send("a segunda");assert.deepEqual(s.items,old);
+ await s.send("a segunda");assert.equal(s.items[1].product,7);
+});
+test("ambiguous notes are scoped; portions and summary preserve line IDs",async()=>{
+ const s=session();await s.run(first,drink,second);
+ assert.match(await s.send("sem cebola"),/Qual das pizzas/);
+ await s.run("a segunda","quero uma batata frita");
+ assert.deepEqual(s.items.map(i=>i.note),["","","sem cebola",""]);
+ const prev=s.items;
+ const answer=await s.send("me mostra meu pedido");
+ assert.match(answer,/Batata frita/);assert.match(answer,/sem cebola/);assert.deepEqual(s.items,prev);
+});
+test("a question about slices can be followed by a natural choice",async()=>{
+ const s=session();await s.run("quero uma pizza","quantos pedaços tem a média?","a média então","metade calabresa metade portuguesa");
+ assert.equal(s.items[0].size,"M");assert.deepEqual(s.items[0].flavors,[1,4]);
+});
+test("invalid size does not drop a flavor",async()=>{
+ const s=session();await s.run(half,drink,second);const prev=s.items;
+ await s.send("na primeira muda pra pequena");assert.deepEqual(s.items,prev);
+});
+test("changing one flavor preserves the other and the beverage",async()=>{
+ const s=session();await s.run(half,drink,"troca a calabresa por margherita");
+ assert.deepEqual(s.items[0].flavors,[2,4]);assert.equal(s.items[1].product,10);
+});
+test("abandoning a change retains the original pizza",async()=>{
+ const s=session();await s.run(half,drink,second);const orig=s.items;
+ await s.run("quero alterar uma pizza","a primeira","troca por margherita","deixa como está");
+ assert.deepEqual(s.items,orig);assert.ok(!s.cart.editPizza);
+});
+test("new drink stock is validated for the entire cart",async()=>{
+ const s=session();await s.run(first,drink,second);const old=s.items;
+ s.state.products.find(p=>p.id===10).stock=1;
+ await s.run("agora adiciona mais uma coca","a segunda");
+ assert.deepEqual(s.items,old);
+});
+test("no changes on an estimate or a repeated confirmation",async()=>{
+ const s=session();await s.run(first,drink,second);
+ const orig=s.items;
+ await s.run("quanto ficou?","quanto ficou?");assert.deepEqual(s.items,orig);
+ await s.run("retirada","Ana Teste","pix","sim","sim");
+ assert.equal(s.cart.phase,"confirmed");assert.deepEqual(s.items,orig);
+});
+test("context can switch from pizzas to a replacement drink without adding a new line",async()=>{
+ const s=session();
+ await s.run(first,"quero um refri","a segunda",second,"troca a primeira por margherita","coloca uma borda de catupiry na segunda","troca o guaraná por coca");
+ assert.deepEqual(s.items.map(i=>i.product),[2,7,5]);
+ await s.send("a segunda");
+ assert.deepEqual(s.items.map(i=>i.product),[2,10,5]);assert.deepEqual(s.items[2].extras,[11]);
+});
+test("an unavailable crust cannot be applied after selecting the pizza",async()=>{
+ const s=session();await s.run(first,drink,second,"coloca borda de catupiry");
+ const old=s.items;s.state.products=s.state.products.filter(p=>p.id!==11);
+ await s.send("na segunda");assert.deepEqual(s.items,old);
+});
+test("provider gets only the relevant edit reference and no address",async()=>{
+ const {plannerCart}=await import("../supabase/functions/_shared/agent.js");
+ const s=session();await s.run(half,drink,second,"quero alterar a primeira pizza","troca por margherita");
+ const ctx=plannerCart({...s.cart,address:"Rua Exemplo 123"});
+ assert.equal(ctx.editPizza.lineId,s.items[0].lineId);assert.equal(ctx.editPizza.replaceWith,2);
+ assert.doesNotMatch(JSON.stringify(ctx),/Rua Exemplo/);
+ assert.equal(plannerCart({...s.cart,editPizza:{...s.cart.editPizza,at:1}}).editPizza,null);
+});

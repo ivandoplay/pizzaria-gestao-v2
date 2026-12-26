@@ -424,6 +424,9 @@ function legacyDrinkReference(state,c,text){
 function drinkSelection(state,c,t){
  const drinks=state.products.filter(p=>p.category==="Bebida"&&available(p));
  const pending=c.drinkList&&Date.now()-c.drinkList.at<900000?c.drinkList:null;
+ const inquiryText=t.replace(/[?!.,]+$/,"").trim().replace(/^(?:sim|claro|quero sim|pode ser|beleza|ok)[, ]+/,"").replace(/\b(?:vc|vcs|voce)\b/g,"voces");
+ const explicitInquiry=/^(?:quais|que) (?:as )?(?:bebidas|refrigerantes|refris|opcoes de bebidas)(?: (?:voces )?tem| disponiveis)?$/.test(inquiryText);
+ const contextualInquiry=(c.awaiting==="upsell"||c.awaiting==="drinkChoice"||!!pending)&&/^(?:(?:quais|que|qual)(?: (?:as |sao as )?opcoes)?(?: (?:voces )?tem)?|(?:me )?(?:fala|fale|mostra|mostre|diz|diga|manda|mande)(?: (?:quais|o que)(?: (?:voces )?tem)?)?|o que (?:voces )?tem)$/.test(inquiryText);
  const exchange=/^(?:agora )?(?:quero |pode )?(?:mudar|trocar|alterar|muda|troca) (?:a |o )?(refri|refrigerante|bebida|coca|guarana)$/.exec(t);
  const targets=c.items.filter(i=>state.products.some(p=>p.id===i.product&&p.category==="Bebida"&&(!exchange||!["coca","guarana"].includes(exchange[1])||norm(p.name).includes(exchange[1]))));
  if(exchange&&targets.length!==1)return {cart:c,reply:targets.length?"Qual bebida deseja trocar? Informe o nome e o volume.":"Não encontrei essa bebida no pedido.",repair:true};
@@ -433,13 +436,13 @@ function drinkSelection(state,c,t){
  const all=sodas?drinks.filter(p=>/coca|guarana|fanta|sprite|pepsi|refrigerante|soda|schweppes|kuat|sukita/i.test(norm(p.name))):drinks;
  const accept=c.awaiting==="upsell"&&/^(?:sim(?:[, ]+(?:quero|por favor|pode|obrigad[oa]))?|quero(?: sim)?|pode(?: sim)?|claro|com certeza|isso|gostaria(?: sim)?)$/.test(t);
  const ask=/^(?:(?:eu )?(?:quero|queria|gostaria de|vou querer|pode|me ve|coloca|adiciona|manda)(?: (?:adicionar|acrescentar|incluir|pedir|colocar))? (?:um |uma |algum |alguma |mais um |mais uma )?(?:refri|refrigerante|bebida)s?|(?:mais um|mais uma|adicionar|acrescentar|inclua|adicione|acrescenta)(?: uma| alguma)? (?:refri|refrigerante|bebida)s?|quais (?:refrigerantes|refris|bebidas) (?:tem|voces tem))$/.test(t.replace(/\?+$/,""));
- const wants=accept||ask&&!/^(?:quais|qual)\b/.test(t);
+ const wants=accept||ask&&!/^(?:quais|qual)\b/.test(t)||contextualInquiry&&c.awaiting==="upsell";
  const choose=(ps,lead)=>{
   c.drinkList={at:Date.now(),sodas,replaceId,options:ps.map(p=>({id:p.id,price:p.price}))};
   c.phase="collect";c.quote=null;c.awaiting="drinkChoice";if(wants)c.offered=true;
   return {cart:c,reply:[lead,...ps.map((p,i)=>(i+1)+". "+p.name+" — "+br(p.price))].join("\n"),preserveQuestion:true,sidePending:true,catalogAnswer:true,rule:"drink_options"};
  };
- if(exchange||accept||ask||pending&&/^(?:quais tem|quais|quais as opcoes)\??$/.test(t)){
+ if(exchange||accept||ask||contextualInquiry||explicitInquiry&&["upsell","drinkChoice"].includes(c.awaiting)||pending&&explicitInquiry){
   if(!all.length){if(wants){delete c.drinkList;c.offered=true;c.pendingDrink=false;return finishSelection(state,c,"Não há bebidas disponíveis agora.");}return {cart:c,reply:"Não há bebidas disponíveis agora.",preserveQuestion:true};}
   return choose(all,replaceId?"Por qual bebida deseja trocar?":"Qual bebida você prefere?");
  }
@@ -465,7 +468,8 @@ function drinkSelection(state,c,t){
  let ps=all.filter(p=>[key(p.name),key(p.name).replace(/\d+(ml|l)$/,"")].includes(key(m[1])));
  if(pending){
   const listed=pending.options.map(o=>drinks.find(p=>p.id===o.id&&p.price===o.price)).filter(Boolean);
-  const ref=beverageReference(t);
+  const barePrice=/^(?:(?:quero|prefiro|pode ser) )?(?:a |o )?de (\d{1,5})(?:[,.](\d{1,2}))?$/.exec(t);
+  const ref=beverageReference(barePrice?"de "+barePrice[1]+(barePrice[2]?","+barePrice[2]:"")+" reais":t);
   if(ref){
    if(listed.length!==pending.options.length)return choose(all,"As opções foram atualizadas. Qual bebida você prefere?");
    ps=listed.filter(p=>beverageMatches(p,ref));
@@ -478,6 +482,12 @@ function drinkSelection(state,c,t){
    if(ps.length!==1)return choose(ps.length?ps:listed,ps.length?"Qual bebida desse volume você prefere?":"Não temos uma bebida desse volume entre as opções. Qual prefere?");
   }
   if(ps.length===1&&pending.options.some(o=>o.id===ps[0].id&&o.price!==ps[0].price))return choose(all,"As opções foram atualizadas. Qual bebida você prefere?");
+ }
+ if(pending&&/^(?:(?:quero|prefiro|pode ser) )?(?:a |o )?(?:mais barat[ao]|mais car[ao]|ultim[ao])$/.test(t)){
+  const listed=pending.options.map(o=>drinks.find(p=>p.id===o.id&&p.price===o.price)).filter(Boolean);
+  if(listed.length!==pending.options.length||!listed.length)return choose(all,"Confira as opções atuais. Qual prefere?");
+  if(/ultim[ao]$/.test(t))ps=listed.slice(-1);
+  else {const price=(/barat[ao]$/.test(t)?Math.min:Math.max)(...listed.map(p=>p.price));ps=listed.filter(p=>p.price===price);}
  }
  if(ordinal){
   const k=ordinal[1],index=["primeir","segund","terceir","quart","quint"].findIndex(s=>k.startsWith(s));
@@ -888,7 +898,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  }
  if(c.phase!=="confirmed"&&!c.correction&&!c.needsReview&&!c.infoPending){
   if(settings.agent_ops&&!c.editPizza&&!c.pendingDrink){
-   const localText=norm(text).replace(/[.!]+$/,"").replace(/^agora[, ]+/,"").replace(/^(adiciona|coloca|quero|manda) mais /,"$1 ");
+   const localText=norm(text).replace(/\bqu+e+ro\b/g,"quero").replace(/[.!]+$/,"").replace(/^agora[, ]+/,"").replace(/^(adiciona|coloca|quero|manda) mais /,"$1 ");
    const portion=/^(?:quero |me ve |adiciona |coloca |mais |e )?(?:(uma|duas|tres|[1-9]) )?(?:porcao de )?(.+)$/.exec(localText);
    if(portion&&!localText.includes("?")&&/^(?:quero |me ve |adiciona |coloca |mais |e |uma |duas |tres |[1-9] )/.test(localText)){
     const products=state.products.filter(p=>p.category==="Porção"&&available(p)&&norm(p.name)===portion[2]);
@@ -1183,7 +1193,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  }
  if(!answer){const draft=settings.agent_ops&&c.phase==="review"?{...c,phase:"collect",quote:null,awaiting:""}:c;
   const question=/\?|^(?:qual|quais|quanto|quantos|quantas|como|tem|serve|onde|quando|por que|voces)\b/.test(short);
-  const reply=question?"Não consegui confirmar essa informação. Pode me dizer qual produto ou característica você quer consultar?":draft.items.length?"Seu pedido está preservado. Qual item você deseja acrescentar ou alterar?":draft.pendingPizza?"Pode me dizer o tamanho ou sabor que deseja?":draft.pendingDrink?"Qual bebida ou apresentação você prefere?":"Não entendi essa mensagem. O que você deseja consultar ou pedir?";
+  const reply=draft.drinkList||draft.pendingDrink||draft.awaiting==="upsell"?"Qual bebida você prefere? Posso mostrar as opções ou você pode me dizer o nome, volume ou preço.":question?"Pode me dizer qual produto ou característica você quer consultar?":draft.pendingPizza?"Qual tamanho ou sabor você prefere?":draft.items.length?"Não consegui identificar essa solicitação. "+(missing(state,draft)||"Qual item deseja alterar?"):"O que você gostaria de consultar ou pedir?";
   return {cart:draft,reply,fallback:true,rule:"clarify_unresolved"};}
  const o=answer.order;if(!o||!["info","update","new","cancel","checkout"].includes(o.intent))return {cart:c,reply:c.items.length?(missing(state,c)||"Seu pedido está salvo. O que deseja alterar?"):(answer.reply||"Pode me explicar melhor o que deseja?")};
  if(o.intent==="info"&&answer.operations){
@@ -1194,7 +1204,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
    c.infoPending={kind:"deliveryZone"};
    return {cart:c,reply:groundedInformation(state,"Qual a taxa de entrega?",settings),preserveQuestion:true,catalogAnswer:true,sidePending:true,rule:"planner_delivery"};
   }
-  return {cart:c,reply:c.items.length||c.pendingPizza||c.pendingDrink?"O pedido continua salvo. Você quer conferir alguma informação ou alterar um item?":"Pode me dizer qual produto ou informação você quer conferir?",preserveQuestion:true,sidePending:true,rule:"clarify_intent"};
+  return {cart:c,reply:c.drinkList||c.pendingDrink||c.awaiting==="upsell"?"Você quer ver as bebidas ou já escolheu alguma?":c.pendingPizza?"Qual tamanho ou sabor você quer consultar?":"Pode me dizer qual produto ou informação você quer conferir?",preserveQuestion:true,sidePending:true,fallback:true,rule:"clarify_intent"};
  }
  if(o.intent==="info"){if(c.items.length&&c.phase!=="confirmed"&&!/\?|^(?:qual|quais|quanto|como|tem|voces tem|mostre|me mostra|me manda|me informe|cardapio|menu)\b/.test(short))return {cart:c,reply:missing(state,c)||"Seu pedido está salvo. Deseja revisar ou alterar algo?"};return {cart:c,reply:"Pode especificar qual informação você quer conferir?",preserveQuestion:true,sidePending:true,rule:"clarify_intent"}}
  if(o.intent==="cancel")return {cart:empty(),reply:"Carrinho cancelado. Se quiser, podemos começar outro pedido."};

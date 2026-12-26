@@ -136,3 +136,14 @@ export function dialogueOutcome(result,previous){
  }
  return {...result,cart,reply,handoff,handoffReason};
 }
+
+
+// Synthetic customer fixtures are generated from the current catalog, never from contact records.
+// The caller must explicitly select a named fixture; no client-supplied memory is accepted.
+export function syntheticCustomer(state,profile){
+ if(!["returning","changed-address","previous-order"].includes(profile))return null;
+ const pizza=(state.products||[]).find(p=>p.active&&p.category==="Pizza"&&(p.stock===null||p.stock>0)&&(state.pizzaSizes||[]).some(z=>z.active&&p.prices?.[z.code]>0));
+ const size=pizza&&(state.pizzaSizes||[]).filter(z=>z.active&&pizza.prices?.[z.code]>0).at(-1);
+ const zone=state.zones?.[0]?.name||"";
+ return {customer:"Cliente Fictício",address:profile==="previous-order"?"":"Rua Exemplo 10",zone:profile==="previous-order"?"":zone,items:pizza&&size?[{product:pizza.id,qty:1,size:size.code,flavors:[pizza.id],extras:[],note:""}]:[]};
+}

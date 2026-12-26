@@ -285,6 +285,11 @@ try:
                 export const URL="http://127.0.0.1",hasSession=()=>true;
                 export async function snapshot(){const state=seed();return {state,actor:state.users[0],revision:1}}
                 export async function edge(name,p){
+                  if(name==="pizza-flow-admin"&&p.operation==="simulate"){
+                    if(!["returning","none"].includes(p.memoryProfile))throw Error("Unexpected fictional memory profile");
+                    if(p.cart!==null)throw Error("Unexpected persisted cart");
+                    return {reply:"Perfil fictício: "+p.memoryProfile,cart:{items:[],phase:"collect",awaiting:""},fallback:false};
+                  }
                   if(name!=="pizza-flow-eval")throw Error("Unexpected service");
                   if(p.operation==="list")return {providers:["gemini","nvidia"],probeIds:["checkout"],scenarios:[{id:"checkout"}]};
                   if(p.operation==="probe")return {text:"Pedido por "+p.customerProvider,subtotal:4800,
@@ -297,6 +302,21 @@ try:
             page.goto(URL.replace("demo=1","fixture=admin"))
             action(page,"nav","whatsapp")
             action(page,"aiSection","simulator")
+            action(page,"aiSimulator")
+            profile=page.locator('#modal select[name="memoryProfile"]')
+            profile.select_option("returning")
+            page.locator('#modal textarea[name="message"]').fill("Quero a de sempre")
+            action(page,"simSend")
+            expect(page.locator("#simLog")).to_contain_text("Perfil fictício: returning")
+            expect(profile).to_be_disabled()
+            check_width(page,"Synthetic memory simulator")
+            action(page,"simReset")
+            expect(profile).to_be_enabled()
+            profile.select_option("none")
+            page.locator('#modal textarea[name="message"]').fill("Olá")
+            action(page,"simSend")
+            expect(page.locator("#simLog")).to_contain_text("Perfil fictício: none")
+            page.locator('#modal button[data-close]').first.click()
             action(page,"aiEval")
             expect(page.locator("#benchGo")).to_be_enabled()
             check_width(page,"Benchmark controls")

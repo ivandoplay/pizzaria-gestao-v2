@@ -390,3 +390,15 @@ test("audit residual 06: abandoning a fee consultation resumes pending size with
  const a=await run(["Quero uma pizza","qual o valor da entrega?","voltar"]);
  assert.equal(a.cart.infoPending,undefined);assert.equal(a.cart.mode,"");assert.match(a.reply,/tamanho/i);assert.equal((a.reply.match(/\?/g)||[]).length,1);
 });
+
+
+import {operationPlan} from "../supabase/functions/_shared/agent.js";
+test("audit residual 08: planner context excludes stored customer/address and previous rendered quote",async()=>{
+ const custom=seed(),secret="Rua das Acácias Secretas 912",name="Pessoa Fictícia Identificável";
+ const a=await run(["Quero uma pizza grande de calabresa"]);
+ const cart={...a.cart,customer:name,address:secret,lastQuestion:"Cliente: "+name+"\nEndereço: "+secret,quote:{lines:[{name:secret}]},lastReply:secret};
+ let data;
+ const fetcher=async(url,opts)=>{data=JSON.parse(JSON.parse(opts.body).contents[0].parts[0].text.split("Dados: ").at(-1));return {ok:true,json:async()=>({candidates:[{content:{parts:[{text:JSON.stringify({reply:"",order:{intent:"info",topic:"other",ops:[]}})}]}}]})}};
+ await operationPlan(custom,cart,"Quero conferir um detalhe",{...cfg,model:"fake",history:[{role:"customer",text:"Meu nome é "+name}]},{GEMINI_MODEL:"fake",GEMINI_API_KEY:"fake"},fetcher);
+ assert.ok(data);assert.doesNotMatch(JSON.stringify(data),/Acácias Secretas|912|Pessoa Fictícia Identificável/);assert.equal(data.cart.items[0].product,1);
+});

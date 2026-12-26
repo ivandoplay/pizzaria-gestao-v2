@@ -9,7 +9,7 @@ const options={
 export function makeChoices(reply,cart,token){
  if(!cart||! /^[a-f0-9-]{36}$/.test(token))return null;
  const t=String(reply||"").trim();
- const kind=t.endsWith("Posso confirmar esse pedido?")&&cart.phase==="review"?"review":t.endsWith("Vai ser para entrega, retirada no balcão ou consumo no local?")&&cart.awaiting==="mode"?"mode":t.endsWith("Como prefere pagar: Pix, dinheiro ou cartão?")&&cart.mode!=="pickup"&&cart.mode!=="dine_in"?"payment":t.endsWith("Prefere pagar por Pix na entrega ou antecipadamente?")?"pix":!cart.items.length&&cart.phase==="collect"&&t.endsWith("Como posso te ajudar?")?"menu":null;
+ const kind=t.endsWith("Posso confirmar esse pedido?")&&cart.phase==="review"?"review":t.endsWith("Vai ser para entrega, retirada no balcão ou comer no local?")&&cart.awaiting==="mode"?"mode":t.endsWith("Como prefere pagar: Pix, dinheiro ou cartão?")&&cart.mode!=="pickup"&&cart.mode!=="dine_in"?"payment":t.endsWith("Prefere pagar por Pix na entrega ou antecipadamente?")?"pix":!cart.items.length&&cart.phase==="collect"&&t.endsWith("Como posso te ajudar?")?"menu":null;
  if(!kind)return null;
  return {token,kind};
 }

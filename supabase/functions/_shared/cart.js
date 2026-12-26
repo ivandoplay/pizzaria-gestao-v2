@@ -1,7 +1,7 @@
 import {chat,providerOrder,simpleCustomerReply} from "./integrations.js";
 import {catalogItem} from "./core.js";
 import {operationPlan,identifyLines} from "./agent.js";
-import {groundedInformation,courtesy,trainingAnswer} from "./conversation.js";
+import {groundedInformation,courtesy,trainingAnswer,optionReference} from "./conversation.js";
 const norm=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
 const clean=(v,n=200)=>typeof v==="string"?v.trim().slice(0,n):"";
 const br=n=>(n/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
@@ -60,8 +60,10 @@ function quote(state,c){
 function render(q,c){return ["*Resumo do pedido*","",...q.lines.map(x=>x.qty+"× "+x.name+" — "+br(x.qty*x.price)+(x.note?"\n   Obs.: "+x.note:"")),"",...(c.mode==="pickup"?["Retirada no balcão"]:["Subtotal: "+br(q.subtotal),"Entrega: "+br(q.fee)]),"*Total: "+br(q.total)+"*","",(c.mode==="pickup"?"Cliente: "+c.customer:"Cliente: "+c.customer+"\nEndereço: "+c.address+" — "+c.zone),"Pagamento: "+c.method+(c.method==="Pix"?(c.mode==="pickup"?" na retirada":" na entrega"):needsChange(c)?(c.changeFor?" · troco para "+br(c.changeFor)+" (troco: "+br(c.changeFor-q.total)+")":" · sem troco"):""),"","Posso confirmar esse pedido?"].join("\n")}
 function hasNumber(address){const a=norm(address);return /\b(?:s\/n|sem numero)\b/.test(a)||/(?:,|\bn[º°.]?|\bnumero)\s*\d+[a-z]?(?:\b|$)/.test(a)||/\b(?:rua|avenida|av\.|travessa|alameda|estrada|rodovia|praca)\s+\S.+\s+\d+[a-z]?(?:\b|$)/.test(a)}
 function pendingSize(state,c){return c.items.find(x=>state.products.find(p=>p.id===x.product)?.category==="Pizza"&&!x.size)}
+function possibleSizes(state,x){return state.pizzaSizes.filter(z=>z.active&&z.maxFlavors>=x.flavors.length&&x.flavors.every(id=>state.products.find(p=>p.id===id)?.prices?.[z.code]>0))}
+function sizeOptions(state,x){return possibleSizes(state,x).map(z=>({id:z.code,price:catalogItem(state,{...x,size:z.code}).price*x.qty}))}
 function sizeQuestion(state,x){
- const sizes=state.pizzaSizes.filter(z=>z.active&&z.maxFlavors>=x.flavors.length&&x.flavors.every(id=>state.products.find(p=>p.id===id)?.prices?.[z.code]>0));
+ const sizes=possibleSizes(state,x);
  const label=x.flavors.map(id=>state.products.find(p=>p.id===id)?.name).join(" e ");
  return sizes.length?["Anotei a pizza de "+label+".","",...sizes.map(z=>"• "+z.name+" ("+z.code+") — "+br(catalogItem(state,{...x,size:z.code}).price*x.qty)),"","Qual tamanho da pizza você prefere?"].join("\n"):"Essa combinação não está disponível nos tamanhos cadastrados. Quais sabores deseja alterar?";
 }
@@ -137,12 +139,19 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  if(c.awaiting==="savedAddress"&&settings.customerMemory?.address){if(yes(raw)){const mem=settings.customerMemory;if(hasNumber(mem.address)&&state.zones.some(z=>norm(z.name)===norm(mem.zone))){c.address=mem.address;c.zone=mem.zone;c.mode="delivery";c.awaiting="";return finishSelection(state,c,"Endereço confirmado.")}}if(/^(?:nao|outro|outro endereco|mudei|endereco diferente)$/.test(short)){c.savedAddressDeclined=true;c.awaiting="";return {cart:c,reply:"Certo. Me informe a rua e o número da entrega."}}}
  if(yes(raw)&&(c.pendingPizza||c.pendingDrink||pendingSize(state,c)))return {cart:c,reply:missing(state,c)};
  const declinedBeverage=/\b(?:nao (?:quero|preciso de|vou querer|desejo) (?:nenhuma? )?(?:bebida|refrigerante)s?|sem (?:bebida|refrigerante)s?|dispenso (?:a |as )?bebidas?|(?:so|somente) (?:a pizza|isso))\b/.test(short);
- const sized=sizeOf(state,short),psize=sized.length===1?sized[0]:null;
+ const sized=sizeOf(state,short);let psize=sized.length===1?sized[0]:null;
  const menuQuestion=/\b(?:quais|qual|mostr[ae]|manda|mande|envia|envie|ver|saber|lista|list[ae])\b.{0,75}\bsabores\b|\bsabores\b.{0,40}\b(?:tem|disponiveis)\b|^sabores(?: de pizzas?)?$/.test(short);
  const pizzaOnly=/^(?:eu )?(?:quero|gostaria de|vou querer|me ve|pode ser|me manda) (?:uma |1 )?pizza(?:\s+(?:[a-z]+))?$/.test(short)&&(!psize?/\bpizza$/.test(short):true);
  const pending=pendingSize(state,c);
+ let contextualSize=false;
+ if(pending&&c.awaiting==="size"&&c.optionsContext?.kind==="size"&&c.optionsContext.lineId===(pending.lineId||null)){
+  const ref=optionReference(short,c.optionsContext.options),current=sizeOptions(state,pending);
+  if(ref.recognized&&(!same(current,c.optionsContext.options)))return {cart:c,reply:"As opções foram atualizadas.\n\n"+sizeQuestion(state,pending)};
+  if(ref.recognized&&ref.ids.length===1){psize=state.pizzaSizes.find(z=>z.code===ref.ids[0]);contextualSize=true}
+  else if(ref.recognized&&(ref.ids.length>1||ref.price===undefined||!c.pendingDrink))return {cart:c,reply:"Qual destes tamanhos você prefere?\n\n"+sizeQuestion(state,pending)};
+ }
  // A size answer resolves only the pizza that was waiting for size.
- if(pending&&psize&&/^(?:(?:quero|pode ser|tamanho|a|uma)\s+)?[a-z]+$/.test(short)){
+ if(pending&&psize&&(contextualSize||/^(?:(?:quero|pode ser|tamanho|a|uma)\s+)?[a-z]+$/.test(short))){
   try{const resolved={...pending,size:psize.code},line=catalogItem(state,resolved);c.items=c.items.map(x=>x===pending?resolved:x);c.pendingPizza=false;c.selectedSize="";return finishSelection(state,c,"Pizza "+psize.name.toLowerCase()+" de "+resolved.flavors.map(id=>state.products.find(p=>p.id===id).name).join(" e ")+" — "+br(line.price*line.qty)+".")}catch{return {cart:c,reply:sizeQuestion(state,pending)}}
  }
  // Complaints and edit requests invalidate the old quote, even when the item is missing.
@@ -192,9 +201,12 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  const normalizedPrice=priceText.replace(/^([a-z]+)(?=\s*(?:reais?|$))/, (all,word)=>Object.hasOwn(written,word)?String(written[word]):all);
  const value=/^(?:r\$\s*)?(\d{1,5})(?:[,.](\d{1,2}))?\s*(?:reais?|r\$)?$/.exec(normalizedPrice);
  const price=value?Number(value[1])*100+Number((value[2]||"").padEnd(2,"0")):null;
- const chosen=price!==null?cokeOptions.filter(p=>p.price===price):cokeOptions.filter(p=>mentioned(p,"coca "+short,state));
+ const current=cokeOptions.map(p=>({id:p.id,price:p.price})),ref=c.awaiting==="drink"&&c.optionsContext?.kind==="drink"?optionReference(short,c.optionsContext.options):{recognized:false,ids:[]};
+ if(ref.recognized&&!same(current,c.optionsContext.options))return {cart:c,reply:"As opções foram atualizadas.\n\n"+drinkMenu(state)};
+ if(ref.recognized&&ref.ids.length!==1&&price===null)return {cart:c,reply:"Preciso confirmar qual volume você prefere.\n\n"+drinkMenu(state)};
+ const chosen=ref.recognized?cokeOptions.filter(p=>ref.ids.includes(p.id)):price!==null?cokeOptions.filter(p=>p.price===price):cokeOptions.filter(p=>mentioned(p,"coca "+short,state));
  if(price!==null&&chosen.length!==1)return {cart:{...c,phase:"collect",quote:null},reply:(chosen.length?"Há mais de uma opção com esse preço. Qual volume você prefere?":"Não encontrei uma Coca-Cola por "+br(price)+". Veja os valores disponíveis:")+"\n\n"+drinkMenu(state)};
- if(chosen.length===1&&(price!==null||/^(?:(?:quero|pode ser|a|de)\s+)?(?:coca(?:[ -]cola)?\s*)?(?:(?:2|dois)\s*(?:l|litros?)|350\s*ml|lata|latinha)$/.test(short))){
+ if(chosen.length===1&&(ref.recognized||price!==null||/^(?:(?:quero|pode ser|a|de)\s+)?(?:coca(?:[ -]cola)?\s*)?(?:(?:2|dois)\s*(?:l|litros?)|350\s*ml|lata|latinha)$/.test(short))){
   const p=chosen[0];c.items.push({product:p.id,qty:1,size:null,extras:[],note:""});c.pendingDrink=false;c.offered=true;c.phase="collect";c.quote=null;const m=missing(state,c);if(m)return {cart:c,reply:p.name+" adicionada — "+br(p.price)+".\n\n"+m};const q=quote(state,c);if(needsChange(c)&&c.changeFor>0&&c.changeFor<q.total){c.changeFor=null;return {cart:c,reply:"O total é "+br(q.total)+". Para qual valor você precisa de troco?"}}c.phase="review";c.quote=q;return {cart:c,reply:render(q,c)}
  }}
  if(c.items.length&&c.phase!=="confirmed"&&/^(?:oi|ola|boa noite|bom dia|boa tarde|opa)$/.test(short))return {cart:c,reply:"Olá! Seu pedido continua salvo.\n\n"+(missing(state,c)||"Quer revisar seu pedido?")};
@@ -309,7 +321,7 @@ export async function cartTurn(state,stored,text,settings,env,fetcher=fetch){
  const pairs=[["name","Qual é o seu nome?"],["address","Me informe a rua e o número da entrega."],["number","Qual é o número do imóvel?"],["zone","Qual é o bairro da entrega?"],["method","Como prefere pagar:"],["change","Precisa de troco?"],["change","Para qual valor você precisa de troco?"],["upsell","Gostaria de acrescentar alguma bebida?"],["mode","Vai ser para entrega ou retirada"],["size","Qual tamanho da pizza você prefere?"],["menuSize","Qual tamanho deseja consultar?"],["menuSize","Qual tamanho você deseja?"],["flavor","Qual sabor você prefere?"],["drink","Qual opção você prefere?"],["drink","Qual opção de Coca-Cola você prefere:"],["review","Posso confirmar esse pedido?"]];
  const found=pairs.find(([k,v])=>r.includes(v));
  // Questions on catalog or transient failure must not erase the current question.
- if(found){c.awaiting=found[0];c.lastQuestion=r.slice(-400)}
+ if(found){c.awaiting=found[0];c.lastQuestion=r.slice(-400);c.optionsContext=null;const pending=pendingSize(state,c);if(found[0]==="size"&&pending)c.optionsContext={kind:"size",lineId:pending.lineId||null,options:sizeOptions(state,pending)};if(found[0]==="drink"&&c.pendingDrink)c.optionsContext={kind:"drink",options:state.products.filter(p=>available(p)&&p.category==="Bebida"&&/coca/i.test(p.name)).map(p=>({id:p.id,price:p.price}))};}
  else if(c.phase==="review"){c.awaiting="";c.lastQuestion=r.slice(-400)}
  else if(c.phase==="confirmed"||!c.items.length){if(!["menuSize","flavor","drink"].includes(c.awaiting))c.awaiting="";c.lastQuestion=r.slice(-400)}
  else if(!c.awaiting){c.lastQuestion=r.slice(-400)}

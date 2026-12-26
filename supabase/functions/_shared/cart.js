@@ -289,7 +289,7 @@ function characteristicQuery(state,c,text){
   if(code)zs=active.filter(z=>z.code===code);
  }
  if(compare&&!zs.length)zs=active;
- if(!zs.length)return {reply:"De qual tamanho você quer saber "+(fields[0]?.[0]==="slices"?"a quantidade de pedaços":fields[0]?.[0]==="serves"?"quantas pessoas serve":"as características")+"?",sidePending:true};
+ if(!zs.length)return {reply:"De qual tamanho você quer saber "+(fields[0]?.[0]==="slices"?"a quantidade de pedaços":fields[0]?.[0]==="serves"?"quantas pessoas serve":"as características")+"?",sidePending:true,query:fields.map(x=>x[0])};
  if(compare&&!fields.length)fields.push(["slices","pedaços"],["serves","pessoas"],["diameterCm","cm de diâmetro"]);
  const rows=zs.map(z=>{
   const facts=[],missing=[];
@@ -326,6 +326,7 @@ function pizzaEditTurn(state,c,text){
  const vague=/^(?:(?:eu )?(?:quero|queria|gostaria de|vou|posso|pode) )?(?:mexer|mudar|alterar|editar|corrigir|trocar)(?: (?:n[ao]|a|o|de))? (?:uma |a |o )?(?:pizza|sabor|sabores)(?: que (?:eu )?(?:pedi|falei|disse))?$/.test(t);
  const replaceWhole=/^(?:(?:quero|queria|pode) )?(?:troca|trocar|troque|muda|mudar|mude|substitui|substituir|substitua)(?: (?:a |o )?(?:pizza|sabor))? (?:por|pra|para) (?:uma |a )?(?:pizza de )?(.+)$/.exec(t);
  if(vague||replaceWhole){
+  c.phase="collect";c.quote=null;if(c.awaiting==="review"){c.awaiting="";c.lastQuestion="";}
   const target=fresh?.lineId?pizzas.find(i=>i.lineId===fresh.lineId):pizzas.length===1?pizzas[0]:null;
   if(!target){
    c.editPizza={at:Date.now(),ids:pizzas.map(i=>i.lineId),requested:replaceWhole?.[1]||null};
@@ -532,8 +533,17 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
   }
   return {cart:c.phase==="review"?{...c,awaiting:""}:c,reply:factual,preserveQuestion:true,catalogAnswer:true,rule:"grounded_information"};
  }
- const attributes=characteristicQuery(state,c,text);
+ const pendingFact=c.infoPending?.kind==="pizza_characteristic"?c.infoPending:null;
+ let attributeText=text;
+ if(pendingFact){
+  delete c.infoPending;
+  const t=norm(text).replace(/[.!?]+$/,"").replace(/^(?:(?:a|o|da|do|tamanho) )/,"");
+  const z=state.pizzaSizes.find(z=>z.active&&(t===norm(z.name)||t===norm(z.code)));
+  if(z){const labels={slices:"pedaços",serves:"pessoas",diameterCm:"diâmetro"};attributeText="Quantos "+(pendingFact.fields||[]).map(x=>labels[x]).filter(Boolean).join(" e ")+" da "+z.name;}
+ }
+ const attributes=characteristicQuery(state,c,attributeText);
  if(attributes){
+  if(attributes.query)c.infoPending={kind:"pizza_characteristic",fields:attributes.query};
   let reply=attributes.reply;
   if(!attributes.sidePending&&c.pendingPizza&&!c.selectedSize&&!pendingSize(state,c))reply+="\n\nQual tamanho você deseja?";
   return {cart:c,reply,preserveQuestion:true,sidePending:!!attributes.sidePending,sideComplete:!attributes.sidePending&&c.pendingPizza&&!c.selectedSize&&!pendingSize(state,c),catalogAnswer:true,rule:"catalog_characteristics"};
@@ -844,6 +854,12 @@ async function cartTurnInternal(state,stored,text,settings,env,fetcher=fetch){
  let source=String(text||"").trim().replace(/^(?:oi|ol[aá]|opa|beleza|certo|entendi|ok|bom dia|boa tarde|boa noite)[!,.\s]+(?=(?:quero|queria|gostaria|vou querer|me v[eê]|adiciona)\b)/i,"");
  if(/^(?:eu )?(?:queria|quero|gostaria de|vou querer) (?:pedir )?(?:(?:uma|1) )?pizza\b/i.test(source))
   source=source.replace(/,\s*sendo\s+(?=metade\b)/i," ").replace(/,\s*pode ser\?$/i,"");
+ // Resolve natural size choices only while the size slot is open, never inside questions.
+ if(stored?.phase==="collect"&&!stored.infoPending&&!stored.editPizza&&!/\?/.test(source)&&(stored.pendingPizza&&!stored.selectedSize||pendingSize(state,stored))){
+  const t=norm(source).replace(/[.!]+$/,"").trim().replace(/^(?:entao|beleza|certo|ok|ta bom|perfeito)[, ]+/,"").replace(/^(?:(?:eu )?(?:quero|queria|prefiro|vou querer|pode ser|fica|escolho)(?: (?:a|o|uma|um))?|tamanho|a|o|uma|um)\s+/,"").replace(/(?:,? por favor| mesmo)$/,"");
+  const zs=state.pizzaSizes.filter(z=>z.active&&(t===norm(z.name)||t===norm(z.code)));
+  if(zs.length===1)source=zs[0].name;
+ }
  // Strip politeness only for slot filling. Never turn "sim, por favor" into an
  // authorized confirmation, or remove the question from a payment inquiry.
  if(stored?.phase!=="review" && stored?.phase!=="confirmed"){

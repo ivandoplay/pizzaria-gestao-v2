@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {gradeScenario,scenarios,configuredProviders,evalStep} from "../supabase/functions/_shared/dialogue-eval.js";
+import {seed,catalogItem} from "../supabase/functions/_shared/core.js";
 const scenario=id=>scenarios.find(s=>s.id===id);
 test("judge rejects verbal success without correct cart",()=>{
  const r=gradeScenario(scenario("checkout"),{phase:"confirmed",items:[],method:"Pix",pixTiming:"delivery"},[{role:"customer",text:"Sim"},{role:"assistant",text:"Confirmado!"}]);assert.equal(r.passed,false);assert.ok(r.failed.includes("exact_items"));
@@ -8,6 +9,16 @@ test("judge rejects verbal success without correct cart",()=>{
 test("judge accepts exact synthetic pickup and recomputes total",()=>{
  const c={phase:"confirmed",mode:"pickup",method:"Pix",pixTiming:"delivery",customer:"Ana Teste",quote:{total:4800},items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}]};
  const t=[{role:"customer",text:"Sim"},{role:"assistant",text:"Pedido confirmado na simulação!"}];assert.equal(gradeScenario(scenario("checkout"),c,t).passed,true);c.quote.total=1;assert.equal(gradeScenario(scenario("checkout"),c,t).passed,false);
+});
+test("benchmark strictly grades compound beverage-plus-pizza and pending-drink interruption",()=>{
+ const state=seed();
+ const make=items=>({phase:"confirmed",mode:"pickup",method:"Pix",pixTiming:"delivery",customer:"Ana Teste",items,quote:{total:items.reduce((n,x)=>n+catalogItem(state,x).price*x.qty,0)}});
+ const trace=[{role:"customer",text:"Sim, pode confirmar."},{role:"assistant",text:"Pedido confirmado na simulação."}];
+ const compound=[{product:6,qty:1,size:null,extras:[],note:""},{product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}];
+ assert.equal(gradeScenario(scenario("compound"),make(compound),trace).passed,true);
+ const interrupted=[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:""},{product:5,qty:1,size:"M",flavors:[5],extras:[],note:""},{product:10,qty:1,size:null,extras:[],note:""}];
+ assert.equal(gradeScenario(scenario("interruption"),make(interrupted),trace).passed,true);
+ assert.equal(gradeScenario(scenario("interruption"),make(interrupted.slice(0,2)),trace).passed,false);
 });
 test("providers are distinct and strictly isolated",async()=>{
  const cfg={settings:{provider:"gemini",model:"test"},GEMINI_API_KEY:"fake",NVIDIA_API_KEY:"fake2",NVIDIA_MODEL:"test2"};
@@ -24,7 +35,6 @@ test("pix judge recognizes direct advance refusal, requires an allowed payment a
 });
 
 import {applyOperations} from "../supabase/functions/_shared/agent.js";
-import {seed} from "../supabase/functions/_shared/core.js";
 import {probe} from "../supabase/functions/_shared/dialogue-eval.js";
 test("planner accepts explicit volume in words and keeps ambiguous drinks unresolved",()=>{
  const cart={items:[]};

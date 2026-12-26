@@ -16,9 +16,10 @@ async function process(ev,cfg){
     if(!reply&&text.trim()){
      const db=await catalog(),state={...seed(),products:db.products.map(p=>({...p,min:p.min_stock,prices:p.size_prices})),pizzaSizes:db.sizes.map(z=>({...z,maxFlavors:z.max_flavors})),zones:db.zones};
      const settings={...cfg.settings,instructions:String(cfg.settings.instructions||"")+"\nMODO DE HOMOLOGAÇÃO: apenas simule o atendimento. Não confirme compra, pagamento ou entrega. Não solicite dados pessoais desnecessários."};
-     if(wantsMenuImage(text)&&cfg.settings.menu_media_available){
-      const media=await rpc("pf_menu_media_get");
+     if(wantsMenuImage(text)){
+      const media=cfg.settings.menu_media_available?await rpc("pf_menu_media_get"):null;
       if(media&&await before()){await sendMenuImage(cfg,number,media);reply="Enviei a imagem do cardápio. Quer que eu ajude a escolher um sabor?"}
+      else if(!media)reply="Ainda não temos uma imagem do cardápio cadastrada. Posso mostrar os sabores e preços por aqui.";
      }
      if(!reply){
       const answer=await respond(state,{history:[...(init.history||[]),{role:"customer",text}],draft:null},settings,cfg);

@@ -56,6 +56,7 @@ export function change(state,actor,action,p={}){
  case "conversation":allow("admin");require(p.customer&&p.message,"Informe cliente e mensagem");s.conversations.push({id:id(),customer:p.customer,message:p.message,paused:false,at:now});break;
  case "pause":{allow("admin");const c=s.conversations.find(x=>x.id===p.id);require(c,"Conversa inválida");c.paused=!c.paused;break;}
  case "hours":allow("admin");s.settings.hours=p.hours;break;
+ case "aiPolicy":{allow("admin");const v=p.value;require(p.version===(s.settings.ai_policy_version||1)&&v&&Object.keys(v).length===6&&["semantic","knowledge","recommendations","memory"].every(k=>typeof v[k]==="boolean")&&[1,2,3].includes(v.handoff_after)&&[1,2,3].includes(v.provider_attempts),"Política inválida ou desatualizada");s.settings.ai_policy=structuredClone(v);s.settings.ai_policy_version=p.version+1;break;}
  case "settings":allow("admin");s.settings={...s.settings,...p,enabled:false};break;
  case "print":{allow("admin","cash");let j=s.jobs.find(x=>x.id===p.id);require(j&&j.status==="pending","Impressão indisponível");j.status="manual";break;}
  default:throw Error("Operação desconhecida");

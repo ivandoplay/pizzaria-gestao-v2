@@ -1,4 +1,4 @@
-import {configuration,serviceEvent,catalog,equalSecret,json,parse} from "../_shared/common.js";
+import {configuration,serviceEvent,catalog,equalSecret,json,parse,rpc} from "../_shared/common.js";
 import {seed} from "../_shared/core.js";
 import {normalizeEvent,prepareOrder,summary,isConfirmation,respond,evolution,transcribe,isOpen,closedReply} from "../_shared/integrations.js";
 function code(){const n=new Uint32Array(1);crypto.getRandomValues(n);return String(100000+n[0]%900000)}
@@ -7,6 +7,23 @@ async function process(ev,cfg){
  if(init.status!=="ready")return init.status;
  const args={id:init.id,event:ev.id};let text=ev.text,reply="";
  try{
+  if(cfg.settings.test_mode){
+   if(ev.audio&&!cfg.GROQ_API_KEY)reply="Ainda não consigo transcrever áudio neste teste. Pode me escrever sua mensagem?";
+   else{
+    if(ev.audio){try{text=await transcribe(ev,cfg)}catch{text="";reply="Não consegui compreender esse áudio. Pode escrever sua mensagem?"}}
+    if(!reply&&text.trim()){
+     const db=await catalog(),state={...seed(),products:db.products.map(p=>({...p,min:p.min_stock,prices:p.size_prices})),pizzaSizes:db.sizes.map(z=>({...z,maxFlavors:z.max_flavors})),zones:db.zones};
+     const settings={...cfg.settings,instructions:String(cfg.settings.instructions||"")+"\nMODO DE HOMOLOGAÇÃO: apenas simule o atendimento. Não confirme compra, pagamento ou entrega. Não solicite dados pessoais desnecessários."};
+     const answer=await respond(state,{history:[...(init.history||[]),{role:"customer",text}],draft:null},settings,cfg);
+     reply=answer.order?"Consigo simular esse pedido, mas neste momento não estamos registrando compras reais.":answer.reply||"Como posso ajudar?";
+    }
+    if(!reply)reply="Pode me enviar sua mensagem em texto?";
+   }
+   reply="[Teste Pizza Flow] "+reply;
+   if((await serviceEvent("check",args)).status!=="ready"){await serviceEvent("finish",{...args,text,reply:""});return "human"}
+   await evolution(cfg,"message/sendText",{number:ev.jid.split("@")[0],text:reply});
+   await serviceEvent("finish",{...args,text,reply});return "test_reply";
+  }
   if(!isOpen(cfg.settings.hours)){reply=closedReply(cfg.settings.hours);await serviceEvent("draft",{...args,draft:null});if((await serviceEvent("check",args)).status!=="ready"){await serviceEvent("finish",{...args,text,reply:""});return "human"}await evolution(cfg,"message/sendText",{number:ev.jid.split("@")[0],text:reply});await serviceEvent("finish",{...args,text,reply});return "closed"}
   if(ev.audio)text=await transcribe(ev,cfg);
   if(!text.trim())text="[Mensagem sem texto reconhecível]";
@@ -42,9 +59,13 @@ Deno.serve(async req=>{
   const cfg=await configuration();
   const token=(req.headers.get("authorization")||"").replace(/^Bearer /i,"")||req.headers.get("x-pf-webhook-secret");
   if(!await equalSecret(token,cfg.WEBHOOK_SECRET))return json({error:"Não autorizado"},401);
+  const body=await parse(req);
+  if(body.instance!==cfg.EVOLUTION_INSTANCE||body.instance!=="pizzaflow")return json({status:"ignored"});
+  await rpc("pf_webhook_observe",{p_status:cfg.settings.enabled?"received":"disabled"});
   if(!cfg.settings.enabled)return json({status:"disabled"});
-  const body=await parse(req),entries=Array.isArray(body.data)?body.data.slice(0,10):[body.data];let statuses=[];
+  const entries=Array.isArray(body.data)?body.data.slice(0,10):[body.data];let statuses=[];
   for(const data of entries){const event=normalizeEvent({...body,data});if(!event||event.instance!==cfg.EVOLUTION_INSTANCE)continue;statuses.push(await process(event,cfg));}
+  await rpc("pf_webhook_observe",{p_status:statuses.length?statuses.at(-1):"ignored"});
   return json({received:true,statuses},statuses.includes("busy")?503:200);
  }catch{return json({error:"Falha ao processar webhook"},503)}
 });

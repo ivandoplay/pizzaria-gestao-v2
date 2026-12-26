@@ -5,6 +5,19 @@ import {agentPolicy,recentDialogue,groundedInformation,courtesy,informationalCou
 const norm=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
 const clean=(v,n=200)=>typeof v==="string"?v.trim().slice(0,n):"";
 const br=n=>(n/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+// Normalização brasileira para entender escrita informal sem perder segurança
+const normalizeBR=v=>{
+ let t=norm(v);
+ // abreviações muito comuns - uniformiza para "voces" para matching
+ t=t.replace(/\bvc\b/g,"voces").replace(/\bvcs\b/g,"voces").replace(/\bce\b/g,"voce").replace(/\bvoce\b/g,"voces");
+ t=t.replace(/\btbm\b/g,"tambem").replace(/\btb\b/g,"tambem").replace(/\bpfv\b/g,"por favor").replace(/\bpf\b/g,"por favor");
+ t=t.replace(/\bblz\b/g,"beleza").replace(/\bblza\b/g,"beleza").replace(/\brefri\b/g,"refrigerante");
+ t=t.replace(/\bq\b/g,"que").replace(/\bta\b/g,"esta").replace(/\bto\b/g,"estou");
+ // typos frequentes
+ t=t.replace(/\bqais\b/g,"quais").replace(/\bquai\b/g,"quais").replace(/\bbebidaa\b/g,"bebida");
+ t=t.replace(/\bcoca cola\b/g,"coca-cola");
+ return t;
+};
 const empty=()=>({items:[],customer:"",address:"",zone:"",method:"",changeFor:null,pixTiming:"",phase:"collect",quote:null,mode:"",offered:false,awaiting:"",lastQuestion:"",pendingPizza:false,selectedSize:"",pendingDrink:false});
 const yes=t=>/^(sim|pode sim|sim pode|sim, pode|sim pode confirmar|sim, pode confirmar|confirmo|confirmar|pode confirmar|pode fechar|isso mesmo|correto|fechado|confirmado|pode fazer|pode mandar|pode finalizar|pode ser)[.! ]*$/.test(norm(t));
 // Explicit affirmative variants are accepted for the final review only.
@@ -540,9 +553,9 @@ function drinkSelection(state,c,t){
  t=t.replace(/^(?:vou levar|vou ficar com|fico com)\s+/,"quero ");
  const drinks=state.products.filter(p=>p.category==="Bebida"&&available(p));
  const pending=c.drinkList&&Date.now()-c.drinkList.at<900000?c.drinkList:null;
- const inquiryText=t.replace(/[?!.,]+$/,"").trim().replace(/^(?:sim|claro|quero sim|pode ser|beleza|ok)[, ]+/,"").replace(/\b(?:vc|vcs|voce)\b/g,"voces").replace(/\s+(?:ai|por favor)$/,"");
+ const inquiryText=normalizeBR(t.replace(/[?!.,]+$/,"").trim().replace(/^(?:sim|claro|quero sim|pode ser|beleza|ok)[, ]+/,"")).replace(/\s+(?:ai|por favor)$/,"");
  const explicitInquiry=/^(?:(?:quais|que) (?:as )?(?:bebidas|refrigerantes|refris|opcoes de bebidas)(?: (?:voces )?tem| disponiveis)?|(?:(?:voces )?tem|mostra|me mostra) (?:bebidas?|refrigerantes?|refris?))$/.test(inquiryText);
- const contextualInquiry=(c.awaiting==="upsell"||c.awaiting==="drinkChoice"||!!pending)&&/^(?:(?:quais|que|qual)(?: (?:as |sao as )?opcoes)?(?: (?:voces )?tem)?|(?:me )?(?:fala|fale|mostra|mostre|diz|diga|manda|mande)(?: (?:quais|o que)(?: (?:voces )?tem)?)?|o que (?:voces )?tem)$/.test(inquiryText);
+ const contextualInquiry=(c.awaiting==="upsell"||c.awaiting==="drinkChoice"||!!pending)&&/^(?:quais(?: (?:as |sao as )?opcoes)?(?: (?:voces )?tem)?|que(?: (?:as |sao as )?opcoes)?(?: (?:voces )?tem)?|qual(?: (?:as |sao as )?opcoes)?(?: (?:voces )?tem)?|(?:me )?(?:fala|fale|mostra|mostre|diz|diga|manda|mande)(?: (?:quais|o que)(?: (?:voces )?tem)?)?|o que (?:voces )?tem|tem (?:coca|bebida|refrigerante)|quais sao)$/.test(inquiryText);
  const exchange=/^(?:agora )?(?:quero |pode )?(?:mudar|trocar|alterar|muda|troca) (?:a |o )?(refri|refrigerante|bebida|coca|guarana)$/.exec(t);
  const targets=c.items.filter(i=>state.products.some(p=>p.id===i.product&&p.category==="Bebida"&&(!exchange||!["coca","guarana"].includes(exchange[1])||norm(p.name).includes(exchange[1]))));
  if(exchange&&targets.length!==1)return {cart:c,reply:targets.length?"Qual bebida deseja trocar? Informe o nome e o volume.":"Não encontrei essa bebida no pedido.",repair:true};
@@ -957,7 +970,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
    return {cart:c,reply:resume||"O que você gostaria de conferir?",preserveQuestion:true,sideComplete:true,rule:"resume_task"};
   }
  }
- if(/^(?:(?:me )?(?:mostra|mostre|manda|ver|quero ver|confere|como ficou) (?:o )?(?:meu )?(?:pedido|carrinho|resumo)|o que (?:eu )?(?:pedi|ja pedi)|resumo|meu pedido|meu carrinho|itens do pedido|resumo do pedido)$/.test(feeText)&&c.phase!=="confirmed"){
+ if(/^(?:(?:me )?(?:mostra|mostre|manda|ver|quero ver|confere|como ficou) (?:o )?(?:meu )?(?:pedido|carrinho|resumo)|o que (?:eu )?(?:pedi|ja pedi)|resumo|meu pedido|meu carrinho|itens do pedido|resumo do pedido|como (?:esta|ta) (?:meu )?(?:pedido|carrinho)|como esta o (?:meu )?pedido|o que (?:eu )?pedi ate agora|cad[eê] meu pedido)$/.test(feeText)&&c.phase!=="confirmed"){
   let reply="Seu carrinho ainda está vazio.";
   if(c.items.length){
    try{

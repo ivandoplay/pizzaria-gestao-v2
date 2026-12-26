@@ -1,7 +1,7 @@
 import {chat,providerOrder,simpleCustomerReply} from "./integrations.js";
 import {catalogItem} from "./core.js";
 import {operationPlan,identifyLines} from "./agent.js";
-import {agentPolicy,recentDialogue,groundedInformation,courtesy,informationalCourtesy,trainingAnswer,optionReference,safeModelReply,retrievedKnowledge,groundedKnowledge,dialogueResponse} from "./conversation.js";
+import {agentPolicy,recentDialogue,groundedInformation,courtesy,informationalCourtesy,trainingAnswer,optionReference,safeModelReply,retrievedKnowledge,groundedKnowledge,dialogueResponse,aiPolicy} from "./conversation.js";
 const norm=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
 const clean=(v,n=200)=>typeof v==="string"?v.trim().slice(0,n):"";
 const br=n=>(n/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
@@ -1070,6 +1070,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  // Recommendations are grounded in active products, not inferred popularity or ingredients.
  const recommendation=norm(text).replace(/[?!.,]+$/,"").replace(/^(?:(?:oi|ola|opa|boa noite|boa tarde|bom dia|blz|beleza|ok|entendi)[,! .]+)+/,"").replace(/(?:,? (?:por favor|pfv|ai|pra mim|para mim))$/,"");
  if(!/\b(?:adiciona|coloca|troca|tira|quero pedir|vou pedir|confirmar|fechar|cancelar|nao)\b/.test(recommendation)&&(/^(?:quais? (?:pizzas?|sabores?) (?:voces |vcs |vc )?(?:recomendam?|indicam?|sugerem?)|(?:me )?(?:recomenda|recomende|indica|indique|sugere|sugira)(?: uma| um| algum| alguma)?(?: (?:pizza|sabor|sabores|pizzas)(?: boa| bom| gostosa| gostoso)?)?|(?:qual|quais) (?:a |o |as |os )?(?:melhor(?:es)?|mais pedid[oa]s?|mais vendid[oa]s?) (?:pizza|pizzas|sabor|sabores))$/.test(recommendation)||/^(?:qual|quais|que) (?:a |o |as |os )?(?:pizza|pizzas|sabor|sabores)(?: (?:boa|bom|gostosa|gostoso))? (?:voce|voces|vc|vcs) (?:me )?(?:recomenda[m]?|indica[m]?|sugere[m]?)$/.test(recommendation)||/^(?:o que|qual) (?:vc|vcs|voce|voces) (?:me )?(?:recomenda[m]?|indica[m]?|sugere[m]?)(?: de (?:pizza|sabor))?$/.test(recommendation)||/^(?:qual|quais) (?:a |o |as |os )?(?:pizza|pizzas|sabor|sabores) (?:mais (?:pedid[oa]s?|vendid[oa]s?|populares?)|da casa)$/.test(recommendation)||/^(?:quero|queria|gostaria de) (?:uma|um|alguma) (?:sugestao|recomendacao|indicacao)(?: de (?:pizza|sabor))?$/.test(recommendation))){
+  if(!aiPolicy(settings).recommendations)return {cart:c,reply:"Posso mostrar o cardápio para você escolher com calma.",preserveQuestion:true,sidePending:true,rule:"recommendations_disabled"};
   const choices=state.products.filter(p=>available(p)&&p.category==="Pizza"&&state.pizzaSizes.some(z=>z.active&&p.prices?.[z.code]>0)).slice(0,3);
   if(choices.length)return {cart:c,reply:(/\b(?:mais (?:pedid[oa]s?|vendid[oa]s?|populares?))\b/.test(recommendation)?"Não tenho um ranking de vendas disponível. ":"")+"Posso sugerir "+choices.map(p=>p.name).join(", ")+". São opções disponíveis no cardápio. Alguma dessas te agrada?",preserveQuestion:true,catalogAnswer:true,sidePending:true,rule:"catalog_recommendations"};
  }
@@ -1365,7 +1366,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
    });
    if(answer)answer.operations=true;
   }
- if(!answer&&!settings.agent_ops)for(const p of providerOrder(settings)){const model=env[p.toUpperCase()+"_MODEL"]||(p===settings.provider?settings.model:null),key=env[p.toUpperCase()+"_API_KEY"];if(!model||!key)continue;try{const candidate=await chat(p,model,key,prompt,fetcher,agentPolicy(settings),recentDialogue(settings.history));if(candidate.order&&!["info","update","new","cancel","checkout"].includes(candidate.order.intent))throw Error("INVALID_INTENT");answer=candidate;console.log("PF_CART_PROVIDER",p);break}catch{console.warn("PF_CART_PROVIDER_FAILED",p)}}
+ if(!answer&&!settings.agent_ops&&aiPolicy(settings).semantic)for(const p of providerOrder(settings).slice(0,aiPolicy(settings).provider_attempts)){const model=env[p.toUpperCase()+"_MODEL"]||(p===settings.provider?settings.model:null),key=env[p.toUpperCase()+"_API_KEY"];if(!model||!key)continue;try{const candidate=await chat(p,model,key,prompt,fetcher,agentPolicy(settings),recentDialogue(settings.history));if(candidate.order&&!["info","update","new","cancel","checkout"].includes(candidate.order.intent))throw Error("INVALID_INTENT");answer=candidate;console.log("PF_CART_PROVIDER",p);break}catch{console.warn("PF_CART_PROVIDER_FAILED",p)}}
  const pizzaIntent=c.phase!=="confirmed"&&/\bpizza\b/.test(short)&&/\b(?:quero|queria|gostaria|adiciona|adicionar|adicione|coloca|colocar|inclui|inclua|faltando|faltou|pedir)\b/.test(short)&&!/\b(?:nao|sem|tira|retira|troca|troque|quanto|preco|valor|cardapio|mexer|alterar|editar|mudar|corrigir)\b/.test(short);
  const askedFlavors=pizzaIntent?state.products.filter(p=>available(p)&&p.category==="Pizza"&&mentioned(p,short,state)).map(p=>p.id):[];
  if(pizzaIntent&&(!answer?.order||!["update","new","checkout"].includes(answer.order.intent)||!Array.isArray(answer.order.items)||!answer.order.items.some(x=>state.products.some(p=>p.id===x.product&&p.category==="Pizza"))||askedFlavors.some(id=>!answer.order.items.some(x=>(x.flavors||[x.product]).includes(id))))){
@@ -1618,6 +1619,9 @@ function renderCatalogPage(p){
  return parts.join("\n\n");
 }
 export async function cartTurn(state,stored,text,settings,env,fetcher=fetch){
+ const policy=aiPolicy(settings);
+ if(!policy.memory){settings={...settings,customerMemory:null,syntheticMemory:false};if(stored?.awaiting==="savedAddress")stored={...stored,awaiting:"address",savedAddressDeclined:true};}
+ if(!policy.recommendations&&stored?.dialogue?.lastAct==="recommend")stored={...stored,dialogue:null};
  const nav=norm(text).replace(/[.!?]+$/,"");
  if(stored?.catalogPage&&/^(?:mais|proxima|proxima pagina|voltar|anterior|pagina anterior)$/.test(nav)){
   const c=JSON.parse(JSON.stringify(stored)),p=c.catalogPage;

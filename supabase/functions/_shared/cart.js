@@ -229,7 +229,7 @@ function compoundCheckout(state,original,raw){
    if(/^(?:(?:vai ser|sera|e|quero|prefiro|vou)\s+)?(?:(?:para|pra)\s+)?(?:retirada|retirar|buscar)(?:\s+(?:no|ao)\s+(?:balcao|local|estabelecimento))?(?:\s+mesmo)?$/.test(t)){set("mode","pickup");continue;}
    if(/^(?:(?:vai ser|sera|e|quero|prefiro)\s+)?(?:(?:para|pra)\s+)?(?:entrega|delivery)(?:\s+mesmo)?$/.test(t)){set("mode","delivery");continue;}
    const named=original.awaiting==="name"?p.replace(/^(?:[ée]|aqui [ée])\s+/iu,"Meu nome é "):p;
-   const name=/^(?:meu nome (?:é|e)|me chamo|nome(?:\s*:)?|sou o|sou a)\s+([\p{L}][\p{L} '-]{1,79})$/iu.exec(named);
+   const name=/^(?:meu nome (?:é|e)|me chamo|nome(?:\s*(?:é|e|:))?|sou o|sou a)\s+([\p{L}][\p{L} '-]{1,79})$/iu.exec(named);
    if(name&&!/\b(?:pix|cartao|dinheiro|entrega|retirada|quero|pago|vou)\b/.test(norm(name[1]))){set("customer",name[1].trim());continue;}
    // A plain name is only evidence directly after the name question and before a payment.
    if(i===0&&original.awaiting==="name"&&/^[\p{L}][\p{L}'-]+(?: [\p{L}][\p{L}'-]*){0,4}$/u.test(p)&&p.length<=80&&

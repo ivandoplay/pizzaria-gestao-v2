@@ -93,7 +93,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  const nameMatch=/^(?:meu nome (?:e|é)|me chamo|sou o|sou a)\s+(.+)$/i.exec(raw);
  const nameValue=nameMatch?.[1]||((awaiting==="name"||step==="Qual é o seu nome?")&&/^[\p{L}][\p{L} '-]{1,79}$/u.test(raw)&&!/^(?:sim|nao|oi|ola|boa noite|bom dia|boa tarde|pix|dinheiro|cartao|entrega|retirada|cardapio|quero|pode|cancelar|obrigado|obrigada)(?:\b|$)/.test(short)?raw:null);
  const zoneMatch=state.zones.find(z=>norm(z.name)===short.replace(/^(?:bairro|no bairro|fica no bairro|e no bairro|é no bairro)\s+/,""));
- const street=/^(?:rua|r\.|avenida|av\.|travessa|alameda|estrada|rodovia|praça|praca)\s+.{2,}/i.test(raw);
+ const street=/^(?:rua|r\.|avenida|av\.|travessa|alameda|estrada|rodovia|praça|praca)\s+\S.*/i.test(raw);
  const cash=/^(?:(?:troco )?(?:para|pra) )?(?:r\$\s*)?(\d{1,6})(?:[,.](\d{1,2}))?(?:\s*reais)?$/i.exec(raw);
  if(c.phase!=="confirmed"){
  if(nameValue&&!zoneMatch&&!state.products.some(p=>norm(p.name)===short)&&/^[\p{L}][\p{L} '-]{1,79}$/u.test(nameValue.trim()))answer={order:{intent:"update",customer:nameValue.trim()}};

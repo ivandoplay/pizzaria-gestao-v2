@@ -190,12 +190,12 @@ export function whatsappParts(value){
  if(current)out.push(current);return out;
 }
 function safeIntegrationError(e){const msg=String(e?.message||"");return /^(?:MODEL_(?:LENGTH|EMPTY|JSON|SCHEMA)|Provedor HTTP [1-5][0-9]{2})$/.test(msg)?msg:e?.name==="TimeoutError"||e?.name==="AbortError"?"TIMEOUT":"OTHER"}
-export async function sendWhatsAppText(env,number,value,{before=async()=>true,fetcher=fetch}={}){
+export async function sendWhatsAppText(env,number,value,{before=async()=>true,onSending=async()=>null,onSent=async()=>{},fetcher=fetch}={}){
  if(!/^\d{8,16}$/.test(number))throw Error("Destinatário inválido");
  const parts=whatsappParts(value);let sent=[];
  for(const text of parts){
   if(!await before())return {status:"stopped",sent};
-  try{await evolution(env,"message/sendText",{number,text,delay:Math.min(1100,Math.max(250,text.length*3)),linkPreview:false},fetcher)}
+  try{const reservation=await onSending(text);const response=await evolution(env,"message/sendText",{number,text,delay:Math.min(1100,Math.max(250,text.length*3)),linkPreview:false},fetcher);await onSent(reservation,response)}
   catch(e){console.warn("PF_EVOLUTION_SEND_FAILURE",safeIntegrationError(e), "parts_sent",sent.length);throw Object.assign(Error("Envio incerto; não repetir automaticamente"),{sent})}
   sent.push(text);
  }

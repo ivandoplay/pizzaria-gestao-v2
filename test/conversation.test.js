@@ -29,3 +29,19 @@ test("500 parameterized checkout conversations with exact item, price and paymen
  for(const p of s.products.filter(p=>p.category==="Pizza").slice(0,5))for(const size of ["M","G"])for(const mode of modes)for(const confirm of confirmations){let c=null;for(const text of ["Quero uma pizza "+size+" "+p.name,"Não",...mode.msgs]){const r=await cartTurn(s,c,text,cfg,env,noFetch);assert.equal(!!r.fallback,false,text);c=r.cart}assert.equal(c.phase,"review");assert.equal(c.items.length,1);assert.equal(c.items[0].product,p.id);assert.equal(c.items[0].size,size);assert.equal(c.quote.total,p.prices[size]+mode.fee);assert.equal(c.mode,mode.mode);assert.equal(c.method,mode.method);assert.equal(c.changeFor,mode.change??null);const r=await cartTurn(s,c,confirm,cfg,env,noFetch);assert.equal(r.cart.phase,"confirmed",confirm);count++}
  assert.equal(count,500)
 });
+
+test("repeat order recalculates from current catalog and requires a fresh checkout",async()=>{
+ const old={phase:"confirmed",orderId:100,items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"Sem cebola"}],method:"Pix",mode:"pickup",customer:"Ana"};
+ const memory={customer:"Ana",items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"Sem cebola"},{product:6,qty:1,flavors:[],extras:[],size:null,note:""}]};
+ const state=structuredClone(s);state.products.find(p=>p.id===6).price=900;
+ let r=await cartTurn(state,old,"Repetir último pedido",{...cfg,customerMemory:memory},env,noFetch);assert.equal(r.cart.items.length,2);assert.equal(r.cart.phase,"collect");assert.equal(r.cart.method,"");assert.equal(r.cart.mode,"");assert.equal(r.cart.orderId,undefined);assert.match(r.reply,/Subtotal atualizado/);assert.match(r.reply,/9,00/);
+ for(const msg of ["Retirada","Dinheiro"]){r=await cartTurn(state,r.cart,msg,{...cfg,customerMemory:memory},env,noFetch)}
+ assert.equal(r.cart.phase,"review");assert.equal(r.cart.method,"Dinheiro");assert.equal(r.cart.quote.total,state.products.find(p=>p.id===1).prices.G+900);
+ r=await cartTurn(state,r.cart,"Sim",{...cfg,customerMemory:memory},env,noFetch);assert.equal(r.cart.phase,"confirmed");
+});
+test("repeat refuses unavailable items, absent memory and overwriting an open cart",async()=>{
+ const memory={items:[{product:6,qty:2,extras:[],size:null,note:""}]};const state=structuredClone(s);state.products.find(p=>p.id===6).stock=1;
+ let r=await cartTurn(state,null,"Quero o mesmo pedido de sempre",{...cfg,customerMemory:memory},env,noFetch);assert.equal(r.cart.items.length,0);assert.match(r.reply,/não está disponível/);
+ r=await cartTurn(s,null,"Repetir último pedido",cfg,env,noFetch);assert.match(r.reply,/Não encontrei/);
+ r=await cartTurn(s,null,"Quero uma pizza grande de calabresa",cfg,env,noFetch);const before=JSON.stringify(r.cart.items);r=await cartTurn(s,r.cart,"Repetir último pedido",{...cfg,customerMemory:memory},env,noFetch);assert.equal(JSON.stringify(r.cart.items),before);assert.match(r.reply,/em montagem/);
+});

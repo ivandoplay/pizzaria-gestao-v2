@@ -123,6 +123,19 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  if(!c.mode&&(c.address||c.zone))c.mode="delivery";
  if(c.mode==="pickup")c.changeFor=null;
  if(c.method==="Pix"){if(c.pixTiming!=="delivery"&&c.phase==="review"){c.phase="collect";c.quote=null;c.awaiting=""}c.pixTiming="delivery";}
+ const repeat=/^(?:(?:quero|gostaria de|pode|vamos|vou)\s+)?(?:repetir (?:o |meu |meu ultimo |o ultimo |ultimo )?pedido(?: anterior)?|(?:o )?mesmo pedido(?: de (?:sempre|ontem|antes))?|(?:o )?(?:pedido anterior|ultimo pedido))[.!? ]*$/.test(norm(text));
+ if(repeat){
+  if(c.phase!=="confirmed"&&(c.items.length||c.pendingPizza||c.pendingDrink))return {cart:c,reply:"Já existe um pedido em montagem. Se quiser repetir o anterior, envie Novo pedido e depois Repetir último pedido."};
+  const memory=settings.customerMemory;
+  if(!Array.isArray(memory?.items)||!memory.items.length||memory.items.length>30)return {cart:c,reply:"Não encontrei um pedido anterior disponível para repetir. Posso montar um novo com você."};
+  try{
+   const fresh=empty();fresh.offered=true;
+   fresh.items=memory.items.map(i=>{const p=state.products.find(p=>p.id===i.product&&available(p));if(!p||!Number.isSafeInteger(i.qty)||i.qty<1||i.qty>99)throw Error("Item indisponível");const spec={product:p.id,qty:i.qty,size:p.category==="Pizza"?i.size:null,extras:p.category==="Pizza"?i.extras||[]:[],note:clean(i.note)};if(p.category==="Pizza"){spec.flavors=i.flavors?.length?i.flavors:[p.id];if(!spec.size)throw Error("Tamanho indisponível")}catalogItem(state,spec);return spec});
+   const q=quote(state,{...fresh,mode:"pickup"});
+   const ack=["*Itens do último pedido*","",...q.lines.map(x=>x.qty+"× "+x.name+" — "+br(x.qty*x.price)+(x.note?"\n   Obs.: "+x.note:"")),"","*Subtotal atualizado: "+br(q.subtotal)+"*"].join("\n");
+   return finishSelection(state,fresh,ack);
+  }catch{return {cart:c,reply:"Algum item do pedido anterior não está disponível nas condições atuais. Vamos montar um novo pedido com o cardápio atualizado?"}}
+ }
  if(c.phase==="confirmed"&&settings.test_mode===false&&/^(?:cancelar pedido|cancela tudo|cancelar tudo)[.! ]*$/i.test(text.trim()))return {cart:c,reply:"Seu pedido já foi registrado. A equipe precisa verificar o cancelamento.",handoff:true};
  if(/^(?:novo pedido|come[cç]ar de novo|cancelar pedido|cancela tudo|cancelar tudo)[.! ]*$/i.test(text.trim()))return {cart:empty(),reply:"Tudo certo. O carrinho anterior foi encerrado. O que deseja pedir?"};
  if(courtesy(text,c))return {cart:c,reply:"",silent:true};

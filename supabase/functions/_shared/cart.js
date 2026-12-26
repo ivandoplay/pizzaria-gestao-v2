@@ -226,7 +226,7 @@ function compoundCheckout(state,original,raw){
    const p=parts[i],t=norm(p).replace(/^(?:e|entao)\s+/,"").trim();
    if(/^(?:por favor|obrigad[oa])$/.test(t))continue;
    if(/^(?:nao quero bebidas?|sem bebidas?|dispenso bebidas?|nao precis[oa] de bebidas?|nao obrigad[oa])$/.test(t)||(t==="nao"&&original.awaiting==="upsell")){if(t==="nao obrigad[oa]"&&original.awaiting!=="upsell"&&!seen.has("pizza"))return null;set("offered",true);next.pendingDrink=false;continue;}
-   if(/^(?:(?:vai ser|sera|e|quero|prefiro|vou)\s+)?(?:(?:para|pra)\s+)?(?:retirada|retirar|buscar)(?:\s+(?:no|ao)\s+balcao)?(?:\s+mesmo)?$/.test(t)){set("mode","pickup");continue;}
+   if(/^(?:(?:vai ser|sera|e|quero|prefiro|vou)\s+)?(?:(?:para|pra)\s+)?(?:retirada|retirar|buscar)(?:\s+(?:no|ao)\s+(?:balcao|local|estabelecimento))?(?:\s+mesmo)?$/.test(t)){set("mode","pickup");continue;}
    if(/^(?:(?:vai ser|sera|e|quero|prefiro)\s+)?(?:(?:para|pra)\s+)?(?:entrega|delivery)(?:\s+mesmo)?$/.test(t)){set("mode","delivery");continue;}
    const named=original.awaiting==="name"?p.replace(/^(?:[ée]|aqui [ée])\s+/iu,"Meu nome é "):p;
    const name=/^(?:meu nome (?:é|e)|me chamo|nome(?:\s*:)?|sou o|sou a)\s+([\p{L}][\p{L} '-]{1,79})$/iu.exec(named);

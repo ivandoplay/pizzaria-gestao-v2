@@ -39,3 +39,13 @@ test("portion added after pizza and pending drink list preserves both",async()=>
 test("name slot cannot be filled by bare product shorthand",async()=>{
  const s=seed();let r=await turn(s,null,"quero uma pizza grande de calabresa");r=await turn(s,r.cart,"não");r=await turn(s,r.cart,"retirada");assert.equal(r.cart.awaiting,"name");const b=await turn(s,r.cart,"Ivan");assert.equal(b.cart.items.length,1);assert.equal(b.cart.customer,"Ivan");
 });
+
+test("portion choice validates ordinal, price and expiry",async()=>{
+ const s=seed();s.products.push({...s.products.find(p=>p.id===9),id:91,name:"Batata rústica",price:2900});
+ const a=await turn(s,null,"quero duas batatas");
+ const b=await turn(s,a.cart,"a segunda");assert.equal(b.cart.items[0].product,91);assert.equal(b.cart.items[0].qty,2);
+ const stale=structuredClone(a.cart);stale.portionChoice.at=Date.now()-901000;
+ const expired=await turn(s,stale,"batata rústica");assert.equal(expired.cart.items.length,0);assert.match(expired.reply,/expirou/);
+ s.products.find(p=>p.id===91).price=3000;
+ const changed=await turn(s,a.cart,"a segunda");assert.equal(changed.cart.items.length,0);assert.match(changed.reply,/mudaram/);
+});

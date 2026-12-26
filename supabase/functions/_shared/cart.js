@@ -123,7 +123,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  if(!c.mode&&(c.address||c.zone))c.mode="delivery";
  if(c.mode==="pickup")c.changeFor=null;
  if(c.method==="Pix"){if(c.pixTiming!=="delivery"&&c.phase==="review"){c.phase="collect";c.quote=null;c.awaiting=""}c.pixTiming="delivery";}
- const repeat=/^(?:(?:quero|gostaria de|pode|vamos|vou)\s+)?(?:repetir (?:o |meu |meu ultimo |o ultimo )?pedido(?: anterior)?|(?:o )?mesmo pedido(?: de (?:sempre|ontem|antes))?|(?:o )?(?:pedido anterior|ultimo pedido))[.!? ]*$/.test(norm(text));
+ const repeat=/^(?:(?:quero|gostaria de|pode|vamos|vou)\s+)?(?:repetir (?:o |meu |meu ultimo |o ultimo |ultimo )?pedido(?: anterior)?|(?:o )?mesmo pedido(?: de (?:sempre|ontem|antes))?|(?:o )?(?:pedido anterior|ultimo pedido))[.!? ]*$/.test(norm(text));
  if(repeat){
   if(c.phase!=="confirmed"&&(c.items.length||c.pendingPizza||c.pendingDrink))return {cart:c,reply:"Já existe um pedido em montagem. Se quiser repetir o anterior, envie Novo pedido e depois Repetir último pedido."};
   const memory=settings.customerMemory;

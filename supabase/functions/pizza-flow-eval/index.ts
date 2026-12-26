@@ -48,6 +48,12 @@ Deno.serve(async req=>{
   if(b.operation==="probe"&&probeIds.includes(b.scenarioId))return json(await probe(b,cfg),200,true);
   if(b.operation==="run"&&internal)return json(await runScenario(b,cfg),200,true);
   return json({error:"Operação inválida"},400,true);
- }catch(e){return json({error:e.status===401?"Sessão inválida":e.status===403?"Acesso negado":"Falha no laboratório; consulte configuração e disponibilidade dos provedores."},e.status===401?401:e.status===403?403:400,true)}
+ }catch(e){
+  // An upstream model failure is not a malformed client request. Expose only
+  // the allowlisted status, never the provider body, credentials or prompt.
+  const code=/^Provedor HTTP ([1-5]\d{2})$/.exec(String(e?.message||""));
+  if(code&&e?.evalCalls){const status=Number(code[1]);return json({error:"Provedor do cliente virtual retornou HTTP "+status+".",providerStatus:status,providerRole:"customer",calls:e.evalCalls},status===429?429:502,true)}
+  return json({error:e.status===401?"Sessão inválida":e.status===403?"Acesso negado":"Falha no laboratório; consulte configuração e disponibilidade dos provedores."},e.status===401?401:e.status===403?403:400,true)
+ }
 });
 

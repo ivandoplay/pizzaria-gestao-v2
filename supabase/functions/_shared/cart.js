@@ -53,9 +53,9 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
   try{const q=quote(state,c);if(JSON.stringify(q)!==JSON.stringify(c.quote)||missing(state,c)){c.quote=q;c.phase="collect";const m=missing(state,c);if(m)return {cart:c,reply:m};c.phase="review";return {cart:c,reply:"Os valores foram atualizados.\n\n"+render(q,c)}}c.phase="confirmed";return {cart:c,reply:"Pedido conferido! A simulação foi concluída com total de *"+br(q.total)+"*.\n\nNenhum pedido real foi enviado à cozinha."}}catch{return {cart:{...c,phase:"collect",quote:null},reply:"Um item do cardápio mudou. Vamos revisar seu pedido antes de confirmar."}}
  }
  const raw=String(text||"").trim(),short=norm(raw).replace(/[.!?]+$/,"").trim();
- const psize=state.pizzaSizes.find(z=>z.active&&(norm(z.name)===short||norm(z.code)===short));
+ const psize=state.pizzaSizes.find(z=>z.active&&(norm(z.name)===short||norm(z.code)===short||short==="quero pizza "+norm(z.name)||short==="quero uma pizza "+norm(z.name)));
  const menuQuestion=/^(?:(?:oi|ola|bom dia|boa tarde|boa noite) )?(?:quais (?:sao )?(?:os )?sabores(?: de pizzas?)?(?: (?:voces|voce) (?:tem|possuem))?|(?:me )?(?:manda|mande|envia|envie|mostra|mostre) (?:os )?sabores(?: de pizzas?)?|sabores(?: de pizzas?)?)$/.test(short);
- if(menuQuestion||(c.awaiting==="menuSize"&&psize)){
+ if(menuQuestion||(c.awaiting==="menuSize"&&psize)||(!c.items.length&&/^(?:quero|gostaria de|vou querer|me ve|pode ser) (?:uma |1 )?pizza(?:\s+(?:grande|media|pequena))?$/.test(short))){
   if(!psize){return {cart:{...c,awaiting:"menuSize"},reply:"Temos estes tamanhos:\n\n"+state.pizzaSizes.filter(z=>z.active).map(z=>"• "+z.name+" (até "+z.maxFlavors+" sabor"+(z.maxFlavors===1?"":"es")+")").join("\n")+"\n\nQual tamanho deseja consultar? "+(c.items.length?"Seu pedido atual continua salvo.":"")}}
   const pizzas=state.products.filter(p=>p.active&&p.category==="Pizza"&&(p.stock===null||p.stock>0)&&p.prices?.[psize.code]>0);
   return {cart:{...c,awaiting:"",selectedSize:psize.code},reply:"*Pizzas — "+psize.name+"*\n\n"+pizzas.map(p=>"• "+p.name+" — "+br(p.prices[psize.code])).join("\n")+"\n\nQual sabor você prefere?"}
@@ -69,8 +69,8 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  const explicit=explicitPizza(state,c,text);if(explicit)return {cart:explicit,reply:"Anotei a pizza "+state.pizzaSizes.find(z=>z.code===explicit.items[0].size).name.toLowerCase()+" de "+explicit.items[0].flavors.map(id=>state.products.find(p=>p.id===id).name).join(" e ")+" — "+br(catalogItem(state,explicit.items[0]).price)+".\n\n"+missing(state,explicit)};
  const ask=norm(text).replace(/[?!.,]/g,"").replace(/\s+/g," ");
  if(/^(?:cardapio|menu|quero ver o cardapio|mostre o cardapio)$/.test(ask)){
- const groups=["Pizza","Bebida","Porção"].map(k=>{const ps=state.products.filter(p=>p.active&&p.category===k&&(p.stock===null||p.stock>0));return ps.length?["*"+({Pizza:"Pizzas",Bebida:"Bebidas","Porção":"Porções"}[k])+"*",...ps.slice(0,12).map(p=>"• "+p.name+(k==="Pizza"?"":" — "+br(p.price)))].join("\n"):null}).filter(Boolean);
- return {cart:c,reply:groups.length?groups.join("\n\n")+"\n\nQual produto gostaria de consultar?":"O cardápio ainda não está disponível."};
+ const groups=["Bebida","Porção"].map(k=>{const ps=state.products.filter(p=>p.active&&p.category===k&&(p.stock===null||p.stock>0));return ps.length?["*"+(k==="Bebida"?"Bebidas":"Porções")+"*",...ps.slice(0,12).map(p=>"• "+p.name+" — "+br(p.price))].join("\n"):null}).filter(Boolean);
+ return {cart:{...c,awaiting:"menuSize"},reply:["*Cardápio*","Pizzas: "+state.pizzaSizes.filter(z=>z.active).map(z=>z.name).join(", "),...groups,"Qual tamanho deseja consultar?"].join("\n\n")};
  }
  if(/^(?:quais bairros voces atendem|taxas de entrega)$/.test(ask)||(!c.items.length&&/^(?:entrega|delivery)$/.test(ask)))return {cart:c,reply:state.zones.length?["*Áreas de entrega*","",...state.zones.slice(0,20).map(z=>"• "+z.name+" — "+br(z.fee)),"","Qual é o seu bairro?"].join("\n"):"Consulte nossa equipe sobre as áreas de entrega."};
  
@@ -96,10 +96,11 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  const street=/^(?:rua|r\.|avenida|av\.|travessa|alameda|estrada|rodovia|praça|praca)\s+.{2,}/i.test(raw);
  const cash=/^(?:(?:troco )?(?:para|pra) )?(?:r\$\s*)?(\d{1,6})(?:[,.](\d{1,2}))?(?:\s*reais)?$/i.exec(raw);
  if(c.phase!=="confirmed"){
- if(nameValue&&/^[\p{L}][\p{L} '-]{1,79}$/u.test(nameValue.trim()))answer={order:{intent:"update",customer:nameValue.trim()}};
+ if(nameValue&&!zoneMatch&&!state.products.some(p=>norm(p.name)===short)&&/^[\p{L}][\p{L} '-]{1,79}$/u.test(nameValue.trim()))answer={order:{intent:"update",customer:nameValue.trim()}};
  else if(/^(?:entrega|delivery|para entrega|pra entrega|quero entrega)$/.test(short)&&c.items.length)answer={order:{intent:"update",mode:"delivery"}};
  else if(/^(?:retirada|retirar|retirada no balcao|vou buscar|vou retirar|buscar no balcao|balcao)$/.test(short)&&c.items.length)answer={order:{intent:"update",mode:"pickup"}};
  else if(zoneMatch&&c.items.length)answer={order:{intent:"update",mode:"delivery",zone:zoneMatch.name}};
+ else if(awaiting==="zone"&&/^[\p{L}][\p{L} -]{2,80}$/u.test(raw)&&!/^(?:quero|me|vou|qual|quanto|pode|nao|sim|cartao|pix|dinheiro)\b/.test(short))return {cart:c,reply:"Não encontrei esse bairro entre nossas áreas cadastradas. Atendemos: "+state.zones.map(z=>z.name).join(", ")+".\n\nQual é o bairro da entrega?"};
  else if(street&&c.items.length&&!/\b(?:pix|cartao|dinheiro|bairro|meu nome|vou pagar)\b/.test(short))answer={order:{intent:"update",mode:"delivery",address:raw}};
  else if((awaiting==="number"||step?.startsWith("Qual é o número"))&&/^(?:n(?:[º°.]|umero)?\s*)?(?:\d{1,7}[a-z]?|s\/n|sem numero)$/i.test(short))answer={order:{intent:"update",address:c.address+", "+raw}};
  else if((awaiting==="change"||step?.startsWith("Precisa de troco"))&&/^(?:nao|sem troco|nao precisa|valor exato|nao preciso)(?: de troco)?$/.test(short))answer={order:{intent:"update",changeFor:0}};
@@ -127,6 +128,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  for(const k of ["customer","address","zone"])if(typeof o[k]==="string"&&o[k].trim())c[k]=clean(o[k],k==="address"?400:200);
  if(["delivery","pickup"].includes(o.mode))c.mode=o.mode;
  if(!c.mode&&(c.address||c.zone))c.mode="delivery";
+ if(c.mode==="pickup"){c.address="";c.zone=""}
  if(c.items.some(x=>state.products.find(p=>p.id===x.product)?.category==="Bebida")||c.customer||c.address||c.method)c.offered=true;
  if(["Pix","Dinheiro","Cartão"].includes(o.method)&&o.method!==c.method){c.method=o.method;c.pixTiming="";c.changeFor=null}
  if(c.method==="Pix"&&["delivery","advance"].includes(o.pixTiming))c.pixTiming=o.pixTiming;

@@ -1092,7 +1092,13 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  if(!answer&&step==="Como prefere pagar: Pix, dinheiro ou cartão?"&&["pix","dinheiro","cartao"].includes(ask))answer={order:{intent:"update",method:({pix:"Pix",dinheiro:"Dinheiro",cartao:"Cartão"})[ask]}};
  if(!answer&&c.method==="Pix"&&["pix na entrega","na entrega","pix na retirada","na retirada"].includes(ask))answer={order:{intent:"update",method:"Pix"}};
  if(!answer&&declinedBeverage&&awaiting==="upsell"&&/^(?:ja (?:disse|falei) (?:que )?)?nao quero bebida(?: nenhuma)?[,.! ]+(?:so a pizza(?: mesmo)?|pode anotar)[.!? ]*$/.test(short)){c.offered=true;return finishSelection(state,c);}
- if(!answer&&settings.agent_ops){\n   answer=await operationPlan(state,c,text,settings,env,fetcher,entry=>{\n    // Keep diagnostics structured and free of customer message text or contact data.\n    console.log("PF_AGENT_OPS_AUDIT",JSON.stringify(entry));\n   });\n   if(answer)answer.operations=true;\n  }
+ if(!answer&&settings.agent_ops){
+   answer=await operationPlan(state,c,text,settings,env,fetcher,entry=>{
+    // Keep diagnostics structured and free of customer message text or contact data.
+    console.log("PF_AGENT_OPS_AUDIT",JSON.stringify(entry));
+   });
+   if(answer)answer.operations=true;
+  }
  if(!answer&&!settings.agent_ops)for(const p of providerOrder(settings)){const model=env[p.toUpperCase()+"_MODEL"]||(p===settings.provider?settings.model:null),key=env[p.toUpperCase()+"_API_KEY"];if(!model||!key)continue;try{const candidate=await chat(p,model,key,prompt,fetcher);if(candidate.order&&!["info","update","new","cancel","checkout"].includes(candidate.order.intent))throw Error("INVALID_INTENT");answer=candidate;console.log("PF_CART_PROVIDER",p);break}catch{console.warn("PF_CART_PROVIDER_FAILED",p)}}
  const pizzaIntent=c.phase!=="confirmed"&&/\bpizza\b/.test(short)&&/\b(?:quero|queria|gostaria|adiciona|adicionar|adicione|coloca|colocar|inclui|inclua|faltando|faltou|pedir)\b/.test(short)&&!/\b(?:nao|sem|tira|retira|troca|troque|quanto|preco|valor|cardapio|mexer|alterar|editar|mudar|corrigir)\b/.test(short);
  const askedFlavors=pizzaIntent?state.products.filter(p=>available(p)&&p.category==="Pizza"&&mentioned(p,short,state)).map(p=>p.id):[];

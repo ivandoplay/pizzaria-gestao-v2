@@ -402,3 +402,16 @@ test("audit residual 08: planner context excludes stored customer/address and pr
  await operationPlan(custom,cart,"Quero conferir um detalhe",{...cfg,model:"fake",history:[{role:"customer",text:"Meu nome é "+name}]},{GEMINI_MODEL:"fake",GEMINI_API_KEY:"fake"},fetcher);
  assert.ok(data);assert.doesNotMatch(JSON.stringify(data),/Acácias Secretas|912|Pessoa Fictícia Identificável/);assert.equal(data.cart.items[0].product,1);
 });
+
+
+test("audit residual 07: yes to explicit hypothetical changes only the proposed line, never confirms sale",async()=>{
+ const a=await run(["Quero uma pizza grande de calabresa"]);
+ const b=await turn(a.cart,"E se for meia portuguesa?");
+ const c=await turn(b.cart,"Sim");assert.deepEqual(c.cart.items[0].flavors,[1,4]);assert.notEqual(c.cart.phase,"confirmed");assert.equal(c.cart.items.length,1);
+});
+test("audit residual 07: hypothetical acceptance after price change must ask again",async()=>{
+ const a=await run(["Quero uma pizza grande de calabresa"]);
+ const b=await turn(a.cart,"E se for meia portuguesa?");
+ const custom=seed();custom.products.find(p=>p.id===4).prices.G=8000;
+ const c=await cartTurn(custom,b.cart,"Sim",cfg,env,noFetch);assert.deepEqual(c.cart.items[0].flavors,[1]);assert.match(c.reply,/mudaram|atualizad/i);
+});

@@ -173,6 +173,7 @@ export async function connectPizzaFlow(env,operation,number="",fetcher=fetch){
 export function interactiveReply(m){
  const raw=m.buttonsResponseMessage?.selectedButtonId||m.listResponseMessage?.singleSelectReply?.selectedRowId||m.templateButtonReplyMessage?.selectedId;
  let id=raw;if(!id&&m.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson){try{id=JSON.parse(m.interactiveResponseMessage.nativeFlowResponseMessage.paramsJson).id}catch{}}
+ if(typeof id==="string"&&/^pf:choice:[a-f0-9-]{36}:[a-z]+$/.test(id))return id;
  const options={"pf:menu":"Quero ver o cardápio","pf:prices":"Quero consultar preços","pf:delivery":"Quero informações sobre delivery"};
  return (Object.hasOwn(options,id)?options[id]:"")||m.buttonsResponseMessage?.selectedDisplayText||m.listResponseMessage?.title||m.templateButtonReplyMessage?.selectedDisplayText||"";
 }

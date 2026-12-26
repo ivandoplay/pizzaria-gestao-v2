@@ -85,7 +85,7 @@ function catalogPrices(state,c,text){
   try{
    const q=quote(state,c),focus=c.priceFocus;
    let reply="Subtotal dos itens do seu pedido: "+br(q.subtotal)+".";
-   if(focus?.kind==="drink"&&!c.items.some(i=>i.product===focus.productId)){
+   if(focus?.kind==="drink"&&Date.now()-Number(focus.at||0)<900000&&!c.items.some(i=>i.product===focus.productId)){
     const p=all.find(p=>p.id===focus.productId&&p.category==="Bebida");
     if(p){const v=catalogItem(state,{product:p.id,qty:1,extras:[]}).price;reply+="\nCom uma "+p.name+", ficaria "+br(q.subtotal+v)+" em itens. A bebida ainda não foi adicionada.";}
    }
@@ -117,6 +117,12 @@ function catalogPrices(state,c,text){
  if(ps.length===1)c.priceFocus={kind:"pizza",productId:ps[0].id,...(useSizes.length===1?{sizeCode:useSizes[0].code}:{})};else delete c.priceFocus;
  const rows=ps.map(p=>"• "+p.name+" — "+useSizes.filter(z=>p.prices?.[z.code]>0).map(z=>z.code+": "+br(p.prices[z.code])).join(" | "));
  const legend=useSizes.map(z=>z.code+" = "+z.name).join(" · ");
+ if(pending&&ps.length===1&&pending.flavors.length===1&&pending.flavors[0]===ps[0].id&&sizes.length===1&&useSizes[0]&&ps[0].prices?.[useSizes[0].code]>0){
+  const z=useSizes[0],entry={id:z.code,price:catalogItem(state,{...pending,size:z.code}).price*pending.qty};
+  const prev=c.priceChoices?.lineId===pending.lineId&&Date.now()-Number(c.priceChoices.at||0)<900000?c.priceChoices.options:[];
+  const opts=Array.isArray(prev)?prev.filter(x=>x.id!==entry.id):[];
+  c.priceChoices={lineId:pending.lineId,options:[...opts,entry].slice(-10),at:Date.now()};
+ }else delete c.priceChoices;
  return ["*Preços das pizzas*","",legend,"",...rows,"",c.pendingPizza&&c.selectedSize?"Qual sabor você prefere?":"Qual tamanho você deseja?"].join("\n");
 }
 function drinkMenu(state){const ps=state.products.filter(p=>available(p)&&p.category==="Bebida"&&/coca/i.test(p.name));return ["*Coca-Cola*","",...ps.map(p=>"• "+p.name+" — "+br(p.price)),"","Qual opção você prefere?"].join("\n")}
@@ -269,6 +275,14 @@ function localReference(state,c,text){
  const t=norm(text).replace(/[.!]+$/,"").trim();
  if(t.includes("?"))return null;
  const pending=pendingSize(state,c),options=c.optionsContext;
+ const quoted=/^(?:fica|quero|prefiro|pode ser|vou querer) (?:a |o )?(primeir[ao]|segund[ao]|terceir[ao]|quart[ao]|quint[ao])$/.exec(t);
+ if(quoted&&pending&&c.priceChoices?.lineId===pending.lineId&&Date.now()-Number(c.priceChoices.at||0)<900000&&Array.isArray(c.priceChoices.options)){
+  const ref=optionReference(quoted[1],c.priceChoices.options),option=c.priceChoices.options.find(x=>x.id===ref.ids[0]);
+  if(!option)return {cart:c,reply:"Qual tamanho você quer escolher?",repair:true};
+  const current=sizeOptions(state,pending).find(x=>x.id===option.id);
+  if(!current||current.price!==option.price){delete c.priceChoices;return {cart:c,reply:"Os valores mudaram. Confira as opções atuais.\n\n"+sizeQuestion(state,pending),repair:true};}
+  try{const item={...pending,size:option.id},line=catalogItem(state,item);c.items=c.items.map(x=>x===pending?item:x);delete c.priceChoices;c.awaiting="";return finishSelection(state,c,"Anotei "+line.name+" — "+br(line.price*line.qty)+".");}catch{return {cart:c,reply:sizeQuestion(state,pending),repair:true};}
+ }
  if((pending&&c.awaiting==="size"&&options?.kind==="size"&&options.lineId===(pending.lineId||null))||(c.pendingPizza&&!c.selectedSize&&c.awaiting==="menuSize"&&options?.kind==="menu_size")){
   const current=pending?sizeOptions(state,pending):state.pizzaSizes.filter(z=>z.active).map(z=>({id:z.code}));
   if(!Array.isArray(options.options))return null;
@@ -291,6 +305,10 @@ function localReference(state,c,text){
  const pizzas=c.items.filter(i=>state.products.some(p=>p.id===i.product&&p.category==="Pizza"));
  const drinks=c.items.filter(i=>state.products.some(p=>p.id===i.product&&p.category==="Bebida"));
  let items=null,ack="";
+ if(/^(?:hoje )?sem borda(?:,? por favor)?$/.test(t)){
+  if(pizzas.length!==1)return {cart:c,reply:"Em qual pizza deseja retirar a borda?",repair:true};
+  items=c.items.map(i=>i===pizzas[0]?{...i,extras:[]}:i);ack="Retirei a borda desta pizza.";
+ }
  const add=/^(?:coloca|coloque|adiciona|adicione|inclui|inclua|manda|mande) (?:uma|um|1)(?: (?:tambem|dessa|desse|dela|dele))$/.test(t);
  if(add&&c.priceFocus?.kind==="drink"&&c.priceFocus.at&&Date.now()-c.priceFocus.at<15*60*1000){
   const p=state.products.find(p=>p.id===c.priceFocus.productId&&available(p)&&p.category==="Bebida");
@@ -340,7 +358,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  if(!c.mode&&(c.address||c.zone))c.mode="delivery";
  if(c.mode==="pickup")c.changeFor=null;
  if(c.method==="Pix"){if(c.pixTiming!=="delivery"&&c.phase==="review"){c.phase="collect";c.quote=null;c.awaiting=""}c.pixTiming="delivery";}
- const repeat=/^(?:(?:quero|gostaria de|pode|vamos|vou)\s+)?(?:repetir (?:o |meu |meu ultimo |o ultimo |ultimo )?pedido(?: anterior)?|(?:o )?mesmo pedido(?: de (?:sempre|ontem|antes))?|(?:o )?(?:pedido anterior|ultimo pedido))[.!? ]*$/.test(norm(text));
+ const repeat=/^(?:(?:quero|gostaria de|pode|vamos|vou)\s+)?(?:repetir (?:o |meu |meu ultimo |o ultimo |ultimo )?pedido(?: anterior)?|(?:o )?mesmo pedido(?: de (?:sempre|ontem|antes))?|(?:o )?(?:pedido anterior|ultimo pedido)|(?:a |o )?(?:de sempre|habitual))[.!? ]*$/.test(norm(text));
  if(repeat){
   if(c.phase!=="confirmed"&&(c.items.length||c.pendingPizza||c.pendingDrink))return {cart:c,reply:"Já existe um pedido em montagem. Se quiser repetir o anterior, envie Novo pedido e depois Repetir último pedido."};
   const memory=settings.customerMemory;
@@ -381,7 +399,25 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  if(c.infoPending?.kind==="deliveryZone"){
   const zone=state.zones.find(z=>norm(z.name)===feeText||norm("no "+z.name)===feeText||norm("na "+z.name)===feeText);
   if(zone){delete c.infoPending;const resume=c.pendingPizza&&!c.selectedSize?"Qual tamanho você deseja?":missing(state,c);return {cart:c,reply:"A taxa para "+zone.name+" é "+br(zone.fee)+"."+(c.items.length||c.pendingPizza||c.pendingDrink?"\n\n"+resume:""),preserveQuestion:true,sideComplete:true,rule:"delivery_fee"};}
-  if(/^(?:nao sei|nao quero|voltar|cancelar consulta)$/.test(feeText))delete c.infoPending;
+  if(/^(?:nao sei|nao quero|voltar|cancelar consulta)$/.test(feeText)){
+   delete c.infoPending;const resume=c.pendingPizza&&!c.selectedSize?"Qual tamanho você deseja?":missing(state,c);
+   return {cart:c,reply:resume||"O que você gostaria de conferir?",preserveQuestion:true,sideComplete:true,rule:"resume_task"};
+  }
+ }
+ const totalQuery=/^(?:qual (?:e )?(?:o )?(?:total|subtotal|valor)|quanto (?:fica|ficou|da|deu))(?: (?:do|de|o) (?:meu |nosso )?(?:pedido|carrinho|itens))?(?: (?:ate agora|no total))?$/.test(feeText)&&/\b(?:total|subtotal|pedido|carrinho|itens)\b/.test(feeText);
+ if(totalQuery){
+  let answer="Ainda não há itens com preço definido no seu pedido.";
+  if(c.items.length&&!pendingSize(state,c)){try{const q=quote(state,c);answer="Subtotal dos itens: "+br(q.subtotal)+"."+(c.mode==="pickup"?" Retirada sem taxa. Total: "+br(q.subtotal)+".":q.fee===null?" A taxa de entrega ainda não foi definida.":" Taxa de entrega: "+br(q.fee)+". Total: "+br(q.total)+".");}catch{answer="Preciso conferir a disponibilidade antes de calcular o total.";}}
+  return {cart:c,reply:answer,preserveQuestion:true,catalogAnswer:true,rule:"cart_total"};
+ }
+ const hypothetical=/^e se (?:for|fosse|eu pedir|colocar) (?:meia|metade) (?:de )?(.+)$/.exec(feeText);
+ if(hypothetical){
+  const pizzas=c.items.filter(i=>i.flavors?.length===1&&i.size);
+  const flavors=state.products.filter(p=>p.category==="Pizza"&&available(p)&&norm(p.name)===hypothetical[1]);
+  if(pizzas.length===1&&flavors.length===1&&pizzas[0].flavors[0]!==flavors[0].id){
+   try{const i=pizzas[0],line=catalogItem(state,{...i,flavors:[i.flavors[0],flavors[0].id]});return {cart:c,reply:"Nessa combinação, "+line.name+" ficaria "+br(line.price)+" por pizza. Ainda não alterei seu pedido. Quer trocar para essa combinação?",preserveQuestion:true,sidePending:true,rule:"hypothetical_flavor"};}catch{}
+  }
+  return {cart:c,reply:"Qual pizza e tamanho deseja comparar?",preserveQuestion:true,sidePending:true,rule:"hypothetical_clarification"};
  }
  const factual=groundedInformation(state,text,settings)??trainingAnswer(text,settings);
  if(factual!==null){
@@ -716,7 +752,7 @@ async function cartTurnInternal(state,stored,text,settings,env,fetcher=fetch){
   return result;
  }
  if(result.fallback){if(c.phase==="review"){c.phase="collect";c.quote=null;c.awaiting="";c.optionsContext=null;}return result;}
- const mem=settings.test_mode===false?settings.customerMemory:null;
+ const mem=settings.test_mode===false||settings.test_mode===true&&settings.syntheticMemory===true?settings.customerMemory:null;
  if(mem&&c.items.length&&c.phase==="collect"&&!c.pendingPizza&&!c.pendingDrink&&!pendingSize(state,c)){
   if(!c.customer&&typeof mem.customer==="string"&&mem.customer.trim()&&r.includes("Qual é o seu nome?")){c.customer=mem.customer.slice(0,200);const next=finishSelection(state,c,"");result.reply=next.reply;r=next.reply;}
   if(c.mode==="delivery"&&!c.address&&!c.savedAddressDeclined&&typeof mem.address==="string"&&hasNumber(mem.address)&&state.zones.some(z=>norm(z.name)===norm(mem.zone))&&r.includes("Me informe a rua e o número da entrega.")){result.reply="Posso entregar no endereço do seu último pedido?\n\n"+mem.address+" — "+mem.zone+"\n\nSe mudou, me informe o novo endereço.";c.awaiting="savedAddress";c.lastQuestion=result.reply;return result;}
@@ -789,6 +825,7 @@ export async function cartTurn(state,stored,text,settings,env,fetcher=fetch){
  const result=await cartTurnInternal(state,input,text,settings,env,fetcher);
  if(!result.cart||result.silent)return result;
  if(result.rule!=="catalog_prices"&&result.rule!=="catalog_page"&&result.cart.priceFocus)delete result.cart.priceFocus;
+ if(result.rule!=="catalog_prices"&&result.cart.priceChoices)delete result.cart.priceChoices;
  const p=catalogPageData(result.reply);
  if(p){
   result.cart.catalogPage={...p,signature:await catalogSignature(state)};

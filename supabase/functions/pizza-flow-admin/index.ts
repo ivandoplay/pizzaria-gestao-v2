@@ -2,7 +2,7 @@ import {authenticate,createUser,configuration,serviceEvent,json,parse,cors,catal
 import {evolution,chat,listModels,evolutionManage,evolutionWebhook,evolutionDiagnostic,connectPizzaFlow,PIZZA_FLOW_INSTANCE,testNativeButtons,proposeAdminEdit} from "../_shared/integrations.js";
 import {cartTurn} from "../_shared/cart.js";
 import {seed} from "../_shared/core.js";
-import {humanRequest} from "../_shared/conversation.js";
+import {humanRequest,dialogueOutcome} from "../_shared/conversation.js";
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
  if(req.method!=="POST")return json({error:"Método não permitido"},405,true);
@@ -16,7 +16,7 @@ Deno.serve(async req=>{
    const cfg=await configuration(),db=await catalog(),state={...seed(),products:db.products.map(p=>({...p,min:p.min_stock,prices:p.size_prices})),pizzaSizes:db.sizes.map(z=>({...z,maxFlavors:z.max_flavors})),zones:db.zones};
    const settings={...cfg.settings,agent_ops:true,test_mode:true,customerMemory:null,history:(b.history||[]).slice(-12)};
    if(humanRequest(b.text))return json({reply:"Vou encaminhar para nossa equipe. [Simulação: nenhum alerta enviado.]",cart:b.cart||null,handoff:true},200,true);
-   const result=await cartTurn(state,b.cart||null,b.text,settings,cfg);
+   const result=dialogueOutcome(await cartTurn(state,b.cart||null,b.text,settings,cfg),b.cart||null);
    return json({reply:result.reply||"",cart:result.cart,silent:!!result.silent,fallback:!!result.fallback,handoff:!!result.handoff},200,true);
   }
   if(b.operation==="create_user")return json({user:await createUser(actor,b)},200,true);

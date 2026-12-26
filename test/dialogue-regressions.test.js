@@ -1,0 +1,162 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {seed} from "../supabase/functions/_shared/core.js";
+import {cartTurn} from "../supabase/functions/_shared/cart.js";
+import {recentDialogue,groundedInformation} from "../supabase/functions/_shared/conversation.js";
+const state=seed(),cfg={provider:"gemini",agent_ops:true,emoji:false,test_mode:false},env={};
+const noFetch=async()=>{throw Error("unexpected provider")};
+const turn=(cart,text,settings=cfg)=>cartTurn(state,cart,text,settings,env,noFetch);
+const run=async(msgs,settings=cfg)=>{let r={cart:null};for(const m of msgs)r=await turn(r.cart,m,settings);return r};
+test("history redaction keeps the pending question and removes duplicated consecutive text",()=>{
+ const r=recentDialogue([{role:"assistant",text:"Endereço: Rua Fictícia 123\nPosso confirmar esse pedido?"},{role:"customer",text:"Meu telefone é (11) 99999-1234"},{role:"assistant",text:"Qual tamanho?"},{role:"assistant",text:"Qual tamanho?"}]);
+ assert.match(r[0].text,/Posso confirmar/);assert.doesNotMatch(JSON.stringify(r),/Fictícia|99999/);assert.equal(r.at(-1).text,"Qual tamanho?");
+});
+test("informational queries do not consume pending size choice",async()=>{
+ const start=await run(["Quero uma pizza calabresa"]);
+ assert.equal(start.cart.awaiting,"size");
+ const q=await turn(start.cart,"Aceitam Pix?");
+ assert.equal(q.cart.awaiting,"size");
+ assert.match(q.reply,/Pix/);assert.match(q.reply,/Qual tamanho/);
+ const after=await turn(q.cart,"Grande");assert.equal(after.cart.items[0].size,"G");
+});
+test("catalog browsing disarms old quote without changing cart",async()=>{
+ const start=await run(["Quero uma pizza grande de calabresa","Não","Retirada","Ana","Pix"]);
+ assert.equal(start.cart.phase,"review");const before=JSON.stringify(start.cart.items);
+ for(const text of ["Cardápio","Quais sabores vocês têm?","Quanto custa calabresa?","Aceitam cartão?"]){
+  const q=await turn(start.cart,text);assert.equal(q.cart.awaiting,"",text);assert.equal(JSON.stringify(q.cart.items),before,text);
+  const r=await turn(q.cart,"Sim");assert.equal(r.cart.phase,"review",text);assert.match(r.reply,/Posso confirmar/);
+ }
+});
+test("an interrupted remembered address requires a new explicit address",async()=>{
+ const settings={...cfg,customerMemory:{customer:"Ana",address:"Rua Fictícia 123",zone:"Centro"}};
+ const start=await run(["Quero uma pizza grande de calabresa","Não","Entrega"],settings);
+ assert.equal(start.cart.awaiting,"savedAddress");
+ const q=await turn(start.cart,"Aceitam Pix?",settings);
+ assert.equal(q.cart.awaiting,"address");assert.equal(q.cart.address,"");
+ const after=await turn(q.cart,"Sim",settings);assert.equal(after.cart.address,"");
+});
+test("open-ended questions are not accepted as the customer name",async()=>{
+ const start=await run(["Quero uma pizza grande de calabresa","Não","Retirada"]);
+ assert.equal(start.cart.awaiting,"name");
+ const q=await turn(start.cart,"Quanto tempo demora?");
+ assert.equal(q.cart.customer,"");assert.match(q.reply,/prazo/i);
+});
+test("grounded payment and schedule answers handle colloquial phrasing",()=>{
+ assert.match(groundedInformation(state,"Posso pagar no Pix?",cfg),/entrega ou na retirada/);
+ assert.match(groundedInformation(state,"Vocês estão abertos?",cfg),/horários/);
+});
+test("denial of one flavor in a mixed pizza does not remove the entire line",async()=>{
+ const start=await run(["Quero uma pizza grande de calabresa e quatro queijos"]);
+ assert.equal(start.cart.items[0].flavors.length,2);
+ const q=await turn(start.cart,"Não pedi calabresa");
+ assert.equal(q.cart.items.length,1);assert.equal(q.cart.items[0].flavors.length,2);
+ assert.match(q.reply,/Mantive os itens/);
+});
+
+test("natural volume choice uses current drink context without provider",async()=>{
+ for(const reply of ["a de 2 litros","quero a de 2 litros","vou querer a de 350 ml, é a mais barata né?"]){
+  const start=await run(["Quero uma Coca-Cola"]);const r=await turn(start.cart,reply);
+  assert.equal(r.cart.items.length,1,reply);assert.equal(r.cart.items[0].product,reply.includes("350")?6:10);assert.equal(r.cart.awaiting,"mode");
+ }
+});
+test("natural pickup phrases are accepted without provider",async()=>{
+ for(const msg of ["vai ser pra retirar","vou retirar no balcão","Vai ser para retirada no balcão.","quero retirar mesmo"]){
+  const start=await run(["Quero uma pizza grande de calabresa"]);const r=await turn(start.cart,msg);assert.equal(r.cart.mode,"pickup",msg);assert.equal(r.cart.awaiting,"name");
+ }
+});
+test("compound checkout keeps order and resolves explicitly supplied fields",async()=>{
+ const start=await run(["Quero uma pizza grande de calabresa"]);
+ const r=await turn(start.cart,"Não, obrigada. Quero retirar no balcão, nome Ana Teste, e pagar Pix na retirada.");
+ assert.equal(r.cart.phase,"review");assert.equal(r.cart.customer,"Ana Teste");assert.equal(r.cart.method,"Pix");assert.equal(r.cart.items.length,1);assert.equal(r.cart.quote.total,4800);
+});
+test("greeting plus order and payment question preserves both requested flavors",async()=>{
+ const start=await turn(null,"Oi! Quero uma pizza de calabresa e quatro queijos. Aceita Pix?");
+ assert.equal(start.cart.items.length,1);assert.deepEqual(start.cart.items[0].flavors,[1,5]);assert.equal(start.cart.awaiting,"size");assert.match(start.reply,/Pix/);
+ const r=await turn(start.cart,"Média, por favor. Não quero bebida, é para retirar. Meu nome é Ana Teste e pago Pix na retirada.");
+ assert.equal(r.cart.phase,"review");assert.equal(r.cart.items[0].size,"M");assert.equal(r.cart.quote.total,4900);
+});
+test("compound full message cannot accidentally confirm and contradictory modes are not applied",async()=>{
+ const start=await run(["Quero uma pizza grande de calabresa"]);
+ const r=await turn(start.cart,"Retirada. Entrega. Meu nome é Ana Teste.");
+ assert.notEqual(r.cart.phase,"confirmed");assert.equal(r.cart.mode,"");
+});
+
+test("a compound drink plus new pizza never silently discards the pizza request",async()=>{
+ const start=await run(["Quero uma Coca-Cola"]);
+ const r=await turn(start.cart,"Vou querer a de 350 ml e uma pizza grande de calabresa");
+ assert.ok(r.cart.items.length===0||r.cart.items.some(x=>x.product===1),"must not silently process only drink");
+});
+
+test("combined hours and payment question answers both topics",async()=>{
+ const messages=["Entendi. E vocês funcionam até que horas? Também queria saber se aceitam Pix.","Pois é, mas você não respondeu minha pergunta. Até que horas vocês funcionam e aceitam Pix?","Poxa, mas é só me responder o horário de fechamento e se aceitam Pix, por favor."];
+ for(const msg of messages){const r=await turn(null,msg);assert.match(r.reply,/hor[aá]rio/i,msg);assert.match(r.reply,/Pix/i,msg);assert.equal(r.cart.items.length,0);}
+});
+test("paying on pickup is not a business-hours inquiry",async()=>{
+ const r=await turn(null,"Entendi, então não tem como pagar adiantado? E se eu quiser pagar no Pix na hora que eu for retirar, pode ser?");
+ assert.match(r.reply,/Pix.*retirada/i);assert.doesNotMatch(r.reply,/hor[aá]rio/i);assert.equal(r.cart.items.length,0);
+});
+test("payment and schedule information do not swallow an explicit purchase",()=>{
+ assert.equal(groundedInformation(state,"Quero uma pizza grande de calabresa e aceitam Pix?",cfg),null);
+});
+
+test("informational closure does not restart the sales funnel",async()=>{
+ const start=await turn(null,"Aceita Pix?");
+ const r=await turn(start.cart,"Ótimo, obrigado!");
+ assert.match(r.reply,/Por nada/);assert.equal(r.cart.items.length,0);
+ const q=await turn(r.cart,"Valeu! Só queria saber sobre o Pix mesmo, não quero pedir nada agora. Até mais!");
+ assert.equal(q.silent,true);
+});
+test("courtesy does not discard an explicit new purchase or pending cart",async()=>{
+ const start=await turn(null,"Aceita Pix?");
+ const r=await turn(start.cart,"Obrigado! Quero uma pizza grande de calabresa");
+ assert.ok(!r.silent);
+ const open=await run(["Quero uma pizza grande de calabresa"]);
+ const q=await turn(open.cart,"Valeu!");
+ assert.ok(!q.silent);assert.equal(q.cart.items.length,1);
+});
+
+const pickup=["Quero uma pizza grande de calabresa","Não, obrigado. Só a pizza mesmo.","Retirada no balcão, por favor."];
+test("name and payment in the same turn keep the original cart and require confirmation",async()=>{
+ for (const msg of ["É Ana Teste. Vou pagar no Pix na retirada, tá?","Ana Teste. Vou pagar no Pix na retirada, tá?"]){
+  const r=await run([...pickup,msg]);
+  assert.equal(r.cart.customer,"Ana Teste");assert.equal(r.cart.method,"Pix");
+  assert.equal(r.cart.quote.total,4800);assert.equal(r.cart.phase,"review");
+  const q=await turn(r.cart,"Sim, está certinho. Pode confirmar.");
+  assert.equal(q.cart.phase,"review");assert.match(q.reply,/apenas/);
+  assert.equal((await turn(q.cart,"Sim")).cart.phase,"confirmed");
+ }
+});
+test("interrogative Pix is not a payment choice",async()=>{
+ const r=await run([...pickup,"Ana Teste.","Posso pagar no Pix na retirada?"]);
+ assert.equal(r.cart.awaiting,"method");assert.ok(!r.cart.method);
+ const q=await turn(r.cart,"Vou pagar no Pix na retirada mesmo.");
+ assert.equal(q.cart.method,"Pix");assert.equal(q.cart.phase,"review");
+});
+test("natural flavor repairs preserve the existing line and reprice",async()=>{
+ const before=await run([pickup[0]]);
+ for(const msg of ["Na verdade, troca a de calabresa por uma Margherita, por favor.","Opa, muda não. Quero Margherita grande, não calabresa."]){
+  const q=await turn(before.cart,msg);
+  assert.equal(q.cart.items.length,1);assert.equal(q.cart.items[0].lineId,before.cart.items[0].lineId);
+  assert.deepEqual(q.cart.items[0].flavors,[2]);
+  const no=await turn(q.cart,"Não, obrigado. Sem bebida mesmo.");
+  assert.equal(no.cart.awaiting,"mode");
+ }
+});
+test("a price question cannot replace the rejected flavor",async()=>{
+ const start=await run([pickup[0],"Não pedi calabresa"]);
+ const ask=await turn(start.cart,"Tem Margherita?");
+ assert.deepEqual(ask.cart.items[0].flavors,[1]);assert.ok(ask.cart.correction);
+ assert.deepEqual((await turn(ask.cart,"Margherita")).cart.items[0].flavors,[2]);
+});
+test("duplicated flavor prompts for ordinal before editing a single pizza",async()=>{
+ const start=await run([pickup[0],"Adiciona uma pizza média de calabresa","Não pedi calabresa"]);
+ assert.equal(start.cart.needsReview,true);
+ const invalid=await turn(start.cart,"Sim");assert.ok(invalid.cart.needsReview);
+ const pick=await turn(invalid.cart,"A segunda");assert.ok(pick.cart.correction);
+ const r=await turn(pick.cart,"Margherita");
+ assert.ok(!r.cart.needsReview&&!r.cart.correction);assert.deepEqual(r.cart.items.map(x=>x.flavors),[[1],[2]]);
+});
+test("volume, pickup and card accept polite suffixes without a model",async()=>{
+ const q=await run(["Quero uma Coca-Cola","Vou querer a de 350 ml, por favor.","Retirada no balcão, por favor.","Ana Teste.","Cartão, por favor."]);
+ assert.equal(q.cart.phase,"review");assert.equal(q.cart.method,"Cartão");assert.equal(q.cart.quote.total,800);
+});

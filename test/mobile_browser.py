@@ -274,6 +274,39 @@ try:
             assert not errors, errors
             print(f"PASS ADMIN {width}x{height}: catalog, stock, users, fees, reports")
             context.close()
+        # Exercise the actual admin controls with a local cloud module, no credentials or network.
+        for width,height in [(320,568),(1280,800)]:
+            context=browser.new_context(viewport={"width":width,"height":height})
+            page=context.new_page()
+            errors=[]
+            page.on("pageerror",lambda e:errors.append(str(e)))
+            page.route("**/cloud.js",lambda route:route.fulfill(content_type="text/javascript",body="""
+                import {seed} from "./core.js";
+                export const URL="http://127.0.0.1",hasSession=()=>true;
+                export async function snapshot(){const state=seed();return {state,actor:state.users[0],revision:1}}
+                export async function edge(name,p){
+                  if(name!=="pizza-flow-eval")throw Error("Unexpected service");
+                  if(p.operation==="list")return {providers:["gemini","nvidia"],scenarios:[{id:"checkout"}]};
+                  if(p.operation!=="step"||p.session)throw Error("Unexpected session");
+                  return {trace:[{role:"customer",text:"Olá"},{role:"assistant",text:"Teste "+p.attendantProvider}],
+                    done:true,elapsedMs:125,calls:{customer:1,attendant:1},grade:{passed:true,failed:[]}};
+                }
+            """))
+            page.goto(URL.replace("demo=1","fixture=admin"))
+            action(page,"nav","whatsapp")
+            action(page,"aiSection","simulator")
+            action(page,"aiEval")
+            expect(page.locator("#benchGo")).to_be_enabled()
+            check_width(page,"Benchmark controls")
+            page.locator("#benchGo").click()
+            expect(page.locator("#benchStatus")).to_contain_text("2 de 2 conversas",timeout=14000)
+            expect(page.locator("#benchTrace")).to_contain_text("Teste gemini")
+            expect(page.locator("#benchTrace")).to_contain_text("Teste nvidia")
+            expect(page.locator("#benchScore article")).to_have_count(2)
+            check_width(page,"Benchmark results")
+            assert not errors, errors
+            print(f"PASS BENCHMARK {width}x{height}")
+            context.close()
         browser.close()
 finally:
     server.terminate()

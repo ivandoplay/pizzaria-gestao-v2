@@ -8,7 +8,7 @@ function store(s){if(s&&!s.expires_at&&s.expires_in)s.expires_at=Math.floor(Date
 export function hasSession(){return !!session?.access_token&&!!session?.refresh_token}
 async function request(path,body,token,method="POST"){
  const headers={apikey:KEY,"Content-Type":"application/json",Accept:"application/json"};if(token)headers.Authorization="Bearer "+token;
- let r;try{r=await fetch(URL+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:"no-store",signal:AbortSignal.timeout(35000)})}catch{throw new Error("Sem conexão com o Supabase. Nenhuma operação local foi autorizada.")}
+ let r;try{r=await fetch(URL+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:"no-store",signal:AbortSignal.timeout(path==="/functions/v1/pizza-flow-eval"?95000:35000)})}catch{throw new Error("Sem conexão com o Supabase. Nenhuma operação local foi autorizada.")}
  const text=await r.text();let data;try{data=text?JSON.parse(text):null}catch{data=null}
  if(!r.ok){let e=new Error(data?.message||data?.error_description||data?.msg||data?.error||"Falha no servidor ("+r.status+")");e.status=r.status;throw e}return data;
 }

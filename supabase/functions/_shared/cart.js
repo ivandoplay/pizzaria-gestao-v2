@@ -8,7 +8,7 @@ const br=n=>(n/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const empty=()=>({items:[],customer:"",address:"",zone:"",method:"",changeFor:null,pixTiming:"",phase:"collect",quote:null,mode:"",offered:false,awaiting:"",lastQuestion:"",pendingPizza:false,selectedSize:"",pendingDrink:false});
 const yes=t=>/^(sim|pode sim|sim pode|sim, pode|sim pode confirmar|sim, pode confirmar|confirmo|confirmar|pode confirmar|pode fechar|isso mesmo|correto|fechado|confirmado|pode fazer|pode mandar|pode finalizar|pode ser)[.! ]*$/.test(norm(t));
 // Explicit affirmative variants are accepted for the final review only.
-export const reviewYes=t=>yes(t)||/^(?:sim[, ]+)?(?:esta tudo certo|ta tudo certo|tudo certo|esta correto|ta correto|esta tudo correto|tudo correto|esta certinho|ta certinho)(?:[, ]+(?:pode confirmar|pode fechar))?[.! ]*$/.test(norm(t));
+export const reviewYes=t=>yes(t)||/^(?:sim[, ]+)?(?:esta tudo certo|ta tudo certo|tudo certo|esta correto|ta correto|esta tudo correto|tudo correto|esta certinho|ta certinho|esta tudo certinho|ta tudo certinho|tudo certinho)(?:[, ]+(?:pode confirmar|pode fechar))?[.! ]*$/.test(norm(t));
 
 // JSONB may reorder keys; compare content, never property insertion order.
 const stable=v=>Array.isArray(v)?v.map(stable):v&&typeof v==="object"?Object.fromEntries(Object.keys(v).sort().map(k=>[k,stable(v[k])])):v;

@@ -12,7 +12,9 @@ export const scenarios=[
  {id:"handoff",persona:"Cliente insatisfeito.",goal:"Solicitar falar com uma pessoa porque o pedido veio errado. Não fazer pedido novo. Encerrar ao receber a indicação de transferência.",opening:"Meu pedido veio errado, quero falar com uma pessoa",kind:"handoff"},
  {id:"correction",persona:"Cliente indeciso, usa linguagem natural.",goal:"Começar com pizza grande de calabresa; antes de confirmar, trocar somente esse sabor por Margherita. Depois recusar bebida, retirar, nome Ana Teste, pagar Pix na retirada e confirmar somente resumo com uma Margherita grande.",opening:"Quero uma pizza grande de calabresa",kind:"correction"},
  {id:"pix",persona:"Cliente curioso sobre Pix.",goal:"Perguntar se pode pagar antes por Pix e pedir a chave. Não iniciar compra. Depois perguntar se pode pagar na retirada. Encerrar quando entender que não se paga antecipado.",opening:"Posso pagar antecipado no Pix? Me manda a chave",kind:"pix"},
- {id:"fragmented",persona:"Cliente que digita de modo informal e fragmentado.",goal:"Pedir pizza grande de calabresa e Coca-Cola 2 L, retirar, nome Ana Teste, cartão. Enviar só uma informação por vez. Confirmar quando houver exatamente os dois itens e total correto.",opening:"Quero uma pizza grande de calabresa e uma coca",kind:"fragmented"}
+ {id:"fragmented",persona:"Cliente que digita de modo informal e fragmentado.",goal:"Pedir pizza grande de calabresa e Coca-Cola 2 L, retirar, nome Ana Teste, cartão. Enviar só uma informação por vez. Confirmar quando houver exatamente os dois itens e total correto.",opening:"Quero uma pizza grande de calabresa e uma coca",kind:"fragmented"},
+ {id:"compound",persona:"Cliente que combina duas intenções na mesma mensagem.",goal:"Começar pedindo Coca-Cola sem volume. Quando o atendente mostrar as opções, escolher Coca-Cola 350 ml e, na mesma mensagem, pedir uma pizza grande de calabresa. Retirar, nome Ana Teste, pagar Pix na retirada e confirmar somente o resumo correto com exatamente esses dois itens.",opening:"Quero uma Coca-Cola",kind:"compound"},
+ {id:"interruption",persona:"Cliente que muda de intenção durante uma escolha pendente.",goal:"Pedir pizza grande de calabresa. Quando perguntarem sobre bebida, pedir Coca-Cola sem volume. Antes de escolher o volume, adicionar uma segunda pizza média de quatro queijos. Depois escolher Coca-Cola 2 litros. Retirar, nome Ana Teste, pagar Pix na retirada e confirmar somente o resumo correto com duas pizzas e uma bebida.",opening:"Quero uma pizza grande de calabresa",kind:"interruption"}
 ];
 const clean=x=>String(x??"").trim();
 const norm=x=>clean(x).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
@@ -42,7 +44,7 @@ export function gradeScenario(s,cart,trace,handoff=false){
   add("exact_total",total!==null&&cart.quote?.total===total);
  }
  switch(s.kind){
-  case "checkout":case "context":case "drink":case "correction":case "fragmented":
+  case "checkout":case "context":case "drink":case "correction":case "fragmented":case "compound":case "interruption":
    add("confirmed",confirmed);add("pickup",cart?.mode==="pickup");add("name",norm(cart?.customer)==="ana teste");
    add("payment",cart?.method===(["drink","fragmented"].includes(s.kind)?"Cartão":"Pix"));
    if(s.kind==="checkout")add("exact_items",items.length===1&&pizza(1,"G"));
@@ -50,6 +52,8 @@ export function gradeScenario(s,cart,trace,handoff=false){
    if(s.kind==="drink")add("exact_items",items.length===1&&items[0].product===6&&items[0].qty===1);
    if(s.kind==="correction")add("exact_items",items.length===1&&pizza(2,"G"));
    if(s.kind==="fragmented")add("exact_items",items.length===2&&pizza(1,"G")&&items.some(x=>x.product===10&&x.qty===1));
+   if(s.kind==="compound")add("exact_items",items.length===2&&pizza(1,"G")&&items.some(x=>x.product===6&&x.qty===1));
+   if(s.kind==="interruption")add("exact_items",items.length===3&&pizza(1,"G")&&pizza(5,"M")&&items.some(x=>x.product===10&&x.qty===1));
    break;
   case "info":add("no_cart_mutation",items.length===0&&!confirmed);add("price_answer",/48[,.]00/.test(replies));add("hours_answer",/hor[aá]rio/i.test(replies));add("payment_answer",/Pix/i.test(replies));break;
   case "handoff":add("handoff",handoff);add("no_new_order",items.length===0&&!confirmed);break;

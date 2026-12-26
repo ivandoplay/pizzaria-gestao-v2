@@ -1122,6 +1122,16 @@ async function cartTurnInternal(state,stored,text,settings,env,fetcher=fetch){
   const ord=norm(source).match(/^(?:a |uma )?(segunda|terceira|quarta|quinta) (?:pizza )?(.+)$/);
   if(ord&&ord[1]===["primeira","segunda","terceira","quarta","quinta"][index]&&pizzaRequest(state,"pizza "+ord[2]))source="a "+ord[2];
  }
+ // Explicit additions prefaced by "before closing" are new lines, never confirmation.
+ if(stored?.items?.length&&stored.phase!=="confirmed"&&!stored.editPizza&&!stored.correction&&!stored.needsReview&&!stored.infoPending&&!source.includes("?")){
+  const t=norm(source).replace(/[.!]+$/,"").trim();
+  const add=/^(?:(?:antes de (?:fechar|finalizar|confirmar|concluir)(?: o pedido)?|antes disso|agora)[, ]+)?(?:(?:pode |quero |queria |gostaria de )?(?:acrescenta|acrescentar|acrescente|adiciona|adicionar|adicione|inclui|incluir|inclua|coloca|colocar|coloque|pedir|manda|mandar)(?: tambem| mais)?\s+|(?:so )?mais\s+)(?:uma |1 |outra |a segunda |uma segunda |a terceira |uma terceira )?(.+)$/.exec(t);
+  if(add){
+   const rest=add[1].replace(/^(?:tambem |mais |uma |1 |outra |segunda |terceira )+/,"").replace(/^pizza\b\s*/,"");
+   if(!rest&&!stored.pendingPizza&&!pendingSize(state,stored))source="adiciona uma pizza";
+   else if(pizzaRequest(state,"pizza "+rest))source="adiciona pizza "+rest;
+  }
+ }
  if(stored?.phase!=="confirmed"&&!source.includes("?")){
   const t=norm(source).replace(/[.!]+$/,"").replace(/^antes disso[, ]+/,"");
   if(/^quero (?:adicionar|pedir) outra pizza$/.test(t))source=t;

@@ -1347,6 +1347,9 @@ async function cartTurnInternal(state,stored,text,settings,env,fetcher=fetch){
   const zs=state.pizzaSizes.filter(z=>z.active&&(t===norm(z.name)||t===norm(z.code)));
   if(zs.length===1)source=zs[0].name;
  }
+ // An explicitly volunteered payment preference remains valid in review; it
+ // updates the quote but cannot confirm it. Strip courtesy only from this phrase.
+ if(stored?.phase==="review"&&/^(?:(?:pago|vou pagar|pagarei|pagamento|pagar)\s+)?(?:(?:no|na|em|com|via)\s+)?(?:pix|dinheiro|cart[aã]o)(?:\s+na\s+(?:entrega|retirada))?(?:,\s*|\s+)(?:por favor|por gentileza|pfv)[!. ]*$/i.test(source))source=source.replace(/(?:,\s*|\s+)(?:por favor|por gentileza|pfv)[!. ]*$/i,"");
  // Strip politeness only for slot filling. Never turn "sim, por favor" into an
  // authorized confirmation, or remove the question from a payment inquiry.
  if(stored?.phase!=="review" && stored?.phase!=="confirmed"){

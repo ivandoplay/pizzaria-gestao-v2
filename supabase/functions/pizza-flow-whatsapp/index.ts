@@ -61,6 +61,8 @@ Deno.serve(async req=>{
   if(!await equalSecret(token,cfg.WEBHOOK_SECRET))return json({error:"Não autorizado"},401);
   const body=await parse(req);
   if(body.instance!==cfg.EVOLUTION_INSTANCE||body.instance!=="pizzaflow")return json({status:"ignored"});
+  const incoming=(Array.isArray(body.data)?body.data.slice(0,10):[body.data]).some(data=>!!normalizeEvent({...body,data}));
+  if(!incoming)return json({status:"ignored"});
   await rpc("pf_webhook_observe",{p_status:cfg.settings.enabled?"received":"disabled"});
   if(!cfg.settings.enabled)return json({status:"disabled"});
   const entries=Array.isArray(body.data)?body.data.slice(0,10):[body.data];let statuses=[];

@@ -221,3 +221,25 @@ begin
  raise exception 'Operação inválida';
 end $function$
 ;
+
+CREATE OR REPLACE FUNCTION public.pf_ai_diagnostics()
+ RETURNS jsonb
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+ select jsonb_build_object(
+  'active_drafts',(select count(*) from private.pf_threads where live_cart->>'phase' in ('collect','review') and live_cart_updated_at>now()-interval '24 hours' and (jsonb_array_length(coalesce(live_cart->'items','[]'::jsonb))>0 or live_cart->>'pendingPizza'='true' or live_cart->>'pendingDrink'='true')),
+ 'expired_reviews',(select count(*) from private.pf_threads where live_cart->>'phase'='review' and live_cart_updated_at between now()-interval '24 hours' and now()-interval '15 minutes'),
+ 'live_memories',(select count(distinct e.conversation_id) from public.pf_message_events e join public.pf_orders o on o.id=e.order_id where o.source='whatsapp' and o.status not in ('cancelled','failed') and e.received_at>now()-interval '90 days'),
+ 'queued',(select count(*) from private.pf_inbox where status='queued'),
+  'processing',(select count(*) from private.pf_inbox where status='processing'),
+  'uncertain',(select count(*) from private.pf_inbox where status='uncertain' and received_at>now()-interval '7 days'),
+  'paused',(select count(*) from public.pf_conversations c join private.pf_threads t on t.conversation_id=c.id where c.paused and (t.pause_until is null or t.pause_until>now())),
+  'alerts',(select count(*) from private.pf_alerts where status='pending' and created_at>now()-interval '12 hours'),
+  'orders',(select count(*) from public.pf_orders where source='whatsapp'),
+  'scheduler',coalesce((select active from cron.job where jobname='pizza-flow-whatsapp-queue'),false),
+  'last_status',(select last_webhook_status from private.pf_config where id)
+ )
+$function$
+;

@@ -29,7 +29,7 @@ export function informationalCourtesy(text,cart){
  if(cart?.phase!=="collect"||cart.items?.length||cart.pendingPizza||cart.pendingDrink||cart.awaiting)return false;
  const t=norm(text);
  if(t.includes("?"))return false;
- const closing=/\b(?:ja (?:consegui|tenho) (?:tudo |as informacoes |o )?(?:que (?:eu )?(?:queria|precisava)|de que precisava)|era so isso(?: mesmo)?|so isso mesmo|tenho tudo que precisava|obrigad[oa] pela atencao|ate mais|tchau)\b/;
+ const closing=/\b(?:ja (?:consegui|tenho) (?:tudo |as informacoes |o )?(?:que (?:eu )?(?:queria|precisava)|de que precisava)|era so isso(?: mesmo)?|so isso mesmo|tenho tudo que precisava|obrigad[oa] pela atencao|vou (?:ver|procurar) em outro lugar|ate mais|tchau)\b/;
  const starts=/^(?:obrigad[oa]|muito obrigad[oa]|brigad[oa]|valeu|otimo|perfeito|ate mais|tchau|agrade[cç]o)\b/;
  if(!starts.test(t)&&!closing.test(t))return false;
  const remainder=t.replace(/\b(?:nao quero pedir (?:nada )?(?:agora)?|so queria saber (?:sobre )?(?:o )?pix mesmo|ja (?:consegui|tenho) (?:tudo |as informacoes |o )?(?:que (?:eu )?(?:queria|precisava)|de que precisava)|ja entendi|era so isso(?: mesmo)?(?: que (?:eu )?queria saber)?|so isso mesmo|tenho tudo que precisava|obrigad[oa] pela atencao)\b/g,"");

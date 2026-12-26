@@ -181,7 +181,7 @@ test("before closing a pizza without flavor remains pending rather than confirmi
 
 
 test("real customer: affirmative natural review confirms only current validated quote",async()=>{
- for(const answer of ["Sim, está tudo certo.","Tá tudo certo","Sim, tudo certo, pode confirmar"]){
+ for(const answer of ["Sim, está tudo certo.","Tá tudo certo","Sim, tudo certo, pode confirmar","Sim, está tudo certinho."]){
   const s=session();await s.run(first,drink,"retirada","Ana Teste","pix");
   assert.equal(s.cart.phase,"review");await s.send(answer);assert.equal(s.cart.phase,"confirmed",answer);
  }

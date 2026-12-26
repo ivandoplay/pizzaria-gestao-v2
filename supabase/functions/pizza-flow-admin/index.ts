@@ -18,7 +18,7 @@ Deno.serve(async req=>{
    if(!["none","returning","changed-address","previous-order"].includes(profile))return json({error:"Perfil fictício inválido"},400,true);
    const settings={...cfg.settings,agent_ops:true,test_mode:true,syntheticMemory:profile!=="none",customerMemory:syntheticCustomer(state,profile),history:(b.history||[]).slice(-12)};
    if(humanRequest(b.text))return json({reply:"Vou encaminhar para nossa equipe. [Simulação: nenhum alerta enviado.]",cart:b.cart||null,handoff:true},200,true);
-   const result=dialogueOutcome(await cartTurn(state,b.cart||null,b.text,settings,cfg),b.cart||null);
+   const result=dialogueOutcome(await cartTurn(state,b.cart||null,b.text,settings,cfg),b.cart||null,settings);
    return json({reply:result.reply||"",cart:result.cart,silent:!!result.silent,fallback:!!result.fallback,handoff:!!result.handoff},200,true);
   }
   if(b.operation==="create_user")return json({user:await createUser(actor,b)},200,true);

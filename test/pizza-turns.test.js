@@ -194,7 +194,7 @@ test("natural affirmative cannot confirm incomplete cart or an explicit question
 
 
 test("real customer: long informational farewell is not a new sales inquiry",async()=>{
- for(const closing of ["Poxa, que pena que não tem essa informação. Mas tudo bem, era só isso mesmo que eu queria saber. Obrigado pela atenção.","Como eu disse, já consegui as informações que precisava.","Como eu disse, já consegui o que queria."]){
+ for(const closing of ["Poxa, que pena que não tem essa informação. Mas tudo bem, era só isso mesmo que eu queria saber. Obrigado pela atenção.","Como eu disse, já consegui as informações que precisava.","Como eu disse, já consegui o que queria.","Poxa, sem o horário fica difícil. Vou ver em outro lugar então, obrigado."]){
   const s=session();await s.run("Quanto custa a pizza grande de calabresa?","Aceita Pix?");
   const reply=await s.send(closing);assert.match(reply,/Por nada|estamos por aqui/i);assert.equal(s.items.length,0);assert.notEqual(s.cart.phase,"confirmed");
  }

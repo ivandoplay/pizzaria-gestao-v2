@@ -436,3 +436,19 @@ test("synthetic returning customer can decline saved address without copying it 
  a=await cartTurn(custom,a.cart,"Não",settings,env,noFetch);assert.equal(a.cart.address,"");assert.match(a.reply,/rua e o número/i);
  a=await cartTurn(custom,a.cart,"Rua Nova 456",settings,env,noFetch);assert.equal(a.cart.address,"Rua Nova 456");assert.equal(memory.address,"Rua Exemplo 10");
 });
+
+
+import {prepareOrder as localPrepareOrder} from "../server/integrations.js";
+import {prepareOrder as edgePrepareOrder} from "../supabase/functions/_shared/integrations.js";
+import {catalogItem as localCatalogItem} from "../core.js";
+test("cross-channel price parity for three flavors and one border with nonproportional prices",()=>{
+ const custom=seed();custom.products[0].prices.G=3000;custom.products[1].prices.G=6000;custom.products[2].prices.G=4500;
+ const item={product:1,qty:2,size:"G",flavors:[1,2,3],extras:[11],note:"sem cebola"};
+ const input={customer:"Cliente Teste",address:"Rua Exemplo 10",zone:"Centro",method:"Pix",items:[item]};
+ const local=localPrepareOrder(custom,input),edge=edgePrepareOrder(custom,input);
+ assert.equal(localCatalogItem(custom,item).price,5400);
+ assert.equal(local.amount,11300);assert.equal(edge.amount,11300);
+ assert.deepEqual(local.payload.items[0].flavors,[1,2,3]);assert.deepEqual(edge.payload.items[0].flavors,[1,2,3]);
+ assert.deepEqual(local.lines,edge.lines);
+ assert.throws(()=>localPrepareOrder(custom,{...input,items:[{...item,size:null}]}),/tamanho/i);
+});

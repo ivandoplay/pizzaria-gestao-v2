@@ -177,9 +177,15 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  const cokeOptions=state.products.filter(p=>available(p)&&p.category==="Bebida"&&/coca/i.test(p.name));
  if(coke&&cokeOptions.length>1){c.pendingDrink=true;c.phase="collect";c.quote=null;return {cart:c,reply:drinkMenu(state)}}
  if(c.pendingDrink){
- const value=/^(?:(?:a |o |quero |pode ser )?(?:de |do )?)?(?:r\$\s*)?(\d{1,5})(?:[,.](\d{1,2}))?\s*(?:reais?|r\$)$/.exec(short)||/^(?:(?:a |o )?de )?r\$\s*(\d{1,5})(?:[,.](\d{1,2}))?$/.exec(short);
+ // Price replies are meaningful only in the active drink selection, never globally.
+ const priceText=short.replace(/^(?:quero|pode ser|vou querer|prefiro)\s+/,"").replace(/^(?:a|o)\s+/,"").replace(/^coca(?:[ -]cola)?\s+/,"").replace(/^(?:de|do)\s+/,"");
+ const written={um:1,dois:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,oito:8,nove:9,dez:10,onze:11,doze:12,treze:13,catorze:14,quatorze:14,quinze:15,dezesseis:16,vinte:20};
+ const normalizedPrice=priceText.replace(/^([a-z]+)(?=\s*(?:reais?|$))/, (all,word)=>Object.hasOwn(written,word)?String(written[word]):all);
+ const value=/^(?:r\$\s*)?(\d{1,5})(?:[,.](\d{1,2}))?\s*(?:reais?|r\$)?$/.exec(normalizedPrice);
  const price=value?Number(value[1])*100+Number((value[2]||"").padEnd(2,"0")):null;
- const chosen=price!==null?cokeOptions.filter(p=>p.price===price):cokeOptions.filter(p=>mentioned(p,"coca "+short,state));if(chosen.length===1&&(price!==null||/^(?:(?:quero|pode ser|a|de)\s+)?(?:coca(?:[ -]cola)?\s*)?(?:(?:2|dois)\s*(?:l|litros?)|350\s*ml|lata|latinha)$/.test(short))){
+ const chosen=price!==null?cokeOptions.filter(p=>p.price===price):cokeOptions.filter(p=>mentioned(p,"coca "+short,state));
+ if(price!==null&&chosen.length!==1)return {cart:{...c,phase:"collect",quote:null},reply:(chosen.length?"Há mais de uma opção com esse preço. Qual volume você prefere?":"Não encontrei uma Coca-Cola por "+br(price)+". Veja os valores disponíveis:")+"\n\n"+drinkMenu(state)};
+ if(chosen.length===1&&(price!==null||/^(?:(?:quero|pode ser|a|de)\s+)?(?:coca(?:[ -]cola)?\s*)?(?:(?:2|dois)\s*(?:l|litros?)|350\s*ml|lata|latinha)$/.test(short))){
   const p=chosen[0];c.items.push({product:p.id,qty:1,size:null,extras:[],note:""});c.pendingDrink=false;c.offered=true;c.phase="collect";c.quote=null;const m=missing(state,c);if(m)return {cart:c,reply:p.name+" adicionada — "+br(p.price)+".\n\n"+m};const q=quote(state,c);if(needsChange(c)&&c.changeFor>0&&c.changeFor<q.total){c.changeFor=null;return {cart:c,reply:"O total é "+br(q.total)+". Para qual valor você precisa de troco?"}}c.phase="review";c.quote=q;return {cart:c,reply:render(q,c)}
  }}
  if(c.items.length&&c.phase!=="confirmed"&&/^(?:oi|ola|boa noite|bom dia|boa tarde|opa)$/.test(short))return {cart:c,reply:"Olá! Seu pedido continua salvo.\n\n"+(missing(state,c)||"Quer revisar seu pedido?")};

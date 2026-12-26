@@ -1,6 +1,7 @@
 import {chat,providerOrder,simpleCustomerReply} from "./integrations.js";
 import {catalogItem} from "./core.js";
 import {operationPlan,identifyLines} from "./agent.js";
+import {groundedInformation,courtesy} from "./conversation.js";
 const norm=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
 const clean=(v,n=200)=>typeof v==="string"?v.trim().slice(0,n):"";
 const br=n=>(n/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
@@ -121,7 +122,9 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  if(c.mode==="pickup")c.changeFor=null;
  if(c.method==="Pix"){if(c.pixTiming!=="delivery"&&c.phase==="review"){c.phase="collect";c.quote=null;c.awaiting=""}c.pixTiming="delivery";}
  if(/^(?:novo pedido|come[cç]ar de novo|cancelar pedido|cancela tudo|cancelar tudo)[.! ]*$/i.test(text.trim()))return {cart:empty(),reply:"Tudo certo. O carrinho anterior foi encerrado. O que deseja pedir?"};
- if(c.phase==="confirmed"&&yes(text))return {cart:c,reply:"Sua simulação já foi confirmada. Nenhum pedido real foi enviado."};
+ if(courtesy(text,c))return {cart:c,reply:"",silent:true};
+ if(c.phase==="confirmed"&&yes(text))return {cart:c,reply:settings.test_mode===false?"Seu pedido já foi registrado.":"Sua simulação já foi confirmada. Nenhum pedido real foi enviado."};
+ const factual=groundedInformation(state,text,settings);if(factual!==null)return {cart:c,reply:factual,preserveQuestion:true};
  if(settings.test_mode===false&&c.phase==="confirmed")return {cart:c,reply:"Seu pedido #"+(c.orderId||"")+" já foi registrado. Para outro pedido, envie Novo pedido. Se precisar alterar o pedido confirmado, fale com nossa equipe."};
  if(c.phase==="review"&&yes(text)){
   if(c.awaiting!=="review"){try{const m=missing(state,c);if(m)return {cart:{...c,phase:"collect",quote:null},reply:m};const q=quote(state,c);c.quote=q;return {cart:c,reply:render(q,c)}}catch{return {cart:{...c,phase:"collect",quote:null},reply:"Vamos revisar seu pedido antes de confirmar."}}}
@@ -295,7 +298,7 @@ export async function cartTurn(state,stored,text,settings,env,fetcher=fetch){
  const result=await rawTurn(state,settings.agent_ops&&stored&&Array.isArray(stored.items)?identifyLines(stored):stored,text,settings,env,fetcher);
  if(settings.agent_ops&&result.cart)result.cart=identifyLines(result.cart);
 
- if(result.fallback)return result;
+ if(result.fallback||result.silent||result.preserveQuestion)return result;
  let r=result.reply||"";const c=result.cart;
  const mem=settings.test_mode===false?settings.customerMemory:null;
  if(mem&&c.items.length&&c.phase==="collect"&&!c.pendingPizza&&!c.pendingDrink&&!pendingSize(state,c)){

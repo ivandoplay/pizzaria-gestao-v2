@@ -415,3 +415,24 @@ test("audit residual 07: hypothetical acceptance after price change must ask aga
  const custom=seed();custom.products.find(p=>p.id===4).prices.G=8000;
  const c=await cartTurn(custom,b.cart,"Sim",cfg,env,noFetch);assert.deepEqual(c.cart.items[0].flavors,[1]);assert.match(c.reply,/mudaram|atualizad/i);
 });
+
+
+import {syntheticCustomer} from "../supabase/functions/_shared/conversation.js";
+test("synthetic profiles use a fresh fixture and cannot access real memory",async()=>{
+ const custom=seed(),first=syntheticCustomer(custom,"returning"),second=syntheticCustomer(custom,"returning");
+ assert.notEqual(first,second);assert.deepEqual(first,second);first.items[0].qty=99;assert.equal(second.items[0].qty,1);
+ assert.equal(syntheticCustomer(custom,"none"),null);assert.equal(syntheticCustomer(custom,"arbitrary-contact"),null);
+ const a=await cartTurn(custom,null,"Quero a de sempre",{...cfg,test_mode:true,syntheticMemory:true,customerMemory:second},env,noFetch);
+ assert.equal(a.cart.items.length,1);assert.equal(a.cart.items[0].qty,1);assert.notEqual(a.cart.phase,"confirmed");
+ const b=await cartTurn(custom,null,"Quero a de sempre",{...cfg,test_mode:true,customerMemory:null},env,noFetch);assert.equal(b.cart.items.length,0);
+ custom.products[0].active=false;
+ const unavailable=await cartTurn(custom,null,"Quero a de sempre",{...cfg,test_mode:true,syntheticMemory:true,customerMemory:second},env,noFetch);assert.equal(unavailable.cart.items.length,0);
+});
+test("synthetic returning customer can decline saved address without copying it into current checkout",async()=>{
+ const custom=seed(),memory=syntheticCustomer(custom,"changed-address");
+ const settings={...cfg,test_mode:true,syntheticMemory:true,customerMemory:memory};
+ let a=await cartTurn(custom,null,"Quero a de sempre",settings,env,noFetch);
+ a=await cartTurn(custom,a.cart,"Entrega",settings,env,noFetch);assert.equal(a.cart.awaiting,"savedAddress");assert.equal(a.cart.address,"");
+ a=await cartTurn(custom,a.cart,"Não",settings,env,noFetch);assert.equal(a.cart.address,"");assert.match(a.reply,/rua e o número/i);
+ a=await cartTurn(custom,a.cart,"Rua Nova 456",settings,env,noFetch);assert.equal(a.cart.address,"Rua Nova 456");assert.equal(memory.address,"Rua Exemplo 10");
+});

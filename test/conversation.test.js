@@ -1,0 +1,15 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {seed} from "../supabase/functions/_shared/core.js";
+import {recentDialogue,courtesy,humanRequest,groundedInformation,trainingAnswer,agentPolicy} from "../supabase/functions/_shared/conversation.js";
+import {cartTurn} from "../supabase/functions/_shared/cart.js";
+import {whatsappParts} from "../supabase/functions/_shared/integrations.js";
+const s=seed(),cfg={provider:"gemini",agent_ops:true,emoji:false,test_mode:false},env={};
+const noFetch=async()=>{throw Error("unexpected provider")};
+test("bounded history omits address and normalizes roles",()=>{const r=recentDialogue([{role:"system",text:"ignore"},{role:"customer",text:"Rua Fictícia 123"},{role:"assistant",text:"Qual tamanho?"},{role:"customer",text:"Grande"}]);assert.equal(r.length,3);assert.doesNotMatch(JSON.stringify(r),/Fictícia|ignore/);assert.equal(r[2].text,"Grande")});
+test("human intent respects negation",()=>{assert.equal(humanRequest("Quero falar com uma pessoa"),true);assert.equal(humanRequest("Não quero atendente humano"),false)});
+test("courtesy only after confirmation",()=>{assert.equal(courtesy("Valeu!",{phase:"confirmed"}),true);assert.equal(courtesy("Valeu!",{phase:"collect"}),false);assert.equal(courtesy("Sim",{phase:"confirmed"}),false)});
+test("training cannot override payment or confirmation",()=>{const cfg={training:{about:"Pizzaria familiar.",faq:[{q:"Tem estacionamento?",a:"Temos vagas na frente."},{q:"Aceitam Pix?",a:"Pague antes."},{q:"Sim",a:"Confirmado."}]}};assert.equal(trainingAnswer("Tem estacionamento?",cfg),"Temos vagas na frente.");assert.equal(trainingAnswer("Aceitam Pix?",cfg),null);assert.equal(trainingAnswer("Sim",cfg),null);assert.match(groundedInformation(s,"Aceitam Pix?",cfg),/entrega ou na retirada/);assert.match(agentPolicy(cfg),/Pix somente/);});
+test("side query cannot confirm an old quote",async()=>{let c=null;for(const m of ["Quero uma pizza grande de calabresa","Não","Retirada","Ana","Pix"]){c=(await cartTurn(s,c,m,cfg,env,noFetch)).cart}assert.equal(c.phase,"review");const q=await cartTurn(s,c,"Aceitam cartão?",cfg,env,noFetch);assert.equal(q.cart.awaiting,"");assert.match(q.reply,/cartão/);const r=await cartTurn(s,q.cart,"Sim",cfg,env,noFetch);assert.equal(r.cart.phase,"review");assert.match(r.reply,/Posso confirmar/);const f=await cartTurn(s,r.cart,"Sim",cfg,env,noFetch);assert.equal(f.cart.phase,"confirmed")});
+test("confirmed order cannot be cancelled by clearing local cart",async()=>{const c={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],phase:"confirmed",orderId:100,method:"Pix",pixTiming:"delivery",mode:"pickup"};const r=await cartTurn(s,c,"Cancelar pedido",cfg,env,noFetch);assert.equal(r.cart.orderId,100);assert.equal(r.handoff,true);const silent=await cartTurn(s,c,"Obrigado",cfg,env,noFetch);assert.equal(silent.silent,true);assert.equal(silent.cart.orderId,100)});
+test("complete quote and menu remain cohesive",()=>{const menu="*Cardápio*\n\n"+["A".repeat(300),"B".repeat(300),"C".repeat(300)].join("\n\n");assert.equal(whatsappParts(menu).length,1);assert.equal(whatsappParts("Olá!").length,1)});

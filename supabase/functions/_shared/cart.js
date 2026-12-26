@@ -570,7 +570,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  }catch(e){return {cart:previous,reply:String(e.message||"Vamos conferir os itens novamente.").slice(0,300)}}
 }
 
-export async function cartTurn(state,stored,text,settings,env,fetcher=fetch){
+async function cartTurnInternal(state,stored,text,settings,env,fetcher=fetch){
  // A greeting is not part of a purchase intent; a trailing factual question
  // can be answered alongside an explicit order without overwriting pending slots.
  let source=String(text||"").trim().replace(/^(?:oi|ol[aá]|opa|beleza|certo|entendi|ok|bom dia|boa tarde|boa noite)[!,.\s]+(?=(?:quero|queria|gostaria|vou querer|me v[eê]|adiciona)\b)/i,"");
@@ -621,5 +621,71 @@ export async function cartTurn(state,stored,text,settings,env,fetcher=fetch){
  else if(c.phase==="review"){c.awaiting="";c.lastQuestion=r.slice(-400)}
  else if(c.phase==="confirmed"||!c.items.length){if(!["menuSize","flavor","drink"].includes(c.awaiting))c.awaiting="";c.lastQuestion=r.slice(-400)}
  else if(!c.awaiting){c.lastQuestion=r.slice(-400)}
+ return result;
+}
+
+
+// Catalog-only snapshots: no customer text, no checkout data, no prices accepted from memory.
+// Each page contains whole product rows and is invalidated when the catalog changes.
+async function catalogSignature(state){
+ const payload=stable({products:state.products.map(p=>({id:p.id,name:p.name,category:p.category,active:p.active,stock:p.stock,price:p.price,prices:p.prices})),sizes:state.pizzaSizes});
+ const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(payload)));
+ return Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,"0")).join("");
+}
+function catalogPageData(reply){
+ const lines=String(reply||"").split("\n"),title=lines[0];
+ if(!/^\*(?:Preços das pizzas|Cardápio|Sabores de pizza|Preços de bebidas|Preços de porções|Preços de adicionais|Bebidas|Porções|Adicionais)\b/i.test(title))return null;
+ const rows=[];let section="",legend="";
+ for(let i=1;i<lines.length;i++){
+  const line=lines[i];
+  if(line==="Para continuar seu pedido:"||line==="Para continuar seu pedido: ")break;
+  if(/^\*[^*]+\*$/.test(line)){section=line;continue}
+  if(/^\S+ = .+/.test(line)&&!rows.length){legend=line;continue}
+  if(line.startsWith("• ")){
+   let value=line;
+   while(i+1<lines.length&&/^\s{2,}\S/.test(lines[i+1]))value+="\n"+lines[++i];
+   rows.push({section,value});
+  }
+ }
+ if(rows.length<2||rows.length<=20&&reply.length<=3000)return null;
+ const pages=[];let current=[],chars=0,previous="";
+ for(const row of rows){
+  const heading=row.section&&row.section!==previous?row.section+"\n":"";
+  const chunk=heading+row.value;
+  if(current.length&&(chars+chunk.length>2700||current.length>=18)){pages.push(current.join("\n"));current=[];chars=0;previous="";}
+  const value=(row.section&&row.section!==previous?row.section+"\n":"")+row.value;
+  current.push(value);chars+=value.length+1;previous=row.section;
+ }
+ if(current.length)pages.push(current.join("\n"));
+ if(pages.length<2)return null;
+ return {title,legend,pages,index:0};
+}
+function renderCatalogPage(p){
+ const parts=[p.title,"*Página "+(p.index+1)+" de "+p.pages.length+"*"];
+ if(p.legend)parts.push(p.legend);
+ parts.push(p.pages[p.index]);
+ if(p.index<p.pages.length-1)parts.push("Digite *mais* para a próxima página.");
+ if(p.index>0)parts.push("Digite *voltar* para a página anterior.");
+ return parts.join("\n\n");
+}
+export async function cartTurn(state,stored,text,settings,env,fetcher=fetch){
+ const nav=norm(text).replace(/[.!?]+$/,"");
+ if(stored?.catalogPage&&/^(?:mais|proxima|proxima pagina|voltar|anterior|pagina anterior)$/.test(nav)){
+  const c=JSON.parse(JSON.stringify(stored)),p=c.catalogPage;
+  if(p.signature!==await catalogSignature(state)){delete c.catalogPage;const refreshed=await cartTurn(state,c,"cardápio",settings,env,fetcher);return {...refreshed,reply:"O cardápio foi atualizado. Veja as opções atuais.\n\n"+refreshed.reply};}
+  if(!Array.isArray(p.pages)||!p.pages.length||!Number.isInteger(p.index)||p.index<0||p.index>=p.pages.length){delete c.catalogPage;return {cart:c,reply:"O cardápio precisa ser consultado novamente.",catalogAnswer:true,preserveQuestion:true};}
+  p.index=Math.max(0,Math.min(p.pages.length-1,p.index+(/^(?:mais|proxima)/.test(nav)?1:-1)));
+  if(c.phase==="review"){c.awaiting="";c.lastQuestion="";c.optionsContext=null;}
+  return {cart:c,reply:renderCatalogPage(p),catalogAnswer:true,preserveQuestion:true,rule:"catalog_page"};
+ }
+ const input=stored?.catalogPage?{...stored,catalogPage:undefined}:stored;
+ const result=await cartTurnInternal(state,input,text,settings,env,fetcher);
+ if(!result.cart||result.silent)return result;
+ const p=catalogPageData(result.reply);
+ if(p){
+  result.cart.catalogPage={...p,signature:await catalogSignature(state)};
+  result.reply=renderCatalogPage(p);
+  result.catalogAnswer=true;result.rule="catalog_page";
+ }
  return result;
 }

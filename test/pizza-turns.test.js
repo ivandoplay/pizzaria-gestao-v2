@@ -178,3 +178,16 @@ test("before closing a pizza without flavor remains pending rather than confirmi
  assert.deepEqual(s.items,prev);assert.equal(s.cart.pendingPizza,true);assert.equal(s.cart.phase,"collect");
  await s.send("sim");assert.notEqual(s.cart.phase,"confirmed");assert.deepEqual(s.items,prev);
 });
+
+
+test("real customer: affirmative natural review confirms only current validated quote",async()=>{
+ for(const answer of ["Sim, está tudo certo.","Tá tudo certo","Sim, tudo certo, pode confirmar"]){
+  const s=session();await s.run(first,drink,"retirada","Ana Teste","pix");
+  assert.equal(s.cart.phase,"review");await s.send(answer);assert.equal(s.cart.phase,"confirmed",answer);
+ }
+});
+test("natural affirmative cannot confirm incomplete cart or an explicit question",async()=>{
+ const s=session();await s.run(first,"Sim, está tudo certo.");assert.notEqual(s.cart.phase,"confirmed");
+ const ready=session();await ready.run(first,drink,"retirada","Ana Teste","pix");
+ const response=await ready.send("Está tudo certo?");assert.notEqual(ready.cart.phase,"confirmed");
+});

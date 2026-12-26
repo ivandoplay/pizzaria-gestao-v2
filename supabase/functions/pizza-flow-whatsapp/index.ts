@@ -57,7 +57,7 @@ async function process(ev,cfg){
     if(!reply&&closed){reply=closedReply(cfg.settings.hours);if(await send(reply)){await serviceEvent("finish",{...args,text,reply});return "closed"}await serviceEvent("finish",{...args,text,reply:""});return "human"}
     if(!reply&&text.trim()){
      const db=await catalog(),state={...seed(),products:db.products.map(p=>({...p,min:p.min_stock,prices:p.size_prices})),pizzaSizes:db.sizes.map(z=>({...z,maxFlavors:z.max_flavors})),zones:db.zones};
-     const settings={...cfg.settings,agent_ops:true,history:init.history||[],customerMemory:init.memory||null,instructions:String(cfg.settings.instructions||"")+(cfg.settings.test_mode?"\nMODO DE HOMOLOGAÇÃO: apenas simule o atendimento. Não confirme compra, pagamento ou entrega.":"\nATENDIMENTO REAL: Pix somente na entrega ou retirada. Não solicite chave, comprovante ou pagamento antecipado. Confirmação e registro são exclusivos do servidor.")};
+     const settings={...cfg.settings,agent_ops:true,history:init.history||[],customerMemory:init.memory||null,instructions:String(cfg.settings.instructions||"")+(cfg.settings.test_mode?"\nMODO DE HOMOLOGAÇÃO: apenas simule o atendimento. Não confirme compra, pagamento ou entrega.":"\nATENDIMENTO REAL: Pix somente na entrega ou no estabelecimento. Pergunte forma de pagamento somente para entrega. Não solicite chave, comprovante ou pagamento antecipado. Confirmação e registro são exclusivos do servidor.")};
      if(wantsMenuImage(text)){
       const media=cfg.settings.menu_media_available?await rpc("pf_menu_media_get"):null;
       if(media&&await before()){stage="media_send";const reservation=await reserve(ev.jid,"Cardápio da pizzaria. Confirme os preços e a disponibilidade no atendimento.");const response=await sendMenuImage(cfg,number,media);await sent(reservation,response);reply="Enviei a imagem do cardápio. Quer que eu ajude a escolher um sabor?"}
@@ -74,7 +74,7 @@ async function process(ev,cfg){
         else{stage="commit_cart";const committed=await serviceEvent("commit_cart",{...args,text});
          if(committed.status==="closed"){cart=init.cart;reply=closedReply(cfg.settings.hours)}
          else if(committed.status==="human"){cart=init.cart;reply="";handoff="Atendimento assumido pela equipe.";}else if(committed.status!=="ready"||!committed.orderId)throw Error("Registro não verificado");
-         else{cart={...cart,orderId:committed.orderId};reply="*Pedido #"+committed.orderId+" confirmado!*\n\nTotal: "+(committed.amount/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})+"\n"+(cart.mode==="pickup"?"Retirada no balcão.":"Entrega no endereço informado.")+"\nSeu pedido foi enviado para a fila da cozinha."}
+         else{cart={...cart,orderId:committed.orderId};reply="*Pedido #"+committed.orderId+" confirmado!*\n\nTotal: "+(committed.amount/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})+"\n"+(cart.mode==="pickup"?"Retirada no balcão.":cart.mode==="dine_in"?"Consumo no local.":"Entrega no endereço informado.")+"\nSeu pedido foi enviado para a fila da cozinha."}
         }
        }
       }

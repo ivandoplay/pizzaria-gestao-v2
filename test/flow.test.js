@@ -22,7 +22,7 @@ test("Pix only at pickup or delivery; advance request cannot authorize payment",
 test("changed catalog requires fresh review",async()=>{const {cart}=await run(delivery);const changed=structuredClone(s);changed.products[0].prices.G+=200;const r=await cartTurn(changed,cart,"confirmar",cfg,env,noFetch);assert.equal(r.cart.phase,"review");assert.match(r.reply,/valores foram atualizados/);assert.equal(r.cart.quote.total,6360)});
 test("provider failover",async()=>{const calls=[];const r=await cartTurn(s,null,"Quero uma bebida",cfg,env,async(url)=>{calls.push(url);if(url.includes("googleapis"))return {ok:false,status:503};return {ok:true,json:async()=>({choices:[{message:{content:'{"reply":"Qual bebida?","order":null}'}}]})}});assert.equal(calls.length,2);assert.equal(!!r.fallback,false)});
 
-test("combined pizza customization and beverage refusal advances to fulfillment",async()=>{const {cart,out}=await run([["Quero uma pizza grande de calabresa"],["Coloca borda de catupiry e tira a cebola. Não quero bebida.",{intent:"update",items:[{product:1,qty:1,size:"G",flavors:[1],extras:[11],note:"sem cebola"}]}],["Retirada"],["Ana"],["Pix"],["na retirada"],["Pode confirmar"]]);assert.match(out[1].reply,/entrega ou retirada/);assert.equal(cart.customer,"Ana");assert.equal(cart.items[0].note,"sem cebola");assert.equal(cart.quote.total,5700);assert.equal(cart.phase,"confirmed")});
+test("combined pizza customization and beverage refusal advances to fulfillment",async()=>{const {cart,out}=await run([["Quero uma pizza grande de calabresa"],["Coloca borda de catupiry e tira a cebola. Não quero bebida.",{intent:"update",items:[{product:1,qty:1,size:"G",flavors:[1],extras:[11],note:"sem cebola"}]}],["Retirada"],["Ana"],["Pix"],["na retirada"],["Pode confirmar"]]);assert.match(out[1].reply,/entrega, retirada/);assert.equal(cart.customer,"Ana");assert.equal(cart.items[0].note,"sem cebola");assert.equal(cart.quote.total,5700);assert.equal(cart.phase,"confirmed")});
 
 test("replay reported dialogue: no invented flavor or drink variant; natural confirmation after JSONB roundtrip",async()=>{
  let cart=null;const dialogue=["novo pedido","Quais os sabores de pizza","Eu quero uma pizza G","Quem falou que eu quero calabresa? Eu quero saber os sabores","Não quero de calabresa","Portuguesa","Quero uma coca-cola","2 litros","Retirada no balcão","Ivan","Dinheiro","pode sim","Pode sim"];
@@ -44,9 +44,9 @@ test("delivery cash still asks about change; no change option",async()=>{
  const {cart,out}=await run([...delivery.slice(0,8),["Não precisa"],["Pode sim"]]);assert.match(out[7].reply,/Precisa de troco/);assert.match(out[8].reply,/sem troco/);assert.equal(cart.changeFor,0);assert.equal(cart.phase,"confirmed");assert.equal(cart.quote.total,6260);
 });
 test("changing delivery to pickup removes previous change and fee; returning to delivery asks again",async()=>{
- const {cart,out}=await run([...delivery,["Retirada"],["Entrega"],["Rua Exemplo 123"],["Centro"],["100"],["Sim"]]);
+ const {cart,out}=await run([...delivery,["Retirada"],["Entrega"],["Rua Exemplo 123"],["Centro"],["Dinheiro"],["100"],["Sim"]]);
  assert.equal(out[9].cart.mode,"pickup");assert.equal(out[9].cart.quote.total,5760);assert.equal(out[9].cart.changeFor,null);assert.doesNotMatch(out[9].reply,/troco/i);
- assert.match(out[12].reply,/Precisa de troco/);assert.equal(cart.quote.total,6260);assert.equal(cart.phase,"confirmed");
+ assert.match(out[12].reply,/Como prefere pagar/);assert.match(out[13].reply,/Precisa de troco/);assert.equal(cart.quote.total,6260);assert.equal(cart.phase,"confirmed");
 });
 test("delivery cash amount must still cover updated total at confirmation",async()=>{
  const {cart}=await run([...delivery.slice(0,8),["63"]]);const changed=structuredClone(s);changed.products[0].prices.G+=200;

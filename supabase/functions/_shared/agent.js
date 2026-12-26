@@ -121,7 +121,15 @@ export function applyOperations(state,cart,text,plan){
    if(typeof op.lineId!=="string"||touched.has(op.lineId))throw Error("Identifique um item por vez");touched.add(op.lineId);
    const idx=c.items.findIndex(x=>x.lineId===op.lineId);if(idx<0)throw Error("Item não localizado");
    const old=c.items[idx];
-   if(op.op==="remove"){if(!edit.test(norm(op.evidence))||!targetEvidence(state,original,old,op.evidence,true)||/\b(?:cebola|tomate|azeitona|borda|ingrediente)\b/.test(norm(op.evidence))&&!/\b(?:pizza|bebida|refrigerante)\b/.test(norm(op.evidence)))throw Error("Remoção não solicitada");c.items.splice(idx,1)}
+   if(op.op==="remove"){
+    const ev=norm(op.evidence),name=norm(state.products.find(p=>p.id===old.product)?.name);
+    // An explicit rejection of one complete, unique single-flavor pizza in review.
+    // Never infer removal of a half-and-half pizza from rejection of one flavor.
+    const raw=String(op.evidence).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+    const denied=original.phase==="review"&&old.flavors?.length===1&&name&&original.items.filter(x=>x.flavors?.includes(old.product)).length===1&&new RegExp("(?:^|[,.;!]\\s*)nao\\s+(?:(?:quero|pedi)\\s+)?(?:a\\s+)?"+name+"(?:\\s+(?:tambem|tbm))?[.! ]*$").test(raw);
+    if(!denied&&(!edit.test(ev)||!targetEvidence(state,original,old,op.evidence,true)||/\b(?:cebola|tomate|azeitona|borda|ingrediente)\b/.test(ev)&&!/\b(?:pizza|bebida|refrigerante)\b/.test(ev)))throw Error("Remoção não solicitada");
+    c.items.splice(idx,1);
+   }
    else{
     const fields=op.fields;
     if(!targetEvidence(state,original,old,op.evidence))throw Error("Item ambíguo");

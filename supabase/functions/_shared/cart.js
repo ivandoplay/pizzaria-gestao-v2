@@ -141,7 +141,8 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  if(courtesy(text,c))return {cart:c,reply:"",silent:true};
  if(c.phase==="confirmed"&&yes(text))return {cart:c,reply:settings.test_mode===false?"Seu pedido já foi registrado.":"Sua simulação já foi confirmada. Nenhum pedido real foi enviado."};
  // A new explicit purchase after a confirmed sale starts a distinct cart. Never mutate the completed order.
- if(c.phase==="confirmed"&&/^(?:(?:oi|ola|opa|boa noite|bom dia|boa tarde)[,! .]+)?(?:(?:eu )?(?:quero|gostaria de|vou querer|me ve|me manda|vou pedir)\s+(?:uma? |duas? |[1-9]\d? )?(?:pizza|coca|refrigerante|bebida|porcao|fazer (?:um |outro )?pedido|encomendar|pedir)\b|(?:uma? |duas? |[1-9]\d? )pizza\b)/.test(norm(text))&&!/\b(?:alterar|cancelar|trocar|pedido confirmado|pedido anterior|mesmo pedido)\b/.test(norm(text))){c=empty();}
+ if(c.phase==="confirmed"&&/^(?:(?:oi|ola|opa|boa noite|bom dia|boa tarde)[,! .]+)?(?:(?:eu )?(?:quero|gostaria de|vou querer|me ve|me manda|vou pedir)\s+(?:uma? |duas? |[1-9]\d? )?(?:pizza|coca|refrigerante|bebida|porcao|fazer (?:um |outro )?pedido|encomendar|pedir)\b|(?:uma? |duas? |[1-9]\d? )pizza\b)/.test(norm(text))&&!/\b(?:alterar|cancelar|trocar|pedido confirmado|pedido anterior|mesmo pedido)\b/.test(norm(text))){c=empty();settings={...settings,history:[]};}
+ if(c.awaiting==="refreshReview"&&yes(text)){try{return finishSelection(state,c,"Vamos conferir os valores atualizados antes de confirmar.")}catch{return {cart:{...c,phase:"collect",quote:null,awaiting:""},reply:"Algum produto mudou. Qual item deseja substituir?",repair:true}}}
  const factual=groundedInformation(state,text,settings)??trainingAnswer(text,settings);if(factual!==null)return {cart:c.phase==="review"?{...c,awaiting:""}:c,reply:factual,preserveQuestion:true};
  if(settings.test_mode===false&&c.phase==="confirmed")return {cart:c,reply:"Seu pedido #"+(c.orderId||"")+" já foi registrado. Para outro pedido, envie Novo pedido. Se precisar alterar o pedido confirmado, fale com nossa equipe."};
  if(c.phase==="review"&&yes(text)&&!c.correction){
@@ -235,6 +236,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  }
  if(negPizza&&denied.length&&!/\b(?:troca|troque|substitui|substitua|em vez|ao inves)\b/.test(short)){return {cart:c,reply:"Tudo bem, não vou acrescentar esse sabor.\n\n"+pizzaMenu(state,state.pizzaSizes.find(z=>z.code===c.selectedSize))}}
  if(menuQuestion){const z=psize||state.pizzaSizes.find(z=>z.code===c.selectedSize);return {cart:c,reply:pizzaMenu(state,z)}}
+ if(!c.pendingPizza&&c.awaiting==="menuSize"&&psize&&/^(?:[a-z]+|(?:tamanho|a|uma) [a-z]+)$/.test(short)){c.selectedSize=psize.code;return {cart:c,reply:pizzaMenu(state,psize)}}
  if(pizzaOnly||((c.pendingPizza||c.awaiting==="menuSize"||c.selectedSize)&&psize&&/^(?:[a-z]+|(?:tamanho|a|uma) [a-z]+)$/.test(short))){
   c.pendingPizza=true;c.phase="collect";c.quote=null;if(psize)c.selectedSize=psize.code;
   return {cart:c,reply:pizzaMenu(state,state.pizzaSizes.find(z=>z.code===c.selectedSize))};

@@ -173,7 +173,7 @@ test("a colloquial opening after an information request captures both halves wit
 test("model-style flavor edit changes only the target pizza and preserves its drink",()=>{
  const cart={items:[
   {lineId:"i1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:""},
-  {lineId:"i2",product:6,qty:1,size:null,flavors:[],extras:[],note:""}
+  {lineId:"i2",product:6,qty:1,size:null,note:""}
  ],nextLine:3};
  const message="Troque a calabresa por Margherita, mantendo o tamanho e a bebida.";
  const result=applyOperations(state,cart,message,{intent:"update",ops:[

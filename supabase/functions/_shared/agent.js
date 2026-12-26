@@ -35,16 +35,16 @@ function nameEvidence(state,p,text){
  if(p.category==="Adicional")return phrase(text,p.name)||norm(p.name).split(" ").filter(w=>w!=="borda").every(w=>phrase(text,w))&&phrase(text,"borda");
  return false;
 }
-function patchItem(state,old,fields,text,cart,adding=false){
+function patchItem(state,old,fields,text,cart,adding=false,whole=text){
  if(!fields||typeof fields!=="object"||Array.isArray(fields)||Object.keys(fields).some(k=>!supported.has(k)))throw Error("Campos de item inválidos");
- const item={...(old||{qty:1,size:null,extras:[],note:""}),...clone(fields)};
+ const item={...(old||{qty:1,size:null,extras:[],note:""}),...clone(fields)};if(item.note===null)item.note="";
  const p=product(state,item.product);
  if(adding&&p.category==="Pizza"&&!has(fields,"flavors"))throw Error("Escolha os sabores");
  if(p.category==="Pizza"){
   if(has(fields,"flavors")){if(!Array.isArray(fields.flavors)||!fields.flavors.length)throw Error("Sabores inválidos");item.product=fields.flavors[0];for(const id of fields.flavors)if(!old?.flavors?.includes(id)&&!nameEvidence(state,product(state,id,"Pizza"),text))throw Error("Sabor sem escolha explícita")}
   else if(has(fields,"product")&&old&&fields.product!==old.product)throw Error("Use sabores para alterar pizza");
   if(adding&&!item.size&&cart.selectedSize)item.size=cart.selectedSize;
-  if(item.size&&item.size!==old?.size){const z=state.pizzaSizes.find(z=>z.active&&z.code===item.size);if(!z||!(phrase(text,z.name)||phrase(text,z.name+"s")||phrase(text,z.code)||cart.selectedSize===z.code))throw Error("Tamanho sem escolha explícita")}
+  if(item.size&&item.size!==old?.size){const z=state.pizzaSizes.find(z=>z.active&&z.code===item.size);const explicit=state.pizzaSizes.filter(x=>x.active&&(phrase(whole,x.name)||phrase(whole,x.name+"s")||phrase(whole,x.code)));if(!z||!(phrase(text,z.name)||phrase(text,z.name+"s")||phrase(text,z.code)||cart.selectedSize===z.code||explicit.length===1&&explicit[0].code===z.code))throw Error("Tamanho sem escolha explícita")}
   if(has(fields,"extras"))for(const id of fields.extras)if(!old?.extras?.includes(id)&&!nameEvidence(state,product(state,id,"Adicional"),text))throw Error("Borda sem escolha explícita");
  }else{
   if((adding||item.product!==old?.product)&&!nameEvidence(state,p,text))throw Error("Produto ou volume sem escolha explícita");
@@ -75,7 +75,7 @@ export function applyOperations(state,cart,text,plan){
   if(!op||typeof op!=="object")throw Error("Operação inválida");checkEvidence(text,op);
   if(op.op==="add"){
    if(c.items.length>=30)throw Error("Limite de itens");
-   const x=patchItem(state,null,op.item,op.evidence,c,true);x.lineId="i"+c.nextLine++;c.items.push(x);
+   const x=patchItem(state,null,op.item,op.evidence,c,true,text);x.lineId="i"+c.nextLine++;c.items.push(x);
   }else if(op.op==="edit"||op.op==="remove"){
    if(typeof op.lineId!=="string"||touched.has(op.lineId))throw Error("Identifique um item por vez");touched.add(op.lineId);
    const idx=c.items.findIndex(x=>x.lineId===op.lineId);if(idx<0)throw Error("Item não localizado");
@@ -87,13 +87,13 @@ export function applyOperations(state,cart,text,plan){
     if(!fields||Object.keys(fields).length===0)throw Error("Alteração vazia");
     const changesExisting=Object.keys(fields).some(k=>has(old,k)&&old[k]!=null&&old[k]!==""&&!(Array.isArray(old[k])&&!old[k].length)&&!same(old[k],fields[k]));
     if(changesExisting&&!edit.test(t)&&!(Object.keys(fields).length===1&&has(fields,"qty")&&/\b(?:mais|outra|outro|tambem)\b/.test(t)))throw Error("Alteração não solicitada");
-    c.items[idx]=patchItem(state,old,fields,op.evidence,c);
+    c.items[idx]=patchItem(state,old,fields,op.evidence,c,false,text);
    }
   }else if(op.op==="set"){
    const fields=op.fields;if(!fields||typeof fields!=="object"||Array.isArray(fields)||!Object.keys(fields).length)throw Error("Dados inválidos");
    for(const [k,v] of Object.entries(fields)){if(meta.has(k))throw Error("Dado duplicado");meta.add(k);
     if(k==="customer"||k==="address"||k==="zone"){if(typeof v!=="string"||!v.trim()||v.length>400)throw Error("Dado inválido");if(!phrase(op.evidence,v)&&!(k==="address"&&original.address&&norm(v).startsWith(norm(original.address)+" ")&&phrase(op.evidence,norm(v).slice(norm(original.address).length).trim())))throw Error("Dado não informado");if(k==="zone"&&!state.zones.some(z=>norm(z.name)===norm(v)))throw Error("Bairro não atendido")}
-    else if(k==="mode"){if(!["delivery","pickup"].includes(v)||!(v==="delivery"?/\b(?:entrega|delivery|entregar)\b/:/\b(?:retirada|retirar|buscar|balcao|busco)\b/).test(norm(op.evidence)))throw Error("Modalidade não informada")}
+    else if(k==="mode"){if(!["delivery","pickup"].includes(v)||!(v==="delivery"?/\b(?:entrega|delivery|entregar)\b/:/\b(?:retirada|retirar|buscar|balcao|busco)\b/).test(norm(op.evidence))&&!(v==="delivery"?/\b(?:entrega|delivery|entregar)\b/.test(t)&&!/\b(?:retirada|retirar|buscar|balcao|busco)\b/.test(t):/\b(?:retirada|retirar|buscar|balcao|busco)\b/.test(t)&&!/\b(?:entrega|delivery|entregar)\b/.test(t)))throw Error("Modalidade não informada")}
     else if(k==="method"){if(!["Pix","Dinheiro","Cartão"].includes(v)||!phrase(op.evidence,v))throw Error("Pagamento não informado")}
     else if(k==="pixTiming"){if(!["delivery","advance"].includes(v)||!(v==="advance"?/\bantecipad[oa]|\bantes\b/:/\b(?:entrega|retirada|balcao)\b/).test(norm(op.evidence)))throw Error("Momento do Pix não informado")}
     else if(k==="changeFor"){if(!Number.isSafeInteger(v)||v<0||v>100000000||!(v===0?/\b(?:nao|sem troco|exato)\b/.test(norm(op.evidence)):phrase(op.evidence,String(v/100))))throw Error("Troco não informado")}

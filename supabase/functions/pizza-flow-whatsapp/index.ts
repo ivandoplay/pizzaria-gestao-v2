@@ -53,6 +53,7 @@ async function process(ev,cfg){
    else if(ev.audio&&!cfg.GROQ_API_KEY)reply="Ainda não consigo transcrever áudio. Pode me escrever sua mensagem?";
    else{
     if(ev.audio){try{text=await transcribe(ev,cfg)}catch{text="";reply="Não consegui compreender esse áudio. Pode escrever sua mensagem?"}}
+    if(!reply&&ev.audio&&humanRequest(text)){handoff="Cliente solicitou atendimento humano ou relatou problema no pedido por áudio.";reply="Vou interromper o atendimento automático para que nossa equipe possa ajudar.";cart=init.cart?.phase==="review"?{...init.cart,phase:"collect",quote:null,awaiting:""}:init.cart;}
     if(!reply&&text.trim()){
      const db=await catalog(),state={...seed(),products:db.products.map(p=>({...p,min:p.min_stock,prices:p.size_prices})),pizzaSizes:db.sizes.map(z=>({...z,maxFlavors:z.max_flavors})),zones:db.zones};
      const settings={...cfg.settings,agent_ops:true,history:init.history||[],customerMemory:init.memory||null,instructions:String(cfg.settings.instructions||"")+(cfg.settings.test_mode?"\nMODO DE HOMOLOGAÇÃO: apenas simule o atendimento. Não confirme compra, pagamento ou entrega.":"\nATENDIMENTO REAL: Pix somente na entrega ou retirada. Não solicite chave, comprovante ou pagamento antecipado. Confirmação e registro são exclusivos do servidor.")};
@@ -63,7 +64,7 @@ async function process(ev,cfg){
      }
      if(!reply){
       stage="generation";const selected=resolveChoice(text,init.cart);
-      if(!selected.valid){reply="Essa opção não está mais disponível. Pode escrever o que deseja?";cart=init.cart||null;}
+      if(!selected.valid){reply="Essa opção não está mais disponível. Pode escrever o que deseja?";cart=init.cart?{...init.cart,awaiting:"",lastQuestion:"",choice:null,optionsContext:null}:null;}
       else{
        const result=await cartTurn(state,init.cart,selected.text,settings,cfg);cart=result.cart;reply=result.reply;if(result.silent){await serviceEvent("finish",{...args,text,reply:"",test_mode:!!cfg.settings.test_mode,cart});return "silent"}generationFallback=!!result.fallback;if(result.handoff)handoff="Cliente solicitou cancelamento de pedido registrado.";if(cart){cart={...cart,choice:null};const repeated=String(reply||"")===String(init.cart?.lastReply||"")&&cart.phase!=="confirmed";const misses=generationFallback||repeated?(Number(init.cart?.misses)||0)+1:0;cart.misses=misses;cart.lastReply=String(reply||"").slice(0,4000);if(misses>=3){handoff="Três dificuldades consecutivas de compreensão.";cart={...cart,phase:"collect",quote:null,awaiting:"",needsReview:true};reply="Não consegui entender seu pedido com segurança. Vou interromper o atendimento automático para nossa equipe ajudar.";}else if(misses===2){reply="Para eu acertar seu pedido, me diga o produto, o tamanho ou volume e o que deseja mudar. Seu carrinho continua salvo.";if(cart.phase==="review"){cart.phase="collect";cart.quote=null;cart.awaiting=""}}else if(!generationFallback&&!repeated)cart.needsReview=false;}
        if(!cfg.settings.test_mode&&!handoff&&cart?.phase==="confirmed"){
@@ -81,6 +82,9 @@ async function process(ev,cfg){
     }
     if(!reply)reply="Pode me enviar sua mensagem em texto?";
    }
+   // Replies that bypass cartTurn (media, unsupported audio, stale choices) must
+   // invalidate an earlier confirmation before sending a different question.
+   if(!cart&&init.cart?.phase==="review")cart={...init.cart,awaiting:"",lastQuestion:"",choice:null,optionsContext:null};
    reply=whatsappText(reply);
    if((await serviceEvent("check",args)).status!=="ready"){await serviceEvent("finish",{...args,text,reply:""});return "human"}
    if(!await send(reply)){await serviceEvent("finish",{...args,text,reply:""});return "human"}

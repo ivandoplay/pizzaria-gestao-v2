@@ -506,11 +506,12 @@ function portionTurn(state,c,text){
  let qty=count?(quantities[count]||Number(count)):1;
  let candidates=portionCandidates(state,label);
  const activeChoice=pending&&Number.isFinite(pending.at)&&Date.now()-pending.at>=0&&Date.now()-pending.at<900000&&Array.isArray(pending.options);
+ if(pending&&!activeChoice&&!explicit&&(candidates.length||/^(?:a |o )?(?:[1-9]\d?|primeir[ao]|segund[ao]|terceir[ao]|quart[ao]|quint[ao])$/.test(t)))return {cart:c,reply:"A lista de porções expirou. Informe novamente a porção e a quantidade.",repair:true,preserveQuestion:true,sidePending:true};
  if(activeChoice&&!explicit){
-  const n=/^(?:a |o )?([1-9]\d?)$/.exec(t);
+  const n=/^(?:a |o )?([1-9]\d?|primeir[ao]|segund[ao]|terceir[ao]|quart[ao]|quint[ao])$/.exec(t);
   const listed=pending.options.map(o=>state.products.find(p=>p.id===o.id&&available(p)&&p.category==="Porção"&&p.price===o.price));
   if(listed.some(p=>!p))return {cart:c,reply:"As opções de porção mudaram. Informe novamente qual porção deseja pedir.",repair:true,preserveQuestion:true,sidePending:true};
-  if(n)candidates=listed[Number(n[1])-1]?[listed[Number(n[1])-1]]:[];
+  if(n){const pos=/^\d+$/.test(n[1])?Number(n[1])-1:["primeir","segund","terceir","quart","quint"].findIndex(x=>n[1].startsWith(x));candidates=listed[pos]?[listed[pos]]:[];if(!candidates.length){c.portionChoice=pending;return {cart:c,reply:"Essa opção não está na lista. Qual porção você prefere?",repair:true,preserveQuestion:true,sidePending:true};}}
   else candidates=candidates.filter(p=>listed.some(x=>x.id===p.id));
   if(candidates.length)qty=pending.qty;
  }

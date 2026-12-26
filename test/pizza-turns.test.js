@@ -199,3 +199,13 @@ test("real customer: long informational farewell is not a new sales inquiry",asy
   const reply=await s.send(closing);assert.match(reply,/Por nada|estamos por aqui/i);assert.equal(s.items.length,0);assert.notEqual(s.cart.phase,"confirmed");
  }
 });
+
+
+test("real customer: name and declared Pix at pickup survive a courtesy question",async()=>{
+ for(const message of ["É Ana Teste. Vou pagar no Pix quando chegar aí, pode ser?","Já falei, é Ana Teste. O Pix vai ser na retirada mesmo, tá?","Meu nome é Ana Teste. Pago no Pix na retirada, pode ser?"]){
+  const s=session();await s.run("Quero uma pizza média metade calabresa e metade quatro queijos","Não, obrigado. Vou retirar no local.");
+  assert.equal(s.cart.awaiting,"name");
+  await s.send(message);assert.equal(s.cart.customer,"Ana Teste",message);assert.equal(s.cart.method,"Pix");assert.equal(s.cart.quote.total,4900);assert.equal(s.cart.phase,"review");
+  await s.send("Sim, está tudo certo.");assert.equal(s.cart.phase,"confirmed");
+ }
+});

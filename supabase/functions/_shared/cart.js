@@ -126,7 +126,8 @@ function catalogPrices(state,c,text){
   const opts=Array.isArray(prev)?prev.filter(x=>x.id!==entry.id):[];
   c.priceChoices={lineId:pending.lineId,options:[...opts,entry].slice(-10),at:Date.now()};
  }else delete c.priceChoices;
- return ["*Preços das pizzas*","",legend,"",...rows,"",c.pendingPizza&&c.selectedSize?"Qual sabor você prefere?":"Qual tamanho você deseja?"].join("\n");
+ const footer=c.pendingPizza?(c.selectedSize?"Qual sabor você prefere?":"Qual tamanho você deseja?"):pending?"Qual tamanho da pizza você prefere?":"";
+ return ["*Preços das pizzas*","",legend,"",...rows,...(footer?["",footer]:[])].join("\n");
 }
 function drinkMenu(state){const ps=state.products.filter(p=>available(p)&&p.category==="Bebida"&&/coca/i.test(p.name));return ["*Coca-Cola*","",...ps.map(p=>"• "+p.name+" — "+br(p.price)),"","Qual opção você prefere?"].join("\n")}
 function fullMenu(state){

@@ -401,7 +401,7 @@ test("audit residual 08: planner context excludes stored customer/address and pr
  const a=await run(["Quero uma pizza grande de calabresa"]);
  const cart={...a.cart,customer:name,address:secret,lastQuestion:"Cliente: "+name+"\nEndereço: "+secret,quote:{lines:[{name:secret}]},lastReply:secret};
  let data;
- const fetcher=async(url,opts)=>{data=JSON.parse(JSON.parse(opts.body).contents[0].parts[0].text.split("Dados: ").at(-1));return {ok:true,json:async()=>({candidates:[{content:{parts:[{text:JSON.stringify({reply:"",order:{intent:"info",topic:"other",ops:[]}})}]}}]})}};
+ const fetcher=async(url,opts)=>{data=JSON.parse(JSON.parse(opts.body).contents.at(-1).parts[0].text.split("Dados: ").at(-1));return {ok:true,json:async()=>({candidates:[{content:{parts:[{text:JSON.stringify({reply:"",order:{intent:"info",topic:"other",ops:[]}})}]}}]})}};
  await operationPlan(custom,cart,"Quero conferir um detalhe",{...cfg,model:"fake",history:[{role:"customer",text:"Meu nome é "+name}]},{GEMINI_MODEL:"fake",GEMINI_API_KEY:"fake"},fetcher);
  assert.ok(data);assert.doesNotMatch(JSON.stringify(data),/Acácias Secretas|912|Pessoa Fictícia Identificável/);assert.equal(data.cart.items[0].product,1);
 });
@@ -497,5 +497,48 @@ test("owner: total of two pizzas and Coke after a focused edit is a cart query",
  const a=await run(["Quero uma pizza M de calabresa e quatro queijos","uma coca cola 2l","quero pedir uma segunda pizza","a grande de portuguesa","quero mexer na pizza","a segunda","troca por Margherita"]);
  for(const q of ["quanto fica tudo?","quanto dá tudo?","quanto fica tudo junto?","qual o total de tudo?"]){
   const b=await turn(a.cart,q);assert.match(b.reply,/123,00/,q);assert.doesNotMatch(b.reply,/Preços das pizzas/,q);assert.deepEqual(b.cart.items,a.cart.items);assert.match(b.reply,/taxa/i);
+ }
+});
+
+test("consulta informal sobre a pizza preserva a escolha de bebida", async()=>{
+ const menu=seed();
+ menu.pizzaSizes.find(s=>s.code==="G").slices=8;
+ menu.products.find(p=>p.id===1).ingredients=["calabresa","cebola"];
+ let cart=null;
+ async function say(text){
+  const result=await cartTurn(menu,cart,text,cfg,{},noFetch);
+  cart=result.cart;
+  return result.reply;
+ }
+ await say("Quero uma pizza grande de calabresa");
+ const items=structuredClone(cart.items);
+ assert.match(await say("Antes, quantos pedaços vem nessa grande?"),/8 pedaços/);
+ assert.match(await say("E o que vem nessa pizza?"),/calabresa, cebola/i);
+ assert.deepEqual(cart.items,items);
+ assert.match(await say("Sim"),/Qual bebida/i);
+ assert.match(await say("A segunda"),/Guaraná/i);
+ assert.equal(cart.items.length,2);
+});
+
+test("planejador envia papéis nativos e histórico filtrado nos três provedores",async()=>{
+ const history=Array.from({length:24},(_,i)=>({role:i%2?"assistant":"customer",text:"fala-"+i+"."}));
+ history[18].text="Rua Fictícia 123";
+ for(const provider of ["gemini","groq","nvidia"]){
+  let body;
+  const fetcher=async(url,opts)=>{
+   body=JSON.parse(opts.body);
+   const content=JSON.stringify({order:{intent:"info",ops:[]},reply:""});
+   return {ok:true,json:async()=>provider==="gemini"?{candidates:[{content:{parts:[{text:content}]}}]}:{choices:[{message:{content}}]}};
+  };
+  await operationPlan(seed(),{items:[]},"MENSAGEM_ATUAL",{...cfg,model:"teste",provider,history},{[provider.toUpperCase()+"_API_KEY"]:"teste"},fetcher);
+  const turns=body.contents??body.messages.filter(m=>m.role!=="system");
+  assert.equal(turns.length,21);
+  assert.equal(turns[0].role,"user");
+  assert.equal(turns[1].role,provider==="gemini"?"model":"assistant");
+  assert.equal(turns.at(-1).role,"user");
+  const wire=JSON.stringify(turns);
+  assert.match(wire,/fala-4\./);
+  assert.doesNotMatch(wire,/Rua Fictícia|fala-3\./);
+  assert.equal(wire.split("MENSAGEM_ATUAL").length-1,1);
  }
 });

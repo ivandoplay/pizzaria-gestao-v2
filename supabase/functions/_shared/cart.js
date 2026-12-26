@@ -382,7 +382,10 @@ function drinkSelection(state,c,t){
   const listed=pending.options.map(o=>drinks.find(p=>p.id===o.id&&p.price===o.price)).filter(Boolean);
   if(listed.length!==pending.options.length)return choose(all,"As opções foram atualizadas. Qual bebida você prefere?");
   if(!listed.length){delete c.drinkList;c.offered=true;return finishSelection(state,c,"Não há bebidas disponíveis agora.");}
-  return choose(listed,"Certo! Me diga o nome da bebida ou o número da opção.");
+  const count=(Number(pending.clarifications)||0)+1;
+  if(count>=3){return {cart:{...c,drinkList:undefined,awaiting:"",phase:"collect",quote:null},reply:"Não consegui identificar qual bebida você quer. Vou pedir ajuda à equipe para continuar seu pedido.",handoff:true,repair:true};}
+  c.drinkList={...pending,clarifications:count};
+  return {cart:c,reply:count===1?"Qual delas você quer? Pode mandar o nome ou o número da opção.":"Ainda não acrescentei nenhuma bebida. Escreva, por exemplo, "+listed[0].name+" ou diga que prefere ficar sem bebida.",preserveQuestion:true,sidePending:true,rule:"drink_options"};
  }
  if(pending&&/^(?:nao|nenhuma|sem bebida|deixa pra la|nao quero (?:mais )?(?:nenhuma |a )?bebida|dispenso a bebida)$/.test(t)){
   delete c.drinkList;c.pendingDrink=false;c.offered=true;

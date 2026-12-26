@@ -80,9 +80,9 @@ export function gradeScenario(s,cart,trace,handoff=false){
 export async function evalStep({scenarioId,customerProvider,attendantProvider,session},cfg,fetcher=fetch){
  const s=scenarios.find(x=>x.id===scenarioId);if(!s||customerProvider===attendantProvider)throw Error("Selecione um cenário e dois provedores distintos");
  const customer=isolated(cfg,customerProvider),attendant=isolated(cfg,attendantProvider);
- const trace=Array.isArray(session?.trace)?session.trace.slice(0,20):[];
+ const trace=Array.isArray(session?.trace)?session.trace.slice(0,28):[];
  let cart=session?.cart||null;
- if(trace.length%2!==0||trace.length>=20||trace.some(x=>!["customer","assistant"].includes(x.role)||typeof x.text!=="string"||x.text.length>5000))throw Error("Sessão de teste inválida");
+ if(trace.length%2!==0||trace.length>=28||trace.some(x=>!["customer","assistant"].includes(x.role)||typeof x.text!=="string"||x.text.length>5000))throw Error("Sessão de teste inválida");
  const settings={provider:attendantProvider,model:attendant.model,agent_ops:true,test_mode:true,emoji:false,upsell:true,customerMemory:null,history:trace.slice(),attendant_name:"Lia",tone:"cordial",hours:{},instructions:"Ambiente fictício, nunca registre ou envie pedidos reais."};
  const calls={customer:0,attendant:0};
  const priorCoverage={customer:trace.filter(x=>x.role==="customer"&&x.modelHttpOk===true).length,attendant:trace.filter(x=>x.role==="assistant"&&x.modelHttpOk===true).length};
@@ -109,12 +109,12 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,se
  if(humanRequest(text))result={cart:cart||null,reply:"Vou interromper o atendimento automático para que nossa equipe possa ajudar.",handoff:true};
  else result=dialogueOutcome(await cartTurn(seed(),cart,text,settings,attendant.env,async(...a)=>{calls.attendant++;const response=await fetcher(...a);attendantOk=response.ok||attendantOk;return response}),cart);
  cart=result.cart;trace.push({role:"assistant",text:result.reply||"",fallback:!!result.fallback,modelHttpOk:attendantOk});
- const done=!!result.handoff||cart?.phase==="confirmed"||ending||trace.length>=20;
+ const done=!!result.handoff||cart?.phase==="confirmed"||ending||trace.length>=28;
  return {trace,cart,done,handoff:!!result.handoff,reason:result.handoff?"handoff":cart?.phase==="confirmed"?"confirmed":ending?"customer_finished":done?"turn_limit":"continue",grade:measuredGrade(!!result.handoff),calls,elapsedMs:Date.now()-start};
 }
 export async function runScenario(options,cfg,fetcher=fetch){
  let session=null,calls={customer:0,attendant:0},elapsedMs=0;
- for(let i=0;i<10;i++){
+ for(let i=0;i<14;i++){
   try{session=await evalStep({...options,session},cfg,fetcher)}
   catch(e){const s=scenarios.find(x=>x.id===options.scenarioId),message=String(e?.message||"");const errorCode=/^(?:MODEL_(?:LENGTH|EMPTY|JSON|SCHEMA)|Provedor HTTP [1-5][0-9]{2})$/.test(message)?message:["TimeoutError","AbortError"].includes(e?.name)?"TIMEOUT":"OTHER";calls.customer+=e.evalCalls?.customer||0;calls.attendant+=e.evalCalls?.attendant||0;const grade=gradeScenario(s,session?.cart,session?.trace||[],!!session?.handoff);return {...session,done:true,reason:"provider_or_runtime_error",errorCode,grade:{...grade,passed:false,failed:[...grade.failed,"provider_or_runtime_error"]},calls,elapsedMs}}
   calls.customer+=session.calls.customer;calls.attendant+=session.calls.attendant;elapsedMs+=session.elapsedMs;

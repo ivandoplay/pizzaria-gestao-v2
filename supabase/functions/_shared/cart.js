@@ -124,7 +124,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  if(/^(?:novo pedido|come[cç]ar de novo|cancelar pedido|cancela tudo|cancelar tudo)[.! ]*$/i.test(text.trim()))return {cart:empty(),reply:"Tudo certo. O carrinho anterior foi encerrado. O que deseja pedir?"};
  if(courtesy(text,c))return {cart:c,reply:"",silent:true};
  if(c.phase==="confirmed"&&yes(text))return {cart:c,reply:settings.test_mode===false?"Seu pedido já foi registrado.":"Sua simulação já foi confirmada. Nenhum pedido real foi enviado."};
- const factual=groundedInformation(state,text,settings);if(factual!==null)return {cart:c,reply:factual,preserveQuestion:true};
+ const factual=groundedInformation(state,text,settings);if(factual!==null)return {cart:c.phase==="review"?{...c,awaiting:""}:c,reply:factual,preserveQuestion:true};
  if(settings.test_mode===false&&c.phase==="confirmed")return {cart:c,reply:"Seu pedido #"+(c.orderId||"")+" já foi registrado. Para outro pedido, envie Novo pedido. Se precisar alterar o pedido confirmado, fale com nossa equipe."};
  if(c.phase==="review"&&yes(text)){
   if(c.awaiting!=="review"){try{const m=missing(state,c);if(m)return {cart:{...c,phase:"collect",quote:null},reply:m};const q=quote(state,c);c.quote=q;return {cart:c,reply:render(q,c)}}catch{return {cart:{...c,phase:"collect",quote:null},reply:"Vamos revisar seu pedido antes de confirmar."}}}

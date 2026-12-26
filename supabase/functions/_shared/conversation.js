@@ -2,7 +2,7 @@
 const norm=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();
 const clean=(v,n)=>String(v??"").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g,"").trim().slice(0,n);
 export function recentDialogue(history){
- const source=Array.isArray(history)?history.slice(-12):[],out=[];
+ const source=Array.isArray(history)?history.slice(-30):[],out=[];
  for(const h of source){
   if(!h||!["customer","assistant","human"].includes(h.role)||typeof h.text!=="string")continue;
   // Do not duplicate personal delivery details in model history. Current cart is authoritative.
@@ -17,7 +17,14 @@ export function recentDialogue(history){
   if(out.at(-1)?.role===role){if(out.at(-1).text!==text)out.at(-1).text=(out.at(-1).text+"\n"+text).slice(-1000).trim();}
   else out.push({role,text});
  }
- return out.slice(-8);
+ // Keep the newest contiguous portion, without cutting an utterance in half.
+ const recent=out.slice(-20);
+ let characters=0;
+ for(let i=recent.length-1;i>=0;i--){
+  characters+=recent[i].text.length;
+  if(characters>8000)return recent.slice(i+1);
+ }
+ return recent;
 }
 export function courtesy(text,cart){
  // Courtesy must never be mistaken for confirmation, nor consume an unanswered question.

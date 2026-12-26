@@ -62,12 +62,13 @@ test("paired probe actually contacts both providers, validates catalog and repor
 test("audit 13: evaluator never sends the current customer message twice in planner payload",async()=>{
  const cfg={settings:{provider:"gemini",model:"test"},GEMINI_API_KEY:"fake",NVIDIA_API_KEY:"fake2",NVIDIA_MODEL:"test2"};
  const unique="Poderia esclarecer a opção misteriosa ZXQ?";
- let payload=null;
+ let payload=null, messages;
  const fake=async(url,opts)=>{
   if(url.includes("generativelanguage"))return {ok:true,json:async()=>({candidates:[{content:{parts:[{text:JSON.stringify({reply:unique,order:null})}]}}]})};
-  payload=JSON.parse(JSON.parse(opts.body).messages.at(-1).content.split("Dados: ").at(-1));
+  messages=JSON.parse(opts.body).messages;
+  payload=JSON.parse(messages.at(-1).content.split("Dados: ").at(-1));
   return {ok:true,json:async()=>({choices:[{message:{content:JSON.stringify({reply:"",order:{intent:"info",topic:"other",ops:[]}})}}]})};
  };
  await evalStep({scenarioId:"checkout",customerProvider:"gemini",attendantProvider:"nvidia"},cfg,fake);
- assert.ok(payload);assert.equal(payload.message,unique);assert.ok(!JSON.stringify(payload.history).includes(unique));
+ assert.ok(payload);assert.equal(payload.message,unique);assert.equal(JSON.stringify(messages).split(unique).length-1,1);
 });

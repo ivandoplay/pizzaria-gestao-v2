@@ -215,3 +215,31 @@ test("real customer: combined pickup declaration does not store copula as part o
  const s=session();await s.run("Quero uma pizza média metade calabresa e metade quatro queijos","Não, obrigado. Vou retirar no local. Nome é Ana Teste.");
  assert.equal(s.cart.customer,"Ana Teste");assert.equal(s.cart.mode,"pickup");await s.run("Pix","Sim, está tudo certo.");assert.equal(s.cart.phase,"confirmed");
 });
+
+
+test("owner transcript: accept beverage offer, repeated yes, select Coca volume at current price",async()=>{
+ const s=session();s.state.products.find(p=>p.id===10).price=1800;
+ await s.run("Oi","Me manda o cardápio","Eu quero uma pizza m","Portuguesa e quatro queijos");
+ const original=structuredClone(s.items);
+ const list=await s.send("Quero adicionar alguma bebida");assert.match(list,/Guaraná/);assert.match(list,/Água mineral/);assert.match(list,/Coca-Cola 2 L.*18,00/);
+ assert.equal(s.cart.awaiting,"drinkChoice");assert.equal(s.cart.offered,true);assert.deepEqual(s.items,original);
+ const a=await s.send("Sim"),b=await s.send("Sim");assert.notEqual(a,b);assert.doesNotMatch(a+b,/Gostaria de acrescentar alguma bebida/);assert.deepEqual(s.items,original);
+ const coke=await s.send("Uma coca cola");assert.match(coke,/350 ml/);assert.match(coke,/2 L/);assert.doesNotMatch(coke,/Guaraná/);assert.deepEqual(s.items,original);
+ await s.send("2L");assert.deepEqual(s.items[0],original[0]);assert.equal(s.items.length,2);assert.equal(s.items[1].product,10);assert.equal(s.cart.awaiting,"mode");
+ await s.run("vou retirar","Ana Teste","Pix");assert.equal(s.cart.quote.total,7500);await s.send("Sim");assert.equal(s.cart.phase,"confirmed");
+});
+test("upsell acceptance variants open real catalog options and never select implicitly",async()=>{
+ for(const phrase of ["Sim","Sim, por favor","Quero sim","Pode sim","Quero adicionar alguma bebida","Gostaria de acrescentar uma bebida","Mais uma bebida","Quero incluir um refrigerante"]){
+  const s=session();await s.run(first);const original=structuredClone(s.items);
+  const r=await s.send(phrase);assert.match(r,/Coca-Cola/,phrase);assert.deepEqual(s.items,original,phrase);assert.equal(s.cart.awaiting,"drinkChoice");assert.ok(s.cart.drinkList.options.length);
+  if(phrase.includes("refrigerante"))assert.doesNotMatch(r,/Água/);
+  await s.send("Guaraná");assert.equal(s.items[1].product,7);assert.equal(s.cart.awaiting,"mode");
+ }
+});
+test("beverage choice: ambiguous volume, decline, and stale price do not create an item",async()=>{
+ const s=session();await s.run(first,"Sim");const original=structuredClone(s.items);
+ await s.send("350 ml");assert.deepEqual(s.items,original);
+ await s.send("não quero mais bebida");assert.deepEqual(s.items,original);assert.equal(s.cart.awaiting,"mode");
+ const q=session();await q.run(first,"Sim","Uma coca cola");q.state.products.find(p=>p.id===10).price=1800;
+ const r=await q.send("2L");assert.match(r,/atualizadas/);assert.equal(q.items.length,1);
+});

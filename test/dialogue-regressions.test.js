@@ -282,3 +282,22 @@ test("audit 08: mixed address and culinary note retains safe instruction",()=>{
  const h=recentDialogue([{role:"customer",text:"Rua das Flores 23 e a pizza sem cebola, por favor"}]);
  assert.match(JSON.stringify(h),/sem cebola/);assert.doesNotMatch(JSON.stringify(h),/Flores|23/);
 });
+
+
+import {whatsappText,whatsappParts} from "../supabase/functions/_shared/integrations.js";
+test("audit 09: catalog of 100 pizzas pages by complete product, no missing or repeated rows",async()=>{
+ const custom=seed(),base=custom.products[0];
+ custom.products=Array.from({length:100},(_,i)=>({...base,id:1000+i,name:"Pizza especial "+(i+1)}));
+ let r=await cartTurn(custom,null,"qual valor das pizzas??",cfg,env,noFetch),seen=[];
+ const first=r.reply;
+ for(let i=0;i<25;i++){
+  assert.ok(whatsappText(r.reply).length<=4000);assert.equal(whatsappParts(r.reply).join("\n\n"),whatsappText(r.reply));
+  for(const row of r.reply.split("\n").filter(l=>l.startsWith("• Pizza especial "))){
+   assert.match(row,/G: R\$\s*48,00$/);seen.push(Number(row.match(/Pizza especial (\d+)/)[1]));
+  }
+  if(!/mais.*(?:página|opções)|(?:página|opções).*mais/i.test(r.reply))break;
+  r=await cartTurn(custom,r.cart,"mais",cfg,env,noFetch);
+ }
+ assert.deepEqual(seen,Array.from({length:100},(_,i)=>i+1));assert.equal(r.cart.items.length,0);
+ const back=await cartTurn(custom,r.cart,"voltar",cfg,env,noFetch);assert.match(back.reply,/Página/);assert.notEqual(back.reply,r.reply);assert.match(first,/Página 1/);
+});

@@ -45,3 +45,22 @@ test("repeat refuses unavailable items, absent memory and overwriting an open ca
  r=await cartTurn(s,null,"Repetir último pedido",cfg,env,noFetch);assert.match(r.reply,/Não encontrei/);
  r=await cartTurn(s,null,"Quero uma pizza grande de calabresa",cfg,env,noFetch);const before=JSON.stringify(r.cart.items);r=await cartTurn(s,r.cart,"Repetir último pedido",{...cfg,customerMemory:memory},env,noFetch);assert.equal(JSON.stringify(r.cart.items),before);assert.match(r.reply,/em montagem/);
 });
+
+test("production transcript: incomplete second pizza, both flavors and size in one reply",async()=>{
+ let c=null;for(const t of ["Quero uma pizza grande de calabresa","Quero adicionar mais uma pizza","Eu quero adicionar uma segunda pizza","Sim","A segunda pizza deve ser calabresa e portuguesa m"]){const r=await cartTurn(s,c,t,cfg,env,noFetch);assert.equal(!!r.fallback,false,t);c=r.cart;}
+ assert.equal(c.items.length,2);assert.deepEqual(c.items.map(x=>x.flavors),[[1],[1,4]]);assert.deepEqual(c.items.map(x=>x.size),["G","M"]);assert.equal(c.pendingPizza,false);
+});
+test("production transcript: encomendar, siim, montagem retain open pizza intent",async()=>{
+ let c=null;for(const t of ["Opa","Quero encomendar uma pizza","Siim","Montagem","M","Calabresa e Portuguesa"]){const r=await cartTurn(s,c,t,cfg,env,noFetch);c=r.cart;if(t==="Siim"||t==="Montagem"){assert.equal(c.pendingPizza,true);assert.match(r.reply,/tamanho|sabor/i)}}
+ assert.equal(c.items.length,1);assert.deepEqual(c.items[0].flavors,[1,4]);assert.equal(c.items[0].size,"M");
+});
+test("rejecting a flavor preserves all other items and blocks review until correction",async()=>{
+ let c=null;for(const t of ["Quero uma pizza grande de calabresa e portuguesa","Uma coca-cola","350 ml","Não pedi calabresa"]){const r=await cartTurn(s,c,t,cfg,env,noFetch);c=r.cart}
+ assert.equal(c.items.length,2);assert.ok(c.correction);assert.equal(c.quote,null);
+ let r=await cartTurn(s,c,"sim",cfg,env,noFetch);assert.equal(r.cart.phase,"collect");assert.ok(r.cart.correction);
+ r=await cartTurn(s,r.cart,"Quatro queijos",cfg,env,noFetch);assert.equal(r.cart.items.length,2);assert.deepEqual(r.cart.items[0].flavors,[5,4]);assert.equal(r.cart.items[1].product,6);assert.equal(r.cart.correction,undefined);
+});
+test("confirmed order can be followed by a natural new purchase",async()=>{
+ const prior={phase:"confirmed",orderId:123,items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],method:"Pix",mode:"pickup",customer:"Ana"};
+ const r=await cartTurn(s,prior,"Quero uma pizza média de portuguesa",cfg,env,noFetch);assert.equal(r.cart.phase,"collect");assert.equal(r.cart.orderId,undefined);assert.equal(r.cart.items.length,1);assert.deepEqual(r.cart.items[0].flavors,[4]);assert.equal(r.cart.method,"");
+});

@@ -1,0 +1,33 @@
+name: Pizza Flow Visual Audit
+on:
+  push:
+    branches: [ai3-context-visual-audit]
+    paths:
+      - 'app.js'
+      - 'style.css'
+      - 'test/visual_audit.py'
+      - '.github/workflows/visual-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.52.0 pillow==11.3.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python test/visual_audit.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pizza-flow-visual-audit
+          path: visual-audit/
+          retention-days: 7

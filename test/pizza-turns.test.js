@@ -243,3 +243,37 @@ test("beverage choice: ambiguous volume, decline, and stale price do not create 
  const q=session();await q.run(first,"Sim","Uma coca cola");q.state.products.find(p=>p.id===10).price=1800;
  const r=await q.send("2L");assert.match(r,/atualizadas/);assert.equal(q.items.length,1);
 });
+
+
+test("open checkout questions interpret yes/no as missing information instead of restarting the request",async()=>{
+ const base=[first,"Não, obrigado"],delivery=[...base,"Entrega"],address=[...delivery,"Ana Teste"],number=[...address,"Rua das Flores"],zone=[...address,"Rua das Flores 123"],method=[...zone,"Centro"];
+ const setups=[["menuSize",["Quero uma pizza"]],["flavor",["Quero uma pizza M"]],["mode",base],["name",delivery],["address",address],["number",number],["zone",zone],["method",method]];
+ for(const [slot,setup] of setups)for(const answer of ["Sim","Não","Pode ser","ok"]){
+  const s=session();await s.run(...setup);assert.equal(s.cart.awaiting,slot);const prev=structuredClone(s.items);
+  await s.send(answer);assert.equal(s.cart.awaiting,slot,slot+" / "+answer);assert.equal(s.cart.phase,"collect");assert.deepEqual(s.items,prev);
+ }
+});
+test("side total query retains Coke volume selection and does not advance to delivery",async()=>{
+ const s=session();await s.run(first,"Sim","Uma coca cola");const prev=structuredClone(s.items);
+ const r=await s.send("quanto fica?");assert.match(r,/Qual bebida você prefere/);assert.doesNotMatch(r,/Vai ser para entrega/);assert.equal(s.cart.awaiting,"drinkChoice");assert.deepEqual(s.items,prev);
+ await s.send("2L");assert.equal(s.items.length,2);assert.equal(s.items[1].product,10);assert.equal(s.cart.awaiting,"mode");
+});
+test("explicit addition after review updates total and demands a new confirmation",async()=>{
+ const s=session();await s.run(first,"Não, obrigado","retirada","Ana Teste","Pix");const prev=structuredClone(s.items);assert.equal(s.cart.phase,"review");
+ await s.send("acrescenta uma Coca 2L");assert.deepEqual(s.items[0],prev[0]);assert.equal(s.items[1].product,10);assert.equal(s.cart.quote.total,6200);assert.equal(s.cart.phase,"review");
+ await s.send("Sim");assert.equal(s.cart.phase,"confirmed");
+});
+test("cash delivery: yes requests amount, no means exact change, insufficient cash stays pending",async()=>{
+ const setup=[first,"Não, obrigado","Entrega","Ana Teste","Rua das Flores 123","Centro","Dinheiro"];
+ const s=session();await s.run(...setup);assert.equal(s.cart.awaiting,"change");
+ assert.match(await s.send("Sim"),/Para qual valor/);assert.equal(s.cart.awaiting,"change");assert.equal(s.cart.changeFor,null);
+ await s.send("R$ 10");assert.equal(s.cart.awaiting,"change");assert.equal(s.cart.changeFor,null);
+ await s.send("R$ 100");assert.equal(s.cart.phase,"review");assert.equal(s.cart.changeFor,10000);assert.equal(s.cart.quote.total,5300);
+ const q=session();await q.run(...setup,"Não");assert.equal(q.cart.changeFor,0);assert.equal(q.cart.phase,"review");
+});
+test("ambiguous 350ml lists only matching volumes and unavailable beverage upsell is skipped",async()=>{
+ const s=session();await s.run(first,"Sim");const prev=structuredClone(s.items);
+ const r=await s.send("350 ml");assert.match(r,/Coca-Cola 350 ml/);assert.match(r,/Guaraná 350 ml/);assert.doesNotMatch(r,/Água mineral|Coca-Cola 2 L/);assert.deepEqual(s.items,prev);
+ await s.send("Guaraná");assert.equal(s.items[1].product,7);
+ const q=session();q.state.products.filter(p=>p.category==="Bebida").forEach(p=>{p.active=false});await q.run(first);assert.equal(q.cart.awaiting,"mode");
+});

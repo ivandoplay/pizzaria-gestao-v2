@@ -17,7 +17,7 @@ async function process(ev,cfg){
     if(ev.audio){try{text=await transcribe(ev,cfg)}catch{text="";reply="Não consegui compreender esse áudio. Pode escrever sua mensagem?"}}
     if(!reply&&text.trim()){
      const db=await catalog(),state={...seed(),products:db.products.map(p=>({...p,min:p.min_stock,prices:p.size_prices})),pizzaSizes:db.sizes.map(z=>({...z,maxFlavors:z.max_flavors})),zones:db.zones};
-     const settings={...cfg.settings,instructions:String(cfg.settings.instructions||"")+(cfg.settings.test_mode?"\nMODO DE HOMOLOGAÇÃO: apenas simule o atendimento. Não confirme compra, pagamento ou entrega.":"\nATENDIMENTO REAL: pagamento antecipado ainda indisponível. Confirmação e registro são exclusivos do servidor.")};
+     const settings={...cfg.settings,agent_ops:true,instructions:String(cfg.settings.instructions||"")+(cfg.settings.test_mode?"\nMODO DE HOMOLOGAÇÃO: apenas simule o atendimento. Não confirme compra, pagamento ou entrega.":"\nATENDIMENTO REAL: pagamento antecipado ainda indisponível. Confirmação e registro são exclusivos do servidor.")};
      if(wantsMenuImage(text)){
       const media=cfg.settings.menu_media_available?await rpc("pf_menu_media_get"):null;
       if(media&&await before()){stage="media_send";await sendMenuImage(cfg,number,media);reply="Enviei a imagem do cardápio. Quer que eu ajude a escolher um sabor?"}

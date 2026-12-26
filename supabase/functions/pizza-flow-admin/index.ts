@@ -1,5 +1,5 @@
-import {authenticate,createUser,configuration,serviceEvent,json,parse,cors} from "../_shared/common.js";
-import {evolution,chat,listModels,evolutionManage,evolutionWebhook,evolutionDiagnostic,connectPizzaFlow,PIZZA_FLOW_INSTANCE,testNativeButtons} from "../_shared/integrations.js";
+import {authenticate,createUser,configuration,serviceEvent,json,parse,cors,catalog} from "../_shared/common.js";
+import {evolution,chat,listModels,evolutionManage,evolutionWebhook,evolutionDiagnostic,connectPizzaFlow,PIZZA_FLOW_INSTANCE,testNativeButtons,proposeAdminEdit} from "../_shared/integrations.js";
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
  if(req.method!=="POST")return json({error:"Método não permitido"},405,true);
@@ -19,6 +19,9 @@ Deno.serve(async req=>{
    const cfg=await configuration(),number=String(b.number||"");
    if(cfg.EVOLUTION_INSTANCE!==PIZZA_FLOW_INSTANCE||!cfg.settings.test_mode||!/^\d{8,16}$/.test(number)||b.confirm!==true)return json({error:"Confirme um número de teste em modo de homologação."},400,true);
    try{return json(await testNativeButtons(cfg,number),200,true)}catch{return json({error:"Botões não confirmados. O menu em texto pode já ter sido enviado; confira o WhatsApp antes de repetir."},400,true)}
+  }
+  if(b.operation==="propose_edit"){
+   const cfg=await configuration();try{return json(await proposeAdminEdit(await catalog(),cfg.settings,cfg,b.request),200,true)}catch{return json({error:"Não foi possível gerar uma proposta válida. Confira o provedor e descreva uma alteração de cada vez."},400,true)}
   }
   if(b.operation==="list_models"){
    const cfg=await configuration(),p=b.provider;

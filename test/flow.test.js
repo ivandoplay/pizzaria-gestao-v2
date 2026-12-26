@@ -69,3 +69,18 @@ test("complaint and edit after review invalidate quote and allow adding pizza",a
 test("provider omission of requested pizza blocks checkout",async()=>{
  const r=await cartTurn(s,null,"Quero pedir pizza calabresa e portuguesa com uma Coca-Cola de 350 ml",cfg,env,mock({intent:"update",items:[{product:6,qty:1}]}));assert.equal(r.cart.phase,"collect");assert.equal(r.cart.pendingPizza,true);assert.equal(r.cart.quote,null);assert.match(r.reply,/pizza/);
 });
+
+test("Coca-Cola variant accepts price-only, currency and written amounts",async()=>{
+ for(const [msg,id] of [["8",6],["8,00",6],["8.00",6],["R$ 8",6],["a de 8",6],["a de oito reais",6],["oito",6],["coca de 8 reais",6],["prefiro a de R$ 8,00",6],["14",10],["14 reais",10],["R$14,00",10],["a de quatorze",10],["2 litros",10],["350 ml",6]]){
+  const {cart}=await run([["Uma coca-cola"],[msg]]);assert.equal(cart.items.length,1,msg);assert.equal(cart.items[0].product,id,msg);assert.equal(cart.pendingDrink,false,msg);
+ }
+});
+test("unknown price or same-price options require clarification without selecting",async()=>{
+ const a=await run([["Uma coca-cola"],["9"]]);assert.equal(a.cart.items.length,0);assert.equal(a.cart.pendingDrink,true);assert.match(a.out[1].reply,/Não encontrei/);
+ const changed=structuredClone(s);changed.products.find(p=>p.id===10).price=800;
+ const b=await run([["Uma coca-cola"],["8"]],changed);assert.equal(b.cart.items.length,0);assert.equal(b.cart.pendingDrink,true);assert.match(b.out[1].reply,/mais de uma/);
+});
+test("price-only beverage reply preserves pending pizza and cannot close incomplete order",async()=>{
+ const {cart,out}=await run([["Eu quero uma pizza calabresa e quatro queijos e uma coca-cola"],["8"],["Sim"],["M"]]);
+ assert.equal(out[1].cart.items[1].product,6);assert.deepEqual(out[1].cart.items[0].flavors,[1,5]);assert.equal(out[2].cart.phase,"collect");assert.equal(out[2].cart.items[0].size,null);assert.equal(cart.items[0].size,"M");
+});

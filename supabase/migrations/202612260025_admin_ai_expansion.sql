@@ -213,6 +213,7 @@ begin
    if coalesce(p_payload->>'day','')!~'^[0-6]$' or not (p_payload?'value') then raise exception 'Dia inválido';end if;
    item=p_payload->'value';
    if item<>'null'::jsonb and (jsonb_typeof(item) is distinct from 'object' or exists(select 1 from jsonb_object_keys(item) k where k not in ('open','close')) or coalesce(item->>'open','') !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' or coalesce(item->>'close','') !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' or item->>'open'=item->>'close') then raise exception 'Horário inválido';end if;
+   if item='null'::jsonb and exists(select 1 from private.pf_config where id and hours ? (p_payload->>'day') and (hours-(p_payload->>'day'))='{}'::jsonb) then raise exception 'Remover o último horário deixaria o atendimento sem restrição; use o botão de desligar IA';end if;
    update private.pf_config set hours=case when item='null'::jsonb then hours-(p_payload->>'day') else jsonb_set(hours,array[p_payload->>'day'],item,true) end where id and coalesce(hours->(p_payload->>'day'),'null'::jsonb)=p_payload->'expected';
    if not found then raise exception 'Horário alterado; gere nova proposta';end if;
   elsif p_payload->>'kind'='faq' then

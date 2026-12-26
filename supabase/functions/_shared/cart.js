@@ -303,7 +303,7 @@ function catalogFacts(state,text,c=null){
  const half=/\b(?:meio a meio|dois sabores|2 sabores)\b/.test(t);
  if(!composition&&!availability&&!half)return null;
  if(/\b(?:quero|adiciona|troca|tira|pedir|comprar|pix|cartao|dinheiro|entrega|delivery|retirada|horario|frete|taxa)\b/.test(t))return null;
- if(half&&/^(?:tem|voces tem|fazem|voces fazem|da para|pode|quanto|qual|como)\b/.test(t)&&!/\b(?:trocar|adicionar|colocar|confirmar)\b/.test(t)){
+ if(half&&(/^(?:tem|voces tem|fazem|voces fazem|da para|pode|quanto|qual|como)\b/.test(t)||/\bquanto (?:fica|custa|sai|da|e)$/.test(t))&&!/\b(?:trocar|adicionar|colocar|confirmar)\b/.test(t)){
   const sizes=state.pizzaSizes.filter(z=>z.active&&z.maxFlavors>=2);
   const named=sizeOf(state,t),flavors=state.products.filter(p=>available(p)&&p.category==="Pizza"&&mentioned(p,t,state));
   const target=named.length===1?named[0]:null;
@@ -869,7 +869,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
   if(checkout)return checkout;
  }
  // A delivery-fee query can temporarily suspend a commercial question without selecting delivery.
- const feeText=norm(text).replace(/[?!.,]+$/,"").trim().replace(/^(?:quanto (?:ta|esta) dando|(?:ta|esta) dando quanto|deu quanto|ficou quanto)$/,"quanto ficou");
+ const feeText=norm(text).replace(/[?!.,]+$/,"").trim().replace(/^(?:(?:blz|beleza|ok|certo|entendi|ta bom)[, .!]+)+/,"").replace(/^(?:e )?(?:quanto (?:ta|esta) dando|(?:ta|esta) dando quanto|deu quanto|ficou quanto)(?: ate agora| no total)?$/,"quanto ficou");
  if(c.infoPending?.kind==="deliveryZone"){
   const zone=state.zones.find(z=>norm(z.name)===feeText||norm("no "+z.name)===feeText||norm("na "+z.name)===feeText);
   if(zone){delete c.infoPending;const resume=c.pendingPizza&&!c.selectedSize?"Qual tamanho você deseja?":missing(state,c);return {cart:c,reply:"A taxa para "+zone.name+" é "+br(zone.fee)+"."+(c.items.length||c.pendingPizza||c.pendingDrink?"\n\n"+resume:""),preserveQuestion:true,sideComplete:true,rule:"delivery_fee"};}
@@ -984,10 +984,29 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
   if(changedDrink)return changedDrink;
  }
  // Recommendations are grounded in active products, not inferred popularity or ingredients.
- const recommendation=norm(text).replace(/[?!.,]+$/,"");
- if(/^(?:(?:oi|ola|boa noite|boa tarde|bom dia)[!,. ]+)*(?:quais? (?:pizzas?|sabores?) (?:voces |vcs |vc )?(?:recomendam?|indicam?|sugerem?)|(?:me )?(?:recomenda|indica|sugere)(?: uma)? (?:pizza|sabor)|(?:qual|quais) (?:a |o |as |os )?(?:melhor(?:es)?|mais pedidas?|mais vendidas?) (?:pizza|pizzas|sabor|sabores))$/.test(recommendation)){
+ const recommendation=norm(text).replace(/[?!.,]+$/,"").replace(/^(?:(?:oi|ola|opa|boa noite|boa tarde|bom dia|blz|beleza|ok|entendi)[,! .]+)+/,"").replace(/(?:,? (?:por favor|pfv|ai|pra mim|para mim))$/,"");
+ if(!/\b(?:adiciona|coloca|troca|tira|quero pedir|vou pedir|confirmar|fechar|cancelar|nao)\b/.test(recommendation)&&(/^(?:quais? (?:pizzas?|sabores?) (?:voces |vcs |vc )?(?:recomendam?|indicam?|sugerem?)|(?:me )?(?:recomenda|recomende|indica|indique|sugere|sugira)(?: uma| um| algum| alguma)?(?: (?:pizza|sabor|sabores|pizzas)(?: boa| bom| gostosa| gostoso)?)?|(?:qual|quais) (?:a |o |as |os )?(?:melhor(?:es)?|mais pedidas?|mais vendidas?) (?:pizza|pizzas|sabor|sabores))$/.test(recommendation)||/^(?:qual|quais|que) (?:a |o |as |os )?(?:pizza|pizzas|sabor|sabores)(?: (?:boa|bom|gostosa|gostoso))? (?:voce|voces|vc|vcs) (?:me )?(?:recomenda[m]?|indica[m]?|sugere[m]?)$/.test(recommendation)||/^(?:o que|qual) (?:vc|vcs|voce|voces) (?:me )?(?:recomenda[m]?|indica[m]?|sugere[m]?)(?: de (?:pizza|sabor))?$/.test(recommendation)||/^(?:qual|quais) (?:a |o |as |os )?(?:pizza|pizzas|sabor|sabores) (?:mais (?:pedidas?|vendidas?|populares?)|da casa)$/.test(recommendation)||/^(?:quero|queria|gostaria de) (?:uma|um|alguma) (?:sugestao|recomendacao|indicacao)(?: de (?:pizza|sabor))?$/.test(recommendation))){
   const choices=state.products.filter(p=>available(p)&&p.category==="Pizza"&&state.pizzaSizes.some(z=>z.active&&p.prices?.[z.code]>0)).slice(0,3);
-  if(choices.length)return {cart:c,reply:"Posso sugerir "+choices.map(p=>p.name).join(", ")+". São opções disponíveis no cardápio. Você tem algum sabor em mente?",preserveQuestion:true,catalogAnswer:true,sidePending:true,rule:"catalog_recommendations"};
+  if(choices.length)return {cart:c,reply:"Posso sugerir "+choices.map(p=>p.name).join(", ")+". São opções disponíveis no cardápio. Alguma dessas te agrada?",preserveQuestion:true,catalogAnswer:true,sidePending:true,rule:"catalog_recommendations"};
+ }
+ // A restrictive restatement identifies one desired pizza and one explicitly
+ // excluded flavor. Never treat rejection of half a pizza as removal of a line.
+ if(c.phase!=="confirmed"&&!c.correction&&!c.editPizza&&!c.needsReview&&!c.infoPending){
+  const restatement=/^(?:so|somente|apenas) (?:quero|vou querer|queria) (?:uma |1 )?(.+?)[,;.!]\s*nao (?:quero |pedi |desejo )?(?:a |uma |de )?(.+?)(?:\s+(?:tambem|tbm|junto))?[.! ]*$/.exec(norm(text));
+  if(restatement){
+   const requested=pizzaRequest(state,"pizza "+restatement[1].replace(/^pizza\s+/,""));
+   const rejected=state.products.filter(p=>p.category==="Pizza"&&mentioned(p,restatement[2],state));
+   if(requested?.item?.size&&requested.item.flavors.length===1&&rejected.length===1&&requested.item.product!==rejected[0].id){
+    const bad=c.items.filter(i=>i.flavors?.includes(rejected[0].id));
+    const desired=c.items.filter(i=>i.flavors?.length===1&&i.product===requested.item.product&&i.size===requested.item.size);
+    if(bad.length===1&&bad[0].flavors.length===1&&bad[0].qty===1&&desired.length<=1&&(!desired.length||desired[0].qty===1)){
+     const target=bad[0],replacement={...target,product:requested.item.product,flavors:[requested.item.product],size:requested.item.size};
+     const items=desired.length?c.items.filter(i=>i!==target):c.items.map(i=>i===target?replacement:i);
+     try{quote(state,{...c,items,mode:"pickup"});return finishSelection(state,{...c,items,phase:"collect",quote:null,awaiting:"",offered:true},desired.length?"Retirei a pizza "+rejected[0].name+" e mantive a "+state.products.find(p=>p.id===requested.item.product).name+".":"Corrigi a pizza para "+catalogItem(state,replacement).name+".");}catch{}
+    }
+    if(bad.length)return {cart:c,reply:"Encontrei mais de uma interpretação para essa alteração. Qual pizza deseja retirar ou trocar? Mantive os itens.",repair:true,preserveQuestion:true};
+   }
+  }
  }
  const editPizza=pizzaEditTurn(state,c,text);if(editPizza)return editPizza;
  const facts=catalogFacts(state,text,c);if(facts!==null)return {cart:c,reply:facts,rule:"catalog_facts",catalogAnswer:true,preserveQuestion:true};

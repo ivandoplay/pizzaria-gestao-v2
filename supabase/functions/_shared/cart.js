@@ -500,6 +500,7 @@ function drinkSelection(state,c,t){
  if(pending){
   const listed=pending.options.map(o=>drinks.find(p=>p.id===o.id&&p.price===o.price)).filter(Boolean);
   const barePrice=/^(?:(?:quero|prefiro|pode ser) )?(?:a |o )?de (\d{1,5})(?:[,.](\d{1,2}))?$/.exec(t);
+  if(barePrice&&listed.length!==pending.options.length)return choose(all,"As opções foram atualizadas. Qual bebida você prefere?");
   const matchesBare=barePrice&&!barePrice[2]?listed.filter(p=>p.price===Number(barePrice[1])*100||new RegExp("\\b"+barePrice[1]+"\\s*(?:ml|l)\\b","i").test(p.name)):[];
   if(barePrice&&matchesBare.length>1)return choose(matchesBare,"Há mais de uma opção com essa referência. Qual você prefere?");
   const volumeOnly=barePrice&&matchesBare.length===1&&matchesBare[0].price!==Number(barePrice[1])*100?matchesBare[0]:null;

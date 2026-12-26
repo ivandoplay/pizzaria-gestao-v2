@@ -124,3 +124,39 @@ test("provider gets only the relevant edit reference and no address",async()=>{
  assert.doesNotMatch(JSON.stringify(ctx),/Rua Exemplo/);
  assert.equal(plannerCart({...s.cart,editPizza:{...s.cart.editPizza,at:1}}).editPizza,null);
 });
+test("confirming an ingredient note never confirms the sale",async()=>{
+ const s=session();await s.run(first,drink,second,"retirada","Ana Teste","pix");
+ assert.equal(s.cart.phase,"review");
+ const before=s.items;
+ await s.send("tem como tirar a cebola da segunda?");
+ assert.deepEqual(s.items,before);assert.notEqual(s.cart.phase,"review");
+ await s.send("sim");assert.equal(s.items[2].note,"sem cebola");assert.equal(s.cart.phase,"review");
+ assert.deepEqual(s.items.slice(0,2),before.slice(0,2));
+});
+test("requested crust is applied only after selecting a pizza and a crust",async()=>{
+ const s=session();await s.run(first,drink,second,"quero colocar borda","na primeira");
+ assert.deepEqual(s.items[0].extras,[]);
+ await s.send("catupiry");
+ assert.match(await s.send("meu pedido"),/Borda catupiry/);
+ assert.match(await s.send("quanto ficou meu pedido?"),/129,00/);
+ assert.deepEqual(s.items.map(i=>i.extras),[[11],[],[]]);
+});
+test("840 combinations of pizza, position, size and flavor preserve the other lines",async()=>{
+ const state=seed(),flavors=state.products.filter(p=>p.category==="Pizza");
+ let n=0;
+ for(const a of flavors)for(const b of flavors)for(const d of flavors){
+  for(const z of state.pizzaSizes)for(const [k,num] of ["primeira","segunda"].entries()){
+   if(d.id===(k?b:a).id)continue;
+   const s=session();
+   await s.run("quero uma pizza "+z.name+" de "+a.name,drink,"mais uma média de "+b.name,"quero alterar uma pizza","a "+num,"troca por "+d.name,"me mostra meu pedido");
+   assert.deepEqual(s.items.map(i=>[i.product,i.size]),[[k?a.id:d.id,z.code],[10,null],[k?d.id:b.id,"M"]]);n++;
+  }
+  if(new Set([a.id,b.id,d.id]).size<3)continue;
+  for(const size of ["média","grande"])for(const k of [0,1]){
+   const s=session();
+   await s.run("quero uma pizza "+size+" metade "+a.name+" metade "+b.name,drink,"mais uma média de "+b.name,"quero alterar uma pizza","a primeira","troca por "+d.name,(k?b:a).name,"me mostra meu pedido");
+   assert.deepEqual(s.items.map(i=>i.flavors||i.product),[[k?a.id:d.id,k?d.id:b.id],10,[b.id]]);n++;
+  }
+ }
+ assert.equal(n,840);
+});

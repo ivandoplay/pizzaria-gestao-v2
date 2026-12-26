@@ -1,4 +1,4 @@
-import {authenticate,createUser,configuration,serviceEvent,json,parse,cors,catalog} from "../_shared/common.js";
+import {authenticate,createUser,configuration,serviceEvent,json,parse,cors,catalog,rpc} from "../_shared/common.js";
 import {evolution,chat,listModels,evolutionManage,evolutionWebhook,evolutionDiagnostic,connectPizzaFlow,PIZZA_FLOW_INSTANCE,testNativeButtons,proposeAdminEdit} from "../_shared/integrations.js";
 import {cartTurn} from "../_shared/cart.js";
 import {seed} from "../_shared/core.js";
@@ -9,6 +9,7 @@ Deno.serve(async req=>{
  try{
   const actor=await authenticate(req);
   const b=await parse(req,32000);
+  if(b.operation==="diagnostics")return json(await rpc("pf_ai_diagnostics"),200,true);
   if(b.operation==="simulate"){
    // Admin-only sandbox. Does not call serviceEvent, Evolution, queue, or any mutation RPC.
    if(typeof b.text!=="string"||!b.text.trim()||b.text.length>2000||b.cart!=null&&(!Array.isArray(b.cart.items)||b.cart.items.length>30)||b.history!=null&&!Array.isArray(b.history))return json({error:"Mensagem ou sessão de teste inválida"},400,true);

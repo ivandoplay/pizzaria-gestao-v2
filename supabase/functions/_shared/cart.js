@@ -493,7 +493,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
    return {cart:c,reply:resume||"O que você gostaria de conferir?",preserveQuestion:true,sideComplete:true,rule:"resume_task"};
   }
  }
- const totalQuery=/^(?:qual (?:e )?(?:o )?(?:total|subtotal|valor)|quanto (?:fica|ficou|da|deu))(?: (?:do|de|o) (?:meu |nosso )?(?:pedido|carrinho|itens))?(?: (?:ate agora|no total))?$/.test(feeText)&&/\b(?:total|subtotal|pedido|carrinho|itens)\b/.test(feeText);
+ const totalQuery=/^(?:quanto (?:fica|ficou|da|deu|sai|vai ficar|vai dar) (?:tudo(?: junto)?|o total)|qual (?:e )?(?:o )?(?:total|valor|subtotal) de tudo(?: junto)?)$/.test(feeText)||/^(?:qual (?:e )?(?:o )?(?:total|subtotal|valor)|quanto (?:fica|ficou|da|deu))(?: (?:do|de|o) (?:meu |nosso )?(?:pedido|carrinho|itens))?(?: (?:ate agora|no total))?$/.test(feeText)&&/\b(?:total|subtotal|pedido|carrinho|itens)\b/.test(feeText);
  if(totalQuery){
   let answer="Ainda não há itens com preço definido no seu pedido.";
   if(c.items.length&&!pendingSize(state,c)){try{const q=quote(state,c);answer="Subtotal dos itens: "+br(q.subtotal)+"."+(c.mode==="pickup"?" Retirada sem taxa. Total: "+br(q.subtotal)+".":q.fee===null?" A taxa de entrega ainda não foi definida.":" Taxa de entrega: "+br(q.fee)+". Total: "+br(q.total)+".");}catch{answer="Preciso conferir a disponibilidade antes de calcular o total.";}}

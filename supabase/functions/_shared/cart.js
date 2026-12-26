@@ -140,6 +140,8 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  if(/^(?:novo pedido|come[cç]ar de novo|cancelar pedido|cancela tudo|cancelar tudo)[.! ]*$/i.test(text.trim()))return {cart:empty(),reply:"Tudo certo. O carrinho anterior foi encerrado. O que deseja pedir?"};
  if(courtesy(text,c))return {cart:c,reply:"",silent:true};
  if(c.phase==="confirmed"&&yes(text))return {cart:c,reply:settings.test_mode===false?"Seu pedido já foi registrado.":"Sua simulação já foi confirmada. Nenhum pedido real foi enviado."};
+ // A new explicit purchase after a confirmed sale starts a distinct cart. Never mutate the completed order.
+ if(c.phase==="confirmed"&&/^(?:(?:oi|ola|opa|boa noite|bom dia|boa tarde)[,! .]+)?(?:(?:eu )?(?:quero|gostaria de|vou querer|me ve|me manda|vou pedir)\s+(?:uma? |duas? |[1-9]\d? )?(?:pizza|coca|refrigerante|bebida|porcao|fazer (?:um |outro )?pedido|encomendar|pedir)\b|(?:uma? |duas? |[1-9]\d? )pizza\b)/.test(norm(text))&&!/\b(?:alterar|cancelar|trocar|pedido confirmado|pedido anterior|mesmo pedido)\b/.test(norm(text))){c=empty();}
  const factual=groundedInformation(state,text,settings)??trainingAnswer(text,settings);if(factual!==null)return {cart:c.phase==="review"?{...c,awaiting:""}:c,reply:factual,preserveQuestion:true};
  if(settings.test_mode===false&&c.phase==="confirmed")return {cart:c,reply:"Seu pedido #"+(c.orderId||"")+" já foi registrado. Para outro pedido, envie Novo pedido. Se precisar alterar o pedido confirmado, fale com nossa equipe."};
  if(c.phase==="review"&&yes(text)){
@@ -147,6 +149,32 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
   try{const q=quote(state,c);if(needsChange(c)&&c.changeFor>0&&c.changeFor<q.total){c.phase="collect";c.quote=null;c.changeFor=null;return {cart:c,reply:"O total atualizado é "+br(q.total)+". Para qual valor você precisa de troco?"}}if(!same(q,c.quote)||missing(state,c)){c.quote=q;c.phase="collect";const m=missing(state,c);if(m)return {cart:c,reply:m};c.phase="review";return {cart:c,reply:"Os valores foram atualizados.\n\n"+render(q,c)}}c.phase="confirmed";return {cart:c,reply:"Pedido confirmado na simulação! Total: *"+br(q.total)+"*.\n\nNenhum pedido real foi enviado à cozinha."}}catch{return {cart:{...c,phase:"collect",quote:null},reply:"Um item do cardápio mudou. Vamos revisar seu pedido antes de confirmar."}}
  }
  const raw=String(text||"").trim(),short=norm(raw).replace(/[.!?]+$/,"").replace(/\s+/g," ").trim();
+ // Keep a pending slot when the customer acknowledges, greets, or asks a generic follow-up.
+ const acknowledge=/^(?:si+m+|ok+|ta bom|beleza|certo|isso|pode ser|show)$/.test(short);
+ const greeting=/^(?:oi+|ola+|opa+|boa noite|bom dia|boa tarde|e ai|tudo bem)$/.test(short);
+ if(c.phase==="collect"&&(c.pendingPizza||c.pendingDrink||pendingSize(state,c))&&(acknowledge||greeting||short==="montagem")){
+  return {cart:c,reply:(greeting?"Oi! Vamos continuar seu pedido.\n\n":"")+(missing(state,c)||"O que deseja acrescentar?"),repair:true};
+ }
+ // Explicit request for a pizza with unspecified fields, including another pizza.
+ if(/^(?:(?:eu )?(?:quero|gostaria de|vou|vamos|pode|preciso)\s+)?(?:(?:fazer|montar|comecar|iniciar)\s+(?:um |o )?pedido|montagem|(?:encomendar|pedir|adicionar|adiciona|adicione|acrescentar|colocar|coloca|inclui|incluir)?\s*(?:mais |outra |uma |uma segunda |a segunda |1 )?pizza)$/.test(short)&&c.phase!=="confirmed"){
+  if(/pedido|montagem/.test(short)&&c.items.length&&!c.pendingPizza)return {cart:c,reply:missing(state,c)||"Quer revisar os itens do pedido?"};
+  c.phase="collect";c.quote=null;c.pendingPizza=true;c.awaiting="";
+  return {cart:c,reply:"Claro! "+(c.items.length?"Vamos acrescentar outra pizza. ":"")+"Qual tamanho você prefere?\n\n"+state.pizzaSizes.filter(z=>z.active).map(z=>"• "+z.name+" ("+z.code+")").join("\n")+"\n\nQual tamanho você deseja?"};
+ }
+ // A pending pizza accepts the complete answer or a partial flavor choice.
+ // An ordinal here refers to the new pending item, not an existing item to overwrite.
+ if(c.phase!=="confirmed"&&c.pendingPizza&&!/\b(?:nao|tira|troca|troque|retira|remove|cancela|quanto|preco|valor|quais|cardapio|menu)\b/.test(short)){
+  const fragment=short.replace(/^(?:(?:a |uma )?(?:segunda|terceira|quarta|outra|proxima) pizza(?: deve ser| vai ser| sera| de)?|(?:quero|pode ser|vai ser|de sabor|sabor|a de)\s+|(?:a )?pizza(?: de)?)\s*/,"");
+  const parsed=pizzaRequest(state,"pizza "+fragment);
+  if(parsed){
+   let item=parsed.item;
+   if(!item.size&&c.selectedSize){const z=state.pizzaSizes.find(z=>z.active&&z.code===c.selectedSize);if(z&&z.maxFlavors>=item.flavors.length&&item.flavors.every(id=>state.products.find(p=>p.id===id)?.prices?.[z.code]>0))item={...item,size:z.code};}
+   c.items.push(item);c.pendingPizza=false;c.selectedSize="";c.phase="collect";c.quote=null;c.awaiting="";
+   if(pendingSize(state,c))return {cart:c,reply:sizeQuestion(state,pendingSize(state,c))};
+   const line=catalogItem(state,item);return finishSelection(state,c,"Anotei "+line.name+" — "+br(line.price*line.qty)+".");
+  }
+ }
+
  if(/\b(?:pix antecipad[oa]|pix antes|pagar antes|pagar antecipad[oa]|pagar antecipadamente|chave pix|manda (?:a )?chave|envia (?:a )?chave|comprovante pix|ja paguei)\b/.test(short)||c.method==="Pix"&&/^(?:antecipado|antecipadamente|antes)$/.test(short)){return {cart:{...c,phase:c.phase==="confirmed"?"confirmed":"collect",quote:c.phase==="confirmed"?c.quote:null,awaiting:""},reply:"O Pix é pago somente "+(c.mode==="pickup"?"na retirada":c.mode==="delivery"?"na entrega":"na entrega ou retirada")+". Não é necessário enviar pagamento agora."+ (c.phase!=="confirmed"&&c.items.length?" Quer continuar com o pedido?":"")}}
  if(/^(?:(?:por favor[, ]+)?(?:me (?:diz|diga|mostra|mostre|manda|mande|envia|envie|passa|passe)|quero (?:ver|consultar)|pode (?:me )?(?:mostrar|mandar|enviar)|mostre|manda|mande|envia|envie|qual (?:e|o)|tem|voces tem) (?:o |seu |um )?)?(?:cardapio|menu)(?: (?:completo|de voces|por favor))?$/.test(short)){return {cart:c,reply:fullMenu(state)}}
  if(c.awaiting==="savedAddress"&&settings.customerMemory?.address){if(yes(raw)){const mem=settings.customerMemory;if(hasNumber(mem.address)&&state.zones.some(z=>norm(z.name)===norm(mem.zone))){c.address=mem.address;c.zone=mem.zone;c.mode="delivery";c.awaiting="";return finishSelection(state,c,"Endereço confirmado.")}}if(/^(?:nao|outro|outro endereco|mudei|endereco diferente)$/.test(short)){c.savedAddressDeclined=true;c.awaiting="";return {cart:c,reply:"Certo. Me informe a rua e o número da entrega."}}}
@@ -190,8 +218,8 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  const denied=state.products.filter(p=>p.category==="Pizza"&&mentioned(p,short,state));
  if(negPizza&&denied.length&&c.items.some(x=>x.flavors?.some(id=>denied.some(p=>p.id===id)))){
   const rejected=c.items.filter(x=>x.flavors?.some(id=>denied.some(p=>p.id===id)));
-  c.items=c.items.filter(x=>!rejected.includes(x));c.selectedSize=psize?.code||rejected[0].size||c.selectedSize;c.pendingPizza=true;c.phase="collect";c.quote=null;
-  return {cart:c,reply:"Desculpe, retirei a pizza que você não escolheu.\n\n"+pizzaMenu(state,state.pizzaSizes.find(z=>z.code===c.selectedSize))};
+  c.phase="collect";c.quote=null;c.awaiting="";
+  return {cart:c,reply:"Entendi que há um sabor incorreto. "+(rejected.length>1?"Qual das pizzas deseja corrigir?":"Qual sabor deve substituir o que você não pediu?")+" Seu carrinho está preservado até a correção.",repair:true};
  }
  if(negPizza&&denied.length&&!/\b(?:troca|troque|substitui|substitua|em vez|ao inves)\b/.test(short)){return {cart:c,reply:"Tudo bem, não vou acrescentar esse sabor.\n\n"+pizzaMenu(state,state.pizzaSizes.find(z=>z.code===c.selectedSize))}}
  if(menuQuestion){const z=psize||state.pizzaSizes.find(z=>z.code===c.selectedSize);return {cart:c,reply:pizzaMenu(state,z)}}
@@ -264,7 +292,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  else if(needsChange(c)&&(awaiting==="change"||step?.startsWith("Precisa de troco"))&&cash)answer={order:{intent:"update",changeFor:Number(cash[1])*100+Number((cash[2]||"").padEnd(2,"0"))}};
  else if((awaiting==="upsell"||step?.startsWith("Gostaria de acrescentar"))&&/^(?:nao|nao obrigado|nao obrigada|so isso|somente isso|sem bebida|nada mais)$/.test(short)){c.offered=true;answer={order:{intent:"update"}}}
  }
- if(!answer&&c.items.length&&psize&&c.items.some(x=>state.products.find(p=>p.id===x.product)?.category==="Pizza"&&!x.size)){answer={order:{intent:"update",items:c.items.map(x=>state.products.find(p=>p.id===x.product)?.category==="Pizza"&&!x.size?{...x,size:psize.code}:x)}}}
+ if(!answer&&c.items.length&&psize&&pendingSize(state,c)&&/^(?:tamanho |quero |pode ser )?[a-z]+$/.test(short)){const target=pendingSize(state,c);answer={order:{intent:"update",items:c.items.map(x=>x===target?{...x,size:psize.code}:x)}}}
  if(!answer&&c.items.length&&/^(?:pix (?:na entrega|na retirada))$/.test(short))answer={order:{intent:"update",method:"Pix"}};
  if(!answer&&c.items.length&&["pix","dinheiro","cartao"].includes(short))answer={order:{intent:"update",method:({pix:"Pix",dinheiro:"Dinheiro",cartao:"Cartão"})[short]}};
  
@@ -278,7 +306,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
   c.phase="collect";c.quote=null;c.pendingPizza=true;c.selectedSize=psize?.code||c.selectedSize;
   return {cart:c,reply:"Quero conferir a pizza que você pediu antes de fechar o pedido. "+(askedFlavors.length?"Você pode informar o tamanho e os sabores da pizza em uma mensagem?":"Qual tamanho e sabor você deseja?")};
  }
- if(!answer)return {cart:settings.agent_ops&&c.phase==="review"?{...c,phase:"collect",quote:null,awaiting:""}:c,reply:"Não consegui entender essa mensagem com segurança. Seu carrinho está salvo. Pode explicar o que deseja acrescentar ou alterar?",fallback:true};
+ if(!answer){const draft=settings.agent_ops&&c.phase==="review"?{...c,phase:"collect",quote:null,awaiting:""}:c;const next=missing(state,draft);return {cart:draft,reply:draft.items.length||draft.pendingPizza||draft.pendingDrink?"Não consegui identificar essa alteração. "+(next||"Qual item deseja corrigir?"):"Posso ajudar a montar seu pedido. Quer uma pizza, bebida ou consultar o cardápio?",fallback:true};}
  const o=answer.order;if(!o||!["info","update","new","cancel","checkout"].includes(o.intent))return {cart:c,reply:c.items.length?(missing(state,c)||"Seu pedido está salvo. O que deseja alterar?"):(answer.reply||"Pode me explicar melhor o que deseja?")};
  if(o.intent==="info"&&answer.operations){const topic=o.topic;if(topic==="menu"||topic==="prices")return {cart:c,reply:fullMenu(state)};if(topic==="delivery")return {cart:c,reply:["*Áreas de entrega*","",...state.zones.map(z=>"• "+z.name+" — "+br(z.fee))].join("\n")};return {cart:{...c,...(c.phase==="review"?{phase:"collect",quote:null}: {})},reply:c.items.length?(missing(state,c)||"Seu pedido continua salvo. O que gostaria de conferir ou alterar?"):"Posso ajudar com o cardápio, preços, entrega ou montagem do pedido. O que gostaria de saber?"};}
  if(o.intent==="info"){if(c.items.length&&c.phase!=="confirmed"&&!/\?|^(?:qual|quais|quanto|como|tem|voces tem|mostre|me mostra|me manda|me informe|cardapio|menu)\b/.test(short))return {cart:c,reply:missing(state,c)||"Seu pedido está salvo. Deseja revisar ou alterar algo?"};return {cart:c,reply:answer.reply||"Qual informação você gostaria de consultar?"}}

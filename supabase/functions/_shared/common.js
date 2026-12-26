@@ -17,7 +17,7 @@ const LOGIN_DOMAIN="login.pizzaflow.example.com";
 export function usernameEmail(value){const login=String(value??"").trim().toLowerCase();if(!/^[a-z0-9][a-z0-9._-]{2,31}$/.test(login)||login.endsWith(".")||login.includes(".."))throw Error("Usuário inválido: use de 3 a 32 caracteres, letras, números, ponto, hífen ou sublinhado.");return login+"@"+LOGIN_DOMAIN}
 export async function createUser(actor,data){
  const email=data.username!==undefined?usernameEmail(data.username):String(data.email||"").trim().toLowerCase(),name=String(data.name||"").trim(),password=String(data.password||""),role=String(data.role||"");
- if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)||email.length>254||!name||name.length>120||password.length<12||password.length>128||!["cash","waiter","driver","print_agent"].includes(role))throw Error("Dados do acesso inválidos");
+ if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)||email.length>254||!name||name.length>120||password.length<12||password.length>128||!["admin","cash","waiter","driver","print_agent"].includes(role))throw Error("Dados do acesso inválidos");
  const user=await call("/auth/v1/admin/users",{body:{email,password,email_confirm:true}});
  if(!user?.id)throw Error("Falha ao criar conta");
  try{await insert("pf_profiles",{id:user.id,name,role,active:true})}catch(e){try{await call("/auth/v1/admin/users/"+encodeURIComponent(user.id),{method:"DELETE"})}catch{}throw Error("Não foi possível vincular o perfil; confira Auth antes de tentar novamente")}

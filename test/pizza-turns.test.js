@@ -59,7 +59,17 @@ test("a temporary drink list excludes water and retains replacement intent",asyn
  assert.deepEqual(s.items.map(i=>i.product),[1,7,5]);
  assert.equal(s.items[1].lineId,old[1].lineId);
 });
-test("pending beverage selection survives a new pizza and resumes afterward",async()=>{\n const s=session();await s.run(first,"quero uma coca");\n assert.equal(s.cart.pendingDrink,true);const previous=s.items;\n const reply=await s.send("adiciona mais uma pizza média de quatro queijos");\n assert.deepEqual(s.items[0],previous[0]);assert.equal(s.items.length,2);\n assert.equal(s.items[1].product,5);assert.equal(s.items[1].size,"M");\n assert.equal(s.cart.pendingDrink,true);assert.match(reply,/Coca-Cola/i);\n await s.send("a de 2 litros");\n assert.equal(s.cart.pendingDrink,false);assert.deepEqual(s.items.map(x=>x.product),[1,5,10]);\n});\ntest("ordinal after drink selection uses the displayed price and product",async()=>{
+test("pending beverage selection survives a new pizza and resumes afterward",async()=>{
+ const s=session();await s.run(first,"quero uma coca");
+ assert.equal(s.cart.pendingDrink,true);const previous=s.items;
+ const reply=await s.send("adiciona mais uma pizza média de quatro queijos");
+ assert.deepEqual(s.items[0],previous[0]);assert.equal(s.items.length,2);
+ assert.equal(s.items[1].product,5);assert.equal(s.items[1].size,"M");
+ assert.equal(s.cart.pendingDrink,true);assert.match(reply,/Coca-Cola/i);
+ await s.send("a de 2 litros");
+ assert.equal(s.cart.pendingDrink,false);assert.deepEqual(s.items.map(x=>x.product),[1,5,10]);
+});
+test("ordinal after drink selection uses the displayed price and product",async()=>{
  const s=session();await s.run(first,"quero um refri");
  const old=s.items;const p=s.state.products.find(p=>p.id===7);p.price++;
  await s.send("a segunda");assert.deepEqual(s.items,old);

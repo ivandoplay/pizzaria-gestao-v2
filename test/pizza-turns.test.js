@@ -160,3 +160,21 @@ test("840 combinations of pizza, position, size and flavor preserve the other li
  }
  assert.equal(n,840);
 });
+
+
+test("before closing explicit additions preserve previous lines and require fresh confirmation",async()=>{
+ for(const phrase of ["antes de fechar, acrescenta também uma pizza média de quatro queijos","antes de finalizar, acrescenta também uma média de quatro queijos","antes de confirmar o pedido, pode acrescentar uma segunda pizza média de quatro queijos","acrescenta também uma pizza média de quatro queijos"]){
+  const s=session();await s.run(first,drink,"retirada","Ana Teste","pix");
+  assert.equal(s.cart.phase,"review");const prev=s.items;
+  await s.send(phrase);
+  assert.deepEqual(s.items.slice(0,2),prev,phrase);assert.equal(s.items.length,3,phrase);
+  assert.equal(s.items[2].product,5);assert.equal(s.items[2].size,"M");assert.equal(s.cart.phase,"review");assert.equal(s.cart.quote.total,12000);
+  await s.send("sim");assert.equal(s.cart.phase,"confirmed");
+ }
+});
+test("before closing a pizza without flavor remains pending rather than confirming the previous quote",async()=>{
+ const s=session();await s.run(first,drink,"retirada","Ana Teste","pix");
+ const prev=s.items;await s.send("antes de fechar, acrescenta também uma pizza");
+ assert.deepEqual(s.items,prev);assert.equal(s.cart.pendingPizza,true);assert.equal(s.cart.phase,"collect");
+ await s.send("sim");assert.notEqual(s.cart.phase,"confirmed");assert.deepEqual(s.items,prev);
+});

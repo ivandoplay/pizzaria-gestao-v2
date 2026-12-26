@@ -8,7 +8,7 @@ const br=n=>(n/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const empty=()=>({items:[],customer:"",address:"",zone:"",method:"",changeFor:null,pixTiming:"",phase:"collect",quote:null,mode:"",offered:false,awaiting:"",lastQuestion:"",pendingPizza:false,selectedSize:"",pendingDrink:false});
 const yes=t=>/^(sim|pode sim|sim pode|sim, pode|sim pode confirmar|sim, pode confirmar|confirmo|confirmar|pode confirmar|pode fechar|isso mesmo|correto|fechado|confirmado|pode fazer|pode mandar|pode finalizar|pode ser)[.! ]*$/.test(norm(t));
 // Explicit affirmative variants are accepted for the final review only.
-export const reviewYes=t=>yes(t)||/^(?:sim[, ]+)?(?:esta tudo certo|ta tudo certo|tudo certo|esta correto|ta correto|esta tudo correto|tudo correto|esta certinho|ta certinho|esta tudo certinho|ta tudo certinho|tudo certinho)(?:[, ]+(?:pode confirmar|pode fechar))?[.! ]*$/.test(norm(t));
+export const reviewYes=t=>yes(t)||/^si{2,4}m{1,3}[.! ]*$/.test(norm(t))||/^sim{2,4}[.! ]*$/.test(norm(t))||/^(?:sim[, ]+)?(?:esta tudo certo|ta tudo certo|tudo certo|esta correto|ta correto|esta tudo correto|tudo correto|esta certinho|ta certinho|esta tudo certinho|ta tudo certinho|tudo certinho)(?:[, ]+(?:pode confirmar|pode fechar))?[.! ]*$/.test(norm(t));
 
 // JSONB may reorder keys; compare content, never property insertion order.
 const stable=v=>Array.isArray(v)?v.map(stable):v&&typeof v==="object"?Object.fromEntries(Object.keys(v).sort().map(k=>[k,stable(v[k])])):v;
@@ -355,6 +355,43 @@ function adjustPizza(state,c,target,action){
  if(action.kind==="size")return commitLine(state,c,target,{...target,size:action.code},"Tamanho atualizado para "+action.name+".");
  return null;
 }
+
+// Resolve a selection by intersecting explicit price, volume and product cues.
+// Only invoked in a live, displayed beverage selection. No global fuzzy purchases.
+function beverageReference(text){
+ let t=norm(text).replace(/[.!]+$/,"").trim();
+ if(t.includes("?")||/\b(?:nao|sem|troca|troque|tira|retira|cancela|quanto|qual|quais|preco|valor|mais|outra|duas|tres|pizza|entrega|retirada|pagar)\b/.test(t))return null;
+ t=t.replace(/^(?:(?:eu )?(?:quero|queria|prefiro|vou querer|pode ser|escolho|me ve|adiciona|adicione|coloca|coloque|acrescenta|acrescente)\s+)?(?:a |o |uma |um )?/,"");
+ const volumeMatches=[...t.matchAll(/(?:^|\s)(\d{1,4})\s*(ml|mililitros?|l|litros?)\b/g)];
+ const moneyMatches=[...t.matchAll(/(?:r\$\s*(\d{1,5})(?:[,.](\d{1,2}))?(?![\d,.])\s*(?:reais?)?|(\d{1,5})(?:[,.](\d{1,2}))?\s*reais?\b)/g)];
+ if(!volumeMatches.length&&!moneyMatches.length)return null;
+ if(volumeMatches.length>1||moneyMatches.length>1)return null;
+ const v=volumeMatches[0],m=moneyMatches[0];
+ const ml=v?Number(v[1])*(v[2]==="l"||v[2].startsWith("litro")?1000:1):null;
+ const price=m?Number(m[1]||m[3])*100+Number((m[2]||m[4]||"").padEnd(2,"0")):null;
+ let rest=t.replace(/(?:^|\s)\d{1,4}\s*(?:ml|mililitros?|l|litros?)\b/g," ").replace(/(?:r\$\s*\d{1,5}(?:[,.]\d{1,2})?(?![\d,.])\s*(?:reais?)?|\d{1,5}(?:[,.]\d{1,2})?\s*reais?\b)/g," ");
+ rest=rest.replace(/\b(?:de|do|da|por|a|o|e|mesmo|por favor|pfv)\b/g," ").replace(/[,\s]+/g," ").trim();
+ return {ml,price,brand:rest.replace(/coca[ -]cola/g,"coca")};
+}
+function beverageMatches(p,ref){
+ const name=norm(p.name).replace(/coca[ -]cola/g,"coca");
+ const v=/(\d{1,4})\s*(ml|l|litros?)\b/.exec(name);
+ const ml=v?Number(v[1])*(v[2]==="ml"?1:1000):null;
+ const brand=name.replace(/\d{1,4}\s*(?:ml|l|litros?)\b/g,"").replace(/\s+/g," ").trim();
+ return (ref.ml===null||ref.ml===ml)&&(ref.price===null||ref.price===p.price)&&(!ref.brand||ref.brand===brand);
+}
+function legacyDrinkReference(state,c,text){
+ if(!c.pendingDrink||c.phase==="confirmed"||c.correction||c.editPizza||c.needsReview||c.infoPending)return null;
+ const ref=beverageReference(text);if(!ref)return null;
+ const options=state.products.filter(p=>available(p)&&p.category==="Bebida"&&/coca/i.test(p.name));
+ const current=options.map(p=>({id:p.id,price:p.price}));
+ if(c.optionsContext?.kind==="drink"&&!same(current,c.optionsContext.options))return {cart:c,reply:"As opções foram atualizadas.\n\n"+drinkMenu(state)};
+ const chosen=options.filter(p=>beverageMatches(p,ref));
+ if(chosen.length!==1)return {cart:c,reply:(chosen.length?"Mais de uma opção corresponde. Qual você prefere?":"Não encontrei uma Coca-Cola com esse volume e preço. Confira as opções atuais.")+"\n\n"+drinkMenu(state)};
+ const p=chosen[0];const next={...c,items:[...c.items,{product:p.id,qty:1,size:null,note:"",extras:[]}],pendingDrink:false,offered:true,phase:"collect",quote:null,awaiting:"",optionsContext:null};
+ if(next.items.length>30)return {cart:c,reply:"Seu carrinho atingiu o limite de itens. Deseja revisar?",repair:true};
+ try{if(!pendingSize(state,next))quote(state,next);return finishSelection(state,next,p.name+" adicionada — "+br(p.price)+".");}catch{return {cart:c,reply:"Não consegui validar essa bebida no estoque. Qual outra prefere?",repair:true}}
+}
 function drinkSelection(state,c,t){
  const drinks=state.products.filter(p=>p.category==="Bebida"&&available(p));
  const pending=c.drinkList&&Date.now()-c.drinkList.at<900000?c.drinkList:null;
@@ -399,7 +436,13 @@ function drinkSelection(state,c,t){
  let ps=all.filter(p=>[key(p.name),key(p.name).replace(/\d+(ml|l)$/,"")].includes(key(m[1])));
  if(pending){
   const listed=pending.options.map(o=>drinks.find(p=>p.id===o.id&&p.price===o.price)).filter(Boolean);
-  const volume=/^(?:(?:a|o) )?(?:de )?(\d+)\s*(ml|l|litros?)$/.exec(t);
+  const ref=beverageReference(t);
+  if(ref){
+   if(listed.length!==pending.options.length)return choose(all,"As opções foram atualizadas. Qual bebida você prefere?");
+   ps=listed.filter(p=>beverageMatches(p,ref));
+   if(ps.length!==1)return choose(ps.length?ps:listed,ps.length?"Mais de uma opção corresponde. Qual você prefere?":"Não encontrei uma bebida com esse volume e preço entre as opções. Qual prefere?");
+  }
+  const volume=!ref&&/^(?:(?:a|o) )?(?:de )?(\d+)\s*(ml|l|litros?)$/.exec(t);
   if(volume){
    if(listed.length!==pending.options.length)return choose(all,"As opções foram atualizadas. Qual bebida você prefere?");
    const suffix=volume[1]+(volume[2]==="ml"?"ml":"l");ps=listed.filter(p=>key(p.name).endsWith(suffix));
@@ -1003,6 +1046,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  const cokeOptions=state.products.filter(p=>available(p)&&p.category==="Bebida"&&/coca/i.test(p.name));
  if(coke&&cokeOptions.length>1){c.pendingDrink=true;c.phase="collect";c.quote=null;return {cart:c,reply:drinkMenu(state)}}
  if(c.pendingDrink){
+ const contextualDrink=legacyDrinkReference(state,c,short);if(contextualDrink)return contextualDrink;
  // Price replies are meaningful only in the active drink selection, never globally.
  const priceText=short.replace(/^(?:quero|pode ser|vou querer|prefiro)\s+/,"").replace(/^(?:a|o)\s+/,"").replace(/^coca(?:[ -]cola)?\s+/,"").replace(/^(?:de|do)\s+/,"");
  const written={um:1,dois:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,oito:8,nove:9,dez:10,onze:11,doze:12,treze:13,catorze:14,quatorze:14,quinze:15,dezesseis:16,vinte:20};
@@ -1164,6 +1208,10 @@ async function cartTurnInternal(state,stored,text,settings,env,fetcher=fetch){
  // A greeting is not part of a purchase intent; a trailing factual question
  // can be answered alongside an explicit order without overwriting pending slots.
  let source=String(text||"").trim().replace(/^(?:oi|ol[aá]|opa|beleza|certo|entendi|ok|bom dia|boa tarde|boa noite)[!,.\s]+(?=(?:quero|queria|gostaria|vou querer|me v[eê]|adiciona)\b)/i,"");
+ // Correct a narrow menu vocabulary typo only inside an explicit menu request.
+ if(/^(?:(?:eu )?(?:quero(?: ver| consultar)?|queria(?: ver)?|gostaria de ver|me (?:manda|envia|mostra|passa)|manda|envia|mostra|pode (?:me )?(?:mandar|enviar|mostrar)) (?:o |um |seu )?)?(?:cardapaio|cardapío|cardapoi|cardapio|cardápio|cardápiao|cardapiao|cardaipo|cadapio|cadápio|cardpio|cardápío|cardápoi|cardapío|cardapioo|cardápioo)(?: (?:completo|de voces|de vocês|por favor))?[.!? ]*$/i.test(source)){
+  source="cardapio completo";
+ }
  if(/^(?:eu )?(?:queria|quero|gostaria de|vou querer) (?:pedir )?(?:(?:uma|1) )?pizza\b/i.test(source))
   source=source.replace(/,\s*sendo\s+(?=metade\b)/i," ").replace(/,\s*pode ser\?$/i,"");
  // Resolve natural size choices only while the size slot is open, never inside questions.
@@ -1227,7 +1275,7 @@ async function cartTurnInternal(state,stored,text,settings,env,fetcher=fetch){
  if(result.silent)return result;
  // A short yes belongs only to the immediately preceding ingredient question.
  if(stored?.editPizza?.noteProposal&&result.cart?.editPizza?.noteProposal&&!result.sidePending)delete result.cart.editPizza;
- if(result.cart&&stored?.drinkList&&result.rule!=="drink_options"&&!result.repair&&!(result.preserveQuestion&&same(stored.items,result.cart.items)))delete result.cart.drinkList;
+ if(result.cart&&stored?.drinkList&&result.rule!=="drink_options"&&!result.repair&&!result.fallback&&!(result.preserveQuestion&&same(stored.items,result.cart.items)))delete result.cart.drinkList;
  if(result.cart&&stored?.editPizza&&!result.sidePending&&(!same(stored.items,result.cart.items)||result.cart.phase!=="collect"||result.rule==="drink_options"))delete result.cart.editPizza;
  let r=result.reply||"";const c=result.cart;
  if(result.preserveQuestion){

@@ -61,7 +61,7 @@ async function process(ev,cfg){
      if(wantsMenuImage(text)){
       const media=cfg.settings.menu_media_available?await rpc("pf_menu_media_get"):null;
       if(media&&await before()){stage="media_send";const reservation=await reserve(ev.jid,"Cardápio da pizzaria. Confirme os preços e a disponibilidade no atendimento.");const response=await sendMenuImage(cfg,number,media);await sent(reservation,response);reply="Enviei a imagem do cardápio. Quer que eu ajude a escolher um sabor?"}
-      else if(!media)reply="Ainda não temos uma imagem do cardápio cadastrada. Posso mostrar os sabores e preços por aqui.";
+      else if(!media){text="cardápio completo";}
      }
      if(!reply){
       stage="generation";const selected=resolveChoice(text,init.cart);

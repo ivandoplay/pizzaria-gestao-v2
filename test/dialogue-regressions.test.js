@@ -488,3 +488,11 @@ test("owner: natural choice after characteristic query keeps pending pizza",asyn
  const b=await turn(a.cart,"então quero a M");assert.equal(b.cart.selectedSize,"M");assert.equal(b.cart.pendingPizza,true);assert.match(b.reply,/Sabores de pizza — Média/);
  const c=await turn(b.cart,"metade calabresa e metade quatro queijos");assert.deepEqual(c.cart.items[0].flavors,[1,5]);assert.equal(c.cart.items[0].size,"M");
 });
+
+
+test("owner: total of two pizzas and Coke after a focused edit is a cart query",async()=>{
+ const a=await run(["Quero uma pizza M de calabresa e quatro queijos","uma coca cola 2l","quero pedir uma segunda pizza","a grande de portuguesa","quero mexer na pizza","a segunda","troca por Margherita"]);
+ for(const q of ["quanto fica tudo?","quanto dá tudo?","quanto fica tudo junto?","qual o total de tudo?"]){
+  const b=await turn(a.cart,q);assert.match(b.reply,/123,00/,q);assert.doesNotMatch(b.reply,/Preços das pizzas/,q);assert.deepEqual(b.cart.items,a.cart.items);assert.match(b.reply,/taxa/i);
+ }
+});

@@ -452,3 +452,32 @@ test("cross-channel price parity for three flavors and one border with nonpropor
  assert.deepEqual(local.lines,edge.lines);
  assert.throws(()=>localPrepareOrder(custom,{...input,items:[{...item,size:null}]}),/tamanho/i);
 });
+
+
+test("owner: slice inquiry with size abbreviation answers exactly and does not choose M",async()=>{
+ const custom=seed();custom.pizzaSizes.find(z=>z.code==="M").slices=8;
+ let c=null;
+ for(const text of ["oi","quero pedir uma pizza","quantos pedaços é a M"]){
+  const res=await cartTurn(custom,c,text,cfg,env,noFetch);c=res.cart;
+  if(text.includes("pedaços")){assert.match(res.reply,/Média.*8.*pedaços/i);assert.equal((res.reply.match(/\?/g)||[]).length,1);assert.ok(!res.fallback);assert.equal(c.selectedSize,"");assert.equal(c.awaiting,"menuSize");assert.equal(c.items.length,0)}
+ }
+});
+test("owner: missing slices and servings are explicit unknown facts, not guessed or mistaken for edits",async()=>{
+ const a=await run(["oi","quero pedir uma pizza"]);
+ const b=await turn(a.cart,"quantos pedaços é a M");assert.match(b.reply,/não.*cadastrad/i);assert.match(b.reply,/Média/);assert.equal(b.cart.selectedSize,"");assert.ok(!b.fallback);
+ const c=await turn(b.cart,"serve quantas pessoas a grande?");assert.match(c.reply,/não.*cadastrad/i);assert.match(c.reply,/Grande/);assert.ok(!c.fallback);assert.deepEqual(c.cart.items,[]);
+});
+test("owner: conversation keeps two pizzas and Coke; ambiguous edit requires selection",async()=>{
+ const a=await run(["Quero uma pizza M de calabresa e quatro queijos","uma coca cola 2l","quero pedir uma segunda pizza","grande","portuguesa"]);
+ assert.deepEqual(a.cart.items.map(x=>x.product),[1,10,4]);assert.deepEqual(a.cart.items[0].flavors,[1,5]);
+ const b=await turn(a.cart,"quero mexer na pizza");
+ assert.match(b.reply,/qual (?:das|pizza)/i);assert.match(b.reply,/Calabresa/);assert.match(b.reply,/Portuguesa/);assert.deepEqual(b.cart.items,a.cart.items);assert.equal(b.cart.pendingPizza,false);
+ const c=await turn(b.cart,"a segunda");assert.match(c.reply,/Portuguesa/);assert.deepEqual(c.cart.items,b.cart.items);
+ const d=await turn(c.cart,"troca por Margherita");
+ assert.deepEqual(d.cart.items.map(x=>x.product),[1,10,2]);assert.deepEqual(d.cart.items[0],a.cart.items[0]);assert.deepEqual(d.cart.items[1],a.cart.items[1]);assert.equal(d.cart.items[2].size,"G");assert.equal(d.cart.items[2].lineId,a.cart.items[2].lineId);
+});
+test("owner: direct explicit second pizza request adds a line instead of rewriting earlier items",async()=>{
+ const a=await run(["Quero uma pizza M de calabresa e quatro queijos","uma coca cola 2l"]);
+ const b=await turn(a.cart,"quero uma segunda pizza grande de portuguesa");
+ assert.deepEqual(b.cart.items.map(x=>x.product),[1,10,4]);assert.deepEqual(b.cart.items.slice(0,2),a.cart.items);
+});

@@ -47,7 +47,8 @@ function contextualDrinkMatch(state,cart,p,text){
   if(pool.some(x=>!x))return false;
  }else return false;
  const raw=String(text).trim(),t=norm(raw);
- if(/\b(?:nao|sem|troca|retira|tira|quanto|qual|quais)\b/.test(t)||raw.includes("?"))return false;
+ // Do not let an incidental number in a different product/address authorize a drink.
+ if(!/^(?:(?:vou levar|quero|prefiro|pode ser|escolho) )?(?:a |o |essa |esse )?(?:de )?(?:r\$\s*)?\d{1,5}(?:[,.]\d{1,2})?(?:\s*(?:ml|l|litros?|mililitros?|reais?))?(?:\s+e\s+(?:de )?(?:r\$\s*)?\d{1,5}(?:[,.]\d{1,2})?\s*(?:reais?|ml|l|litros?|mililitros?))?(?:,? por favor)?[.!]?$/i.test(raw))return false;
  const volume=t.match(/\b(\d+)\s*(ml|l|litros?|mililitros?)\b/);
  const price=raw.match(/^(?:(?:vou levar|quero|prefiro|pode ser) )?(?:a |o )?de (?:r\$\s*)?(\d{1,5})(?:[,.](\d{1,2}))?(?:\s*reais?)?$/i);
  const explicitPrice=raw.match(/(?:r\$\s*(\d{1,5})(?:[,.](\d{1,2}))?|\b(\d{1,5})(?:[,.](\d{1,2}))?\s*reais?\b)/i);

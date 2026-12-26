@@ -44,7 +44,7 @@ try:
         except Exception: time.sleep(.25)
     with sync_playwright() as p:
         browser=p.chromium.launch(headless=True,args=["--no-sandbox"])
-        for width,height in [(390,844),(1280,800)]:
+        for width,height in [(320,568),(390,844),(768,1024),(1280,800)]:
             ctx=browser.new_context(viewport={"width":width,"height":height},device_scale_factor=1,color_scheme="light")
             page=ctx.new_page()
             errors=[]
@@ -66,11 +66,18 @@ try:
             for tab in ["dashboard","tables","cash","delivery","print","catalog","stock","users","reports","whatsapp"]:
                 action(page,"nav",tab)
                 screens.append(capture(page,f"{width}-{tab}"))
-            for tab in ["overview","connection","providers","personality","training","simulator","diagnostic","assistant"]:
+            for tab in ["overview","connection","providers","personality","training","memory","simulator","diagnostic","assistant"]:
                 action(page,"aiSection",tab)
+                expect(page.locator('.ai-tabs [aria-current="page"]')).to_have_count(1)
+                if tab=="memory": expect(page.locator(".pf-memory-grid article")).to_have_count(4)
                 ai.append(capture(page,f"{width}-ai-{tab}"))
             action(page,"theme")
-            ai.append(capture(page,f"{width}-ai-dark"))
+            for tab in ["overview","connection","providers","personality","training","memory","simulator","diagnostic","assistant"]:
+                action(page,"aiSection",tab)
+                ai.append(capture(page,f"{width}-ai-dark-{tab}"))
+            for tab in ["dashboard","tables","cash","delivery","print","catalog","stock","users","reports","whatsapp"]:
+                action(page,"nav",tab)
+                screens.append(capture(page,f"{width}-dark-{tab}"))
             assert not errors,errors
             sheet(f"admin{width}",screens,250 if width==390 else 420,4 if width==390 else 3)
             sheet(f"ai{width}",ai,250 if width==390 else 420,3)

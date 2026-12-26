@@ -82,10 +82,13 @@ test("compound full message cannot accidentally confirm and contradictory modes 
  assert.notEqual(r.cart.phase,"confirmed");assert.equal(r.cart.mode,"");
 });
 
-test("a compound drink plus new pizza never silently discards the pizza request",async()=>{
+test("a compound drink choice and pizza request add both explicit items",async()=>{
  const start=await run(["Quero uma Coca-Cola"]);
  const r=await turn(start.cart,"Vou querer a de 350 ml e uma pizza grande de calabresa");
- assert.ok(r.cart.items.length===0||r.cart.items.some(x=>x.product===1),"must not silently process only drink");
+ assert.equal(r.cart.pendingDrink,false);
+ assert.equal(r.cart.items.length,2);
+ assert.ok(r.cart.items.some(x=>x.product===6),"must add the selected 350 ml Coca-Cola");
+ assert.ok(r.cart.items.some(x=>x.product===1&&x.size==="G"),"must add the large calabresa pizza");
 });
 
 test("combined hours and payment question answers both topics",async()=>{

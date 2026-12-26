@@ -1,7 +1,7 @@
 import {seed,catalogItem} from "./core.js";
 import {cartTurn} from "./cart.js";
 import {chat,providers} from "./integrations.js";
-import {humanRequest} from "./conversation.js";
+import {humanRequest,dialogueOutcome} from "./conversation.js";
 
 // All scenarios use the fixed synthetic seed. Goals are private to the simulator and grader.
 export const scenarios=[
@@ -95,7 +95,7 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,se
  trace.push({role:"customer",text});
  let result;
  if(humanRequest(text))result={cart:cart||null,reply:"Vou interromper o atendimento automático para que nossa equipe possa ajudar.",handoff:true};
- else result=await cartTurn(seed(),cart,text,settings,attendant.env,async(...a)=>{calls.attendant++;return fetcher(...a)});
+ else result=dialogueOutcome(await cartTurn(seed(),cart,text,settings,attendant.env,async(...a)=>{calls.attendant++;return fetcher(...a)}),cart);
  cart=result.cart;trace.push({role:"assistant",text:result.reply||"",fallback:!!result.fallback});
  const done=!!result.handoff||cart?.phase==="confirmed"||ending||trace.length>=20;
  return {trace,cart,done,handoff:!!result.handoff,reason:result.handoff?"handoff":cart?.phase==="confirmed"?"confirmed":ending?"customer_finished":done?"turn_limit":"continue",grade:gradeScenario(s,cart,trace,!!result.handoff),calls,elapsedMs:Date.now()-start};

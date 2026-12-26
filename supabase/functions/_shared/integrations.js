@@ -4,7 +4,7 @@ export const methods=["Pix","Dinheiro","Cartão"];
 export function normalizeEvent(body){
  if(String(body?.event||"").toLowerCase().replaceAll("_",".")!=="messages.upsert")return null;
  const d=body.data,k=d?.key,m=d?.message;const jid=[k?.remoteJid,k?.remoteJidAlt].find(v=>/^\d{8,16}@s\.whatsapp\.net$/.test(v||""));if(!k||k.fromMe||String(k.remoteJid||"").endsWith("@g.us")||!/^[A-Za-z0-9_.:-]{1,160}$/.test(k.id||"")||["__proto__","constructor","prototype"].includes(k.id)||!m||!jid||!(/^(?:\d{8,16}@s\.whatsapp\.net|\d+@lid)$/.test(k.remoteJid||"")))return null;
- return {id:String(k.id).slice(0,160),jid:jid||k.remoteJid,name:String(d.pushName||"Cliente").slice(0,100),text:String(m.conversation||m.extendedTextMessage?.text||interactiveReply(m)||m.imageMessage?.caption||m.documentMessage?.caption||"").slice(0,4000),audio:!!m.audioMessage,raw:d,instance:String(body.instance||"")};
+ return {id:String(k.id).slice(0,160),jid:jid||k.remoteJid,name:String(d.pushName||"Cliente").slice(0,100),text:normalizeMenuChoice(String(m.conversation||m.extendedTextMessage?.text||interactiveReply(m)||m.imageMessage?.caption||m.documentMessage?.caption||"").slice(0,4000)),audio:!!m.audioMessage,raw:d,instance:String(body.instance||"")};
 }
 export function prepareOrder(state,input){
  if(!input||!Array.isArray(input.items)||!input.items.length||input.items.length>30||!methods.includes(input.method))throw Error("Informe itens e forma de pagamento.");
@@ -156,7 +156,7 @@ export function interactiveReply(m){
  const raw=m.buttonsResponseMessage?.selectedButtonId||m.listResponseMessage?.singleSelectReply?.selectedRowId||m.templateButtonReplyMessage?.selectedId;
  let id=raw;if(!id&&m.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson){try{id=JSON.parse(m.interactiveResponseMessage.nativeFlowResponseMessage.paramsJson).id}catch{}}
  const options={"pf:menu":"Quero ver o cardápio","pf:prices":"Quero consultar preços","pf:delivery":"Quero informações sobre delivery"};
- return options[id]||m.buttonsResponseMessage?.selectedDisplayText||m.listResponseMessage?.title||m.templateButtonReplyMessage?.selectedDisplayText||"";
+ return (Object.hasOwn(options,id)?options[id]:"")||m.buttonsResponseMessage?.selectedDisplayText||m.listResponseMessage?.title||m.templateButtonReplyMessage?.selectedDisplayText||"";
 }
 export function whatsappText(value){
  return String(value||"").replace(/\r\n?/g,"\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,"").replace(/^\s*#{1,6}\s+(.+)$/gm,"*$1*").replace(/\*\*([^*\n]+)\*\*/g,"*$1*").replace(/^\s*[-+]\s+/gm,"• ").replace(/[ \t]+\n/g,"\n").replace(/\n{3,}/g,"\n\n").trim().slice(0,4000);
@@ -191,7 +191,9 @@ export async function sendMenuImage(env,number,media,fetcher=fetch){
 export const testButtonOptions=[{type:"reply",displayText:"Ver cardápio",id:"pf:menu"},{type:"reply",displayText:"Consultar preços",id:"pf:prices"},{type:"reply",displayText:"Delivery",id:"pf:delivery"}];
 export async function testNativeButtons(env,number,fetcher=fetch){
  if(!/^\d{8,16}$/.test(number))throw Error("Número inválido");
- await sendWhatsAppText(env,number,"[Teste Pizza Flow] Opções de atendimento:\n1) Ver cardápio\n2) Consultar preços\n3) Delivery\nVocê também pode escrever livremente.",{fetcher});
+ await sendWhatsAppText(env,number,"[Teste Pizza Flow] Opções de atendimento:\nMENU 1 — Ver cardápio\nMENU 2 — Consultar preços\nMENU 3 — Delivery\nVocê também pode escrever livremente.",{fetcher});
  await evolution(env,"message/sendButtons",{number,title:"Teste de botões Pizza Flow",description:"Escolha uma opção, se os botões aparecerem.",buttons:testButtonOptions},fetcher);
  return {submitted:true,deliveryVerified:false};
 }
+
+export function normalizeMenuChoice(text){const key=String(text).trim().toUpperCase();return ({"MENU 1":"Quero ver o cardápio","MENU 2":"Quero consultar preços","MENU 3":"Quero informações sobre delivery"})[key]||text;}

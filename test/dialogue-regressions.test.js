@@ -325,3 +325,36 @@ test("audit 07: second displayed size and targeted culinary note never touch unr
  const c=await run(["Quero uma pizza grande de calabresa","Adiciona uma pizza média de portuguesa"]);
  const d=await turn(c.cart,"a segunda sem cebola");assert.equal(d.cart.items[0].note,"");assert.match(d.cart.items[1].note,/sem cebola/);
 });
+
+
+test("audit 01: a planner hours topic uses configured hours, other asks a concrete clarification",async()=>{
+ const settings={...cfg,model:"fake",hours:{1:{open:"18:00",close:"23:00"}}},environment={GEMINI_MODEL:"fake",GEMINI_API_KEY:"synthetic"};
+ const fake=topic=>async()=>({ok:true,json:async()=>({candidates:[{content:{parts:[{text:JSON.stringify({reply:"Preço R$ 0,01 inventado",order:{intent:"info",topic,ops:[]}})}]}}]})});
+ const a=await cartTurn(state,null,"Até mais tarde funciona o atendimento?",settings,environment,fake("hours"));
+ assert.match(a.reply,/18:00/);assert.doesNotMatch(a.reply,/0,01/);
+ const b=await cartTurn(state,null,"Me esclareça aquele negócio",settings,environment,fake("other"));
+ assert.doesNotMatch(b.reply,/Posso ajudar com o cardápio, preços, entrega ou montagem do pedido/);assert.match(b.reply,/\?/);
+});
+test("audit 01: availability and ingredients never guess unknown products or composition",async()=>{
+ const a=await turn(null,"Tem pizza de camarão?");assert.match(a.reply,/não (?:temos|encontrei)/i);assert.equal(a.cart.items.length,0);
+ const b=await turn(null,"Quais ingredientes vêm na portuguesa?");assert.match(b.reply,/composição|ingredientes/i);assert.match(b.reply,/cadastrad|confirmar/i);assert.equal(b.cart.items.length,0);
+});
+test("audit 06: focused price question contains one actionable question",async()=>{
+ const a=await run(["Quero uma pizza de calabresa"]);
+ const b=await turn(a.cart,"quanto fica a grande?");assert.equal((b.reply.match(/\?/g)||[]).length,1);assert.equal(b.cart.items[0].size,null);
+});
+test("audit 11: persistent pending line survives more than 20 turns and provider switch",async()=>{
+ let a=await run(["Quero uma pizza de calabresa"]);
+ for(let i=0;i<21;i++){
+  a=await turn(a.cart,"Aceita Pix?",{...cfg,provider:i%2?"nvidia":"gemini"});
+  assert.equal(a.cart.items[0].size,null);assert.deepEqual(a.cart.items[0].flavors,[1]);
+ }
+ const b=await turn(a.cart,"Grande",{...cfg,provider:"nvidia"});assert.equal(b.cart.items[0].size,"G");assert.equal(b.cart.items.length,1);
+});
+import {context as localContext} from "../server/integrations.js";
+test("audit 15: legacy local planner context uses explicit non-proportional prices",()=>{
+ const custom=seed();custom.products[0].prices={P:1234,M:9876,G:2222};
+ const ctx=localContext(custom,{history:[]});
+ assert.deepEqual(ctx.catalog.find(p=>p.id===1).pricesBySize,{P:1234,M:9876,G:2222});
+ assert.doesNotMatch(JSON.stringify(ctx),/80%|120%/);
+});

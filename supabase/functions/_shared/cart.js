@@ -7,6 +7,9 @@ const clean=(v,n=200)=>typeof v==="string"?v.trim().slice(0,n):"";
 const br=n=>(n/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const empty=()=>({items:[],customer:"",address:"",zone:"",method:"",changeFor:null,pixTiming:"",phase:"collect",quote:null,mode:"",offered:false,awaiting:"",lastQuestion:"",pendingPizza:false,selectedSize:"",pendingDrink:false});
 const yes=t=>/^(sim|pode sim|sim pode|sim, pode|sim pode confirmar|sim, pode confirmar|confirmo|confirmar|pode confirmar|pode fechar|isso mesmo|correto|fechado|confirmado|pode fazer|pode mandar|pode finalizar|pode ser)[.! ]*$/.test(norm(t));
+// Explicit affirmative variants are accepted for the final review only.
+export const reviewYes=t=>yes(t)||/^(?:sim[, ]+)?(?:esta tudo certo|ta tudo certo|tudo certo|esta correto|ta correto|esta tudo correto|tudo correto|esta certinho|ta certinho)(?:[, ]+(?:pode confirmar|pode fechar))?[.! ]*$/.test(norm(t));
+
 // JSONB may reorder keys; compare content, never property insertion order.
 const stable=v=>Array.isArray(v)?v.map(stable):v&&typeof v==="object"?Object.fromEntries(Object.keys(v).sort().map(k=>[k,stable(v[k])])):v;
 const same=(a,b)=>JSON.stringify(stable(a))===JSON.stringify(stable(b));
@@ -801,7 +804,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  if(browse!==null)return {cart:c,reply:browse,rule:"catalog_browse",catalogAnswer:true,preserveQuestion:!!(c.items.length||c.pendingPizza||c.pendingDrink||c.phase==="review"||c.phase==="confirmed")};
  if(c.phase==="collect"&&!c.items.length&&!c.pendingPizza&&!c.pendingDrink&&/^o[.! ]*$/i.test(String(text).trim()))return {cart:c,reply:"Oi! Posso mostrar os sabores, tamanhos ou o cardápio completo. O que você prefere?"};
  if(settings.test_mode===false&&c.phase==="confirmed")return {cart:c,reply:"Seu pedido #"+(c.orderId||"")+" já foi registrado. Para outro pedido, envie Novo pedido. Se precisar alterar o pedido confirmado, fale com nossa equipe."};
- if(c.phase==="review"&&yes(text)&&!c.correction&&!c.needsReview){
+ if(c.phase==="review"&&reviewYes(text)&&!c.correction&&!c.needsReview){
   if(c.awaiting!=="review"){try{const m=missing(state,c);if(m)return {cart:{...c,phase:"collect",quote:null},reply:m};const q=quote(state,c);c.quote=q;return {cart:c,reply:render(q,c)}}catch{return {cart:{...c,phase:"collect",quote:null},reply:"Vamos revisar seu pedido antes de confirmar."}}}
   try{const q=quote(state,c);if(needsChange(c)&&c.changeFor>0&&c.changeFor<q.total){c.phase="collect";c.quote=null;c.changeFor=null;return {cart:c,reply:"O total atualizado é "+br(q.total)+". Para qual valor você precisa de troco?"}}if(!same(q,c.quote)||missing(state,c)){c.quote=q;c.phase="collect";const m=missing(state,c);if(m)return {cart:c,reply:m};c.phase="review";return {cart:c,reply:"Os valores foram atualizados.\n\n"+render(q,c)}}c.phase="confirmed";return {cart:c,reply:"Pedido confirmado na simulação! Total: *"+br(q.total)+"*.\n\nNenhum pedido real foi enviado à cozinha."}}catch{return {cart:{...c,phase:"collect",quote:null},reply:"Um item do cardápio mudou. Vamos revisar seu pedido antes de confirmar."}}
  }

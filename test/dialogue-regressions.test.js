@@ -52,3 +52,31 @@ test("denial of one flavor in a mixed pizza does not remove the entire line",asy
  assert.equal(q.cart.items.length,1);assert.equal(q.cart.items[0].flavors.length,2);
  assert.match(q.reply,/Mantive os itens/);
 });
+
+test("natural volume choice uses current drink context without provider",async()=>{
+ for(const reply of ["a de 2 litros","quero a de 2 litros","vou querer a de 350 ml, é a mais barata né?"]){
+  const start=await run(["Quero uma Coca-Cola"]);const r=await turn(start.cart,reply);
+  assert.equal(r.cart.items.length,1,reply);assert.equal(r.cart.items[0].product,reply.includes("350")?6:10);assert.equal(r.cart.awaiting,"mode");
+ }
+});
+test("natural pickup phrases are accepted without provider",async()=>{
+ for(const msg of ["vai ser pra retirar","vou retirar no balcão","Vai ser para retirada no balcão.","quero retirar mesmo"]){
+  const start=await run(["Quero uma pizza grande de calabresa"]);const r=await turn(start.cart,msg);assert.equal(r.cart.mode,"pickup",msg);assert.equal(r.cart.awaiting,"name");
+ }
+});
+test("compound checkout keeps order and resolves explicitly supplied fields",async()=>{
+ const start=await run(["Quero uma pizza grande de calabresa"]);
+ const r=await turn(start.cart,"Não, obrigada. Quero retirar no balcão, nome Ana Teste, e pagar Pix na retirada.");
+ assert.equal(r.cart.phase,"review");assert.equal(r.cart.customer,"Ana Teste");assert.equal(r.cart.method,"Pix");assert.equal(r.cart.items.length,1);assert.equal(r.cart.quote.total,4800);
+});
+test("greeting plus order and payment question preserves both requested flavors",async()=>{
+ const start=await turn(null,"Oi! Quero uma pizza de calabresa e quatro queijos. Aceita Pix?");
+ assert.equal(start.cart.items.length,1);assert.deepEqual(start.cart.items[0].flavors,[1,5]);assert.equal(start.cart.awaiting,"size");assert.match(start.reply,/Pix/);
+ const r=await turn(start.cart,"Média, por favor. Não quero bebida, é para retirar. Meu nome é Ana Teste e pago Pix na retirada.");
+ assert.equal(r.cart.phase,"review");assert.equal(r.cart.items[0].size,"M");assert.equal(r.cart.quote.total,4900);
+});
+test("compound full message cannot accidentally confirm and contradictory modes are not applied",async()=>{
+ const start=await run(["Quero uma pizza grande de calabresa"]);
+ const r=await turn(start.cart,"Retirada. Entrega. Meu nome é Ana Teste.");
+ assert.notEqual(r.cart.phase,"confirmed");assert.equal(r.cart.mode,"");
+});

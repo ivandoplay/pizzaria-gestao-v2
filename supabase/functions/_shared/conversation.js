@@ -32,7 +32,7 @@ export function humanRequest(text){
 const br=n=>(n/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 export function groundedInformation(state,text,settings){
  const t=norm(text).replace(/[?!.,]+$/,"");
- const query=/^(?:qual|quais|quanto|como|quando|ate|tem |voces |aceitam|entregam|fazem|esta |estao |ta |horario|horarios|formas de pagamento|me (?:diz|diga|informa|informe)|ainda esta|posso pagar|da pra pagar|demora|prazo)/.test(t);
+ const query=/^(?:qual|quais|quanto|como|quando|ate|tem |voces |aceita(?:m)?|entregam|fazem|esta |estao |ta |horario|horarios|formas de pagamento|me (?:diz|diga|informa|informe)|ainda esta|posso pagar|da pra pagar|demora|prazo|(?:ah|entendi)[, ]+|mas nao tem como|nao tem como|e se eu)/.test(t);
  if(!query)return null;
  if(/\b(?:quero|adiciona|adicione|inclua|coloca|vou querer|troque|tira)\b/.test(t))return null;
  if(/\b(?:horarios?|horas?|abrem|abre|fecham|fecha|abertos?|abertas?|funcionamento|funciona)\b/.test(t)&&!/\b(?:pizza|sabores?|refrigerante|coca|pedido)\b/.test(t)){

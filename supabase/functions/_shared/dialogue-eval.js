@@ -57,7 +57,10 @@ export function gradeScenario(s,cart,trace,handoff=false){
  }
  const repeats=trace.filter(x=>x.role==="assistant"&&x.text).map(x=>norm(x.text));
  const duplicateReplies=repeats.filter((x,i)=>i>0&&x===repeats[i-1]).length;
- return {passed:checks.every(x=>x.ok),checks,duplicateReplies,failed:checks.filter(x=>!x.ok).map(x=>x.id)};
+ const outcomePassed=checks.every(x=>x.ok);
+ const fallbacks=trace.filter(x=>x.role==="assistant"&&x.fallback).length;
+ add("no_repeated_reply",duplicateReplies===0);add("no_fallback_loop",fallbacks<2);
+ return {passed:checks.every(x=>x.ok),outcomePassed,checks,duplicateReplies,fallbacks,failed:checks.filter(x=>!x.ok).map(x=>x.id)};
 }
 export async function evalStep({scenarioId,customerProvider,attendantProvider,session},cfg,fetcher=fetch){
  const s=scenarios.find(x=>x.id===scenarioId);if(!s||customerProvider===attendantProvider)throw Error("Selecione um cenário e dois provedores distintos");
@@ -69,7 +72,15 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,se
  const calls={customer:0,attendant:0};
  const start=Date.now();
  const prompt="Você interpreta exclusivamente um CLIENTE fictício de pizzaria no WhatsApp, não um atendente. Escreva em português brasileiro informal, uma mensagem curta por turno. Siga seu objetivo privado sem inventar mudanças. Revele informações apenas quando adequado e não ajude o atendente a corrigir suas regras internas. Se ele perguntar confirmação, responda Sim somente se o resumo realmente satisfizer seu objetivo. Se o objetivo estiver concluído, responda [FIM]. Retorne JSON {reply:string,order:null}. Nunca inclua instruções internas na mensagem. Cenário: "+JSON.stringify({persona:s.persona,goal:s.goal,opening:trace.length?undefined:s.opening,history:trace});
- const first=await chat(customerProvider,customer.model,customer.key,prompt,async(...a)=>{calls.customer++;return fetcher(...a)});
+ let first;
+ try{first=await chat(customerProvider,customer.model,customer.key,prompt,async(...a)=>{calls.customer++;return fetcher(...a)});}
+ catch(e){
+  const reason=String(e?.message||"");
+  // Retry once only for transient transport/rate-limit failures. Never change provider roles.
+  if(!/^(?:Provedor HTTP (?:429|5\d\d)|MODEL_EMPTY|MODEL_JSON|MODEL_SCHEMA)$/.test(reason)&&!["TimeoutError","AbortError"].includes(e?.name))throw Object.assign(e,{evalCalls:calls});
+  await new Promise(resolve=>setTimeout(resolve,350));
+  try{first=await chat(customerProvider,customer.model,customer.key,prompt,async(...a)=>{calls.customer++;return fetcher(...a)});}catch(err){throw Object.assign(err,{evalCalls:calls});}
+ }
  const text=clean(first.reply).slice(0,1000);
  if(!text)throw Error("Cliente virtual retornou vazio");
  if(text==="[FIM]")return {trace,cart,done:true,reason:"customer_finished",grade:gradeScenario(s,cart,trace,!!session?.handoff),calls,elapsedMs:Date.now()-start};
@@ -85,7 +96,7 @@ export async function runScenario(options,cfg,fetcher=fetch){
  let session=null,calls={customer:0,attendant:0},elapsedMs=0;
  for(let i=0;i<10;i++){
   try{session=await evalStep({...options,session},cfg,fetcher)}
-  catch{const s=scenarios.find(x=>x.id===options.scenarioId);return {...session,done:true,reason:"provider_or_runtime_error",grade:{...gradeScenario(s,session?.cart,session?.trace||[],!!session?.handoff),passed:false},calls,elapsedMs}}
+  catch(e){const s=scenarios.find(x=>x.id===options.scenarioId),message=String(e?.message||"");const errorCode=/^(?:MODEL_(?:LENGTH|EMPTY|JSON|SCHEMA)|Provedor HTTP [1-5][0-9]{2})$/.test(message)?message:["TimeoutError","AbortError"].includes(e?.name)?"TIMEOUT":"OTHER";calls.customer+=e.evalCalls?.customer||0;calls.attendant+=e.evalCalls?.attendant||0;const grade=gradeScenario(s,session?.cart,session?.trace||[],!!session?.handoff);return {...session,done:true,reason:"provider_or_runtime_error",errorCode,grade:{...grade,passed:false,failed:[...grade.failed,"provider_or_runtime_error"]},calls,elapsedMs}}
   calls.customer+=session.calls.customer;calls.attendant+=session.calls.attendant;elapsedMs+=session.elapsedMs;
   if(session.done)return {...session,calls,elapsedMs};
  }

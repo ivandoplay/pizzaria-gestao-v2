@@ -1,12 +1,13 @@
 import {configuration,serviceEvent,catalog,equalSecret,json,parse,rpc} from "../_shared/common.js";
 import {seed} from "../_shared/core.js";
 import {cartTurn} from "../_shared/cart.js";
+import {makeChoices,resolveChoice,fallbackChoices,sendChoices} from "../_shared/choices.js";
 import {normalizeEvent,prepareOrder,summary,isConfirmation,respond,evolution,transcribe,isOpen,closedReply,whatsappText,sendWhatsAppText,wantsMenuImage,sendMenuImage} from "../_shared/integrations.js";
 function code(){const n=new Uint32Array(1);crypto.getRandomValues(n);return String(100000+n[0]%900000)}
 async function process(ev,cfg){
  const init=await serviceEvent("begin",{event:ev.id,jid:ev.jid,name:ev.name,text:ev.audio?"[Áudio]":ev.text});
  if(init.status!=="ready")return init.status;
- const args={id:init.id,event:ev.id};let text=ev.text,reply="",stage="prepare",generationFallback=false,cart=null;
+ const args={id:init.id,event:ev.id};let text=ev.text,reply="",stage="prepare",generationFallback=false,cart=null,choice=null;
  const number=ev.jid.split("@")[0],before=async()=> (await serviceEvent("check",args)).status==="ready";
  const send=async(value)=>{stage="send";const result=await sendWhatsAppText(cfg,number,value,{before});return result.status==="sent"};
  try{
@@ -23,7 +24,10 @@ async function process(ev,cfg){
       else if(!media)reply="Ainda não temos uma imagem do cardápio cadastrada. Posso mostrar os sabores e preços por aqui.";
      }
      if(!reply){
-      stage="generation";const result=await cartTurn(state,init.cart,text,settings,cfg);cart=result.cart;reply=result.reply;generationFallback=!!result.fallback;stage="prepare";
+      stage="generation";const selected=resolveChoice(text,init.cart);
+      if(!selected.valid){reply="Essa opção não está mais disponível. Pode escrever o que deseja?";cart=init.cart||null;}
+      else{const result=await cartTurn(state,init.cart,selected.text,settings,cfg);cart=result.cart;reply=result.reply;generationFallback=!!result.fallback;if(cart&&!generationFallback){choice=makeChoices(reply,cart,crypto.randomUUID());cart={...cart,choice};reply+=fallbackChoices(choice)}}
+      stage="prepare";
      }
     }
     if(!reply)reply="Pode me enviar sua mensagem em texto?";
@@ -31,6 +35,7 @@ async function process(ev,cfg){
    reply=whatsappText(reply);
    if((await serviceEvent("check",args)).status!=="ready"){await serviceEvent("finish",{...args,text,reply:""});return "human"}
    if(!await send(reply)){await serviceEvent("finish",{...args,text,reply:""});return "human"}
+   if(choice){try{if(await before()){const ok=await sendChoices(cfg,number,choice);console.log("PF_NATIVE_BUTTON",choice.kind,ok?"accepted":"fallback_text")}}catch{console.warn("PF_NATIVE_BUTTON_SKIPPED")}}
    stage="finish";await serviceEvent("finish",{...args,text,reply,...(cart?{cart}:{})});return generationFallback?"test_fallback":"test_reply";
   }
   if(!isOpen(cfg.settings.hours)){reply=closedReply(cfg.settings.hours);await serviceEvent("draft",{...args,draft:null});if((await serviceEvent("check",args)).status!=="ready"){await serviceEvent("finish",{...args,text,reply:""});return "human"}if(!await send(reply)){await serviceEvent("finish",{...args,text,reply:""});return "human"}await serviceEvent("finish",{...args,text,reply});return "closed"}

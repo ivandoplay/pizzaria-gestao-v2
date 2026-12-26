@@ -121,6 +121,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  if(!c.mode&&(c.address||c.zone))c.mode="delivery";
  if(c.mode==="pickup")c.changeFor=null;
  if(c.method==="Pix"){if(c.pixTiming!=="delivery"&&c.phase==="review"){c.phase="collect";c.quote=null;c.awaiting=""}c.pixTiming="delivery";}
+ if(c.phase==="confirmed"&&settings.test_mode===false&&/^(?:cancelar pedido|cancela tudo|cancelar tudo)[.! ]*$/i.test(text.trim()))return {cart:c,reply:"Seu pedido já foi registrado. A equipe precisa verificar o cancelamento.",handoff:true};
  if(/^(?:novo pedido|come[cç]ar de novo|cancelar pedido|cancela tudo|cancelar tudo)[.! ]*$/i.test(text.trim()))return {cart:empty(),reply:"Tudo certo. O carrinho anterior foi encerrado. O que deseja pedir?"};
  if(courtesy(text,c))return {cart:c,reply:"",silent:true};
  if(c.phase==="confirmed"&&yes(text))return {cart:c,reply:settings.test_mode===false?"Seu pedido já foi registrado.":"Sua simulação já foi confirmada. Nenhum pedido real foi enviado."};

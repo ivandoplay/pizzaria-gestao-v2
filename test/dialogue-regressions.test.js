@@ -186,3 +186,35 @@ test("model-style flavor edit changes only the target pizza and preserves its dr
  assert.equal(catalogItem(state,result.items[0]).price+catalogItem(state,result.items[1]).price,6800);
  assert.equal(cart.items[0].product,1);
 });
+
+
+test("reported three-turn conversation lists actual pizza flavors and sizes without any provider",async()=>{
+ const a=await turn(null,"o");assert.match(a.reply,/^Oi!/);assert.equal(a.cart.items.length,0);
+ const b=await turn(a.cart,"quais as pizzas que tem??");
+ assert.match(b.reply,/Sabores de pizza/);assert.match(b.reply,/Calabresa/);assert.match(b.reply,/Quatro queijos/);assert.equal(b.cart.items.length,0);assert.ok(!b.fallback);
+ const c=await turn(b.cart,"quais os tamanhos de pizza");
+ for(const size of ["Pequena","Média","Grande"])assert.ok(c.reply.includes(size),c.reply);
+ assert.equal(c.cart.awaiting,"menuSize");assert.equal(c.cart.items.length,0);
+ const d=await turn(c.cart,"Grande");assert.match(d.reply,/Calabresa.*48,00/);assert.equal(d.cart.items.length,0);
+});
+test("catalog queries tolerate informal phrasing and preserve checkout slots",async()=>{
+ const a=await run(["Quero uma pizza de calabresa"]);
+ for(const text of ["quais pizzas vcs tem?", "Que tipos de pizza vocês têm?", "Quero saber quais sabores tem", "quais tamanhos vocês têm?", "quero ver os tamanhos", "tamanhos de pizza"]){
+  const b=await turn(a.cart,text);
+  assert.match(b.reply,/Sabores de pizza|Tamanhos de pizza/ ,text);
+  assert.deepEqual(b.cart.items,a.cart.items);assert.equal(b.cart.awaiting,"size");assert.ok(!b.fallback);
+ }
+});
+test("catalog browsing lists only enabled sizes and sellable flavors",async()=>{
+ const custom=seed();custom.pizzaSizes.find(z=>z.code==="P").active=false;custom.products.find(p=>p.id===1).active=false;custom.products.find(p=>p.id===5).prices={P:5800};
+ const a=await cartTurn(custom,null,"quais as pizzas que tem??",cfg,env,noFetch);
+ assert.doesNotMatch(a.reply,/Calabresa|Quatro queijos/);assert.match(a.reply,/Margherita/);
+ const b=await cartTurn(custom,a.cart,"quais os tamanhos de pizza",cfg,env,noFetch);
+ assert.doesNotMatch(b.reply,/Pequena/);assert.match(b.reply,/Média/);
+});
+test("menu inquiry after review invalidates consent without changing items",async()=>{
+ const a=await run(["Quero uma pizza grande de calabresa","Não","Retirada","Ana","Pix"]);
+ const b=await turn(a.cart,"quais os tamanhos de pizza");
+ assert.deepEqual(b.cart.items,a.cart.items);assert.equal(b.cart.awaiting,"");
+ const c=await turn(b.cart,"Sim");assert.equal(c.cart.phase,"review");assert.match(c.reply,/Posso confirmar/);
+});

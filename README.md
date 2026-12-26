@@ -2,7 +2,7 @@
 
 Sistema web responsivo com temas claro/escuro, PDV, garçom, administração, estoque, delivery, IA e impressão USB. O Supabase Pizzaria está ligado ao código por chave publicável e autenticação individual.
 
-## Publicação oficial — Cloudflare Pages
+## Publicação oficial — Cloudflare Workers
 O frontend é publicado na Cloudflare Pages, a partir do repositório ivandoplay/pizzaria-gestao-v2, branch main. Build: `npm run build`; diretório de saída: `dist`; Node.js 22. O build copia apenas arquivos públicos; scripts, SQL, testes e backend local não são publicados. O Supabase permanece responsável pelo banco, autenticação e Edge Functions. Nunca cadastre chaves service_role ou chaves dos provedores de IA no frontend. O primeiro acesso utiliza a conta Auth preexistente no Supabase Pizzaria. A integração anterior com a Vercel não é destino de produção e seus checks não comprovam publicação na Cloudflare.
 
 ## Demonstrativo

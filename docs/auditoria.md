@@ -7,7 +7,7 @@
 - 16 combinações de telas e perfis renderizadas em DOM simulado; sintaxe JS verificada. Não equivale a teste em navegador físico ou inspeção visual completa.
 - Alertas de funções SECURITY DEFINER expostas eliminados. Índices de chaves estrangeiras adicionados e políticas RLS otimizadas. Tabelas privadas sem políticas são intencionais (deny by default). Proteção contra senhas vazadas ainda desabilitada no Supabase Auth: verificar disponibilidade e ativar em Authentication settings. 
 ## Gate de operação comercial
-1. Publicar na Vercel e validar HTTPS e login no desktop/celular.
+1. Publicar no Cloudflare Worker `pizza-flow` e validar HTTPS e login no desktop/celular.
 2. Criar contas e validar isolamento e simultaneidade reais.
 3. Homologar impressora física, largura, caracteres, falhas e recuperação. Spooler não confirma papel.
 4. Cadastrar credenciais e validar texto, áudio, confirmação, pausa e fallback com número de homologação.

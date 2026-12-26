@@ -1,0 +1,32 @@
+name: Pizza Flow Isolated Real Provider Smoke
+on:
+  push:
+    branches: [audit-dialogue-17-20261226]
+    paths:
+      - '.github/workflows/audit-real-provider-smoke.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/audit-real-provider-smoke.mjs
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          NVIDIA_MODEL: ${{ vars.NVIDIA_MODEL }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-real-provider-smoke
+          path: real-provider-evidence/
+          retention-days: 7

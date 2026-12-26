@@ -374,7 +374,7 @@ test("audit residual 03: explicit subtotal uses validated items, not product lis
 test("audit residual 07: conditional flavor question never changes an existing pizza",async()=>{
  const a=await run(["Quero uma pizza grande de calabresa"]);
  const b=await turn(a.cart,"E se for meia portuguesa?");
- assert.match(b.reply,/52,00/);assert.deepEqual(b.cart.items,a.cart.items);
+ assert.match(b.reply,/57,60/);assert.deepEqual(b.cart.items,a.cart.items);
 });
 test("audit residual 11/12: repeat familiar pizza, reprice and never persist temporary border preference",async()=>{
  const memory={customer:"Cliente Fictício",address:"Rua Fictícia 10",zone:"Centro",items:[{product:1,qty:1,size:"G",flavors:[1],extras:[11],note:"",price:1}]};

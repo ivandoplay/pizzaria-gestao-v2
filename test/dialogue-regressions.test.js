@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {seed} from "../supabase/functions/_shared/core.js";
+import {seed,catalogItem} from "../supabase/functions/_shared/core.js";
+import {applyOperations} from "../supabase/functions/_shared/agent.js";
 import {cartTurn} from "../supabase/functions/_shared/cart.js";
 import {recentDialogue,groundedInformation} from "../supabase/functions/_shared/conversation.js";
 const state=seed(),cfg={provider:"gemini",agent_ops:true,emoji:false,test_mode:false},env={};
@@ -166,4 +167,22 @@ test("a colloquial opening after an information request captures both halves wit
   assert.equal(r.cart.items.length,1,msg);assert.deepEqual(r.cart.items[0].flavors,[1,5]);assert.equal(r.cart.items[0].size,"M");
   assert.equal(r.cart.awaiting,"upsell");assert.ok(!r.cart.method);
  }
+});
+
+
+test("model-style flavor edit changes only the target pizza and preserves its drink",()=>{
+ const cart={items:[
+  {lineId:"i1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:""},
+  {lineId:"i2",product:6,qty:1,size:null,flavors:[],extras:[],note:""}
+ ],nextLine:3};
+ const message="Troque a calabresa por Margherita, mantendo o tamanho e a bebida.";
+ const result=applyOperations(state,cart,message,{intent:"update",ops:[
+  {op:"edit",lineId:"i1",fields:{flavors:[2]},evidence:"Troque a calabresa por Margherita"}
+ ]});
+ assert.deepEqual(result.items.map(x=>x.product),[2,6]);
+ assert.deepEqual(result.items[0].flavors,[2]);
+ assert.equal(result.items[0].size,"G");
+ assert.equal(result.items[1].qty,1);
+ assert.equal(catalogItem(state,result.items[0]).price+catalogItem(state,result.items[1]).price,6800);
+ assert.equal(cart.items[0].product,1);
 });

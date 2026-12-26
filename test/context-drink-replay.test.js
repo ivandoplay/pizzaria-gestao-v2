@@ -4,6 +4,7 @@ import {seed} from "../supabase/functions/_shared/core.js";
 import {cartTurn} from "../supabase/functions/_shared/cart.js";
 import {evalStep} from "../supabase/functions/_shared/dialogue-eval.js";
 const state=seed(),cfg={provider:"gemini",agent_ops:true,emoji:false,test_mode:true};
+state.products.find(p=>p.id===10).price=1800;
 const noFetch=async()=>{throw Error("unexpected network call")};
 const turn=(cart,message)=>cartTurn(state,cart,message,cfg,{},noFetch);
 const run=async messages=>{let r={cart:null};for(const message of messages){r=await turn(r.cart,message);assert.ok(!r.fallback,message+": "+r.reply);}return r};

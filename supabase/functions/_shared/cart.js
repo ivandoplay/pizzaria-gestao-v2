@@ -492,6 +492,11 @@ function drinkSelection(state,c,t){
  const key=s=>norm(s).replace(/coca[ -]cola/g,"coca").replace(/\bde\b/g,"").replace(/\blitros?\b/g,"l").replace(/\s+/g,"");
  const ordinal=pending&&/^(?:a |o )?(primeir[ao]|segund[ao]|terceir[ao]|quart[ao]|quint[ao]|[1-9]\d?)$/.exec(t);
  let ps=all.filter(p=>[key(p.name),key(p.name).replace(/\d+(ml|l)$/,"")].includes(key(m[1])));
+ // A short brand/product prefix such as "água" may refer to Água mineral.
+ // If the catalog has several variants, keep all options and ask which one.
+ if(!ps.length&&/^[a-z]{4,}$/.test(norm(m[1]))){
+  ps=all.filter(p=>norm(p.name).split(/[ -]/)[0]===norm(m[1]));
+ }
  if(pending){
   const listed=pending.options.map(o=>drinks.find(p=>p.id===o.id&&p.price===o.price)).filter(Boolean);
   const barePrice=/^(?:(?:quero|prefiro|pode ser) )?(?:a |o )?de (\d{1,5})(?:[,.](\d{1,2}))?$/.exec(t);

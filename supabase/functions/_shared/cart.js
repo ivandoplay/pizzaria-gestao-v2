@@ -1129,7 +1129,7 @@ async function cartTurnInternal(state,stored,text,settings,env,fetcher=fetch){
    // it ends in a courtesy question. Keep real payment questions untouched.
    if(stored.mode==="pickup"&&/^(?:meu nome [ée]|me chamo)\s+[\p{L}][\p{L} '-]{1,79}[.!]\s*(?:vou pagar|pago|pagarei|o pix vai ser)\b/iu.test(source)&&!/\b(?:antecipad[oa]|comprovante|chave|pagar antes|agora)\b/i.test(source)){
     const tail=source.replace(/,\s*(?:pode ser|t[aá]|ok|beleza|certo)\s*\?$/i,"");
-    if(!tail.includes("?"))source=tail.replace(/\bquando (?:eu )?chegar (?:a[ií]|no balc[aã]o|para retirar)\b/i,"na retirada").replace(/\bo pix vai ser na retirada\b/i,"Pix na retirada");
+    if(!tail.includes("?"))source=tail.replace(/\bquando (?:eu )?chegar (?:a[ií]|no balc[aã]o|para retirar)(?=[\s,.;!]|$)/i,"na retirada").replace(/\bo pix vai ser na retirada\b/i,"Pix na retirada");
    }
 
   }

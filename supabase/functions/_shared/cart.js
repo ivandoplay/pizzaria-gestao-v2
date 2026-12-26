@@ -1,7 +1,7 @@
 import {chat,providerOrder,simpleCustomerReply} from "./integrations.js";
 import {catalogItem} from "./core.js";
 import {operationPlan,identifyLines} from "./agent.js";
-import {agentPolicy,recentDialogue,groundedInformation,courtesy,informationalCourtesy,trainingAnswer,optionReference} from "./conversation.js";
+import {agentPolicy,recentDialogue,groundedInformation,courtesy,informationalCourtesy,trainingAnswer,optionReference,safeModelReply} from "./conversation.js";
 const norm=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
 const clean=(v,n=200)=>typeof v==="string"?v.trim().slice(0,n):"";
 const br=n=>(n/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
@@ -1255,7 +1255,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
   const question=/\?|^(?:qual|quais|quanto|quantos|quantas|como|tem|serve|onde|quando|por que|voces)\b/.test(short);
   const reply=draft.drinkList||draft.pendingDrink||draft.awaiting==="upsell"?"Qual bebida você prefere? Posso mostrar as opções ou você pode me dizer o nome, volume ou preço.":question?"Pode me dizer qual produto ou característica você quer consultar?":draft.pendingPizza?"Qual tamanho ou sabor você prefere?":draft.items.length?"Não consegui identificar essa solicitação. "+(missing(state,draft)||"Qual item deseja alterar?"):"O que você gostaria de consultar ou pedir?";
   return {cart:draft,reply,fallback:true,rule:"clarify_unresolved"};}
- const o=answer.order;if(!o||!["info","update","new","cancel","checkout"].includes(o.intent))return {cart:c,reply:c.items.length?(missing(state,c)||"Seu pedido está salvo. O que deseja alterar?"):(answer.reply||"Pode me explicar melhor o que deseja?")};
+ const o=answer.order;if(!o||!["info","update","new","cancel","checkout"].includes(o.intent))return {cart:c,reply:c.items.length?(missing(state,c)||"Seu pedido está salvo. O que deseja alterar?"):(safeModelReply(answer.reply,state,c)||"Pode me explicar melhor o que deseja?")};
  if(o.intent==="info"&&answer.operations){
   const topic=o.topic;
   if(topic==="menu"||topic==="prices")return {cart:c,reply:topic==="prices"?(catalogPrices(state,c,"quais os preços das pizzas")||fullMenu(state)):fullMenu(state),preserveQuestion:true,catalogAnswer:true,rule:"planner_catalog"};
@@ -1266,6 +1266,8 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
    c.infoPending={kind:"deliveryZone"};
    return {cart:c,reply:groundedInformation(state,"Qual a taxa de entrega?",settings),preserveQuestion:true,catalogAnswer:true,sidePending:true,rule:"planner_delivery"};
   }
+  const safe=safeModelReply(answer.reply,state,c);
+  if(safe&&!c.awaiting&&!c.pendingPizza&&!c.pendingDrink&&!c.drinkList&&!c.items.length)return {cart:c,reply:safe,preserveQuestion:true,sidePending:true,rule:"planner_clarification"};
   return {cart:c,reply:c.drinkList||c.pendingDrink||c.awaiting==="upsell"?"Você quer ver as bebidas ou já escolheu alguma?":c.pendingPizza?"Qual tamanho ou sabor você quer consultar?":"Pode me dizer qual produto ou informação você quer conferir?",preserveQuestion:true,sidePending:true,fallback:true,rule:"clarify_intent"};
  }
  if(o.intent==="info"){if(c.items.length&&c.phase!=="confirmed"&&!/\?|^(?:qual|quais|quanto|como|tem|voces tem|mostre|me mostra|me manda|me informe|cardapio|menu)\b/.test(short))return {cart:c,reply:missing(state,c)||"Seu pedido está salvo. Deseja revisar ou alterar algo?"};return {cart:c,reply:"Pode especificar qual informação você quer conferir?",preserveQuestion:true,sidePending:true,rule:"clarify_intent"}}

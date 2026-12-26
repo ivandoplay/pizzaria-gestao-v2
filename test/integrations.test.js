@@ -29,3 +29,18 @@ test("mídia aprovada e botões experimentais com alternativa em texto",async()=
 test("alternativa textual dos botões não confunde quantidade com opção",()=>{assert.equal(normalizeMenuChoice("menu 1"),"Quero ver o cardápio");assert.equal(normalizeMenuChoice("1"),"1");assert.equal(interactiveReply({buttonsResponseMessage:{selectedButtonId:"constructor"}}),"");});
 
 test("assistente administrativo propõe preço sem alterar estado e recusa ações fora do escopo",async()=>{const state=seed(),before=JSON.stringify(state),cfg={provider:"nvidia",instructions:"Seja cordial"},env={NVIDIA_API_KEY:"fake",NVIDIA_MODEL:"fake"};const mock=o=>async()=>({ok:true,json:async()=>({choices:[{message:{content:JSON.stringify({reply:"Proposta",order:o})}}]})});const r=await proposeAdminEdit(state,cfg,env,"Alterar Coca-Cola para 9 reais",mock({kind:"product",id:6,value:{price:900}}));assert.equal(r.proposal.value.price,900);assert.equal(r.proposal.expected.price,state.products.find(p=>p.id===6).price);assert.equal(JSON.stringify(state),before);await assert.rejects(()=>proposeAdminEdit(state,cfg,env,"mude custo",mock({kind:"product",id:6,value:{cost:100}})));await assert.rejects(()=>proposeAdminEdit(state,cfg,env,"mude usuário",mock({kind:"user",id:1,value:{role:"admin"}})));const i=await proposeAdminEdit(state,cfg,env,"seja objetiva",mock({kind:"instructions",value:"Seja objetiva"}));assert.equal(i.proposal.expected,"Seja cordial")});
+
+test("administrative proposals expand safe scope without changing state",async()=>{
+ const s=seed(),cfg={provider:"nvidia",instructions:"Seja cordial",hours:{"5":{open:"18:00",close:"23:00"}},training:{about:"",faq:[]}},env={NVIDIA_API_KEY:"fake",NVIDIA_MODEL:"fake"},before=JSON.stringify(s);
+ const mock=o=>async()=>({ok:true,json:async()=>({choices:[{message:{content:JSON.stringify({reply:"Revise",order:o})}}]})});
+ const n=await proposeAdminEdit(s,cfg,env,"Cadastre Suco de uva por 9 reais",mock({kind:"new_product",value:{name:"Suco de uva",category:"Bebida",price:900,prices:{}}}));assert.equal(n.proposal.value.price,900);assert.equal(n.proposal.value.control,true);assert.equal(n.proposal.expected,null);
+ const pizza=await proposeAdminEdit(s,cfg,env,"Cadastre pizza especial M 45 e G 60",mock({kind:"new_product",value:{name:"Especial",category:"Pizza",prices:{M:4500,G:6000}}}));assert.equal(pizza.proposal.value.price,4500);
+ const z=await proposeAdminEdit(s,cfg,env,"Centro 6 reais",mock({kind:"zone",name:"Centro",value:{fee:600}}));assert.equal(z.proposal.expected.fee,500);assert.equal(z.proposal.value.fee,600);
+ const h=await proposeAdminEdit(s,cfg,env,"Sexta 17 às 23",mock({kind:"hours",day:"5",value:{open:"17:00",close:"23:00"}}));assert.equal(h.proposal.expected.open,"18:00");assert.equal(h.proposal.value.open,"17:00");
+ const faq=await proposeAdminEdit(s,cfg,env,"Tem estacionamento? Sim",mock({kind:"faq",value:{q:"Tem estacionamento?",a:"Sim"}}));assert.equal(faq.proposal.value.faq.length,1);assert.equal(cfg.training.faq.length,0);
+ await assert.rejects(()=>proposeAdminEdit(s,cfg,env,"Cadastro duplicado",mock({kind:"new_product",value:{name:s.products[0].name,category:"Pizza",prices:{M:100}}})));
+ await assert.rejects(()=>proposeAdminEdit(s,cfg,env,"Zona inexistente",mock({kind:"zone",name:"Bairro inexistente",value:{fee:1}})));
+ await assert.rejects(()=>proposeAdminEdit(s,cfg,env,"Horário inválido",mock({kind:"hours",day:"5",value:{open:"25:00",close:"23:00"}})));
+ await assert.rejects(()=>proposeAdminEdit(s,cfg,env,"Pix antes",mock({kind:"faq",value:{q:"Aceita Pix?",a:"Pague antes"}})));
+ assert.equal(JSON.stringify(s),before);
+});

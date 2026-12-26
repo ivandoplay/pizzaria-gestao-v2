@@ -38,8 +38,6 @@ def sheet(name,images,width,cols):
     buf=io.BytesIO()
     out.save(buf,format="JPEG",quality=83,optimize=True)
     (OUT/(name+".jpg")).write_bytes(buf.getvalue())
-    encoded=base64.b64encode(buf.getvalue()).decode()
-    for i in range(0,len(encoded),3000): print(f"PF_VISUAL_{name}_{i//3000:04d}:{encoded[i:i+3000]}",flush=True)
 try:
     for _ in range(60):
         try: urllib.request.urlopen(ROOT,timeout=1).close();break
@@ -51,8 +49,16 @@ try:
             page=ctx.new_page()
             errors=[]
             page.on("pageerror",lambda e:errors.append(str(e)))
+            # Render the real login markup without reaching external services.
+            def login_route(route):
+                response=route.fetch()
+                import re
+                body=re.sub(r\'<meta[^>]+name=["\\\']pf-runtime["\\\'][^>]*>\', "", response.text(), flags=re.I)
+                route.fulfill(response=response,body=body)
+            page.route(ROOT,login_route)
             page.goto(ROOT)
             login=capture(page,f"{width}-login")
+            page.unroute(ROOT,login_route)
             page.goto(ROOT+"?demo=1")
             expect(page.locator("#actor")).to_be_visible()
             page.locator("#actor").select_option("1")

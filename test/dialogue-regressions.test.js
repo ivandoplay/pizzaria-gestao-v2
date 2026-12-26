@@ -218,3 +218,33 @@ test("menu inquiry after review invalidates consent without changing items",asyn
  assert.deepEqual(b.cart.items,a.cart.items);assert.equal(b.cart.awaiting,"");
  const c=await turn(b.cart,"Sim");assert.equal(c.cart.phase,"review");assert.match(c.reply,/Posso confirmar/);
 });
+
+
+test("reported price conversation keeps pending pizza and shows actual prices without provider",async()=>{
+ const a=await run(["boa noite","quero pedir uma pizza"]);
+ assert.ok(a.cart.pendingPizza);assert.equal(a.cart.items.length,0);
+ const b=await turn(a.cart,"qual os valores??");
+ assert.match(b.reply,/Preços das pizzas/);assert.match(b.reply,/Calabresa.*32,00.*40,00.*48,00/);assert.match(b.reply,/Quatro queijos/);
+ assert.ok(b.catalogAnswer);assert.ok(b.cart.pendingPizza);assert.equal(b.cart.items.length,0);
+ const c=await turn(b.cart,"qual valor das pizzas??");assert.match(c.reply,/Calabresa.*48,00/);assert.ok(c.catalogAnswer);assert.ok(c.cart.pendingPizza);
+ const d=await turn(c.cart,"Grande");assert.ok(d.cart.pendingPizza);assert.equal(d.cart.selectedSize,"G");assert.match(d.reply,/48,00/);
+ const e=await turn(d.cart,"Calabresa");assert.equal(e.cart.items.length,1);assert.equal(e.cart.items[0].size,"G");assert.equal(e.cart.items[0].product,1);
+});
+test("price inquiries resolve explicit size and flavor, without selecting or changing a pizza",async()=>{
+ const a=await run(["quero pedir uma pizza"]);
+ for(const q of ["quanto custa a calabresa grande?", "qual o preço da calabresa grande?", "qual valor da pizza calabresa grande?"]){
+  const b=await turn(a.cart,q);assert.match(b.reply,/Calabresa.*48,00/,q);assert.doesNotMatch(b.reply,/32,00|Margherita/,q);assert.equal(b.cart.selectedSize,"");assert.equal(b.cart.items.length,0);
+ }
+});
+test("generic prices respect pending drink and active catalog",async()=>{
+ const a=await run(["Quero uma Coca-Cola"]);
+ const b=await turn(a.cart,"quanto custa?");assert.match(b.reply,/Coca-Cola 350 ml.*8,00/);assert.match(b.reply,/Coca-Cola 2 L.*14,00/);assert.ok(b.cart.pendingDrink);assert.equal(b.cart.items.length,0);
+ const custom=seed();custom.pizzaSizes.find(z=>z.code==="P").active=false;custom.products.find(p=>p.id===1).active=false;
+ const c=await cartTurn(custom,null,"quais os preços das pizzas",cfg,env,noFetch);
+ assert.doesNotMatch(c.reply,/Calabresa|P = Pequena/);assert.match(c.reply,/Margherita/);
+});
+test("asking prices in review requires a fresh confirmation and never changes items",async()=>{
+ const a=await run(["Quero uma pizza grande de calabresa","Não","Retirada","Ana","Pix"]);
+ const b=await turn(a.cart,"qual valor das pizzas??");assert.equal(b.cart.awaiting,"");assert.deepEqual(b.cart.items,a.cart.items);
+ const c=await turn(b.cart,"Sim");assert.equal(c.cart.phase,"review");assert.match(c.reply,/Posso confirmar/);
+});

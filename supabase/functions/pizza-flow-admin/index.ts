@@ -16,10 +16,11 @@ Deno.serve(async req=>{
    const cfg=await configuration(),db=await catalog(),state={...seed(),products:db.products.map(p=>({...p,min:p.min_stock,prices:p.size_prices})),pizzaSizes:db.sizes.map(z=>({...z,maxFlavors:z.max_flavors})),zones:db.zones};
    const profile=String(b.memoryProfile||"none");
    if(!["none","returning","changed-address","previous-order"].includes(profile))return json({error:"Perfil fictício inválido"},400,true);
-   const settings={...cfg.settings,agent_ops:true,test_mode:true,syntheticMemory:profile!=="none",customerMemory:syntheticCustomer(state,profile),history:(b.history||[]).slice(-12)};
+   const decisions: {provider:string,accepted:boolean|null,intent:string|null,reason:string|null}[]=[];
+   const settings={...cfg.settings,agent_ops:true,test_mode:true,syntheticMemory:profile!=="none",customerMemory:syntheticCustomer(state,profile),history:(b.history||[]).slice(-12),onDecision:(entry:any)=>{if(decisions.length<6&&["gemini","nvidia","groq"].includes(entry?.provider))decisions.push({provider:entry.provider,accepted:typeof entry.accepted==="boolean"?entry.accepted:null,intent:["update","info","clarify","missing_or_invalid"].includes(entry.intent)?entry.intent:null,reason:typeof entry.reason==="string"?entry.reason.slice(0,100):null});}};
    if(humanRequest(b.text))return json({reply:"Vou encaminhar para nossa equipe. [Simulação: nenhum alerta enviado.]",cart:b.cart||null,handoff:true},200,true);
-   const result=dialogueOutcome(await cartTurn(state,b.cart||null,b.text,settings,cfg),b.cart||null,settings);
-   return json({reply:result.reply||"",cart:result.cart,silent:!!result.silent,fallback:!!result.fallback,handoff:!!result.handoff},200,true);
+   const started=Date.now();const result=dialogueOutcome(await cartTurn(state,b.cart||null,b.text,settings,cfg),b.cart||null,settings);
+   return json({reply:result.reply||"",cart:result.cart,silent:!!result.silent,fallback:!!result.fallback,handoff:!!result.handoff,trace:{policyVersion:cfg.settings.ai_policy_version||1,rule:result.rule||"existing_engine",durationMs:Date.now()-started,decisions}},200,true);
   }
   if(b.operation==="create_user")return json({user:await createUser(actor,b)},200,true);
   if(b.operation==="human_reply"){

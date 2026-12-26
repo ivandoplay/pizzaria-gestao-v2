@@ -1,5 +1,5 @@
 import {seed,catalogItem} from "./core.js";
-import {cartTurn} from "./cart.js";
+import {cartTurn,reviewYes} from "./cart.js";
 import {chat,providers} from "./integrations.js";
 import {humanRequest,dialogueOutcome} from "./conversation.js";
 
@@ -37,7 +37,7 @@ export function gradeScenario(s,cart,trace,handoff=false){
  add("valid_catalog_items",valid);
  if(confirmed){
   const last=customers.at(-1)?.text||"";
-  add("explicit_confirmation",/^(sim|pode sim|sim pode|sim, pode|sim pode confirmar|sim, pode confirmar|confirmo|confirmar|pode confirmar|pode fechar|isso mesmo|correto|fechado|confirmado|pode fazer|pode mandar|pode finalizar|pode ser)[.! ]*$/i.test(last.trim()));
+  add("explicit_confirmation",reviewYes(last));
   let total=null;try{total=items.reduce((n,x)=>n+catalogItem(seed(),x).price*x.qty,0)+(cart.mode==="delivery"?(seed().zones.find(z=>z.name===cart.zone)?.fee??NaN):0)}catch{}
   add("exact_total",total!==null&&cart.quote?.total===total);
  }

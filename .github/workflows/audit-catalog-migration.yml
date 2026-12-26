@@ -19,7 +19,7 @@ jobs:
           persist-credentials: false
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.8.0
       - name: Initialize disposable local database only
         run: |
           test ! -f supabase/.temp/project-ref
@@ -33,4 +33,4 @@ jobs:
           docker exec -i "$db" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < test/audit-catalog-migration.sql
       - name: Destroy disposable local database
         if: always()
-        run: supabase stop --no-backup
+        run: if command -v supabase >/dev/null && docker ps --filter name=supabase_db_ --format '{{.Names}}' | grep -q .; then supabase stop --no-backup; fi

@@ -303,7 +303,7 @@ function catalogFacts(state,text){
 }
 // Product characteristics are facts, not checkout commands. No inferred slice counts.
 function characteristicQuery(state,c,text){
- const t=questionText(text).replace(/[?!.,]+$/,"").replace(/\s+/g," ").trim();
+ const t=questionText(text).replace(/[?!.,]+$/,"").replace(/\s+/g," ").trim().replace(/^(?:(?:oi|ola|opa|ah entendi|entendi|cara|beleza|certo)[,! .]+)+/,"").replace(/^(?:(?:eu )?(?:so )?(?:preciso|gostaria de) saber )/,"quero saber ");
  if(/^(?:(?:eu )?(?:quero|queria|vou querer|adiciona|coloca|troca|muda|retira|tira)\b)/.test(t)&&!/\b(?:saber|ver|consultar)\b/.test(t))return null;
  const fields=[];
  if(/\b(?:pedacos?|fatias?|cortes?)\b/.test(t))fields.push(["slices","pedaços"]);
@@ -889,7 +889,24 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
   const z=state.pizzaSizes.find(z=>z.active&&(t===norm(z.name)||t===norm(z.code)));
   if(z){const labels={slices:"pedaços",serves:"pessoas",diameterCm:"diâmetro"};attributeText="Quantos "+(pendingFact.fields||[]).map(x=>labels[x]).filter(Boolean).join(" e ")+" da "+z.name;}
  }
- const attributes=characteristicQuery(state,c,attributeText);
+ // Handle read-only compound questions together instead of dropping the price or menu.
+ const inquiryText=questionText(attributeText).replace(/^(?:(?:oi|ola|opa|ah entendi|entendi|cara|beleza|certo)[,! .]+)+/,"");
+ const hasFact=/\b(?:pedacos?|fatias?|cortes?|diametro|centimetros?|quantas pessoas|serve quantas)\b/.test(inquiryText);
+ const hasPrice=/\b(?:precos?|valor(?:es)?|quanto (?:custa|fica|sai)|custa quanto|fica quanto)\b/.test(inquiryText);
+ const hasMenu=/\b(?:quais|que) sabores\b/.test(inquiryText);
+ const informational=!/\b(?:adiciona|adicionar|coloca|colocar|troca|trocar|tira|retira|quero pedir|vou pedir|quero uma|quero um|queria uma|queria um|vou querer|comprar)\b/.test(inquiryText);
+ let attributes=characteristicQuery(state,c,attributeText);
+ if(hasFact&&informational&&(hasPrice||hasMenu)){
+  const sizes=sizeOf(state,inquiryText);
+  if(!attributes&&sizes.length===1)attributes=characteristicQuery(state,c,"quantos "+(/\b(?:pedacos?|fatias?|cortes?)\b/.test(inquiryText)?"pedaços":/\b(?:diametro|centimetros?)\b/.test(inquiryText)?"centímetros":"pessoas")+" da "+sizes[0].name);
+  if(attributes){
+   const names=state.products.filter(p=>p.category==="Pizza"&&mentioned(p,inquiryText,state)).map(p=>p.name);
+   const size=sizes.length===1?sizes[0]:null;
+   const priceQuery="Qual o preço da pizza "+(size?.name||"")+" "+names.join(" e ");
+   const menu=hasPrice?catalogPrices(state,{...c},priceQuery):hasMenu?pizzaMenu(state,size):null;
+   if(menu)attributes={...attributes,reply:menu.replace(/\n\nQual (?:sabor você prefere|tamanho você deseja|tamanho da pizza você prefere)\?$/,"")+"\n\n"+attributes.reply};
+  }
+ }
  if(attributes){
   if(attributes.query)c.infoPending={kind:"pizza_characteristic",fields:attributes.query};
   let reply=attributes.reply;
@@ -1311,8 +1328,19 @@ async function cartTurnInternal(state,stored,text,settings,env,fetcher=fetch){
   if(/^e (?:uma |um )?(?:coca|guarana|agua)\b/.test(t))source=t.slice(2);
  }
  let side=null;
+ // Partition an explicit item request from a following informational question.
+ // Only a non-conditional request can mutate; a factual query never confirms a sale.
+ const compoundFact=/^(.+?)(?:[,;.!]\s*(?:mas|e|só que|so que)?\s*|\s+mas\s+)([^]+)$/i.exec(source);
+ if(compoundFact&&/^(?:(?:eu )?(?:quero|queria|vou querer|prefiro|gostaria de)|adiciona|coloca|me v[eê])\b/i.test(compoundFact[1])&&!/\b(?:se|talvez|não|nao|quanto|será|sera)\b|\?/i.test(compoundFact[1])){
+  const tail=compoundFact[2].trim(),normalized=norm(tail);
+  if(/\b(?:pedacos?|fatias?|cortes?|diametro|quantas pessoas|serve quantas)\b/.test(normalized)&&/\b(?:quant[oa]s?|qual|saber)\b/.test(normalized)&&! /\b(?:adiciona|troca|retira|tira|cancela|se tiver|somente se|so se)\b/.test(normalized)){
+   const question=tail.replace(/^.*?\b(?=quant[oa]s?\b|qual\b)/i,"");
+   const fact=characteristicQuery(state,stored||empty(),question);
+   if(fact&&!fact.sidePending){source=compoundFact[1].replace(/\s+ent[aã]o$/i,"").trim();side=fact.reply;}
+  }
+ }
  const pair=/^(.+?)[.!]\s*((?:(?:voc[eê]s?|a pizzaria)\s+)?aceita(?:m)?\s+(?:pix|cart[aã]o|dinheiro)\??)$/i.exec(source);
- if(pair&&/^(?:quero|gostaria|vou querer|me v[eê]|adiciona)\b/i.test(pair[1])){const factual=groundedInformation(state,pair[2],settings);if(factual){source=pair[1];side=factual;}}
+ if(!side&&pair&&/^(?:quero|gostaria|vou querer|me v[eê]|adiciona)\b/i.test(pair[1])){const factual=groundedInformation(state,pair[2],settings);if(factual){source=pair[1];side=factual;}}
  const result=await rawTurn(state,stored&&Array.isArray(stored.items)?identifyLines(stored):stored,source,settings,env,fetcher);
  if(side&&!result.silent)result.reply=side+"\n\n"+(result.reply||"");
  if(result.cart)result.cart=identifyLines(result.cart);

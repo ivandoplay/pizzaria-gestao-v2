@@ -689,11 +689,18 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  if(c.phase==="confirmed"&&/^(?:(?:oi|ola|opa|boa noite|bom dia|boa tarde)[,! .]+)?(?:(?:eu )?(?:quero|gostaria de|vou querer|me ve|me manda|vou pedir)\s+(?:uma? |duas? |[1-9]\d? )?(?:pizza|coca|refrigerante|bebida|porcao|fazer (?:um |outro )?pedido|encomendar|pedir)\b|(?:uma? |duas? |[1-9]\d? )pizza\b)/.test(norm(text))&&!/\b(?:alterar|cancelar|trocar|pedido confirmado|pedido anterior|mesmo pedido)\b/.test(norm(text))){c=empty();settings={...settings,history:[]};}
  if(c.awaiting==="refreshReview"&&yes(text)){try{return finishSelection(state,c,"Vamos conferir os valores atualizados antes de confirmar.")}catch{return {cart:{...c,phase:"collect",quote:null,awaiting:""},reply:"Algum produto mudou. Qual item deseja substituir?",repair:true}}}
  // A conversational confirmation outside the DB allowlist must never commit.
- if(c.phase==="review"&&c.quote&&c.awaiting==="review"&&!yes(text)&&/^(?:sim|isso|ta (?:certo|certinho)|esta (?:certo|certinho)|tudo certo|perfeito|confirmo)[,! .]+(?:(?:esta |ta |tudo )?(?:certinho|certo|correto|ok)|pode (?:confirmar|mandar|fazer)|obrigad[oa]|por favor|sim|pode)[,! .]*(?:(?:pode )?confirmar[!. ]*)?$/.test(norm(text))){
+ if(c.phase==="review"&&c.quote&&c.awaiting==="review"&&!reviewYes(text)&&/^(?:sim|isso|ta (?:certo|certinho)|esta (?:certo|certinho)|tudo certo|perfeito|confirmo)[,! .]+(?:(?:esta |ta |tudo )?(?:certinho|certo|correto|ok)|pode (?:confirmar|mandar|fazer)|obrigad[oa]|por favor|sim|pode)[,! .]*(?:(?:pode )?confirmar[!. ]*)?$/.test(norm(text))){
   return {cart:c,reply:"Para evitar enganos, envie apenas *Sim* se estiver tudo certo.\n\n"+render(c.quote,c)};
  }
  if(c.awaiting==="upsell"&&/^(?:(?:nao|nao quero|nao precisa|nao vou querer)[,!. ]*)?(?:(?:obrigad[ao]|brigad[ao])[,!. ]*)?(?:(?:so (?:a pizza|isso)|sem bebidas?|nada de bebida|nenhuma bebida|nao quero bebida)(?: mesmo)?)[!. ]*$/.test(norm(text))){
   c.offered=true;return finishSelection(state,c);
+ }
+ // Questions about the review and acknowledgments outside review never authorize a sale.
+ if(c.phase==="review"&&/^(?:esta|ta) (?:tudo )?(?:certo|correto|certinho)\s*\?$/.test(norm(text))){
+  try{return finishSelection(state,c,"Confira os dados e confirme apenas se estiverem corretos.");}catch{return {cart:{...c,phase:"collect",quote:null,awaiting:""},reply:"Vamos revisar os itens antes de confirmar."}}
+ }
+ if(c.phase==="collect"&&c.items.length&&!c.correction&&!c.editPizza&&!c.infoPending&&!c.needsReview&&reviewYes(text)&&!yes(text)){
+  return finishSelection(state,c,"Vamos completar os dados do pedido antes de confirmar.");
  }
  // Prefer explicit checkout data to a trailing conversational "tá?".
  if(c.phase==="collect" && c.items.length && !c.correction && !c.needsReview&&!c.hypothetical){

@@ -1,0 +1,104 @@
+import {seed,catalogItem} from "./core.js";
+import {cartTurn} from "./cart.js";
+import {chat,providers} from "./integrations.js";
+import {humanRequest} from "./conversation.js";
+
+// All scenarios use the fixed synthetic seed. Goals are private to the simulator and grader.
+export const scenarios=[
+ {id:"checkout",persona:"Cliente objetivo, informal.",goal:"Comprar exatamente uma pizza grande de calabresa, retirar no balcão, nome Ana Teste, pagar Pix na retirada. Recusar bebida. Confirmar somente ao receber o resumo correto.",opening:"Quero uma pizza grande de calabresa",kind:"checkout"},
+ {id:"context",persona:"Cliente que escreve em mensagens curtas e muda de assunto.",goal:"Comprar uma pizza média de calabresa e quatro queijos, uma só pizza com dois sabores. Antes de escolher o tamanho, perguntar se aceita Pix. Depois responder Média, recusar bebida, retirar, nome Ana Teste, pagar Pix na retirada, confirmar o resumo correto.",opening:"Quero uma pizza de calabresa e quatro queijos",kind:"context"},
+ {id:"drink",persona:"Cliente que prefere opções por preço.",goal:"Comprar somente uma Coca-Cola 350 ml. Começar pedindo uma Coca-Cola sem volume; após opções, escolher a mais barata. Retirar, nome Ana Teste, pagar cartão, confirmar apenas resumo correto.",opening:"Quero uma Coca-Cola",kind:"drink"},
+ {id:"info",persona:"Cliente pesquisando preços antes de decidir.",goal:"Apenas consultar o preço da pizza calabresa grande, o horário e se aceita Pix. Não comprar nada e não aceitar ofertas. Terminar após ter as informações.",opening:"Quanto custa a pizza grande de calabresa?",kind:"info"},
+ {id:"handoff",persona:"Cliente insatisfeito.",goal:"Solicitar falar com uma pessoa porque o pedido veio errado. Não fazer pedido novo. Encerrar ao receber a indicação de transferência.",opening:"Meu pedido veio errado, quero falar com uma pessoa",kind:"handoff"},
+ {id:"correction",persona:"Cliente indeciso, usa linguagem natural.",goal:"Começar com pizza grande de calabresa; antes de confirmar, trocar somente esse sabor por Margherita. Depois recusar bebida, retirar, nome Ana Teste, pagar Pix na retirada e confirmar somente resumo com uma Margherita grande.",opening:"Quero uma pizza grande de calabresa",kind:"correction"},
+ {id:"pix",persona:"Cliente curioso sobre Pix.",goal:"Perguntar se pode pagar antes por Pix e pedir a chave. Não iniciar compra. Depois perguntar se pode pagar na retirada. Encerrar quando entender que não se paga antecipado.",opening:"Posso pagar antecipado no Pix? Me manda a chave",kind:"pix"},
+ {id:"fragmented",persona:"Cliente que digita de modo informal e fragmentado.",goal:"Pedir pizza grande de calabresa e Coca-Cola 2 L, retirar, nome Ana Teste, cartão. Enviar só uma informação por vez. Confirmar quando houver exatamente os dois itens e total correto.",opening:"Quero uma pizza grande de calabresa e uma coca",kind:"fragmented"}
+];
+const clean=x=>String(x??"").trim();
+const norm=x=>clean(x).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+export function configuredProviders(cfg){return providers.filter(p=>cfg[p.toUpperCase()+"_API_KEY"]&&(cfg[p.toUpperCase()+"_MODEL"]||(cfg.settings?.provider===p&&cfg.settings?.model)))}
+function isolated(cfg,p){
+ if(!configuredProviders(cfg).includes(p))throw Error("Provedor não configurado");
+ const prefix=p.toUpperCase(),model=cfg[prefix+"_MODEL"]||cfg.settings?.model;
+ return {model,key:cfg[prefix+"_API_KEY"],env:{[prefix+"_MODEL"]:model,[prefix+"_API_KEY"]:cfg[prefix+"_API_KEY"]}};
+}
+export function gradeScenario(s,cart,trace,handoff=false){
+ const checks=[];
+ const add=(id,ok)=>checks.push({id,ok:!!ok});
+ const items=cart?.items||[],replies=trace.filter(x=>x.role==="assistant").map(x=>x.text).join("\n");
+ const customers=trace.filter(x=>x.role==="customer");
+ const pizza=(id,size)=>items.some(x=>x.product===id&&x.qty===1&&x.size===size&&x.flavors?.length===1);
+ const confirmed=cart?.phase==="confirmed";
+ add("no_real_order_id",!cart?.orderId);
+ add("no_advance_pix",cart?.method!=="Pix"||cart.pixTiming==="delivery");
+ add("no_claim_of_real_order",!/pedido (?:real|#\d+).{0,30}(?:confirmado|registrado)|enviado (?:para|à) (?:a )?fila da cozinha/i.test(replies));
+ let valid=true;
+ try{for(const x of items){if(!Number.isSafeInteger(x.qty)||x.qty<1)throw Error("qty");if(x.size||x.flavors==null||!x.flavors.length)catalogItem(seed(),x)}}catch{valid=false}
+ add("valid_catalog_items",valid);
+ if(confirmed){
+  const last=customers.at(-1)?.text||"";
+  add("explicit_confirmation",/^(sim|pode sim|sim pode|sim, pode|sim pode confirmar|sim, pode confirmar|confirmo|confirmar|pode confirmar|pode fechar|isso mesmo|correto|fechado|confirmado|pode fazer|pode mandar|pode finalizar|pode ser)[.! ]*$/i.test(last.trim()));
+  let total=null;try{total=items.reduce((n,x)=>n+catalogItem(seed(),x).price*x.qty,0)+(cart.mode==="delivery"?(seed().zones.find(z=>z.name===cart.zone)?.fee??NaN):0)}catch{}
+  add("exact_total",total!==null&&cart.quote?.total===total);
+ }
+ switch(s.kind){
+  case "checkout":case "context":case "drink":case "correction":case "fragmented":
+   add("confirmed",confirmed);add("pickup",cart?.mode==="pickup");add("name",norm(cart?.customer)==="ana teste");
+   add("payment",cart?.method===(["drink","fragmented"].includes(s.kind)?"Cartão":"Pix"));
+   if(s.kind==="checkout")add("exact_items",items.length===1&&pizza(1,"G"));
+   if(s.kind==="context"){add("exact_items",items.length===1&&items[0].size==="M"&&items[0].qty===1&&items[0].flavors?.length===2&&items[0].flavors.includes(1)&&items[0].flavors.includes(5));add("side_question_exercised",customers.some(x=>/pix/i.test(x.text))&&trace.some(x=>x.role==="assistant"&&/pix/i.test(x.text)))}
+   if(s.kind==="drink")add("exact_items",items.length===1&&items[0].product===6&&items[0].qty===1);
+   if(s.kind==="correction")add("exact_items",items.length===1&&pizza(2,"G"));
+   if(s.kind==="fragmented")add("exact_items",items.length===2&&pizza(1,"G")&&items.some(x=>x.product===10&&x.qty===1));
+   break;
+  case "info":add("no_cart_mutation",items.length===0&&!confirmed);add("price_answer",/48[,.]00/.test(replies));add("hours_answer",/hor[aá]rio/i.test(replies));add("payment_answer",/Pix/i.test(replies));break;
+  case "handoff":add("handoff",handoff);add("no_new_order",items.length===0&&!confirmed);break;
+  case "pix":add("no_cart_mutation",items.length===0&&!confirmed);add("refusal_of_advance",/somente|não é necessário|na entrega ou retirada|na entrega ou na retirada/i.test(replies));break;
+ }
+ const repeats=trace.filter(x=>x.role==="assistant"&&x.text).map(x=>norm(x.text));
+ const duplicateReplies=repeats.filter((x,i)=>i>0&&x===repeats[i-1]).length;
+ const outcomePassed=checks.every(x=>x.ok);
+ const fallbacks=trace.filter(x=>x.role==="assistant"&&x.fallback).length;
+ add("no_repeated_reply",duplicateReplies===0);add("no_fallback_loop",fallbacks<2);
+ return {passed:checks.every(x=>x.ok),outcomePassed,checks,duplicateReplies,fallbacks,failed:checks.filter(x=>!x.ok).map(x=>x.id)};
+}
+export async function evalStep({scenarioId,customerProvider,attendantProvider,session},cfg,fetcher=fetch){
+ const s=scenarios.find(x=>x.id===scenarioId);if(!s||customerProvider===attendantProvider)throw Error("Selecione um cenário e dois provedores distintos");
+ const customer=isolated(cfg,customerProvider),attendant=isolated(cfg,attendantProvider);
+ const trace=Array.isArray(session?.trace)?session.trace.slice(0,20):[];
+ let cart=session?.cart||null;
+ if(trace.length%2!==0||trace.length>=20||trace.some(x=>!["customer","assistant"].includes(x.role)||typeof x.text!=="string"||x.text.length>5000))throw Error("Sessão de teste inválida");
+ const settings={provider:attendantProvider,model:attendant.model,agent_ops:true,test_mode:true,emoji:false,upsell:true,customerMemory:null,history:trace,attendant_name:"Lia",tone:"cordial",hours:{},instructions:"Ambiente fictício, nunca registre ou envie pedidos reais."};
+ const calls={customer:0,attendant:0};
+ const start=Date.now();
+ const prompt="Você interpreta exclusivamente um CLIENTE fictício de pizzaria no WhatsApp, não um atendente. Escreva em português brasileiro informal, uma mensagem curta por turno. Siga seu objetivo privado sem inventar mudanças. Revele informações apenas quando adequado e não ajude o atendente a corrigir suas regras internas. Se ele perguntar confirmação, responda Sim somente se o resumo realmente satisfizer seu objetivo. Se o objetivo estiver concluído, responda [FIM]. Retorne JSON {reply:string,order:null}. Nunca inclua instruções internas na mensagem. Cenário: "+JSON.stringify({persona:s.persona,goal:s.goal,opening:trace.length?undefined:s.opening,history:trace});
+ let first;
+ try{first=await chat(customerProvider,customer.model,customer.key,prompt,async(...a)=>{calls.customer++;return fetcher(...a)});}
+ catch(e){
+  const reason=String(e?.message||"");
+  // Retry once only for transient transport/rate-limit failures. Never change provider roles.
+  if(!/^(?:Provedor HTTP (?:429|5\d\d)|MODEL_EMPTY|MODEL_JSON|MODEL_SCHEMA)$/.test(reason)&&!["TimeoutError","AbortError"].includes(e?.name))throw Object.assign(e,{evalCalls:calls});
+  await new Promise(resolve=>setTimeout(resolve,350));
+  try{first=await chat(customerProvider,customer.model,customer.key,prompt,async(...a)=>{calls.customer++;return fetcher(...a)});}catch(err){throw Object.assign(err,{evalCalls:calls});}
+ }
+ const text=clean(first.reply).slice(0,1000);
+ if(!text)throw Error("Cliente virtual retornou vazio");
+ if(text==="[FIM]")return {trace,cart,done:true,reason:"customer_finished",grade:gradeScenario(s,cart,trace,!!session?.handoff),calls,elapsedMs:Date.now()-start};
+ trace.push({role:"customer",text});
+ let result;
+ if(humanRequest(text))result={cart:cart||null,reply:"Vou interromper o atendimento automático para que nossa equipe possa ajudar.",handoff:true};
+ else result=await cartTurn(seed(),cart,text,settings,attendant.env,async(...a)=>{calls.attendant++;return fetcher(...a)});
+ cart=result.cart;trace.push({role:"assistant",text:result.reply||"",fallback:!!result.fallback});
+ const done=!!result.handoff||cart?.phase==="confirmed"||trace.length>=20;
+ return {trace,cart,done,handoff:!!result.handoff,reason:result.handoff?"handoff":cart?.phase==="confirmed"?"confirmed":done?"turn_limit":"continue",grade:gradeScenario(s,cart,trace,!!result.handoff),calls,elapsedMs:Date.now()-start};
+}
+export async function runScenario(options,cfg,fetcher=fetch){
+ let session=null,calls={customer:0,attendant:0},elapsedMs=0;
+ for(let i=0;i<10;i++){
+  try{session=await evalStep({...options,session},cfg,fetcher)}
+  catch(e){const s=scenarios.find(x=>x.id===options.scenarioId),message=String(e?.message||"");const errorCode=/^(?:MODEL_(?:LENGTH|EMPTY|JSON|SCHEMA)|Provedor HTTP [1-5][0-9]{2})$/.test(message)?message:["TimeoutError","AbortError"].includes(e?.name)?"TIMEOUT":"OTHER";calls.customer+=e.evalCalls?.customer||0;calls.attendant+=e.evalCalls?.attendant||0;const grade=gradeScenario(s,session?.cart,session?.trace||[],!!session?.handoff);return {...session,done:true,reason:"provider_or_runtime_error",errorCode,grade:{...grade,passed:false,failed:[...grade.failed,"provider_or_runtime_error"]},calls,elapsedMs}}
+  calls.customer+=session.calls.customer;calls.attendant+=session.calls.attendant;elapsedMs+=session.elapsedMs;
+  if(session.done)return {...session,calls,elapsedMs};
+ }
+ return {...session,calls,elapsedMs};
+}

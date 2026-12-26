@@ -1,5 +1,6 @@
 """Mobile browser smoke test using the isolated demo; no production writes."""
 import os
+from pathlib import Path
 import subprocess
 import time
 import urllib.request
@@ -273,6 +274,33 @@ try:
             check_width(page,"admin dark")
             assert not errors, errors
             print(f"PASS ADMIN {width}x{height}: catalog, stock, users, fees, reports")
+            context.close()
+        # Capture all tabs in both themes using isolated, synthetic data.
+        out = Path("artifacts/visual")
+        out.mkdir(parents=True, exist_ok=True)
+        for width, height in [(320,568),(390,844),(768,1024),(1440,900)]:
+            context = browser.new_context(viewport={"width":width,"height":height}, is_mobile=width<500, has_touch=width<500, device_scale_factor=1)
+            page = context.new_page()
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(URL)
+            expect(page.locator("h1")).to_have_text("Visão geral")
+            for theme in ("light","dark"):
+                for section in ("dashboard","tables","cash","catalog","stock","delivery","users","print","reports","whatsapp"):
+                    action(page,"nav",section)
+                    check_width(page,theme+" "+section)
+                    page.screenshot(path=str(out / f"{width}-{theme}-{section}.png"),full_page=True,animations="disabled")
+                    if section == "whatsapp":
+                        for tab in ("overview","connection","providers","personality","training","memory","simulator","eval","diagnostic","assistant"):
+                            action(page,"aiSection",tab)
+                            expect(page.locator('.ai-tabs [aria-current="page"]')).to_have_count(1)
+                            check_width(page,theme+" AI "+tab)
+                            if tab == "memory":
+                                expect(page.locator(".memory-grid article")).to_have_count(4)
+                            page.screenshot(path=str(out / f"{width}-{theme}-ai-{tab}.png"),full_page=True,animations="disabled")
+                if theme == "light":
+                    action(page,"theme")
+            assert not errors, errors
             context.close()
         browser.close()
 finally:

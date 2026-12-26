@@ -97,3 +97,16 @@
 
 /* Atendimento: painel e simulador textual, sem mídia decorativa. */
 .ai-tabs{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}.sim-log{max-height:45vh;overflow:auto;display:grid;gap:10px;background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:12px;min-height:90px}.sim-message{padding:10px 12px;border:1px solid var(--border);border-radius:10px;max-width:92%;background:var(--card);white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.45}.sim-message strong{font-size:11px;display:block;color:var(--muted);margin-bottom:4px}.sim-user{justify-self:end;border-color:var(--accent)}.sim-agent{justify-self:start}@media(max-width:850px){.ai-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.sim-log{max-height:38vh}.sim-message{max-width:97%}}
+
+/* Conversation workspace: readable tabs, focus visibility and compact memory cards. */
+.ai-tabs{grid-template-columns:repeat(auto-fit,minmax(122px,1fr));gap:6px;padding:6px}
+.ai-tabs button{font-weight:650;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
+.ai-tabs button.active{box-shadow:inset 0 -2px var(--accent)}
+.ai-tabs button:focus-visible,.ai-step:focus-visible,.ai-provider button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ai-hero-main p{max-width:64ch}.ai-provider,.ai-memory article{min-width:0;overflow-wrap:anywhere}
+.memory-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}
+.memory-grid article{padding:16px;background:var(--bg);border:1px solid var(--border);border-radius:12px}
+.memory-grid small{color:var(--accent);font-size:10px;font-weight:750;letter-spacing:.7px}.memory-grid h3{font-size:16px;line-height:1.3;margin:6px 0}.memory-grid p{font-size:13px;color:var(--muted);line-height:1.55}
+.sim-log{scrollbar-gutter:stable;overscroll-behavior:contain;min-height:150px}.sim-message{line-height:1.55;min-width:0}.sim-user{background:var(--soft)}
+@media(max-width:850px){.ai-tabs{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px}.ai-tabs button{min-height:48px;padding:7px 4px}.memory-grid{gap:8px}.memory-grid article{padding:12px}}
+@media(max-width:420px){.ai-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.memory-grid{grid-template-columns:minmax(0,1fr)}.ai-hero-side{gap:8px}.ai-provider-name h3{overflow-wrap:anywhere}}

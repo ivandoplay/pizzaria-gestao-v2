@@ -390,7 +390,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
   c.offered=true;return finishSelection(state,c);
  }
  // Prefer explicit checkout data to a trailing conversational "tá?".
- if(c.phase==="collect" && c.items.length && !c.correction && !c.needsReview){
+ if(c.phase==="collect" && c.items.length && !c.correction && !c.needsReview&&!c.hypothetical){
   const checkout=compoundCheckout(state,c,text);
   if(checkout)return checkout;
  }
@@ -410,12 +410,30 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
   if(c.items.length&&!pendingSize(state,c)){try{const q=quote(state,c);answer="Subtotal dos itens: "+br(q.subtotal)+"."+(c.mode==="pickup"?" Retirada sem taxa. Total: "+br(q.subtotal)+".":q.fee===null?" A taxa de entrega ainda não foi definida.":" Taxa de entrega: "+br(q.fee)+". Total: "+br(q.total)+".");}catch{answer="Preciso conferir a disponibilidade antes de calcular o total.";}}
   return {cart:c,reply:answer,preserveQuestion:true,catalogAnswer:true,rule:"cart_total"};
  }
+ // A yes/no response to a hypothetical is scoped to that proposal, never checkout.
+ if(c.hypothetical){
+  const proposal=c.hypothetical;delete c.hypothetical;
+  if(yes(text)||/^(?:nao|nao quero|deixa como esta|deixa assim)$/.test(feeText)){
+   const accepted=yes(text),target=c.items.find(i=>i.lineId===proposal.lineId);
+   if(accepted&&target&&same(target,proposal.original)&&Date.now()-Number(proposal.at||0)<900000){
+    try{
+     const updated={...target,flavors:proposal.flavors},line=catalogItem(state,updated);
+     if(line.price===proposal.price){
+      const next={...c,items:c.items.map(i=>i===target?updated:i),phase:"collect",quote:null,awaiting:"",optionsContext:null};
+      quote(state,next);return {...finishSelection(state,next,"Alterei para "+line.name+"."),rule:"accepted_proposal"};
+     }
+    }catch{}
+   }
+   if(accepted)return {...finishSelection(state,{...c,phase:"collect",quote:null,awaiting:""},"Os valores ou as opções mudaram. Mantive a pizza original."),rule:"proposal_expired"};
+   return {...finishSelection(state,{...c,phase:"collect",quote:null,awaiting:""},"Tudo bem, mantive a pizza original."),rule:"proposal_declined"};
+  }
+ }
  const hypothetical=/^e se (?:for|fosse|eu pedir|colocar) (?:meia|metade) (?:de )?(.+)$/.exec(feeText);
  if(hypothetical){
   const pizzas=c.items.filter(i=>i.flavors?.length===1&&i.size);
   const flavors=state.products.filter(p=>p.category==="Pizza"&&available(p)&&norm(p.name)===hypothetical[1]);
   if(pizzas.length===1&&flavors.length===1&&pizzas[0].flavors[0]!==flavors[0].id){
-   try{const i=pizzas[0],line=catalogItem(state,{...i,flavors:[i.flavors[0],flavors[0].id]});return {cart:c,reply:"Nessa combinação, "+line.name+" ficaria "+br(line.price)+" por pizza. Ainda não alterei seu pedido. Quer trocar para essa combinação?",preserveQuestion:true,sidePending:true,rule:"hypothetical_flavor"};}catch{}
+   try{const i=pizzas[0],line=catalogItem(state,{...i,flavors:[i.flavors[0],flavors[0].id]});c.hypothetical={lineId:i.lineId,original:{...i},flavors:[i.flavors[0],flavors[0].id],price:line.price,at:Date.now()};return {cart:c,reply:"Nessa combinação, "+line.name+" ficaria "+br(line.price)+" por pizza. Ainda não alterei seu pedido. Quer trocar para essa combinação?",preserveQuestion:true,sidePending:true,rule:"hypothetical_flavor"};}catch{}
   }
   return {cart:c,reply:"Qual pizza e tamanho deseja comparar?",preserveQuestion:true,sidePending:true,rule:"hypothetical_clarification"};
  }

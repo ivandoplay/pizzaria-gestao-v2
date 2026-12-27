@@ -262,14 +262,6 @@ export async function sendMenuImage(env,number,media,fetcher=fetch){
  if(!/^\d{8,16}$/.test(number)||!media||!["image/png","image/jpeg"].includes(media.mime)||typeof media.data!=="string"||media.data.length>800000||!(/^[A-Za-z0-9+/]+={0,2}$/.test(media.data)))throw Error("Mídia inválida");
  return evolution(env,"message/sendMedia",{number,mediatype:"image",mimetype:media.mime,media:media.data,caption:"🍕 Nosso cardápio 🍕"},fetcher);
 }
-export const testButtonOptions=[{type:"reply",displayText:"Ver cardápio",id:"pf:menu"},{type:"reply",displayText:"Consultar preços",id:"pf:prices"},{type:"reply",displayText:"Delivery",id:"pf:delivery"}];
-export async function testNativeButtons(env,number,fetcher=fetch){
- if(!/^\d{8,16}$/.test(number))throw Error("Número inválido");
- await sendWhatsAppText(env,number,"[Teste Pizza Flow] Opções de atendimento:\nMENU 1 — Ver cardápio\nMENU 2 — Consultar preços\nMENU 3 — Delivery\nVocê também pode escrever livremente.",{fetcher});
- await evolution(env,"message/sendButtons",{number,title:"Teste de botões Pizza Flow",description:"Escolha uma opção, se os botões aparecerem.",buttons:testButtonOptions},fetcher);
- return {submitted:true,deliveryVerified:false};
-}
-
 export function normalizeMenuChoice(text){const key=String(text).trim().toUpperCase();return ({"MENU 1":"Quero ver o cardápio","MENU 2":"Quero consultar preços","MENU 3":"Quero informações sobre delivery"})[key]||text;}
 
 export async function proposeAdminEdit(state,settings,env,request,fetcher=fetch){

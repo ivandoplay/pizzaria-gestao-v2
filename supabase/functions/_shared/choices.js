@@ -1,4 +1,3 @@
-import {evolution} from "./integrations.js";
 const options={
  menu:[["menu","Cardápio","Quero ver o cardápio"],["soda","Refrigerantes","Quais refrigerantes vocês têm?"],["delivery","Entrega","Quais bairros vocês atendem?"]],
  mode:[["delivery","Entrega","Entrega"],["pickup","Retirada","Retirada"],["dinein","Comer no local","Comer no local"]],
@@ -43,14 +42,4 @@ export function fallbackChoices(choice){
  if(choice.kind==="pix") return "\n\n*1️⃣ Pix na entrega*  •  *2️⃣ Pix antecipado*\nDigite *1* ou *2* 👇";
  if(choice.kind==="review") return "\n\n*1️⃣ Confirmar*  ✅  •  *2️⃣ Alterar*  ✏️  •  *3️⃣ Cancelar*  ❌\nDigite *1*, *2* ou *3* 👇";
  return "";
-}
-export async function sendChoices(env,number,choice,fetcher=fetch){
- if(!choice||!options[choice.kind]||!/^\d{8,16}$/.test(number))return false;
- const buttons=options[choice.kind].map(([key,label])=>({type:"reply",displayText:label,id:"pf:choice:"+choice.token+":"+key}));
- const title=choice.kind==="review"?"Seu pedido":choice.kind==="mode"?"Como você prefere receber o pedido?":choice.kind==="payment"?"Forma de pagamento":choice.kind==="pix"?"Quando pagar?":"Como posso ajudar?";
- // Optional interactive enhancement: the main message already contains a text fallback.
- try{
-  await evolution(env,"message/sendButtons",{number,title,description:"Toque em uma opção ou responda em texto.",buttons},(url,opts)=>fetcher(url,{...opts,signal:AbortSignal.timeout(5000)}));
-  return true;
- }catch{return false;}
 }

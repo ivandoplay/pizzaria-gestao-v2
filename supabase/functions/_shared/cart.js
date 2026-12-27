@@ -1551,13 +1551,20 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
     const query=a.neighborhood?"Qual é a taxa de entrega no bairro "+a.neighborhood+"?":"Quais são as áreas e taxas de entrega?";
     return {cart:c,reply:groundedInformation(state,query,settings)||decision.reply,preserveQuestion:true,catalogAnswer:true,rule:"unified_delivery"};
    }else if(actions.some(a=>a.name==="catalog.search")){
-    const a=actions.find(x=>x.name==="catalog.search").arguments;
-    return {cart:c,reply:catalogBrowse(state,a.query)||decision.reply,preserveQuestion:true,catalogAnswer:true,rule:"unified_catalog_search"};
+    const a=actions.find(x=>x.name==="catalog.search").arguments,query=norm(a.query);
+    const browsed=catalogBrowse(state,a.query);
+    if(browsed)return {cart:c,reply:browsed,preserveQuestion:true,catalogAnswer:true,rule:"unified_catalog_search"};
+    const matches=state.products.filter(p=>available(p)&&(!a.category||norm(p.category)===norm(a.category))&&(norm(p.name).includes(query)||query.includes(norm(p.name))));
+    if(matches.length){
+     const lines=matches.slice(0,12).map(p=>{if(p.category==="Pizza"){const sizes=state.pizzaSizes.filter(z=>z.active&&p.prices?.[z.code]>0);return p.name+" — "+sizes.map(z=>z.name+": "+br(p.prices[z.code])).join(" · ")}return p.name+" — "+br(p.price)});
+     return {cart:c,reply:lines.join("\\n"),preserveQuestion:true,catalogAnswer:true,rule:"unified_catalog_search"};
+    }
+    return {cart:c,reply:"Não localizei essa opção no cardápio atual. Quer que eu mostre as categorias disponíveis?",preserveQuestion:true,catalogAnswer:true,rule:"unified_catalog_no_match"};
    }else if(actions.some(a=>a.name==="catalog.get_item")){
     const a=actions.find(x=>x.name==="catalog.get_item").arguments,p=state.products.find(x=>x.id===a.product_id&&available(x));
     if(!p)return {cart:c,reply:"Esse item não está disponível no cardápio atual.",preserveQuestion:true,rule:"unified_catalog_missing"};
-    const fact=catalogFacts(state,"Quais são as informações de "+p.name+"?",c);
-    return {cart:c,reply:fact||decision.reply,preserveQuestion:true,catalogAnswer:true,rule:"unified_catalog_item"};
+    const details=p.category==="Pizza"?state.pizzaSizes.filter(z=>z.active&&p.prices?.[z.code]>0).map(z=>z.name+": "+br(p.prices[z.code])).join(" · "):br(p.price);
+    return {cart:c,reply:p.name+(details?" — "+details:""),preserveQuestion:true,catalogAnswer:true,rule:"unified_catalog_item"};
    }else if(actions.some(a=>a.name==="faq.search")){
     const query=norm(actions.find(a=>a.name==="faq.search").arguments.query);
     const candidates=(decision.context?.faqCandidates||[]).filter(x=>norm(x.question).includes(query)||query.includes(norm(x.question)));

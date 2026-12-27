@@ -1,7 +1,7 @@
 import {agentPolicy} from "./conversation.js";
 import {change} from "./core.js";
-export const providers=["gemini","nvidia"]; // Groq removido da conversa — fica só para transcrição de áudio
-export const groqTranscriptionOnly = true;
+export const providers=["gemini","nvidia","groq"];
+export const groqTranscriptionOnly = false;
 export const methods=["Pix","Dinheiro","Cartão"];
 export function normalizeEvent(body){
  if(String(body?.event||"").toLowerCase().replaceAll("_",".")!=="messages.upsert")return null;
@@ -42,7 +42,7 @@ export async function chat(provider,model,key,prompt,fetcher=fetch,policy="",his
   const r=await httpJson("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model.replace(/^models\//,""))+":generateContent",{...(policy?{systemInstruction:{parts:[{text:policy}]}}:{}),contents:turns.map(m=>({role:m.role==="assistant"?"model":"user",parts:[{text:m.content}]})),generationConfig:{responseMimeType:"application/json",temperature:0.2}},{ "x-goog-api-key":key},fetcher);
   text=r.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("");
  }else{
-  const url="https://integrate.api.nvidia.com/v1/chat/completions";
+  const url=provider==="groq"?"https://api.groq.com/openai/v1/chat/completions":"https://integrate.api.nvidia.com/v1/chat/completions";
   const r=await httpJson(url,{model,messages:[{role:"system",content:"Responda somente com um objeto JSON válido."+(policy?"\n"+policy:"")},...turns],temperature:0.2,max_tokens:provider==="nvidia"&&model==="nvidia/nemotron-3.5-super-vl-120b-a12b"?2048:1024,stream:false,...(provider==="nvidia"&&model==="nvidia/nemotron-3.5-super-vl-120b-a12b"?{chat_template_kwargs:{enable_thinking:false}}:{})},{Authorization:"Bearer "+key},fetcher);
   text=r.choices?.[0]?.message?.content;
   if(typeof text!=="string"||!text.trim())throw Error(r.choices?.[0]?.finish_reason==="length"?"MODEL_LENGTH":"MODEL_EMPTY");
@@ -99,7 +99,7 @@ export async function listModels(provider,key,fetcher=fetch){
   const r=await fetcher(url,{headers:provider==="gemini"?{"x-goog-api-key":key}:{Authorization:"Bearer "+key},signal:AbortSignal.timeout(12000),redirect:"error"});
   if(!r.ok)throw Object.assign(Error("Catálogo recusado pelo provedor (HTTP "+r.status+")"),{status:r.status});
   const d=await r.json(),items=provider==="gemini"?d.models:d.data;if(!Array.isArray(items))throw Error("Catálogo inválido");
-  for(const m of items){const id=String(provider==="gemini"?m.name||"":m.id||"").replace(/^models\//,"");if(!id||id.length>150||m.active===false)continue;if(provider==="groq"&&!/whisper|transcrib/i.test(id))continue;const audio=provider==="groq";if(provider==="gemini"&&!m.supportedGenerationMethods?.includes("generateContent"))continue;result.push({id,label:String(m.displayName||id).slice(0,150),kind:audio?"audio":provider==="gemini"?"chat":"unverified"})}
+  for(const m of items){const id=String(provider==="gemini"?m.name||"":m.id||"").replace(/^models\//,"");if(!id||id.length>150||m.active===false)continue;const audio=provider==="groq"&&/whisper|transcrib/i.test(id);if(provider==="gemini"&&!m.supportedGenerationMethods?.includes("generateContent"))continue;result.push({id,label:String(m.displayName||id).slice(0,150),kind:audio?"audio":provider==="gemini"?"chat":"unverified"})}
   next=String(d.nextPageToken||"");if(!next||provider!=="gemini")break;
  }
  return {models:[...new Map(result.map(m=>[m.id,m])).values()].sort((a,b)=>a.id.localeCompare(b.id)),truncated:provider==="gemini"&&!!next};

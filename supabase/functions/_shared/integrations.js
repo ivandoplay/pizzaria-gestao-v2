@@ -33,7 +33,7 @@ export async function httpJson(url,body,headers={},fetcher=fetch){
 export async function chat(provider,model,key,prompt,fetcher=fetch,policy="",history=[],temperature=0.2){
  const generationTemperature=Number.isFinite(Number(temperature))?Math.max(0,Math.min(1,Number(temperature))):0.2;
  if(provider!=="nvidia"||!model||!key)throw Error("O motor conversacional aceita somente NVIDIA");
- const turns=history.map(({role,text})=>({role:role==="cliente"?"user":"assistant",content:text}));
+ const turns=history.map(({role,text})=>({role:["cliente","customer","user"].includes(String(role||"").toLowerCase())?"user":"assistant",content:text}));
  // A bounded window can start mid-exchange. Start the provider transcript at a customer turn.
  if(turns[0]?.role==="assistant")turns.shift();
  if(turns.at(-1)?.role==="user")turns.at(-1).content+="\n\n"+prompt;

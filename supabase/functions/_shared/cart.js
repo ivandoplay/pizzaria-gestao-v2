@@ -1802,7 +1802,7 @@ export async function cartTurn(state,stored,text,settings,env,fetcher=fetch){
  if(!result.cart||result.silent)return result;
  // Última camada social: só atua quando o motor operacional não entendeu a intenção.
  // Não altera carrinho, slots, preços ou confirmação; preserva a pergunta pendente.
- if(result.fallback&&!result.handoff){
+ if((result.fallback||result.rule==="dialogue_act"&&["greeting","thanks","wait"].includes(result.cart.dialogue?.lastAct))&&!result.handoff){
   try{
    const social=await naturalConversation(state,result.cart,text,settings,env,fetcher);
    if(social?.reply)return {...result,reply:social.reply,fallback:false,preserveQuestion:true,sidePending:true,rule:"natural_dialogue"};

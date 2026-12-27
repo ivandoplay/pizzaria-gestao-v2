@@ -1,0 +1,49 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {buildTurnContext,validateTurnDecision,TURN_ACTIONS} from "../supabase/functions/_shared/orchestrator.js";
+
+const state={
+ products:[{id:1,name:"Calabresa",category:"Pizza",price:0,prices:{M:4200},active:true,stock:null},{id:2,name:"Coca-Cola 2L",category:"Bebida",price:1200,active:true,stock:4},{id:3,name:"Indisponível",category:"Pizza",active:false,stock:null}],
+ pizzaSizes:[{code:"M",name:"Média",active:true,maxFlavors:2}],
+ zones:[{name:"Centro",fee:500}]
+};
+const settings={history:[{role:"customer",text:"Quero uma pizza"},{role:"assistant",text:"Qual tamanho?"}],hours:{},ai_policy:{}};
+
+test("unified context includes message, recent dialogue, cart, active catalog and policies",()=>{
+ const context=buildTurnContext(state,{phase:"collect",awaiting:"size",lastQuestion:"Qual tamanho?",items:[]},"Grande",settings);
+ assert.equal(context.message,"Grande");
+ assert.equal(context.history.length,2);
+ assert.equal(context.cart.awaiting,"size");
+ assert.equal(context.catalog.length,2);
+ assert.equal(context.policies.explicitConfirmationRequired,true);
+});
+
+test("one decision contract accepts a contextual inquiry without actions",()=>{
+ const context=buildTurnContext(state,null,"Vocês abrem hoje?",settings);
+ const result=validateTurnDecision({intent:"inquiry",reply:"Vou conferir isso para você.",actions:[],clarification:null},context);
+ assert.equal(result.intent,"inquiry");
+ assert.deepEqual(result.actions,[]);
+});
+
+test("one decision contract accepts only allowlisted grounded actions",()=>{
+ const context=buildTurnContext(state,null,"Quero uma Calabresa média",settings);
+ const result=validateTurnDecision({intent:"order_change",reply:"Vou montar para você.",actions:[{name:"cart.add_items",arguments:{items:[{product:1,qty:1,size:"M",flavors:[1],extras:[],note:"",evidence:"uma Calabresa média"}]}}]},context);
+ assert.equal(result.actions[0].name,"cart.add_items");
+});
+
+test("rejects actions with invented evidence or unknown tools",()=>{
+ const context=buildTurnContext(state,null,"Quero uma Calabresa média",settings);
+ assert.throws(()=>validateTurnDecision({intent:"order_change",reply:"",actions:[{name:"cart.add_items",arguments:{items:[{product:1,qty:1,evidence:"uma Portuguesa"}]}}]},context),/TURN_EVIDENCE_MISMATCH/);
+ assert.throws(()=>validateTurnDecision({intent:"order_change",reply:"",actions:[{name:"database.write",arguments:{}}]},context),/TURN_SCHEMA_ACTION/);
+});
+
+test("confirmation and handoff require matching server actions",()=>{
+ const context=buildTurnContext(state,null,"Sim",settings);
+ assert.throws(()=>validateTurnDecision({intent:"confirmation",reply:"Confirmado",actions:[]},context),/TURN_CONFIRMATION_ACTION/);
+ assert.throws(()=>validateTurnDecision({intent:"handoff",reply:"",actions:[]},context),/TURN_HANDOFF_ACTION/);
+});
+
+test("the public action vocabulary is explicit and unique",()=>{
+ assert.equal(new Set(TURN_ACTIONS).size,TURN_ACTIONS.length);
+ assert.ok(TURN_ACTIONS.includes("media.send_menu"));
+});

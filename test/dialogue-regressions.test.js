@@ -422,8 +422,8 @@ test("audit residual 08: planner context excludes stored customer/address and pr
  const a=await run(["Quero uma pizza grande de calabresa"]);
  const cart={...a.cart,customer:name,address:secret,lastQuestion:"Cliente: "+name+"\nEndereço: "+secret,quote:{lines:[{name:secret}]},lastReply:secret};
  let data;
- const fetcher=async(url,opts)=>{data=JSON.parse(JSON.parse(opts.body).contents.at(-1).parts[0].text.split("Dados: ").at(-1));return {ok:true,json:async()=>({candidates:[{content:{parts:[{text:JSON.stringify({reply:"",order:{intent:"info",topic:"other",ops:[]}})}]}}]})}};
- await operationPlan(custom,cart,"Quero conferir um detalhe",{...cfg,model:"fake",history:[{role:"customer",text:"Meu nome é "+name}]},{GEMINI_MODEL:"fake",GEMINI_API_KEY:"fake"},fetcher);
+ const fetcher=async(url,opts)=>{const body=JSON.parse(opts.body),prompt=body.messages.at(-1).content;data=JSON.parse(prompt.slice(prompt.lastIndexOf("Dados: ")+7));return {ok:true,json:async()=>({choices:[{message:{content:JSON.stringify({reply:"",order:{intent:"info",topic:"other",ops:[]}})}}]})}};
+ await operationPlan(custom,cart,"Quero conferir um detalhe",{...cfg,provider:"nvidia",model:"fake",history:[{role:"customer",text:"Meu nome é "+name}]},{NVIDIA_MODEL:"fake",NVIDIA_API_KEY:"fake"},fetcher);
  assert.ok(data);assert.doesNotMatch(JSON.stringify(data),/Acácias Secretas|912|Pessoa Fictícia Identificável/);assert.equal(data.cart.items[0].product,1);
 });
 
@@ -541,27 +541,24 @@ test("consulta informal sobre a pizza preserva a escolha de bebida", async()=>{
  assert.equal(cart.items.length,2);
 });
 
-test("planejador envia papéis nativos e histórico filtrado nos três provedores",async()=>{
+test("planner uses NVIDIA roles and filtered history without duplicating current turn",async()=>{
  const history=Array.from({length:24},(_,i)=>({role:i%2?"assistant":"customer",text:"fala-"+i+"."}));
  history[18].text="Rua Fictícia 123";
- for(const provider of ["gemini","groq","nvidia"]){
-  let body;
-  const fetcher=async(url,opts)=>{
-   body=JSON.parse(opts.body);
-   const content=JSON.stringify({order:{intent:"info",ops:[]},reply:""});
-   return {ok:true,json:async()=>provider==="gemini"?{candidates:[{content:{parts:[{text:content}]}}]}:{choices:[{message:{content}}]}};
-  };
-  await operationPlan(seed(),{items:[]},"MENSAGEM_ATUAL",{...cfg,model:"teste",provider,history},{[provider.toUpperCase()+"_API_KEY"]:"teste"},fetcher);
-  const turns=body.contents??body.messages.filter(m=>m.role!=="system");
-  assert.equal(turns.length,21);
-  assert.equal(turns[0].role,"user");
-  assert.equal(turns[1].role,provider==="gemini"?"model":"assistant");
-  assert.equal(turns.at(-1).role,"user");
-  const wire=JSON.stringify(turns);
-  assert.match(wire,/fala-4\./);
-  assert.doesNotMatch(wire,/Rua Fictícia|fala-3\./);
-  assert.equal(wire.split("MENSAGEM_ATUAL").length-1,1);
- }
+ let body;
+ const fetcher=async(url,opts)=>{
+  body=JSON.parse(opts.body);
+  return {ok:true,json:async()=>({choices:[{message:{content:JSON.stringify({reply:"",order:{intent:"info",ops:[]}})}}]})};
+ };
+ await operationPlan(seed(),{items:[]},"MENSAGEM_ATUAL",{...cfg,provider:"nvidia",model:"teste",history},{NVIDIA_API_KEY:"teste",NVIDIA_MODEL:"teste"},fetcher);
+ const turns=body.messages.filter(m=>m.role!=="system");
+ assert.equal(turns.length,21);
+ assert.equal(turns[0].role,"user");
+ assert.equal(turns[1].role,"assistant");
+ assert.equal(turns.at(-1).role,"user");
+ const wire=JSON.stringify(turns);
+ assert.match(wire,/fala-4\./);
+ assert.doesNotMatch(wire,/Rua Fictícia|fala-3\./);
+ assert.equal(wire.split("MENSAGEM_ATUAL").length-1,1);
 });
 
 test("interrupted pizza-size choice resumes after a delivery-fee side question",async()=>{

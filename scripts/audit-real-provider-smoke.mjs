@@ -6,7 +6,8 @@ const out="real-provider-evidence";
 mkdirSync(out,{recursive:true});
 const report={mode:"real provider requests with synthetic catalog; no Supabase or Evolution access",runs:[],probes:[],missing,callBudget:100,calls:0};
 const finish=()=>{writeFileSync(out+"/report.json",JSON.stringify(report,null,2)+"\n");console.log("PF_REAL_EVAL",JSON.stringify({status:report.status,missing:report.missing,calls:report.calls,probes:report.probes.map(({scenarioId,customerProvider,attendantProvider,passed,failed,calls})=>({scenarioId,customerProvider,attendantProvider,passed,failed,calls})),runs:report.runs.map(({scenarioId,customerProvider,attendantProvider,passed,failed,reason})=>({scenarioId,customerProvider,attendantProvider,passed,failed,reason}))}));};
-if(missing.length){report.status="blocked_missing_configuration";finish();process.exit(0);}
+if(missing.length){report.status="blocked_missing_configuration";finish();console.error("Real provider smoke blocked: required provider credentials/models are missing.");process.exitCode=1;}
+else {
 const cfg={settings:{provider:"gemini",model:process.env.GEMINI_MODEL},...Object.fromEntries(names.map(k=>[k,process.env[k]]))};
 const allowed=new Set(["generativelanguage.googleapis.com","integrate.api.nvidia.com"]);
 const fetcher=async(url,opts)=>{
@@ -33,3 +34,4 @@ for(const scenarioId of ["checkout","context","delivery_context"]){
 report.status=report.probes.length===4&&report.probes.every(x=>x.passed)&&report.runs.length===6&&report.runs.every(x=>x.passed)?"smoke_passed":"smoke_incomplete_or_failed";
 finish();
 if(report.status!=="smoke_passed")process.exitCode=1;
+}

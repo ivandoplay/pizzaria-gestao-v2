@@ -1520,7 +1520,8 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
    const actions=decision.actions||[];
    const handoff=actions.find(a=>a.name==="human.request");
    const confirm=actions.find(a=>a.name==="orders.confirm");
-   const menu=actions.find(a=>a.name==="media.send_menu");\n   const pendingPizzaAction=actions.find(a=>a.name==="cart.defer_pizza");
+   const menu=actions.find(a=>a.name==="media.send_menu");
+   const pendingPizzaAction=actions.find(a=>a.name==="cart.defer_pizza");
    if(handoff)return {cart:c,reply:decision.reply||"Vou chamar nossa equipe para continuar seu atendimento.",handoff:true,handoffReason:handoff.arguments.reason,rule:"unified_handoff"};
    if(confirm){
     if(c.phase==="review"&&c.quote&&c.awaiting==="review"&&reviewYes(text))return {cart:{...c,phase:"confirmed"},reply:decision.reply||"Perfeito! Vou confirmar seu pedido.",rule:"unified_confirmation"};

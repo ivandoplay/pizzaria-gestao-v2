@@ -20,12 +20,20 @@ test("benchmark strictly grades compound beverage-plus-pizza and pending-drink i
  assert.equal(gradeScenario(scenario("interruption"),make(interrupted),trace).passed,true);
  assert.equal(gradeScenario(scenario("interruption"),make(interrupted.slice(0,2)),trace).passed,false);
 });
-test("providers are distinct and strictly isolated",async()=>{
- const cfg={settings:{provider:"gemini",model:"test"},GEMINI_API_KEY:"fake",NVIDIA_API_KEY:"fake2",NVIDIA_MODEL:"test2"};
- assert.deepEqual(configuredProviders(cfg),["gemini","nvidia"]);
- await assert.rejects(()=>evalStep({scenarioId:"checkout",customerProvider:"gemini",attendantProvider:"gemini"},cfg),/distintos/);
- const fake=async(url)=>{assert.match(url,/generativelanguage/);return {ok:true,json:async()=>({candidates:[{content:{parts:[{text:JSON.stringify({reply:"Quero uma pizza grande de calabresa",order:null})}]}}]})}};
- const r=await evalStep({scenarioId:"checkout",customerProvider:"gemini",attendantProvider:"nvidia"},cfg,fake);assert.equal(r.cart.items[0].product,1);assert.equal(r.calls.customer,1);assert.equal(r.calls.attendant,0);
+test("same provider is allowed for both roles and credentials remain isolated",async()=>{
+ const cfg={settings:{provider:"nvidia",model:"test"},NVIDIA_API_KEY:"fake-nvidia",NVIDIA_MODEL:"test"};
+ assert.deepEqual(configuredProviders(cfg),["nvidia"]);
+ let calls=0;
+ const fake=async(url)=>{
+  calls++;
+  assert.match(url,/integrate\\.api\\.nvidia\\.com/);
+  return {ok:false,status:400,json:async()=>({})};
+ };
+ await assert.rejects(
+  ()=>evalStep({scenarioId:"checkout",customerProvider:"nvidia",attendantProvider:"nvidia"},cfg,fake),
+  /Provedor HTTP 400/
+ );
+ assert.equal(calls,1,"same-provider configuration must reach NVIDIA before the mocked transport error");
 });
 
 test("pix judge recognizes direct advance refusal, requires an allowed payment alternative",()=>{

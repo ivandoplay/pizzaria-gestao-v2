@@ -1557,7 +1557,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
     const matches=state.products.filter(p=>available(p)&&(!a.category||norm(p.category)===norm(a.category))&&(norm(p.name).includes(query)||query.includes(norm(p.name))));
     if(matches.length){
      const lines=matches.slice(0,12).map(p=>{if(p.category==="Pizza"){const sizes=state.pizzaSizes.filter(z=>z.active&&p.prices?.[z.code]>0);return p.name+" — "+sizes.map(z=>z.name+": "+br(p.prices[z.code])).join(" · ")}return p.name+" — "+br(p.price)});
-     return {cart:c,reply:lines.join("\\n"),preserveQuestion:true,catalogAnswer:true,rule:"unified_catalog_search"};
+     return {cart:c,reply:lines.join("\n"),preserveQuestion:true,catalogAnswer:true,rule:"unified_catalog_search"};
     }
     return {cart:c,reply:"Não localizei essa opção no cardápio atual. Quer que eu mostre as categorias disponíveis?",preserveQuestion:true,catalogAnswer:true,rule:"unified_catalog_no_match"};
    }else if(actions.some(a=>a.name==="catalog.get_item")){

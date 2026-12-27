@@ -45,7 +45,7 @@ export function fallbackChoices(choice){
  return "";
 }
 export async function sendChoices(env,number,choice,fetcher=fetch){
- if(!choice||!options[choice.kind]||!/^\\d{8,16}$/.test(number))return false;
+ if(!choice||!options[choice.kind]||!/^\d{8,16}$/.test(number))return false;
  const buttons=options[choice.kind].map(([key,label])=>({type:"reply",displayText:label,id:"pf:choice:"+choice.token+":"+key}));
  const title=choice.kind==="review"?"Seu pedido":choice.kind==="mode"?"Como você prefere receber o pedido?":choice.kind==="payment"?"Forma de pagamento":choice.kind==="pix"?"Quando pagar?":"Como posso ajudar?";
  // Optional interactive enhancement: the main message already contains a text fallback.

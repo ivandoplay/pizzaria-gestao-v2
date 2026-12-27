@@ -1191,6 +1191,20 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
   if(ref.recognized&&ref.ids.length===1){psize=state.pizzaSizes.find(z=>z.code===ref.ids[0]);contextualSize=true}
   else if(ref.recognized&&(ref.ids.length>1||ref.price===undefined||!c.pendingDrink))return {cart:c,reply:"Qual destes tamanhos você prefere?\n\n"+sizeQuestion(state,pending)};
  }
+ // Resolve two explicitly pending slots independently when the customer answers both in one message.
+ // The drink brand is inherited from pendingDrink; the spoken volume identifies the catalog SKU.
+ const compoundDrinkVolume=/\b((?:2|dois)\s*(?:l|litros?))\b/i.exec(short);
+ if(pending&&psize&&c.pendingDrink&&compoundDrinkVolume){
+  const drinkOptions=state.products.filter(p=>available(p)&&p.category==="Bebida"&&/coca/i.test(p.name));
+  const selectedDrink=drinkOptions.filter(p=>mentioned(p,"coca "+compoundDrinkVolume[1],state));
+  if(selectedDrink.length===1){
+   const resolved={...pending,size:psize.code},pizzaLine=catalogItem(state,resolved),drink=selectedDrink[0];
+   c.items=c.items.map(x=>x===pending?resolved:x);
+   c.items.push({product:drink.id,qty:1,size:null,extras:[],note:""});
+   c.pendingDrink=false;c.selectedSize="";c.offered=true;c.awaiting="";c.optionsContext=null;
+   return finishSelection(state,c,"Pizza "+psize.name.toLowerCase()+" de "+resolved.flavors.map(id=>state.products.find(p=>p.id===id).name).join(" e ")+" — "+br(pizzaLine.price*resolved.qty)+".\n"+drink.name+" adicionada — "+br(drink.price)+".");
+  }
+ }
  // A size answer resolves only the pizza that was waiting for size.
  if(pending&&psize&&(contextualSize||/^(?:(?:quero|pode ser|tamanho|a|uma)\s+)?[a-z]+$/.test(short))){
   try{const resolved={...pending,size:psize.code},line=catalogItem(state,resolved);c.items=c.items.map(x=>x===pending?resolved:x);if(!c.pendingPizza)c.selectedSize="";return finishSelection(state,c,"Pizza "+psize.name.toLowerCase()+" de "+resolved.flavors.map(id=>state.products.find(p=>p.id===id).name).join(" e ")+" — "+br(line.price*line.qty)+".")}catch{return {cart:c,reply:sizeQuestion(state,pending)}}

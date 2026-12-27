@@ -152,15 +152,12 @@ function whatsappView(){
  const galleryTab = `
  <section class="pf-section">
    <header class="pf-section-head">
-     <div><h2>🖼️ Galeria do cardápio</h2><p>Até 8 imagens. A legenda é só pra IA saber qual mandar — cliente nunca vê.</p></div>
-     <button data-action="galleryAdd" class="pf-btn-primary">+ Adicionar imagem</button>
+     <div><h2>🖼️ Galeria do cardápio</h2><p>Até 8 imagens. A legenda é só pra IA saber qual mandar.</p></div>
    </header>
    <div id="pf-gallery-grid" class="pf-gallery-grid">
      <div class="pf-gallery-loading">Carregando imagens...</div>
    </div>
-   <div class="pf-hint-box">
-     <strong>Como funciona:</strong> Se a legenda tiver "bebidas" e o cliente pedir "cardápio de bebidas", a IA manda só essa. Se for "pizza", manda a de pizza. Se for só "cardápio", manda a primeira (principal).
-   </div>
+   <div class="pf-hint-box">💡 <strong>Dica:</strong> Use legendas como “pizzas”, “bebidas” ou “promo”. A IA escolhe a imagem certa sozinha.</div>
  </section>
  <section class="pf-section">
    <header class="pf-section-head"><div><h2>📋 Produtos cadastrados</h2><p>${s.products.length} itens ativos</p></div><button data-action="nav" data-id="catalog" class="pf-btn-small">Abrir cardápio</button></header>
@@ -241,7 +238,7 @@ function whatsappView(){
  </section>`;
 
  let inner = "";
- if(aiSection==="overview") inner = kpis + `<div class="pf-two-col"><div>${conversationsTab}</div><div class="pf-stack"><section class="pf-section compact"><header class="pf-section-head"><div><h2>🌟 Destaque</h2></div></header><div class="pf-bubble-preview is-hero">${esc(welcomeMsg)}</div><small>Mensagem que o cliente vê no primeiro "oi"</small></section>${galleryTab.slice(0,galleryTab.indexOf('</section>')+10)}</div></div>` + `<div class="pf-two-col">${personalidadePreview()}${connectionsPreview()}</div>`;
+ if(aiSection==="overview") inner = kpis + `<div class="pf-two-col"><div>${conversationsTab}</div><div class="pf-stack"><section class="pf-section compact"><header class="pf-section-head"><div><h2>🌟 Mensagem inicial</h2><p>O cliente vê no primeiro “oi”</p></div><button data-action="welcomeEdit" class="pf-btn-small">Editar</button></header><div class="pf-bubble-preview is-hero">${esc(welcomeMsg)}</div></section>${galleryTab.slice(0,galleryTab.indexOf('</section>')+10)}</div></div>` + `<div class="pf-two-col">${personalidadePreview()}${connectionsPreview()}</div>`;
  else if(aiSection==="conversas") inner = conversationsTab;
  else if(aiSection==="galeria") inner = galleryTab;
  else if(aiSection==="personalidade") inner = personalityTab;

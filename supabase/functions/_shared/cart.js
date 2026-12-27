@@ -1534,12 +1534,14 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
     if(action.name==="cart.add_items")for(const item of a.items||[])ops.push({op:"add",item:{product:item.product,qty:item.qty,size:item.size??null,flavors:item.flavors||[],extras:item.extras||[],note:item.note||""},evidence:item.evidence});
     else if(action.name==="cart.update_item")ops.push({op:"edit",lineId:a.line_id,fields:a.fields,evidence:a.evidence});
     else if(action.name==="cart.remove_item")ops.push({op:"remove",lineId:a.line_id,evidence:a.evidence});
-    else if(action.name==="checkout.set_details")ops.push({op:"set",fields:a.fields,evidence:a.evidence});\n    else if(action.name==="cart.defer_drink")ops.push({op:"defer_drink",evidence:a.evidence});
+    else if(action.name==="checkout.set_details")ops.push({op:"set",fields:a.fields,evidence:a.evidence});
+    else if(action.name==="cart.defer_drink")ops.push({op:"defer_drink",evidence:a.evidence});
    }
    if(ops.length){
     const order=applyOperations(state,c,text,pendingPizzaAction?{intent:"clarify",pendingPizza:true,pendingPizzaSize:pendingPizzaAction.arguments.size??undefined,clarification:pendingPizzaAction.arguments.clarification,ops}:{intent:"update",ops});
     answer={order,reply:decision.reply,operations:true,unified:true};
-   }else if(pendingPizzaAction){\n    return {cart:{...c,phase:"collect",quote:null,pendingPizza:true,selectedSize:pendingPizzaAction.arguments.size||""},reply:pendingPizzaAction.arguments.clarification,preserveQuestion:true,rule:"unified_partial_pizza"};\n   }else if(actions.some(a=>a.name==="checkout.request_confirmation")){
+   }else if(pendingPizzaAction){
+    return {cart:{...c,phase:"collect",quote:null,pendingPizza:true,selectedSize:pendingPizzaAction.arguments.size||""},reply:pendingPizzaAction.arguments.clarification,preserveQuestion:true,rule:"unified_partial_pizza"};\n   }else if(actions.some(a=>a.name==="checkout.request_confirmation")){
     return finishSelection(state,c,decision.reply||"Vamos conferir seu pedido.");
    }else if(actions.some(a=>a.name==="cart.get_summary")){
     if(!c.items.length)return {cart:c,reply:"Seu carrinho ainda está vazio. O que gostaria de pedir?",preserveQuestion:true,rule:"unified_empty_cart"};

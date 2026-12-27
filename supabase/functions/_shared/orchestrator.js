@@ -152,10 +152,7 @@ const system = [
 /** One model interpretation for every conversational turn. No social-only side engine. */
 export async function interpretTurn(state, cart, text, settings, env, fetcher=fetch, audit=null) {
   const context=buildTurnContext(state,cart,text,settings);
-  const prompt=system+"
-
-CONTEXTO CONFIÁVEL:
-"+JSON.stringify(context);
+  const prompt=system+"\n\nCONTEXTO CONFIÁVEL:\n"+JSON.stringify(context);
   const providers=providerOrder(settings).filter(p=>!!env[p.toUpperCase()+"_API_KEY"]&&!!(env[p.toUpperCase()+"_MODEL"]||(p==="nvidia"?settings.model:null))).slice(0,3);
   for(const provider of providers) {
     const model=env[provider.toUpperCase()+"_MODEL"]||(provider===settings.provider?settings.model:null);

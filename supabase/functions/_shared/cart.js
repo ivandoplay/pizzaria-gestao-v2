@@ -299,7 +299,8 @@ function missing(state,c){if(c.correction)return "Qual sabor você deseja coloca
  for(const x of c.items){const p=state.products.find(p=>p.id===x.product&&p.active);if(!p)return "Um item ficou indisponível. Qual produto deseja substituir?";if(p.category==="Pizza"&&!x.size)return "Qual tamanho da pizza você prefere?";if(p.category==="Pizza"&&!x.flavors?.length)return "Qual sabor você prefere?";}
  if(!c.offered&&c.items.length&&!c.pendingPizza&&!pendingSize(state,c)&&!c.pendingDrink&&!c.drinkList&&!c.customer&&!c.address&&!c.zone&&!c.mode){
   if(!c.items.some(x=>state.products.find(p=>p.id===x.product)?.category==="Bebida")&&state.products.some(p=>p.category==="Bebida"&&available(p)))return "Gostaria de acrescentar alguma bebida?";
-  return "Deseja acrescentar mais alguma coisa?";
+  // No beverage is available (or one is already in the cart): skip the upsell and advance checkout.
+  c.offered=true;
  }
  if(!c.mode&&!c.address&&!c.zone)return orderPreview(state,c)+modeQuestion;
  if(!c.customer)return orderPreview(state,c)+"Qual é o seu nome?";
@@ -1511,6 +1512,8 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
     try{ catalogItem(state,item); newItems.push(item); }catch{ needsSize=d; }
    }
    if(sizeError){
+    // Preserve pizzas that passed validation while asking only about the invalid one.
+    c.items=newItems;
     c.phase="collect"; c.quote=null; c.pendingPizza=true; c.selectedSize=sizeError.size.code;
     const names=sizeError.flavors.map(id=>state.products.find(p=>p.id===id)?.name).join(" e ");
     const alt=state.pizzaSizes.filter(z=>z.active&&z.maxFlavors>=sizeError.requested).map(z=>z.name).join(" ou ");
@@ -1533,7 +1536,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
    }
   }
   c.phase="collect";c.quote=null;c.pendingPizza=true;c.selectedSize=psize?.code||c.selectedSize;
-  return {cart:c,reply:askedFlavors.length?"Só pra confirmar 😊 Qual o tamanho e os sabores?":"Qual tamanho e sabor você deseja?"};
+  return {cart:c,reply:askedFlavors.length?"Só pra confirmar 😊 Qual o tamanho e os sabores da pizza?":"Qual tamanho e sabor você deseja para a pizza?"};
  }
  if(!answer){const draft=settings.agent_ops&&c.phase==="review"?{...c,phase:"collect",quote:null,awaiting:""}:c;
   const question=/\?|^(?:qual|quais|quanto|quantos|quantas|como|tem|serve|onde|quando|por que|voces)\b/.test(short);

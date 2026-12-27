@@ -10,7 +10,7 @@ const turn=(cart,text,settings=cfg)=>cartTurn(state,cart,text,settings,env,noFet
 const run=async(msgs,settings=cfg)=>{let r={cart:null};for(const m of msgs)r=await turn(r.cart,m,settings);return r};
 test("completed orders create a hard boundary for the next order's model context",()=>{
  const confirmations=[
-  "*Pedido #431 confirmado!*\\n\\nTotal: R$ 48,00\\nSeu pedido foi enviado para a fila da cozinha.",
+  "*Pedido #431 confirmado!*\n\nTotal: R$ 48,00\nSeu pedido foi enviado para a fila da cozinha.",
   "Sua simulação já foi confirmada. Nenhum pedido real foi enviado.",
   "Seu pedido #431 já está confirmado. Para outro pedido, envie Novo pedido."
  ];

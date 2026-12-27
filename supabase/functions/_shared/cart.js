@@ -1884,18 +1884,6 @@ export async function cartTurn(state,stored,text,settings,env,fetcher=fetch){
  if(!result.cart||result.silent)return result;
  // Última camada social: só atua quando o motor operacional não entendeu a intenção.
  // Não altera carrinho, slots, preços ou confirmação; preserva a pergunta pendente.
- if(result.fallback&&!result.handoff){
-  try{
-   const decision=await interpretTurn(state,result.cart,text,settings,env,fetcher,entry=>{
-    console.log("PF_UNIFIED_DIALOGUE_AUDIT",JSON.stringify({intent:entry.intent||"unknown",accepted:entry.accepted===true,actionCount:entry.actionCount||0,reason:entry.reason||null}));
-   });
-   // The unified engine may speak conversationally here, but it cannot execute
-   // commercial actions until the server-side executor has validated them.
-   if(decision&&["conversation","inquiry","clarify"].includes(decision.intent)&&decision.actions.length===0&&decision.reply){
-    return {...result,reply:decision.reply,fallback:false,preserveQuestion:true,sidePending:true,rule:"unified_dialogue"};
-   }
-  }catch(error){console.warn("PF_UNIFIED_DIALOGUE_FAILURE",String(error?.message||error).slice(0,160));}
- }
  if(result.cart.dialogue&&result.rule!=="dialogue_act"&&result.rule!=="dialogue_knowledge"){const d=result.cart.dialogue;d.turnsSinceAction=(Number(d.turnsSinceAction)||0)+1;if(d.turnsSinceAction>3||!Number.isFinite(d.at)||Date.now()-d.at>=900000||result.cart.phase==="confirmed")delete result.cart.dialogue;}
  if(result.rule!=="catalog_prices"&&result.rule!=="catalog_page"&&result.cart.priceFocus)delete result.cart.priceFocus;
  if(result.rule!=="catalog_prices"&&result.cart.priceChoices)delete result.cart.priceChoices;

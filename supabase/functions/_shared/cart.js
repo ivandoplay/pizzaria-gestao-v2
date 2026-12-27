@@ -217,7 +217,7 @@ function fullMenu(state){
  }
  if(sections.length===1)return "O cardápio ainda não está disponível.";
  sections.push("O que você gostaria de pedir?");
- return sections.join("\n\n");
+ return "Claro! 😊 Vou te enviar nosso cardápio. Dá uma olhadinha e, se precisar, é só me chamar!\n\n"+sections.join("\n\n");
 }
 const onsite=c=>c.mode==="pickup"||c.mode==="dine_in";
 const modeQuestion="Vai ser para entrega, retirada no balcão ou comer no local?";

@@ -215,7 +215,7 @@ export function optionReference(text,options){
 // Text equality is not evidence of failure: legitimate FAQ answers can repeat.
 export function dialogueOutcome(result,previous,settings={}){
  if(!result?.cart||result.silent)return result;
- let cart={...result.cart,choice:null},reply=result.reply||"",handoff=!!result.handoff,handoffReason=handoff?"Cliente solicitou atendimento humano.":"";
+ let cart={...result.cart,choice:null},reply=result.reply||"",handoff=!!result.handoff,handoffReason=handoff?String(result.handoffReason||"Cliente solicitou atendimento humano.").slice(0,300):"";
  const failed=result.fallback===true;
  const misses=failed?(Number(previous?.misses)||0)+1:0;
  cart.misses=misses;cart.lastReply=reply.slice(0,4000);

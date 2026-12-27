@@ -53,3 +53,9 @@ test("rejects prices that are not present in the trusted catalog or delivery are
  assert.throws(()=>validateTurnDecision({intent:"inquiry",reply:"Custa R$ 99,90.",actions:[]},context),/TURN_UNGROUNDED_PRICE/);
  assert.equal(validateTurnDecision({intent:"inquiry",reply:"A Coca-Cola custa R$ 12,00.",actions:[]},context).reply,"A Coca-Cola custa R$ 12,00.");
 });
+
+test("confirmation and handoff cannot be mixed with other actions",()=>{
+ const context=buildTurnContext(state,null,"Sim",settings);
+ assert.throws(()=>validateTurnDecision({intent:"confirmation",reply:"",actions:[{name:"orders.confirm",arguments:{}},{name:"cart.get_summary",arguments:{}}]},context),/TURN_CONFIRMATION_ACTION/);
+ assert.throws(()=>validateTurnDecision({intent:"handoff",reply:"",actions:[{name:"human.request",arguments:{reason:"Pedido errado"}},{name:"cart.remove_item",arguments:{line_id:"i1",evidence:"remove"}}]},context),/TURN_HANDOFF_ACTION/);
+});

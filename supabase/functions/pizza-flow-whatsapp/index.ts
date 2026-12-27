@@ -1,7 +1,7 @@
 import {configuration,serviceEvent,catalog,equalSecret,json,parse,rpc} from "../_shared/common.js";
 import {seed} from "../_shared/core.js";
 import {cartTurn} from "../_shared/cart.js";
-import {resolveChoice} from "../_shared/choices.js";
+import {makeChoices,resolveChoice,fallbackChoices,sendChoices} from "../_shared/choices.js";
 import {normalizeEvent,transcribe,isOpen,closedReply,whatsappText,sendWhatsAppText,wantsMenuImage,sendMenuImage,evolution} from "../_shared/integrations.js";
 const queue=(op,data={})=>rpc("pf_queue",{p_op:op,p_data:data});
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -43,7 +43,7 @@ async function drain(cfg,jid){
 async function process(ev,cfg){
  const init=await serviceEvent("begin",{event:ev.id,jid:ev.jid,name:ev.name,text:ev.audio?"[Áudio]":ev.text});
  if(init.status!=="ready")return init.status;
- const args={id:init.id,event:ev.id};let text=ev.text,reply="",stage="prepare",generationFallback=false,cart=null,handoff="";
+ const args={id:init.id,event:ev.id};let text=ev.text,reply="",stage="prepare",generationFallback=false,cart=null,handoff="",choice=null;
  const number=ev.jid.split("@")[0],before=async()=> (await serviceEvent("check",args)).status==="ready";
  const send=async(value)=>{stage="send";const result=await sendWhatsAppText(cfg,number,value,{before,onSending:t=>reserve(ev.jid,t),onSent:sent});return result.status==="sent"};
  try{
@@ -60,7 +60,7 @@ async function process(ev,cfg){
      const settings={...cfg.settings,agent_ops:true,history:init.history||[],customerMemory:init.memory||null,instructions:String(cfg.settings.instructions||"")+(cfg.settings.test_mode?"\nMODO DE HOMOLOGAÇÃO: apenas simule o atendimento. Não confirme compra, pagamento ou entrega.":"\nATENDIMENTO REAL: Pix somente na entrega ou no estabelecimento. Pergunte forma de pagamento somente para entrega. Não solicite chave, comprovante ou pagamento antecipado. Confirmação e registro são exclusivos do servidor.")};
      if(wantsMenuImage(text)){
       const media=cfg.settings.menu_media_available?await rpc("pf_menu_media_get"):null;
-      if(media&&await before()){stage="media_send";const reservation=await reserve(ev.jid,"Cardápio da pizzaria. Confirme os preços e a disponibilidade no atendimento.");const response=await sendMenuImage(cfg,number,media);await sent(reservation,response);reply="Enviei a imagem do cardápio. Quer que eu ajude a escolher um sabor?"}
+      if(media&&await before()){stage="media_send";const reservation=await reserve(ev.jid,"🍕 Nosso cardápio 🍕");const response=await sendMenuImage(cfg,number,media);await sent(reservation,response);reply="Aqui está 😍 Me manda seu pedido que eu já anoto pra você!"}
       else if(!media){text="cardápio completo";}
      }
      if(!reply){
@@ -68,6 +68,11 @@ async function process(ev,cfg){
       if(!selected.valid){reply="Essa opção não está mais disponível. Pode escrever o que deseja?";cart=init.cart?{...init.cart,awaiting:"",lastQuestion:"",choice:null,optionsContext:null}:null;}
       else{
        const started=Date.now(),result=dialogueOutcome(await cartTurn(state,init.cart,selected.text,settings,cfg),init.cart,settings);cart=result.cart;reply=result.reply;if(result.silent){await serviceEvent("finish",{...args,text,reply:"",test_mode:!!cfg.settings.test_mode,cart});return "silent"}generationFallback=!!result.fallback;if(result.handoff)handoff=result.handoffReason||"Cliente solicitou atendimento humano.";console.log("PF_DIALOGUE_DECISION",JSON.stringify({thread:init.id,rule:result.rule||"existing_engine",before:init.cart?.phase||"new",after:cart?.phase||"none",providerConfigured:settings.provider,fallback:generationFallback,handoff:!!handoff,durationMs:Date.now()-started}));
+       // Native buttons: attach expiring choice token when reply matches a known question
+       if(cart&&!generationFallback&&!handoff){
+        choice=makeChoices(reply,cart,crypto.randomUUID());
+        if(choice){cart={...cart,choice};reply+=fallbackChoices(choice);}
+       } else if(cart) { cart={...cart,choice:null}; }
        if(!cfg.settings.test_mode&&!handoff&&cart?.phase==="confirmed"){
         if(init.cart?.phase==="confirmed"){if(!result.preserveQuestion&&/já foi registrado|já está confirmado/.test(reply))reply=init.cart.orderId?"Seu pedido #"+init.cart.orderId+" já está confirmado. Para outro pedido, envie Novo pedido.":"Seu pedido já está confirmado."}
         else if(ev.audio||ev.fragmentCount>1){cart={...init.cart,choice:null};reply="Para confirmar o orçamento, envie uma mensagem separada com Sim."}
@@ -89,6 +94,7 @@ async function process(ev,cfg){
    reply=whatsappText(reply);
    if((await serviceEvent("check",args)).status!=="ready"){await serviceEvent("finish",{...args,text,reply:""});return "human"}
    if(!await send(reply)){await serviceEvent("finish",{...args,text,reply:""});return "human"}
+   if(choice){try{if(await before()){const ok=await sendChoices(cfg,number,choice);console.log("PF_NATIVE_BUTTON",choice.kind,ok?"accepted":"fallback_text")}}catch{console.warn("PF_NATIVE_BUTTON_SKIPPED")}}
    stage="finish";await serviceEvent("finish",{...args,text,reply,test_mode:!!cfg.settings.test_mode,...(cart?{cart}:{}),...(handoff?{handoff}:{})});if(handoff)return "human";return cfg.settings.test_mode?(generationFallback?"test_fallback":"test_reply"):(generationFallback?"live_fallback":cart?.orderId?"order_confirmed":"live_reply");
   }
  }catch{console.warn("PF_PROCESS_FAILURE",stage);try{await serviceEvent("fail",{...args,reason:"Atendimento pausado: falha na etapa "+stage+"; confira antes de reenviar."})}catch{}return "uncertain"}

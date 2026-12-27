@@ -1486,7 +1486,8 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  // Clear multi-pizza orders are parsed from the customer's own words before model planning.
  // This prevents a provider disagreement from discarding explicit items or side questions.
  const explicitPizzaCount=(short.match(/\bpizza\b/g)||[]).length;
- if(!answer&&c.phase!=="confirmed"&&explicitPizzaCount>=2&&!/(?:^| )(?:nao quero|nao pedi|troca|troque|tira|retira|remove|cancela|corrige|substitui|muda|altera|sem)(?: |$)/){
+ const explicitPizzaPurchase=/(?:^| )(?:quero|queria|gostaria|vou querer|adiciona|adicione|coloca|coloque|inclui|inclua|pedir)(?: pedir)? (?:uma |duas |dois |1 |2 )?pizza(?: |$)/.test(short);
+ if(!answer&&c.phase!=="confirmed"&&explicitPizzaCount>=2&&explicitPizzaPurchase&&!/(?:^| )(?:nao quero|nao pedi|troca|troque|tira|retira|remove|cancela|corrige|substitui|muda|altera|sem)(?: |$)/.test(short)){
   const deterministic=parsePizzasDeterministic(state,text);
   if(deterministic.length>=2&&deterministic.every(d=>d.size&&d.flavors.length)){
    const additions=[];

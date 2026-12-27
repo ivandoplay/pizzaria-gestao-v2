@@ -12,7 +12,7 @@ export function makeChoices(reply,cart,token){
  // Criativo: detecta intenção, não frase exata — define algumas palavras-chave mas entende variações
  const norm=t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
  const isReview = cart.phase==="review" && (norm.includes("posso confirmar") || norm.includes("confirmar esse pedido") || cart.awaiting==="review");
- const isMode = cart.phase==="collect" && cart.awaiting==="mode";
+ const isMode = cart.phase==="collect" && cart.awaiting==="mode" && !cart.mode;
  const isPayment = norm.includes("como prefere pagar") && cart.mode!=="pickup" && cart.mode!=="dine_in";
  const isPix = norm.includes("prefere pagar por pix");
  const isMenu = !cart.items.length && cart.phase==="collect" && (norm.includes("como posso te ajudar") || norm.includes("sabe o que") || norm.includes("ver nosso cardapio") || norm.includes("deseja ver") || norm.includes("quer ver o cardapio") || norm.includes("ja sabe o que pedir"));
@@ -45,7 +45,12 @@ export function fallbackChoices(choice){
  return "";
 }
 export async function sendChoices(env,number,choice,fetcher=fetch){
- // Desativado por enquanto: Baileys não suporta botões e enquete estava gerando pausa indevida.
- // Mantemos apenas o texto — já bonito e com atalho 1/2/3 quando houver.
- return false;
+ if(!choice||!options[choice.kind]||!/^\\d{8,16}$/.test(number))return false;
+ const buttons=options[choice.kind].map(([key,label])=>({type:"reply",displayText:label,id:"pf:choice:"+choice.token+":"+key}));
+ const title=choice.kind==="review"?"Seu pedido":choice.kind==="mode"?"Como você prefere receber o pedido?":choice.kind==="payment"?"Forma de pagamento":choice.kind==="pix"?"Quando pagar?":"Como posso ajudar?";
+ // Optional interactive enhancement: the main message already contains a text fallback.
+ try{
+  await evolution(env,"message/sendButtons",{number,title,description:"Toque em uma opção ou responda em texto.",buttons},(url,opts)=>fetcher(url,{...opts,signal:AbortSignal.timeout(5000)}));
+  return true;
+ }catch{return false;}
 }

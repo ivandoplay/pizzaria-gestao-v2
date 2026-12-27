@@ -2,7 +2,13 @@
 const norm=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();
 const clean=(v,n)=>String(v??"").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g,"").trim().slice(0,n);
 export function recentDialogue(history){
- const source=Array.isArray(history)?history.slice(-30):[],out=[];
+ let source=Array.isArray(history)?history.slice(-30):[];
+ // A completed order is a hard context boundary. The database keeps a bounded
+ // audit trail across orders, but a new order must not inherit the previous
+ // customer's product choices or conversational references.
+ const completedAt=source.findLastIndex(h=>h?.role==="assistant"&&typeof h.text==="string"&&/\b(?:pedido(?:\s+#?\d+)?\s+confirmado|pedido\s+foi\s+enviado\s+para\s+a?\s*fila da cozinha|simulacao\s+ja\s+foi\s+confirmada|pedido(?:\s+#?\d+)?\s+ja\s+esta\s+confirmado)\b/.test(norm(h.text)));
+ if(completedAt>=0)source=source.slice(completedAt+1);
+ const out=[];
  for(const h of source){
   if(!h||!["customer","assistant","human"].includes(h.role)||typeof h.text!=="string")continue;
   // Do not duplicate personal delivery details in model history. Current cart is authoritative.

@@ -1520,7 +1520,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
    const actions=decision.actions||[];
    const handoff=actions.find(a=>a.name==="human.request");
    const confirm=actions.find(a=>a.name==="orders.confirm");
-   const menu=actions.find(a=>a.name==="media.send_menu");
+   const menu=actions.find(a=>a.name==="media.send_menu");\n   const pendingPizzaAction=actions.find(a=>a.name==="cart.defer_pizza");
    if(handoff)return {cart:c,reply:decision.reply||"Vou chamar nossa equipe para continuar seu atendimento.",handoff:true,handoffReason:handoff.arguments.reason,rule:"unified_handoff"};
    if(confirm){
     if(c.phase==="review"&&c.quote&&c.awaiting==="review"&&reviewYes(text))return {cart:{...c,phase:"confirmed"},reply:decision.reply||"Perfeito! Vou confirmar seu pedido.",rule:"unified_confirmation"};
@@ -1533,10 +1533,10 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
     if(action.name==="cart.add_items")for(const item of a.items||[])ops.push({op:"add",item:{product:item.product,qty:item.qty,size:item.size??null,flavors:item.flavors||[],extras:item.extras||[],note:item.note||""},evidence:item.evidence});
     else if(action.name==="cart.update_item")ops.push({op:"edit",lineId:a.line_id,fields:a.fields,evidence:a.evidence});
     else if(action.name==="cart.remove_item")ops.push({op:"remove",lineId:a.line_id,evidence:a.evidence});
-    else if(action.name==="checkout.set_details")ops.push({op:"set",fields:a.fields,evidence:a.evidence});
+    else if(action.name==="checkout.set_details")ops.push({op:"set",fields:a.fields,evidence:a.evidence});\n    else if(action.name==="cart.defer_drink")ops.push({op:"defer_drink",evidence:a.evidence});
    }
    if(ops.length){
-    const order=applyOperations(state,c,text,{intent:"update",ops});
+    const order=applyOperations(state,c,text,pendingPizzaAction?{intent:"clarify",pendingPizza:true,pendingPizzaSize:pendingPizzaAction.arguments.size??undefined,clarification:pendingPizzaAction.arguments.clarification,ops}:{intent:"update",ops});
     answer={order,reply:decision.reply,operations:true,unified:true};
    }else if(actions.some(a=>a.name==="checkout.request_confirmation")){
     return finishSelection(state,c,decision.reply||"Vamos conferir seu pedido.");

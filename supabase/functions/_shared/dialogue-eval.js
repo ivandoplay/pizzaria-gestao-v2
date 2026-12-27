@@ -84,7 +84,7 @@ export function gradeScenario(s,cart,trace,handoff=false){
  return {passed:checks.every(x=>x.ok),outcomePassed,checks,duplicateReplies,fallbacks,failed:checks.filter(x=>!x.ok).map(x=>x.id)};
 }
 export async function evalStep({scenarioId,customerProvider,attendantProvider,session},cfg,fetcher=fetch){
- const s=scenarios.find(x=>x.id===scenarioId);if(!s||customerProvider===attendantProvider)throw Error("Selecione um cenário e dois provedores distintos");
+ const s=scenarios.find(x=>x.id===scenarioId);if(!s)throw Error("Selecione um cenário válido");
  const customer=isolated(cfg,customerProvider),attendant=isolated(cfg,attendantProvider);
  const trace=Array.isArray(session?.trace)?session.trace.slice(0,28):[];
  let cart=session?.cart||null;
@@ -143,7 +143,7 @@ const probes={
 export const probeIds=Object.keys(probes);
 export async function probe({scenarioId,customerProvider,attendantProvider},cfg,fetcher=fetch){
  const spec=Object.hasOwn(probes,scenarioId)?probes[scenarioId]:null;
- if(!spec||customerProvider===attendantProvider)throw Error("Caso inválido");
+ if(!spec)throw Error("Caso inválido");
  const customer=isolated(cfg,customerProvider),attendant=isolated(cfg,attendantProvider);
  const calls={customer:0,attendant:0},ms={customer:0,attendant:0},failures=[];
  const timed=role=>async(...args)=>{

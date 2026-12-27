@@ -255,6 +255,7 @@ try:
             check_width(page,"AI WhatsApp connection")
             expect(page.locator(".pf-connect-card")).to_have_count(4)
             check_width(page,"AI providers")
+            action(page,"aiTab","personalidade")
             action(page,"settings")
             page.locator('#modal input[name="attendant_name"]').fill("Lia")
             page.locator('#modal select[name="route_gemini"]').select_option("groq")

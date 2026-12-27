@@ -8,6 +8,27 @@ const state=seed(),cfg={provider:"gemini",agent_ops:true,emoji:false,test_mode:f
 const noFetch=async()=>{throw Error("unexpected provider")};
 const turn=(cart,text,settings=cfg)=>cartTurn(state,cart,text,settings,env,noFetch);
 const run=async(msgs,settings=cfg)=>{let r={cart:null};for(const m of msgs)r=await turn(r.cart,m,settings);return r};
+test("completed orders create a hard boundary for the next order's model context",()=>{
+ const confirmations=[
+  "*Pedido #431 confirmado!*\\n\\nTotal: R$ 48,00\\nSeu pedido foi enviado para a fila da cozinha.",
+  "Sua simulação já foi confirmada. Nenhum pedido real foi enviado.",
+  "Seu pedido #431 já está confirmado. Para outro pedido, envie Novo pedido."
+ ];
+ for(const confirmation of confirmations){
+  const history=[
+   {role:"customer",text:"Quero uma pizza grande de calabresa"},
+   {role:"assistant",text:"Anotei a pizza grande de calabresa."},
+   {role:"customer",text:"Meu nome é Ana Teste"},
+   {role:"assistant",text:confirmation},
+   {role:"customer",text:"Quero outra pizza média de portuguesa"},
+   {role:"assistant",text:"Qual sabor você deseja?"},
+  ];
+  const context=JSON.stringify(recentDialogue(history));
+  assert.doesNotMatch(context,/calabresa|Ana Teste/);
+  assert.match(context,/portuguesa|Qual sabor/);
+ }
+});
+
 test("history redaction keeps the pending question and removes duplicated consecutive text",()=>{
  const r=recentDialogue([{role:"assistant",text:"Endereço: Rua Fictícia 123\nPosso confirmar esse pedido?"},{role:"customer",text:"Meu telefone é (11) 99999-1234"},{role:"assistant",text:"Qual tamanho?"},{role:"assistant",text:"Qual tamanho?"}]);
  assert.match(r[0].text,/Posso confirmar/);assert.doesNotMatch(JSON.stringify(r),/Fictícia|99999/);assert.equal(r.at(-1).text,"Qual tamanho?");

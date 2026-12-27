@@ -1,7 +1,7 @@
 import {configuration,serviceEvent,catalog,equalSecret,json,parse,rpc} from "../_shared/common.js";
 import {seed} from "../_shared/core.js";
 import {cartTurn} from "../_shared/cart.js";
-import {makeChoices,resolveChoice,fallbackChoices,sendChoices} from "../_shared/choices.js";
+import {makeChoices,resolveChoice,fallbackChoices} from "../_shared/choices.js";
 import {normalizeEvent,transcribe,isOpen,closedReply,whatsappText,sendWhatsAppText,wantsMenuImage,sendMenuImage,evolution} from "../_shared/integrations.js";
 const queue=(op,data={})=>rpc("pf_queue",{p_op:op,p_data:data});
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -68,7 +68,7 @@ async function process(ev,cfg){
       if(!selected.valid){reply="Essa opção não está mais disponível. Pode escrever o que deseja?";cart=init.cart?{...init.cart,awaiting:"",lastQuestion:"",choice:null,optionsContext:null}:null;}
       else{
        const started=Date.now(),result=dialogueOutcome(await cartTurn(state,init.cart,selected.text,settings,cfg),init.cart,settings);cart=result.cart;reply=result.reply;if(result.silent){await serviceEvent("finish",{...args,text,reply:"",test_mode:!!cfg.settings.test_mode,cart});return "silent"}generationFallback=!!result.fallback;if(result.handoff)handoff=result.handoffReason||"Cliente solicitou atendimento humano.";console.log("PF_DIALOGUE_DECISION",JSON.stringify({thread:init.id,rule:result.rule||"existing_engine",before:init.cart?.phase||"new",after:cart?.phase||"none",providerConfigured:settings.provider,fallback:generationFallback,handoff:!!handoff,durationMs:Date.now()-started}));
-       // Native buttons: attach expiring choice token when reply matches a known question
+       // Text-only choices: preserve numbered replies without sending WhatsApp interactive messages
        if(cart&&!generationFallback&&!handoff){
         choice=makeChoices(reply,cart,crypto.randomUUID());
         if(choice){cart={...cart,choice};reply+=fallbackChoices(choice);}
@@ -94,7 +94,7 @@ async function process(ev,cfg){
    reply=whatsappText(reply);
    if((await serviceEvent("check",args)).status!=="ready"){await serviceEvent("finish",{...args,text,reply:""});return "human"}
    if(!await send(reply)){await serviceEvent("finish",{...args,text,reply:""});return "human"}
-   if(choice){try{if(await before()){const ok=await sendChoices(cfg,number,choice);console.log("PF_NATIVE_BUTTON",choice.kind,ok?"accepted":"fallback_text")}}catch{console.warn("PF_NATIVE_BUTTON_SKIPPED")}}
+
    stage="finish";await serviceEvent("finish",{...args,text,reply,test_mode:!!cfg.settings.test_mode,...(cart?{cart}:{}),...(handoff?{handoff}:{})});if(handoff)return "human";return cfg.settings.test_mode?(generationFallback?"test_fallback":"test_reply"):(generationFallback?"live_fallback":cart?.orderId?"order_confirmed":"live_reply");
   }
  }catch{console.warn("PF_PROCESS_FAILURE",stage);try{await serviceEvent("fail",{...args,reason:"Atendimento pausado: falha na etapa "+stage+"; confira antes de reenviar."})}catch{}return "uncertain"}

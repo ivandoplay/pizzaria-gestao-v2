@@ -1298,7 +1298,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
    c.items=c.items.map(x=>x===pending?resolved:x);
    c.items.push({product:drink.id,qty:1,size:null,extras:[],note:""});
    c.pendingDrink=false;c.selectedSize="";c.offered=true;c.awaiting="";c.optionsContext=null;
-   return finishSelection(state,c,"Pizza "+psize.name.toLowerCase()+" de "+resolved.flavors.map(id=>state.products.find(p=>p.id===id).name).join(" e ")+" — "+br(pizzaLine.price*resolved.qty)+".\\n"+drink.name+" adicionada — "+br(drink.price)+".");
+   return finishSelection(state,c,"Pizza "+psize.name.toLowerCase()+" de "+resolved.flavors.map(id=>state.products.find(p=>p.id===id).name).join(" e ")+" — "+br(pizzaLine.price*resolved.qty)+".\n"+drink.name+" adicionada — "+br(drink.price)+".");
   }
  }
  // A size answer resolves only the pizza that was waiting for size.

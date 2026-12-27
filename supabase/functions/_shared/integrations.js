@@ -255,7 +255,7 @@ export function wantsMenuImage(text){
  if(/\b(?:nao|dispenso|sem|texto|escrito|escreve|escrever)\b/.test(t))return false;
  if(/\b(?:foto|imagem|arquivo)\b/.test(t)&&/\b(?:cardapio|menu)\b/.test(t)&&!/\b(?:adiciona|troca|retira|quero pedir|vou pedir)\b/.test(t))return true;
  const clean=t.replace(/^(?:oi|ola|opa|bom dia|boa tarde|boa noite|sim|sim por favor|por favor|claro|por favor sim)\s+/,"").replace(/^(?:sim|por favor|sim por favor)\s+/,"").replace(/^(?:oi|ola|opa|bom dia|boa tarde|boa noite)\s+/,"").replace(/\s+(?:por favor|pfv|por gentileza|ai|pra mim|para mim)$/,"").trim();
- return /^(?:(?:eu )?(?:quero|queria|gostaria de)(?: ver| consultar| receber)? |(?:pode|poderia|consegue|tem como) (?:me )?(?:mostrar|mandar|enviar|passar) |(?:me )?(?:mostra|mostre|manda|mande|envia|envie|passa|passe) |(?:voces|vcs|vc) tem |tem |qual (?:e|o) |ver )?(?:o |um |seu )?(?:cardapio|menu|cardapaio|cardapoi|cadapio|cardpio|cardapioo)(?: completo| de voces| de pizzas| primeiro| antes)?$/.test(clean);
+ return /^(?:(?:eu )?(?:quero|queria|gostaria de)(?: ver| consultar| receber)? |(?:pode|poderia|consegue|tem como) (?:me )?(?:mostrar|mandar|enviar|passar) |(?:me )?(?:mostra|mostre|manda|mande|envia|envie|passa|passe) |(?:voces|vcs|vc) tem |tem |qual (?:e|o) |ver )?(?:primeiro )?(?:o |um |seu )?(?:cardapio|menu|cardapaio|cardapoi|cadapio|cardpio|cardapioo)(?: completo| de voces| de pizzas| primeiro| antes)?$/.test(clean);
 }
 export async function sendMenuImage(env,number,media,fetcher=fetch){
  if(!/^\d{8,16}$/.test(number)||!media||!["image/png","image/jpeg"].includes(media.mime)||typeof media.data!=="string"||media.data.length>800000||!(/^[A-Za-z0-9+/]+={0,2}$/.test(media.data)))throw Error("Mídia inválida");

@@ -391,6 +391,26 @@ dialog:has(#simLog) textarea{min-height:70px}
 .pf-tabs-new button{border:0;background:transparent;border-radius:999px;padding:8px 14px;font-size:12px;font-weight:600;cursor:pointer;color:var(--muted);display:flex;gap:6px;align-items:center;white-space:nowrap;flex:none}
 .pf-tabs-new button.active{background:var(--pf-warm);color:#fff;box-shadow:0 2px 8px #0002}
 
+
+/* === DARK MODE — corrige brancos feios === */
+body.dark .pf-hint-box{background:linear-gradient(135deg,#2a1f16,#332210);border-color:#d4a57430;color:#f0d9a8}
+body.dark .pf-hint-box strong{color:#f0d9a8}
+body.dark .pf-bubble-preview{background:#1e1f26;border-color:#34353f;color:#f4f4f7}
+body.dark .pf-bubble-preview.is-hero{background:linear-gradient(135deg,#2a2418,#1e1f26);border-color:#d4a57440;color:#f4e6c8}
+body.dark .pf-persona-card{background:#1e1f26;border-color:#34353f}
+body.dark .pf-persona-card.is-welcome{background:linear-gradient(135deg,#2a2418,#1e1f26);border-color:#d4a57440;color:#f4e6c8}
+body.dark .pf-persona-card.is-welcome strong{color:#fff}
+body.dark .pf-memory-row article{background:#1e1f26;border-color:#34353f}
+body.dark .pf-gallery-item{background:#1a1c22;border-color:#34353f}
+body.dark .pf-gallery-item img{background:#fff}
+body.dark .pf-gallery-add{background:#1e1f26;border-color:#34353f;color:var(--muted)}
+body.dark .pf-gallery-add:hover{background:#2a2418;border-color:var(--pf-gold);color:#f0d9a8}
+body.dark .pf-connect-card.is-primary{background:linear-gradient(135deg,#2a2418,#1e1f26);border-color:#d4a57460}
+body.dark .pf-connect-card.is-ok{background:#16251e;border-color:#22c55e30}
+body.dark .pf-lab-card{background:#1e1f26;border-color:#34353f}
+body.dark .pf-chip{background:#1e1f26;border-color:#34353f;color:var(--muted)}
+body.dark .pf-kpi{background:#1e1f26;border-color:#34353f}
+
 /* === RESPONSIVO — desktop perfeito + mobile lindo === */
 .pf-page{padding:0 16px}
 @media(min-width:1200px){.pf-page{padding:0}}

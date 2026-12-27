@@ -1542,7 +1542,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
     return finishSelection(state,c,decision.reply||"Vamos conferir seu pedido.");
    }else if(actions.some(a=>a.name==="cart.get_summary")){
     if(!c.items.length)return {cart:c,reply:"Seu carrinho ainda está vazio. O que gostaria de pedir?",preserveQuestion:true,rule:"unified_empty_cart"};
-    try{const q=quote(state,c);return {cart:c,reply:render(q,c),preserveQuestion:true,catalogAnswer:true,rule:"unified_cart_summary"}}
+    try{const q=quote(state,c);return {cart:c,reply:c.phase==="review"&&c.quote?render(c.quote,c):orderPreview(state,c),preserveQuestion:true,catalogAnswer:true,rule:"unified_cart_summary"}}
     catch{return {cart:c,reply:"Há um item que precisa ser revisado antes de calcular o resumo.",preserveQuestion:true,rule:"unified_cart_invalid"}}
    }else if(actions.some(a=>a.name==="store.get_hours")){
     return {cart:c,reply:groundedInformation(state,"Quais são os horários de atendimento?",settings)||decision.reply,preserveQuestion:true,catalogAnswer:true,rule:"unified_hours"};

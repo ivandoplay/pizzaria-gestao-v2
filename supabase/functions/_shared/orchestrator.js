@@ -7,7 +7,7 @@ export const TURN_INTENTS = Object.freeze([
 
 export const TURN_ACTIONS = Object.freeze([
   "catalog.search","catalog.get_item","store.get_hours","delivery.get_coverage",
-  "faq.search","cart.add_items","cart.update_item","cart.remove_item",
+  "faq.search","cart.add_items","cart.defer_drink","cart.defer_pizza","cart.update_item","cart.remove_item",
   "cart.get_summary","checkout.set_details","checkout.request_confirmation",
   "orders.confirm","human.request","media.send_menu"
 ]);
@@ -84,7 +84,7 @@ function validAction(action) {
     case "store.get_hours": return Object.keys(a).length===0;
     case "delivery.get_coverage": return a.neighborhood==null || typeof a.neighborhood==="string" && a.neighborhood.length<=120;
     case "faq.search": return typeof a.query==="string" && a.query.trim().length>0 && a.query.length<=300;
-    case "cart.add_items": return Array.isArray(a.items) && a.items.length>0 && a.items.length<=20 && a.items.every(x=>object(x)&&Number.isSafeInteger(x.product)&&Number.isSafeInteger(x.qty)&&x.qty>0&&x.qty<=99&&typeof x.evidence==="string"&&x.evidence.length<=500);
+    case "cart.add_items": return Array.isArray(a.items) && a.items.length>0 && a.items.length<=20 && a.items.every(x=>object(x)&&Number.isSafeInteger(x.product)&&Number.isSafeInteger(x.qty)&&x.qty>0&&x.qty<=99&&typeof x.evidence==="string"&&x.evidence.length<=500);\n    case "cart.defer_drink": return typeof a.evidence==="string" && a.evidence.length>0 && a.evidence.length<=500;\n    case "cart.defer_pizza": return typeof a.evidence==="string" && a.evidence.length>0 && a.evidence.length<=500 && (a.size==null || typeof a.size==="string" && a.size.length<=16) && typeof a.clarification==="string" && a.clarification.trim().length>0 && a.clarification.length<=400;
     case "cart.update_item": return typeof a.line_id==="string" && /^i[1-9]\d{0,8}$/.test(a.line_id) && object(a.fields) && Object.keys(a.fields).length>0 && typeof a.evidence==="string";
     case "cart.remove_item": return typeof a.line_id==="string" && /^i[1-9]\d{0,8}$/.test(a.line_id) && typeof a.evidence==="string";
     case "cart.get_summary": return Object.keys(a).length===0;
@@ -107,7 +107,7 @@ export function validateTurnDecision(raw, context) {
   if(raw.intent==="confirmation" && (actions.length!==1 || actions[0].name!=="orders.confirm")) throw Error("TURN_CONFIRMATION_ACTION");
   if(raw.intent==="handoff" && (actions.length!==1 || actions[0].name!=="human.request")) throw Error("TURN_HANDOFF_ACTION");
   if(raw.intent==="clarify" && !clarification && !reply) throw Error("TURN_CLARIFICATION_EMPTY");
-  if(["conversation","inquiry"].includes(raw.intent) && actions.some(a=>["cart.add_items","cart.update_item","cart.remove_item","checkout.set_details","orders.confirm"].includes(a.name))) throw Error("TURN_INTENT_ACTION_MISMATCH");
+  if(["conversation","inquiry"].includes(raw.intent) && actions.some(a=>["cart.add_items","cart.defer_drink","cart.defer_pizza","cart.update_item","cart.remove_item","checkout.set_details","orders.confirm"].includes(a.name))) throw Error("TURN_INTENT_ACTION_MISMATCH");
   if(actions.some(a=>a.name==="orders.confirm") && raw.intent!=="confirmation") throw Error("TURN_CONFIRMATION_INTENT_MISMATCH");
   if(actions.some(a=>a.name==="human.request") && raw.intent!=="handoff") throw Error("TURN_HANDOFF_INTENT_MISMATCH");
   // Evidence must be copied from the current customer turn, never inferred from history.

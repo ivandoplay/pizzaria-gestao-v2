@@ -1,6 +1,7 @@
 import {agentPolicy} from "./conversation.js";
 import {change} from "./core.js";
-export const providers=["gemini","nvidia","groq"];
+export const providers=["gemini","nvidia"]; // Groq removido da conversa — fica só para transcrição de áudio
+export const groqTranscriptionOnly = true;
 export const methods=["Pix","Dinheiro","Cartão"];
 export function normalizeEvent(body){
  if(String(body?.event||"").toLowerCase().replaceAll("_",".")!=="messages.upsert")return null;
@@ -41,7 +42,7 @@ export async function chat(provider,model,key,prompt,fetcher=fetch,policy="",his
   const r=await httpJson("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model.replace(/^models\//,""))+":generateContent",{...(policy?{systemInstruction:{parts:[{text:policy}]}}:{}),contents:turns.map(m=>({role:m.role==="assistant"?"model":"user",parts:[{text:m.content}]})),generationConfig:{responseMimeType:"application/json",temperature:0.2}},{ "x-goog-api-key":key},fetcher);
   text=r.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("");
  }else{
-  const url=provider==="groq"?"https://api.groq.com/openai/v1/chat/completions":"https://integrate.api.nvidia.com/v1/chat/completions";
+  const url="https://integrate.api.nvidia.com/v1/chat/completions";
   const r=await httpJson(url,{model,messages:[{role:"system",content:"Responda somente com um objeto JSON válido."+(policy?"\n"+policy:"")},...turns],temperature:0.2,max_tokens:provider==="nvidia"&&model==="nvidia/nemotron-3.5-super-vl-120b-a12b"?2048:1024,stream:false,...(provider==="nvidia"&&model==="nvidia/nemotron-3.5-super-vl-120b-a12b"?{chat_template_kwargs:{enable_thinking:false}}:{})},{Authorization:"Bearer "+key},fetcher);
   text=r.choices?.[0]?.message?.content;
   if(typeof text!=="string"||!text.trim())throw Error(r.choices?.[0]?.finish_reason==="length"?"MODEL_LENGTH":"MODEL_EMPTY");
@@ -91,14 +92,14 @@ export function closedReply(hours){const days=["Domingo","Segunda","Terça","Qua
 
 export function providerOrder(settings){const order=[];let p=settings.provider;while(providers.includes(p)&&!order.includes(p)){order.push(p);p=settings.fallback_routes?.[p]||(order.length===1?settings.fallback:null)}return [...new Set([...order,...providers])]}
 export async function listModels(provider,key,fetcher=fetch){
- if(!providers.includes(provider)||!key)throw Error("Configure a chave do provedor");
+ if((!providers.includes(provider) && provider!=="groq")||!key)throw Error("Configure a chave do provedor");
  const result=[];let next="";
  for(let i=0;i<(provider==="gemini"?8:1);i++){
   const url=provider==="gemini"?"https://generativelanguage.googleapis.com/v1beta/models?pageSize=100"+(next?"&pageToken="+encodeURIComponent(next):""):provider==="groq"?"https://api.groq.com/openai/v1/models":"https://integrate.api.nvidia.com/v1/models";
   const r=await fetcher(url,{headers:provider==="gemini"?{"x-goog-api-key":key}:{Authorization:"Bearer "+key},signal:AbortSignal.timeout(12000),redirect:"error"});
   if(!r.ok)throw Object.assign(Error("Catálogo recusado pelo provedor (HTTP "+r.status+")"),{status:r.status});
   const d=await r.json(),items=provider==="gemini"?d.models:d.data;if(!Array.isArray(items))throw Error("Catálogo inválido");
-  for(const m of items){const id=String(provider==="gemini"?m.name||"":m.id||"").replace(/^models\//,"");if(!id||id.length>150||m.active===false)continue;const audio=provider==="groq"&&/whisper|transcrib/i.test(id);if(provider==="gemini"&&!m.supportedGenerationMethods?.includes("generateContent"))continue;result.push({id,label:String(m.displayName||id).slice(0,150),kind:audio?"audio":provider==="gemini"?"chat":"unverified"})}
+  for(const m of items){const id=String(provider==="gemini"?m.name||"":m.id||"").replace(/^models\//,"");if(!id||id.length>150||m.active===false)continue;if(provider==="groq"&&!/whisper|transcrib/i.test(id))continue;const audio=provider==="groq";if(provider==="gemini"&&!m.supportedGenerationMethods?.includes("generateContent"))continue;result.push({id,label:String(m.displayName||id).slice(0,150),kind:audio?"audio":provider==="gemini"?"chat":"unverified"})}
   next=String(d.nextPageToken||"");if(!next||provider!=="gemini")break;
  }
  return {models:[...new Map(result.map(m=>[m.id,m])).values()].sort((a,b)=>a.id.localeCompare(b.id)),truncated:provider==="gemini"&&!!next};
@@ -220,12 +221,12 @@ export function wantsMenuImage(text){
  const t=String(text||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[!?.,]+/g," ").replace(/\s+/g," ").trim();
  if(/\b(?:nao|dispenso|sem|texto|escrito|escreve|escrever)\b/.test(t))return false;
  if(/\b(?:foto|imagem|arquivo)\b/.test(t)&&/\b(?:cardapio|menu)\b/.test(t)&&!/\b(?:adiciona|troca|retira|quero pedir|vou pedir)\b/.test(t))return true;
- const clean=t.replace(/^(?:oi|ola|opa|bom dia|boa tarde|boa noite)\s+/,"").replace(/\s+(?:por favor|pfv|por gentileza|ai|pra mim|para mim)$/,"");
+ const clean=t.replace(/^(?:oi|ola|opa|bom dia|boa tarde|boa noite|sim|sim por favor|por favor|claro|por favor sim)\s+/,"").replace(/^(?:sim|por favor|sim por favor)\s+/,"").replace(/^(?:oi|ola|opa|bom dia|boa tarde|boa noite)\s+/,"").replace(/\s+(?:por favor|pfv|por gentileza|ai|pra mim|para mim)$/,"").trim();
  return /^(?:(?:eu )?(?:quero|queria|gostaria de)(?: ver| consultar| receber)? |(?:pode|poderia|consegue|tem como) (?:me )?(?:mostrar|mandar|enviar|passar) |(?:me )?(?:mostra|mostre|manda|mande|envia|envie|passa|passe) |(?:voces|vcs|vc) tem |tem |qual (?:e|o) |ver )?(?:o |um |seu )?(?:cardapio|menu|cardapaio|cardapoi|cadapio|cardpio|cardapioo)(?: completo| de voces| de pizzas)?$/.test(clean);
 }
 export async function sendMenuImage(env,number,media,fetcher=fetch){
  if(!/^\d{8,16}$/.test(number)||!media||!["image/png","image/jpeg"].includes(media.mime)||typeof media.data!=="string"||media.data.length>800000||!(/^[A-Za-z0-9+/]+={0,2}$/.test(media.data)))throw Error("Mídia inválida");
- return evolution(env,"message/sendMedia",{number,mediatype:"image",mimetype:media.mime,media:media.data,caption:"Cardápio da pizzaria. Confirme os preços e a disponibilidade no atendimento."},fetcher);
+ return evolution(env,"message/sendMedia",{number,mediatype:"image",mimetype:media.mime,media:media.data,caption:"🍕 Nosso cardápio 🍕"},fetcher);
 }
 export const testButtonOptions=[{type:"reply",displayText:"Ver cardápio",id:"pf:menu"},{type:"reply",displayText:"Consultar preços",id:"pf:prices"},{type:"reply",displayText:"Delivery",id:"pf:delivery"}];
 export async function testNativeButtons(env,number,fetcher=fetch){

@@ -35,6 +35,7 @@ test("pix judge recognizes direct advance refusal, requires an allowed payment a
 });
 
 import {applyOperations} from "../supabase/functions/_shared/agent.js";
+import {cartTurn} from "../supabase/functions/_shared/cart.js";
 import {probe} from "../supabase/functions/_shared/dialogue-eval.js";
 test("planner accepts explicit volume in words and keeps ambiguous drinks unresolved",()=>{
  const cart={items:[]};
@@ -71,4 +72,56 @@ test("audit 13: evaluator never sends the current customer message twice in plan
  };
  await evalStep({scenarioId:"checkout",customerProvider:"gemini",attendantProvider:"nvidia"},cfg,fake);
  assert.ok(payload);assert.equal(payload.message,unique);assert.equal(JSON.stringify(messages).split(unique).length-1,1);
+});
+
+
+test("partial pizza clarification preserves independently valid pizzas and resumes the pending size",async()=>{
+ const state=seed();
+ const original="Quero uma pizza pequena de calabresa e portuguesa e outra média de calabresa e quatro queijos.";
+ const partial=applyOperations(state,{items:[]},original,{
+  intent:"clarify",pendingPizza:true,pendingPizzaSize:"P",
+  clarification:"A pequena aceita apenas um sabor. Qual sabor você deseja manter?",
+  ops:[
+   {op:"add",item:{product:1,qty:1,size:"M",flavors:[1,5],extras:[],note:""},evidence:"outra média de calabresa e quatro queijos"},
+   {op:"add",item:{product:1,qty:1,size:"P",flavors:[1,4],extras:[],note:""},evidence:"pizza pequena de calabresa e portuguesa"}
+  ]
+ });
+ assert.equal(partial.items.length,1);
+ assert.equal(partial.items[0].size,"M");
+ assert.deepEqual(partial.items[0].flavors,[1,5]);
+ assert.equal(partial.pendingPizza,true);
+ assert.equal(partial.selectedSize,"P");
+ const completed=applyOperations(state,{...partial,phase:"collect"},"Deixa apenas portuguesa",{
+  intent:"update",
+  ops:[{op:"add",item:{product:4,qty:1,size:"P",flavors:[4],extras:[],note:""},evidence:"apenas portuguesa"}]
+ });
+ assert.equal(completed.items.length,2);
+ assert.deepEqual(completed.items.map(x=>x.size),["M","P"]);
+ assert.deepEqual(completed.items[1].flavors,[4]);
+});
+
+test("cartTurn persists partial-pizza state and asks only about the unresolved pizza",async()=>{
+ const state=seed();
+ const original="Quero uma pizza pequena de calabresa e portuguesa e outra média de calabresa e quatro queijos.";
+ const env={GEMINI_API_KEY:"fake",GEMINI_MODEL:"fake"};
+ const settings={agent_ops:true,provider:"gemini",model:"fake",history:[],test_mode:true};
+ const response=order=>async()=>({ok:true,json:async()=>({candidates:[{content:{parts:[{text:JSON.stringify({reply:order.clarification||"",order})}]}}]})});
+ const first=await cartTurn(state,null,original,settings,env,response({
+  intent:"clarify",pendingPizza:true,pendingPizzaSize:"P",
+  clarification:"A pequena aceita apenas um sabor. Qual sabor você deseja manter?",
+  ops:[{op:"add",item:{product:1,qty:1,size:"M",flavors:[1,5],extras:[],note:""},evidence:"outra média de calabresa e quatro queijos"}]
+ }));
+ assert.equal(first.cart.items.length,1);
+ assert.equal(first.cart.pendingPizza,true);
+ assert.equal(first.cart.selectedSize,"P");
+ assert.match(first.reply,/pequena.*sabor/i);
+ const second=await cartTurn(state,first.cart,"Deixa apenas portuguesa",{
+  ...settings,history:[{role:"customer",text:original},{role:"assistant",text:first.reply}]
+ },env,response({
+  intent:"update",
+  ops:[{op:"add",item:{product:4,qty:1,size:"P",flavors:[4],extras:[],note:""},evidence:"apenas portuguesa"}]
+ }));
+ assert.equal(second.cart.items.length,2);
+ assert.deepEqual(second.cart.items.map(x=>x.size),["M","P"]);
+ assert.equal(second.cart.pendingPizza,false);
 });

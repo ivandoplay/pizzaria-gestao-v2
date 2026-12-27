@@ -1385,7 +1385,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  if(!answer&&!settings.agent_ops&&aiPolicy(settings).semantic)for(const p of providerOrder(settings).slice(0,aiPolicy(settings).provider_attempts)){const model=env[p.toUpperCase()+"_MODEL"]||(p===settings.provider?settings.model:null),key=env[p.toUpperCase()+"_API_KEY"];if(!model||!key)continue;try{const candidate=await chat(p,model,key,prompt,fetcher,agentPolicy(settings),recentDialogue(settings.history));if(candidate.order&&!["info","update","new","cancel","checkout"].includes(candidate.order.intent))throw Error("INVALID_INTENT");answer=candidate;console.log("PF_CART_PROVIDER",p);break}catch{console.warn("PF_CART_PROVIDER_FAILED",p)}}
  const pizzaIntent=c.phase!=="confirmed"&&/\bpizza\b/.test(short)&&/\b(?:quero|queria|gostaria|adiciona|adicionar|adicione|coloca|colocar|inclui|inclua|faltando|faltou|pedir)\b/.test(short)&&!/\b(?:nao|sem|tira|retira|troca|troque|quanto|preco|valor|cardapio|mexer|alterar|editar|mudar|corrigir)\b/.test(short);
  const askedFlavors=pizzaIntent?state.products.filter(p=>available(p)&&p.category==="Pizza"&&mentioned(p,short,state)).map(p=>p.id):[];
- if(pizzaIntent&&(!answer?.order||!["update","new","checkout"].includes(answer.order.intent)||!Array.isArray(answer.order.items)||!answer.order.items.some(x=>state.products.some(p=>p.id===x.product&&p.category==="Pizza"))||askedFlavors.some(id=>!answer.order.items.some(x=>(x.flavors||[x.product]).includes(id))))){
+ if(pizzaIntent&&answer?.order?.pendingPizza!==true&&(!answer?.order||!["update","new","checkout"].includes(answer.order.intent)||!Array.isArray(answer.order.items)||!answer.order.items.some(x=>state.products.some(p=>p.id===x.product&&p.category==="Pizza"))||askedFlavors.some(id=>!answer.order.items.some(x=>(x.flavors||[x.product]).includes(id))))){
   c.phase="collect";c.quote=null;c.pendingPizza=true;c.selectedSize=psize?.code||c.selectedSize;
   return {cart:c,reply:"Quero conferir a pizza que você pediu antes de fechar o pedido. "+(askedFlavors.length?"Você pode informar o tamanho e os sabores da pizza em uma mensagem?":"Qual tamanho e sabor você deseja?")};
  }
@@ -1428,7 +1428,8 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  }
  if(answer.operations&&Number.isSafeInteger(o.nextLine))c.nextLine=o.nextLine;
  if(answer.operations&&o.pendingDrink===true){c.pendingDrink=true;c.offered=true;}
- if(c.pendingPizza&&c.items.some(x=>x.flavors?.some(id=>!previous.items.some(y=>y.flavors?.includes(id))))) {c.pendingPizza=false;c.selectedSize=""}
+ if(o.pendingPizza===true){c.pendingPizza=true;if(typeof o.selectedSize==="string")c.selectedSize=o.selectedSize;}
+ if(c.pendingPizza&&o.pendingPizza!==true&&c.items.some(x=>x.flavors?.some(id=>!previous.items.some(y=>y.flavors?.includes(id))))) {c.pendingPizza=false;c.selectedSize=""}
  if(c.pendingDrink&&!o.pendingDrink&&c.items.some(x=>!previous.items.some(y=>y.product===x.product)&&state.products.some(p=>p.id===x.product&&/coca/i.test(p.name))))c.pendingDrink=false;
  for(const k of ["customer","address","zone"])if(typeof o[k]==="string"&&o[k].trim())c[k]=clean(o[k],k==="address"?400:200);
  if(["delivery","pickup","dine_in"].includes(o.mode))applyMode(c,o.mode);
@@ -1443,6 +1444,12 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  const changed=!same(previous.items,c.items);
  let ack="";
  if(changed&&c.items.length){try{ack="*Pedido atualizado*\n"+c.items.map(x=>{const l=catalogItem(state,x);return "• "+l.qty+"× "+l.name+" — "+br(l.qty*l.price)}).join("\n")+"\n\n"}catch{}}
+ if(o.pendingPizza===true){
+  const pendingSize=state.pizzaSizes.find(z=>z.active&&z.code===c.selectedSize);
+  const clarification=safeModelReply(o.clarification,state,c)||(pendingSize?"A pizza "+pendingSize.name.toLowerCase()+" permite até "+pendingSize.maxFlavors+" "+(pendingSize.maxFlavors===1?"sabor":"sabores")+". Qual sabor você prefere manter?":"Uma das pizzas precisa de um ajuste. Qual sabor você deseja manter?");
+  c.awaiting="flavor";c.lastQuestion=clarification;
+  return {cart:c,reply:ack+clarification,preserveQuestion:true,sidePending:true,rule:"partial_pizza_clarification"};
+ }
  if(m)return {cart:c,reply:ack+m};
  const q=quote(state,c);if(needsChange(c)&&c.changeFor>0&&c.changeFor<q.total){c.changeFor=null;return {cart:c,reply:"O total é "+br(q.total)+". Para qual valor você precisa de troco?"}}
  c.quote=q;c.phase="review";return {cart:c,reply:render(q,c)};

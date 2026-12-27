@@ -122,8 +122,8 @@ export function validateTurnDecision(raw, context) {
     ...(context.catalog||[]).flatMap(item=>[item.price,...Object.values(item.prices||{})]),
     ...(context.deliveryAreas||[]).map(area=>area.fee)
   ].filter(Number.isSafeInteger));
-  for(const match of reply.matchAll(/R\\$\\s*(\\d{1,3}(?:\\.\\d{3})*|\\d+)(?:,(\\d{2}))?/gi)){
-    const whole=Number(match[1].replace(/\\./g,"")),fraction=Number((match[2]||"").padEnd(2,"0"));
+  for(const match of reply.matchAll(/R\$\s*(\d{1,3}(?:\.\d{3})*|\d+)(?:,(\d{2}))?/gi)){
+    const whole=Number(match[1].replace(/\./g,"")),fraction=Number((match[2]||"").padEnd(2,"0"));
     if(!trustedCents.has(whole*100+fraction))throw Error("TURN_UNGROUNDED_PRICE");
   }
   return {intent:raw.intent,reply,actions,clarification:clarification||null};

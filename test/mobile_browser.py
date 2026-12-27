@@ -314,7 +314,7 @@ try:
             """))
             page.goto(URL.replace("demo=1","fixture=admin"))
             action(page,"nav","whatsapp")
-            action(page,"aiSection","simulator")
+            action(page,"aiTab","conexoes")
             action(page,"aiSimulator")
             profile=page.locator('#modal select[name="memoryProfile"]')
             profile.select_option("returning")

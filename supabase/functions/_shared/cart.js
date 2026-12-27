@@ -1541,7 +1541,8 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
     const order=applyOperations(state,c,text,pendingPizzaAction?{intent:"clarify",pendingPizza:true,pendingPizzaSize:pendingPizzaAction.arguments.size??undefined,clarification:pendingPizzaAction.arguments.clarification,ops}:{intent:"update",ops});
     answer={order,reply:decision.reply,operations:true,unified:true};
    }else if(pendingPizzaAction){
-    return {cart:{...c,phase:"collect",quote:null,pendingPizza:true,selectedSize:pendingPizzaAction.arguments.size||""},reply:pendingPizzaAction.arguments.clarification,preserveQuestion:true,rule:"unified_partial_pizza"};\n   }else if(actions.some(a=>a.name==="checkout.request_confirmation")){
+    return {cart:{...c,phase:"collect",quote:null,pendingPizza:true,selectedSize:pendingPizzaAction.arguments.size||""},reply:pendingPizzaAction.arguments.clarification,preserveQuestion:true,rule:"unified_partial_pizza"};
+   }else if(actions.some(a=>a.name==="checkout.request_confirmation")){
     return finishSelection(state,c,decision.reply||"Vamos conferir seu pedido.");
    }else if(actions.some(a=>a.name==="cart.get_summary")){
     if(!c.items.length)return {cart:c,reply:"Seu carrinho ainda está vazio. O que gostaria de pedir?",preserveQuestion:true,rule:"unified_empty_cart"};

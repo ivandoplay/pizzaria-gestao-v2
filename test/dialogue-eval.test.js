@@ -83,11 +83,7 @@ test("audit 13: evaluator sends the current customer message once in NVIDIA cont
  await evalStep({scenarioId:"checkout",customerProvider:"nvidia",attendantProvider:"nvidia"},cfg,fake);
  assert.ok(messages);
  assert.equal(JSON.stringify(messages).split(unique).length-1,1);
-});ort test from "node:test";
-import assert from "node:assert/strict";
-import {gradeScenario,scenarios,configuredProviders,evalStep} from "../supabase/functions/_shared/dialogue-eval.js";
-import {seed,catalogItem} from "../supabase/functions/_shared/core.js";
-const scenario=id=>scenarios.find(s=>s.id===id);
+});
 test("judge rejects verbal success without correct cart",()=>{
  const r=gradeScenario(scenario("checkout"),{phase:"confirmed",items:[],method:"Pix",pixTiming:"delivery"},[{role:"customer",text:"Sim"},{role:"assistant",text:"Confirmado!"}]);assert.equal(r.passed,false);assert.ok(r.failed.includes("exact_items"));
 });

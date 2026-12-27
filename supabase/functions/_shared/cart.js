@@ -1428,7 +1428,8 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  }
  if(answer.operations&&Number.isSafeInteger(o.nextLine))c.nextLine=o.nextLine;
  if(answer.operations&&o.pendingDrink===true){c.pendingDrink=true;c.offered=true;}
- if(c.pendingPizza&&c.items.some(x=>x.flavors?.some(id=>!previous.items.some(y=>y.flavors?.includes(id))))) {c.pendingPizza=false;c.selectedSize=""}
+ if(o.pendingPizza===true){c.pendingPizza=true;if(typeof o.selectedSize==="string")c.selectedSize=o.selectedSize;}
+ if(c.pendingPizza&&o.pendingPizza!==true&&c.items.some(x=>x.flavors?.some(id=>!previous.items.some(y=>y.flavors?.includes(id))))) {c.pendingPizza=false;c.selectedSize=""}
  if(c.pendingDrink&&!o.pendingDrink&&c.items.some(x=>!previous.items.some(y=>y.product===x.product)&&state.products.some(p=>p.id===x.product&&/coca/i.test(p.name))))c.pendingDrink=false;
  for(const k of ["customer","address","zone"])if(typeof o[k]==="string"&&o[k].trim())c[k]=clean(o[k],k==="address"?400:200);
  if(["delivery","pickup","dine_in"].includes(o.mode))applyMode(c,o.mode);
@@ -1443,6 +1444,11 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  const changed=!same(previous.items,c.items);
  let ack="";
  if(changed&&c.items.length){try{ack="*Pedido atualizado*\n"+c.items.map(x=>{const l=catalogItem(state,x);return "• "+l.qty+"× "+l.name+" — "+br(l.qty*l.price)}).join("\n")+"\n\n"}catch{}}
+ if(o.pendingPizza===true){
+  const clarification=safeModelReply(o.clarification,state,c)||"Uma das pizzas precisa de um ajuste. Qual sabor você deseja manter?";
+  c.awaiting="flavor";c.lastQuestion=clarification;
+  return {cart:c,reply:ack+clarification,preserveQuestion:true,sidePending:true,rule:"partial_pizza_clarification"};
+ }
  if(m)return {cart:c,reply:ack+m};
  const q=quote(state,c);if(needsChange(c)&&c.changeFor>0&&c.changeFor<q.total){c.changeFor=null;return {cart:c,reply:"O total é "+br(q.total)+". Para qual valor você precisa de troco?"}}
  c.quote=q;c.phase="review";return {cart:c,reply:render(q,c)};

@@ -292,7 +292,7 @@ dialog:has(#simLog) textarea{min-height:70px}
 .pf-page-head h1{font-size:28px;font-weight:800;letter-spacing:-0.8px;line-height:1.1}
 .pf-page-head p{color:var(--muted);font-size:13px;margin-top:4px}
 .pf-hero{position:relative;border-radius:20px;overflow:hidden;background:linear-gradient(135deg,var(--pf-warm) 0%,#4A1F0F 50%,var(--pf-red) 100%);color:#fff;padding:28px 28px 24px;display:grid;grid-template-columns:1fr auto;gap:20px;box-shadow:0 12px 32px #0003,0 2px 8px #0002}
-.pf-hero-bg{position:absolute;inset:0;background:radial-gradient(600px 300px at 85% 10%,#ffffff14,transparent),radial-gradient(400px 200px at 10% 90%,#00000020,transparent)}
+.pf-hero-bg{position:absolute;inset:0;pointer-events:none;background:radial-gradient(600px 300px at 85% 10%,#ffffff14,transparent),radial-gradient(400px 200px at 10% 90%,#00000020,transparent)}
 .pf-hero-content{position:relative;display:contents}
 .pf-hero-left h1{font-size:22px;font-weight:800;margin:8px 0 6px;letter-spacing:-0.5px}
 .pf-hero-left p{color:#ffffffcc;font-size:13px;line-height:1.5;max-width:520px}

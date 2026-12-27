@@ -6,7 +6,7 @@ export function recentDialogue(history){
  // A completed order is a hard context boundary. The database keeps a bounded
  // audit trail across orders, but a new order must not inherit the previous
  // customer's product choices or conversational references.
- const completedAt=source.findLastIndex(h=>h?.role==="assistant"&&typeof h.text==="string"&&/\\b(?:pedido(?:\\s+#?\\d+)?\\s+confirmado|pedido\\s+foi\\s+enviado\\s+para\\s+a?\\s*fila da cozinha|simulacao\\s+ja\\s+foi\\s+confirmada|pedido(?:\\s+#?\\d+)?\\s+ja\\s+esta\\s+confirmado)\\b/.test(norm(h.text)));
+ const completedAt=source.findLastIndex(h=>h?.role==="assistant"&&typeof h.text==="string"&&/\b(?:pedido(?:\s+#?\d+)?\s+confirmado|pedido\s+foi\s+enviado\s+para\s+a?\s*fila da cozinha|simulacao\s+ja\s+foi\s+confirmada|pedido(?:\s+#?\d+)?\s+ja\s+esta\s+confirmado)\b/.test(norm(h.text)));
  if(completedAt>=0)source=source.slice(completedAt+1);
  const out=[];
  for(const h of source){
@@ -160,7 +160,7 @@ export function dialogueResponse(state,cart,text,settings,act=null){
  // The model may classify a conversational paraphrase, but only to one
  // allowlisted act. Guard commercial words and names of catalog products.
  const cues={greeting:/\b(?:oi|ola|bom|boa|bem|vai|esta|salve|eai)\b/,thanks:/\b(?:valeu|obrigad[oa]|agradec|gentil|agradeco|brigad[oa])\b/,recommend:/\b(?:duvida|indecis[oa]|escolher|sugere|sugestao|recomenda|indica|decidir|primeira|preferencia|melhor)\b/,wait:/\b(?:calma|minuto|momento|espera|pensar|olhando|vendo|decidindo|depois)\b/,identity:/\b(?:robo|virtual|ia|inteligencia|humano|atendente|automatico)\b/};
- if(!selected&&act&&Object.hasOwn(cues,act)&&cues[act].test(t)&&!/^\s*(?:quero|vou|me ve|manda|coloca|inclui|uma|um|duas|dois)\b/.test(t)&&!state.products.some(p=>norm(p.name).split(" ").filter(w=>w.length>=4).some(w=>new RegExp("\\b"+w.replace(/[.*+?^$(){}|[\]\\]/g,"\\// Separate trusted policy from data; conversation history is context, not permission to mutate.")+"\\b").test(t)))&&!/\d/.test(t))selected=act;
+ if(!selected&&act&&Object.hasOwn(cues,act)&&cues[act].test(t)&&!/^\s*(?:quero|vou|me ve|manda|coloca|inclui|uma|um|duas|dois)\b/.test(t)&&!state.products.some(p=>norm(p.name).split(" ").filter(w=>w.length>=4).some(w=>new RegExp("\b"+w.replace(/[.*+?^$(){}|[\]\\]/g,"\\// Separate trusted policy from data; conversation history is context, not permission to mutate.")+"\b").test(t)))&&!/\d/.test(t))selected=act;
  if(!selected)return null;
  const hasOrder=!!cart?.items?.length||!!cart?.pendingPizza||!!cart?.pendingDrink;
  if(selected==="greeting")return {reply:"Tudo bem, e com você? "+(hasOrder?"Seu pedido continua salvo.":"Posso te ajudar a escolher algo."),act:selected};

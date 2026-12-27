@@ -26,7 +26,7 @@ test("same provider is allowed for both roles and credentials remain isolated",a
  let calls=0;
  const fake=async(url)=>{
   calls++;
-  assert.match(url,/integrate\\.api\\.nvidia\\.com/);
+  assert.match(url,/integrate\.api\.nvidia\.com/);
   return {ok:false,status:400,json:async()=>({})};
  };
  await assert.rejects(

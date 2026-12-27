@@ -1483,6 +1483,32 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  if(!answer&&step==="Como prefere pagar: Pix, dinheiro ou cartão?"&&["pix","dinheiro","cartao"].includes(ask))answer={order:{intent:"update",method:({pix:"Pix",dinheiro:"Dinheiro",cartao:"Cartão"})[ask]}};
  if(!answer&&c.method==="Pix"&&["pix na entrega","na entrega","pix na retirada","na retirada"].includes(ask))answer={order:{intent:"update",method:"Pix"}};
  if(!answer&&declinedBeverage&&awaiting==="upsell"&&/^(?:ja (?:disse|falei) (?:que )?)?nao quero bebida(?: nenhuma)?[,.! ]+(?:so a pizza(?: mesmo)?|pode anotar)[.!? ]*$/.test(short)){c.offered=true;return finishSelection(state,c);}
+ // Clear multi-pizza orders are parsed from the customer's own words before model planning.
+ // This prevents a provider disagreement from discarding explicit items or side questions.
+ const explicitPizzaCount=(short.match(/\\bpizza\\b/g)||[]).length;
+ if(!answer&&c.phase!=="confirmed"&&explicitPizzaCount>=2&&!edit.test(short)){
+  const deterministic=parsePizzasDeterministic(state,text);
+  if(deterministic.length>=2&&deterministic.every(d=>d.size&&d.flavors.length)){
+   const additions=[];
+   let valid=true;
+   for(const d of deterministic){
+    const size=state.pizzaSizes.find(z=>z.active&&z.code===d.size);
+    if(!size||d.flavors.length>size.maxFlavors){valid=false;break;}
+    const item={product:d.flavors[0],qty:1,size:d.size,flavors:d.flavors,extras:[],note:""};
+    try{catalogItem(state,item);additions.push(item)}catch{valid=false;break;}
+   }
+   if(valid){
+    const base=c.items.map(x=>({...x,flavors:Array.isArray(x.flavors)?[...x.flavors]:x.flavors,extras:Array.isArray(x.extras)?[...x.extras]:[]}));
+    c.items=[...base,...additions];c.phase="collect";c.quote=null;c.pendingPizza=false;c.selectedSize="";
+    const ack="Anotei seu pedido:\\n"+additions.map(x=>"• "+catalogItem(state,x).name).join("\\n");
+    const drinkQuestion=/\\b(?:pre[cç]os?|valor|quanto custa|quanto sai|quanto fica)\\b/.test(short)&&/\\b(?:coca|coca-cola|refrigerante|bebida)\\b/.test(short);
+    const drinkReply=drinkQuestion?catalogPrices(state,c,"quais os preços das coca-colas"):null;
+    const next=missing(state,c);
+    const reply=[ack,drinkReply,next].filter(Boolean).join("\\n\\n");
+    return {cart:c,reply:reply||ack,fallback:false,rule:"deterministic_compound_order"};
+   }
+  }
+ }
  if(!answer&&settings.agent_ops){
    answer=await operationPlan(state,c,text,settings,env,fetcher,entry=>{
     // Keep diagnostics structured and free of customer message text or contact data.

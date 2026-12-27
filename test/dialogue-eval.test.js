@@ -123,9 +123,6 @@ test("pix judge recognizes direct advance refusal, requires an allowed payment a
  assert.equal(gradeScenario(scenario("pix"),null,[{role:"assistant",text:"Aceitamos Pix."}]).passed,false);
 });
 
-import {applyOperations} from "../supabase/functions/_shared/agent.js";
-import {cartTurn} from "../supabase/functions/_shared/cart.js";
-import {probe} from "../supabase/functions/_shared/dialogue-eval.js";
 test("planner accepts explicit volume in words and keeps ambiguous drinks unresolved",()=>{
  const cart={items:[]};
  const add=evidence=>applyOperations(seed(),cart,evidence,{intent:"update",ops:[{op:"add",item:{product:6,qty:1},evidence}]});

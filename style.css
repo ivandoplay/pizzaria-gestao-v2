@@ -389,4 +389,60 @@ dialog:has(#simLog) textarea{min-height:70px}
 .pf-tabs-new{display:flex;gap:4px;background:var(--bg);padding:6px;border-radius:999px;width:fit-content;margin:12px 0 0}
 .pf-tabs-new button{border:0;background:transparent;border-radius:999px;padding:8px 14px;font-size:12px;font-weight:600;cursor:pointer;color:var(--muted);display:flex;gap:6px;align-items:center}
 .pf-tabs-new button.active{background:var(--pf-warm);color:#fff;box-shadow:0 2px 8px #0002}
-@media(max-width:900px){.pf-two-col{grid-template-columns:1fr}.pf-lab-grid{grid-template-columns:1fr}.pf-memory-row{grid-template-columns:repeat(2,1fr)}.pf-kpis{grid-template-columns:1fr}.pf-hero{grid-template-columns:1fr}.pf-hero-right{justify-items:start}}
+
+/* === RESPONSIVO — desktop perfeito + mobile lindo === */
+.pf-page{padding:0 16px}
+@media(min-width:1200px){.pf-page{padding:0}}
+.pf-hero{padding:clamp(20px,3vw,28px)}
+.pf-hero-left h1{font-size:clamp(18px,2.5vw,22px)}
+.pf-hero-kpis{gap:clamp(8px,1.5vw,10px)}
+.pf-hero-kpis div{padding:clamp(10px,1.5vw,12px) clamp(12px,1.5vw,14px);min-width:clamp(56px,8vw,64px)}
+@media(max-width:1100px){.pf-two-col{grid-template-columns:1fr 0.9fr}}
+@media(max-width:900px){
+  .pf-page-head{flex-direction:column;align-items:flex-start}
+  .pf-page-head h1{font-size:24px}
+  .pf-two-col{grid-template-columns:1fr}
+  .pf-lab-grid{grid-template-columns:1fr}
+  .pf-memory-row{grid-template-columns:repeat(2,1fr)}
+  .pf-kpis{grid-template-columns:1fr}
+  .pf-hero{grid-template-columns:1fr;padding:20px}
+  .pf-hero-right{justify-items:start;width:100%}
+  .pf-hero-kpis{width:100%;justify-content:space-between}
+  .pf-hero-kpis div{flex:1}
+  .pf-persona-grid{grid-template-columns:1fr}
+  .pf-gallery-grid{grid-template-columns:repeat(2,1fr)}
+  .pf-chat{grid-template-columns:40px 1fr;gap:10px}
+  .pf-chat-actions{grid-column:1 / -1;justify-content:flex-start;padding-left:50px}
+}
+@media(max-width:480px){
+  .pf-page{padding:0 12px}
+  .pf-hero{padding:16px;border-radius:14px}
+  .pf-hero-left h1{font-size:17px}
+  .pf-hero-left p{font-size:12px}
+  .pf-hero-actions{flex-direction:column}
+  .pf-hero-actions button{width:100%;justify-content:center}
+  .pf-kpis{gap:8px}
+  .pf-kpi{padding:12px;gap:10px}
+  .pf-kpi strong{font-size:17px}
+  .pf-section{padding:14px;border-radius:12px}
+  .pf-section-head h2{font-size:14px}
+  .pf-gallery-grid{grid-template-columns:1fr 1fr;gap:8px}
+  .pf-bubble-preview{font-size:12px;padding:12px}
+  .pf-memory-row{grid-template-columns:1fr 1fr;gap:8px}
+  .pf-memory-row article{padding:10px}
+  .pf-connect-card{flex-direction:column;align-items:flex-start;gap:10px}
+  .pf-connect-card .pf-btn-small{width:100%}
+  .pf-chat-main p{max-width:200px}
+  .pf-tabs-new{overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;flex-wrap:nowrap;width:100%}
+  .pf-tabs-new button{flex:none;white-space:nowrap;font-size:11px;padding:7px 12px}
+}
+
+/* Desktop fine-tuning */
+@media(min-width:901px){
+  .pf-page{max-width:1120px}
+  .pf-hero{padding:24px 28px}
+  .pf-workspace{gap:20px}
+  .pf-section{padding:22px}
+  .pf-kpis{gap:14px}
+  .pf-two-col{gap:20px}
+}

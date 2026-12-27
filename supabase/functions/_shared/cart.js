@@ -1,7 +1,7 @@
 import {chat,providerOrder,simpleCustomerReply} from "./integrations.js";
 import {interpretTurn} from "./orchestrator.js";
 import {catalogItem} from "./core.js";
-import {operationPlan,identifyLines} from "./agent.js";
+import {applyOperations,identifyLines} from "./agent.js";
 import {agentPolicy,recentDialogue,groundedInformation,courtesy,informationalCourtesy,trainingAnswer,optionReference,safeModelReply,retrievedKnowledge,groundedKnowledge,dialogueResponse,aiPolicy} from "./conversation.js";
 const norm=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
 const clean=(v,n=200)=>typeof v==="string"?v.trim().slice(0,n):"";
@@ -1513,13 +1513,66 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
   }
  }
  if(!answer&&settings.agent_ops){
-   answer=await operationPlan(state,c,text,settings,env,fetcher,entry=>{
-    // Keep diagnostics structured and free of customer message text or contact data.
-    console.log("PF_AGENT_OPS_AUDIT",JSON.stringify(entry));
-    if(typeof settings.onDecision==="function")settings.onDecision(entry);
-   });
-   if(answer)answer.operations=true;
+  const decision=await interpretTurn(state,c,text,settings,env,fetcher,entry=>{
+   console.log("PF_UNIFIED_TURN_AUDIT",JSON.stringify({provider:entry.provider||"nvidia",intent:entry.intent||"unknown",accepted:entry.accepted===true,actionCount:entry.actionCount||0,reason:entry.reason||null}));
+  });
+  if(decision){
+   const actions=decision.actions||[];
+   const handoff=actions.find(a=>a.name==="human.request");
+   const confirm=actions.find(a=>a.name==="orders.confirm");
+   const menu=actions.find(a=>a.name==="media.send_menu");
+   if(handoff)return {cart:c,reply:decision.reply||"Vou chamar nossa equipe para continuar seu atendimento.",handoff:true,handoffReason:handoff.arguments.reason,rule:"unified_handoff"};
+   if(confirm){
+    if(c.phase==="review"&&c.quote&&c.awaiting==="review"&&reviewYes(text))return {cart:{...c,phase:"confirmed"},reply:decision.reply||"Perfeito! Vou confirmar seu pedido.",rule:"unified_confirmation"};
+    return {cart:c,reply:decision.clarification||"Só preciso que você confirme o resumo do pedido com um Sim.",preserveQuestion:true,sidePending:true,rule:"confirmation_not_authorized"};
+   }
+   if(menu)return {cart:c,reply:decision.reply||"Vou te enviar o cardápio.",sendMenuImage:true,preserveQuestion:true,rule:"unified_menu_media"};
+   const ops=[];
+   for(const action of actions){
+    const a=action.arguments||{};
+    if(action.name==="cart.add_items")for(const item of a.items||[])ops.push({op:"add",item:{product:item.product,qty:item.qty,size:item.size??null,flavors:item.flavors||[],extras:item.extras||[],note:item.note||""},evidence:item.evidence});
+    else if(action.name==="cart.update_item")ops.push({op:"edit",lineId:a.line_id,fields:a.fields,evidence:a.evidence});
+    else if(action.name==="cart.remove_item")ops.push({op:"remove",lineId:a.line_id,evidence:a.evidence});
+    else if(action.name==="checkout.set_details")ops.push({op:"set",fields:a.fields,evidence:a.evidence});
+   }
+   if(ops.length){
+    const order=applyOperations(state,c,text,{intent:"update",ops});
+    answer={order,reply:decision.reply,operations:true,unified:true};
+   }else if(actions.some(a=>a.name==="checkout.request_confirmation")){
+    return finishSelection(state,c,decision.reply||"Vamos conferir seu pedido.");
+   }else if(actions.some(a=>a.name==="cart.get_summary")){
+    if(!c.items.length)return {cart:c,reply:"Seu carrinho ainda está vazio. O que gostaria de pedir?",preserveQuestion:true,rule:"unified_empty_cart"};
+    try{const q=quote(state,c);return {cart:c,reply:render(q,c),preserveQuestion:true,catalogAnswer:true,rule:"unified_cart_summary"}}
+    catch{return {cart:c,reply:"Há um item que precisa ser revisado antes de calcular o resumo.",preserveQuestion:true,rule:"unified_cart_invalid"}}
+   }else if(actions.some(a=>a.name==="store.get_hours")){
+    return {cart:c,reply:groundedInformation(state,"Quais são os horários de atendimento?",settings)||decision.reply,preserveQuestion:true,catalogAnswer:true,rule:"unified_hours"};
+   }else if(actions.some(a=>a.name==="delivery.get_coverage")){
+    const a=actions.find(x=>x.name==="delivery.get_coverage").arguments;
+    const query=a.neighborhood?"Qual é a taxa de entrega no bairro "+a.neighborhood+"?":"Quais são as áreas e taxas de entrega?";
+    return {cart:c,reply:groundedInformation(state,query,settings)||decision.reply,preserveQuestion:true,catalogAnswer:true,rule:"unified_delivery"};
+   }else if(actions.some(a=>a.name==="catalog.search")){
+    const a=actions.find(x=>x.name==="catalog.search").arguments;
+    return {cart:c,reply:catalogBrowse(state,a.query)||decision.reply,preserveQuestion:true,catalogAnswer:true,rule:"unified_catalog_search"};
+   }else if(actions.some(a=>a.name==="catalog.get_item")){
+    const a=actions.find(x=>x.name==="catalog.get_item").arguments,p=state.products.find(x=>x.id===a.product_id&&available(x));
+    if(!p)return {cart:c,reply:"Esse item não está disponível no cardápio atual.",preserveQuestion:true,rule:"unified_catalog_missing"};
+    const fact=catalogFacts(state,"Quais são as informações de "+p.name+"?",c);
+    return {cart:c,reply:fact||decision.reply,preserveQuestion:true,catalogAnswer:true,rule:"unified_catalog_item"};
+   }else if(actions.some(a=>a.name==="faq.search")){
+    const query=norm(actions.find(a=>a.name==="faq.search").arguments.query);
+    const candidates=(decision.context?.faqCandidates||[]).filter(x=>norm(x.question).includes(query)||query.includes(norm(x.question)));
+    if(candidates.length===1){
+     const answer=groundedKnowledge(text,settings,candidates[0].id);
+     if(answer)return {cart:c,reply:answer,preserveQuestion:true,sidePending:true,rule:"unified_faq"};
+    }
+    return {cart:c,reply:decision.clarification||"Pode me explicar um pouco melhor o que gostaria de saber?",preserveQuestion:true,sidePending:true,rule:"unified_faq_clarify"};
+   }else if(["conversation","inquiry","clarify"].includes(decision.intent)){
+    return {cart:c,reply:decision.reply||decision.clarification||"Pode me explicar melhor?",preserveQuestion:true,sidePending:true,rule:"unified_dialogue"};
+   }else if(["order_change","checkout"].includes(decision.intent)){
+    return {cart:c,reply:decision.clarification||"Qual item ou informação você deseja alterar?",preserveQuestion:true,sidePending:true,fallback:true,rule:"unified_action_clarify"};
+   }
   }
+ }
  if(!answer&&!settings.agent_ops&&aiPolicy(settings).semantic)for(const p of providerOrder(settings).slice(0,aiPolicy(settings).provider_attempts)){const model=env[p.toUpperCase()+"_MODEL"]||(p==="nvidia"?settings.model:null),key=env[p.toUpperCase()+"_API_KEY"];if(!model||!key)continue;try{const candidate=await chat(p,model,key,prompt,fetcher,agentPolicy(settings),recentDialogue(settings.history));if(candidate.order&&!["info","update","new","cancel","checkout"].includes(candidate.order.intent))throw Error("INVALID_INTENT");answer=candidate;console.log("PF_CART_PROVIDER",p);break}catch{console.warn("PF_CART_PROVIDER_FAILED",p)}}
  const pizzaIntent=c.phase!=="confirmed"&&/\bpizza\b/.test(short)&&/\b(?:quero|queria|gostaria|adiciona|adicionar|adicione|coloca|colocar|inclui|inclua|faltando|faltou|pedir)\b/.test(short)&&!/\b(?:nao|sem|tira|retira|troca|troque|quanto|preco|valor|cardapio|mexer|alterar|editar|mudar|corrigir)\b/.test(short);
  const askedFlavors=pizzaIntent?state.products.filter(p=>available(p)&&p.category==="Pizza"&&mentioned(p,short,state)).map(p=>p.id):[];

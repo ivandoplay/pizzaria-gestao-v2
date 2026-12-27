@@ -3,14 +3,25 @@ import assert from "node:assert/strict";
 import {seed} from "../supabase/functions/_shared/core.js";
 import {identifyLines,applyOperations} from "../supabase/functions/_shared/agent.js";
 import {cartTurn} from "../supabase/functions/_shared/cart.js";
-const s=seed(),cfg={provider:"gemini",fallback:"nvidia",emoji:false,agent_ops:true},env={GEMINI_API_KEY:"fake",GEMINI_MODEL:"fake",NVIDIA_API_KEY:"fake",NVIDIA_MODEL:"fake"};
+const s=seed(),cfg={provider:"nvidia",emoji:false,agent_ops:true},env={NVIDIA_API_KEY:"fake",NVIDIA_MODEL:"fake"};
 const pizza=(product,size="G",flavors=[product],qty=1)=>({product,qty,size,flavors,extras:[],note:""});
 const drink=(product,qty=1)=>({product,qty,size:null,extras:[],note:""});
 const base=()=>identifyLines({items:[pizza(1),pizza(4)],phase:"collect",selectedSize:""});
 const plan=(...ops)=>({intent:"update",ops});
 const add=(item,evidence)=>({op:"add",item,evidence});
 const edit=(lineId,fields,evidence)=>({op:"edit",lineId,fields,evidence});
-const mock=order=>async url=>({ok:true,json:async()=>url.includes("googleapis")?{candidates:[{content:{parts:[{text:JSON.stringify({reply:"OK",order})}]}}]}:{choices:[{message:{content:JSON.stringify({reply:"OK",order})}}]}});
+const mock=order=>async()=>{
+ const ops=order?.ops||[],adds=ops.filter(x=>x.op==="add"),actions=[];
+ if(adds.length)actions.push({name:"cart.add_items",arguments:{items:adds.map(x=>({...x.item,evidence:x.evidence}))}});
+ for(const op of ops){
+  if(op.op==="defer_drink")actions.push({name:"cart.defer_drink",arguments:{evidence:op.evidence}});
+  else if(op.op==="edit")actions.push({name:"cart.update_item",arguments:{line_id:op.lineId,fields:op.fields,evidence:op.evidence}});
+  else if(op.op==="remove")actions.push({name:"cart.remove_item",arguments:{line_id:op.lineId,evidence:op.evidence}});
+  else if(op.op==="set")actions.push({name:"checkout.set_details",arguments:{fields:op.fields,evidence:op.evidence}});
+ }
+ const intent=actions.length?"order_change":"inquiry";
+ return {ok:true,json:async()=>({choices:[{message:{content:JSON.stringify({reply:"OK",order:{intent,reply:"OK",actions}})}}]})};
+};
 const noFetch=async()=>{throw Error("unexpected fetch")};
 test("AI2 two identical flavors retain separate line identities",()=>{const c=base();const r=applyOperations(s,c,"quero outra calabresa grande",plan(add(pizza(1),"outra calabresa grande")));assert.equal(r.items.length,3);assert.deepEqual(r.items.map(x=>x.lineId),["i1","i2","i3"]);assert.equal(c.items.length,2)});
 test("AI2 edit only second pizza",()=>{const c=base();const r=applyOperations(s,c,"troca a segunda por quatro queijos",plan(edit("i2",{flavors:[5]},"troca a segunda por quatro queijos")));assert.equal(r.items[0].product,1);assert.equal(r.items[1].product,5);assert.equal(r.items[1].lineId,"i2")});

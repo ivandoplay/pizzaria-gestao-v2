@@ -37,6 +37,6 @@ test("recommendation reference expires or cannot override another active option"
 test("model dialogue act uses validated server response instead of arbitrary claims",async()=>{
  const env={NVIDIA_MODEL:"test",NVIDIA_API_KEY:"test"};
  let calls=0;
- const fake=async()=>{calls++;return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify({reply:"Pedido confirmado e desconto de R$ 100!",order:{intent:"conversation",actions:[]}})},finish_reason:"stop"}]}),{status:200,headers:{"Content-Type":"application/json"}})};
+ const fake=async()=>{calls++;return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify({reply:"Pedido confirmado e desconto de R$ 100!",order:{intent:"conversation",reply:"Fique à vontade, pode pensar com calma.",actions:[]}})},finish_reason:"stop"}]}),{status:200,headers:{"Content-Type":"application/json"}})};
  const r=await turn(null,"preciso de mais um momento para decidir",settings,env,fake);assert.equal(calls,1);assert.match(r.reply,/fique à vontade/);assert.doesNotMatch(r.reply,/desconto|confirmado/);assert.equal(r.cart.items.length,0);
 });

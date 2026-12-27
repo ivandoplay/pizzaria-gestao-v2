@@ -36,7 +36,7 @@ function similar(a,b){
  if(a===b) return true;
  const d=lev(a,b), len=Math.max(a.length,b.length);
  if(len<=4) return d<=1;
- if(len<=7) return d<=2;
+ if(len<=7) return d<=1;
  return d<=2 && d/len<=0.25;
 }
 const empty=()=>({items:[],customer:"",address:"",zone:"",method:"",changeFor:null,pixTiming:"",phase:"collect",quote:null,mode:"",offered:false,awaiting:"",lastQuestion:"",pendingPizza:false,selectedSize:"",pendingDrink:false});

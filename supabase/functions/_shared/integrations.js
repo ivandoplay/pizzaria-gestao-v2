@@ -90,9 +90,8 @@ export function simpleCustomerReply(state,conversation,settings){
  if(latest?.role!=="customer")return null;
  const t=String(latest.text||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9\s]/g," ").replace(/\s+/g," ").trim();
  if(/^(?:oi|ola|opa|bom dia|boa tarde|boa noite)(?: tudo bem)?$/.test(t)){
-  if(settings.welcome_message && String(settings.welcome_message).trim()) return {reply:String(settings.welcome_message).trim(),order:null};
   const greeting=t.startsWith("bom dia")?"Bom dia":t.startsWith("boa tarde")?"Boa tarde":t.startsWith("boa noite")?"Boa noite":"Oi";
-  return {reply:greeting+"!"+(settings.emoji?" 🍕":"")+"\n\nComo posso te ajudar?",order:null};
+  return {reply:"Olá! Seja muito bem-vindo(a)! 🍕😃\n\nVai querer dar uma olhadinha no nosso cardápio ou já podemos anotar seu pedido?",order:null};
  }
  if(/^(?:(?:oi|ola|bom dia|boa tarde|boa noite) )?(?:quais (?:sao )?(?:os )?sabores(?: de pizzas?)?(?: (?:voces|voce) (?:tem|possuem))?|(?:me )?(?:manda|mande|envia|envie|mostra|mostre) (?:os )?sabores(?: de pizzas?)?|sabores(?: de pizzas?)?)$/.test(t)){
   const flavors=state.products.filter(x=>x.active&&x.category==="Pizza"&&(x.stock===null||x.stock>0)).map(x=>String(x.name).replace(/[\r\n]+/g," ").trim()).filter(Boolean);

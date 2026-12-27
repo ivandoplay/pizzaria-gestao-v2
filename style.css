@@ -347,8 +347,15 @@ dialog:has(#simLog) textarea{min-height:70px}
 .pf-gallery-item .pf-gallery-legend{position:relative;background:var(--bg);color:var(--ink);padding:8px 10px;font-size:11px;font-weight:700;border-top:1px solid var(--border);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pf-gallery-item .pf-gallery-actions{position:absolute;top:8px;right:8px;display:flex;gap:6px;opacity:0;transition:.15s}
 .pf-gallery-item:hover .pf-gallery-actions{opacity:1}
-.pf-gallery-add{border:2px dashed var(--border);border-radius:14px;display:grid;place-items:center;padding:24px;cursor:pointer;background:var(--bg);aspect-ratio:4/3;gap:8px;color:var(--muted);font-size:12px;font-weight:600;min-height:140px}
+.pf-instructions-text{white-space:pre-wrap;line-height:1.6;font-size:13px;color:var(--ink)}
+.pf-instructions-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px}
+.pf-link-btn{background:none;border:0;padding:0;color:var(--accent);font-size:12px;font-weight:700;cursor:pointer;text-decoration:underline}
+.pf-link-btn:hover{opacity:.8}
+.reports-empty{margin:8px 0 14px}
+.pf-gallery-add{border:2px dashed var(--border);border-radius:14px;display:grid;place-items:center;padding:24px;cursor:pointer;background:var(--bg);aspect-ratio:4/3;gap:8px;color:var(--muted);font-size:12px;font-weight:600;min-height:140px;width:100%;transition:border-color .15s,background .15s,color .15s}
 .pf-gallery-add:hover{border-color:var(--pf-gold);color:var(--pf-warm);background:var(--pf-cream)}
+.pf-gallery-add:active{transform:scale(.98)}
+.pf-gallery-add:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .pf-hint-box{background:var(--pf-cream);border:1px solid var(--pf-gold2);border-radius:10px;padding:12px;font-size:12px;line-height:1.5;color:var(--pf-warm)}
 .pf-bubble-preview{background:var(--bg);border:1px solid var(--border);border-radius:14px 14px 14px 4px;padding:14px;font-size:13px;line-height:1.5;white-space:pre-wrap}
 .pf-bubble-preview.is-hero{background:linear-gradient(135deg,var(--pf-cream),#fff);border-color:var(--pf-gold2);color:var(--pf-warm)}
@@ -432,6 +439,8 @@ body.dark .pf-kpi{background:#1e1f26;border-color:#34353f}
   .pf-hero-kpis div{flex:1}
   .pf-persona-grid{grid-template-columns:1fr}
   .pf-gallery-grid{grid-template-columns:repeat(2,1fr)}
+  .pf-gallery-add{min-height:170px;padding:28px;font-size:13px;gap:10px}
+  .pf-gallery-add span{font-size:26px}
   .pf-chat{grid-template-columns:40px 1fr;gap:10px}
   .pf-chat-actions{grid-column:1 / -1;justify-content:flex-start;padding-left:50px}
 }

@@ -9,7 +9,7 @@ SECURITY DEFINER
 SET search_path=''
 AS $$
 DECLARE
-  target_target_jid text := p_data->>'jid';
+  target_target_target_jid text := p_data->>'jid';
   message_text text := left(coalesce(p_data->>'text',''),4000);
 BEGIN
   IF p_op='outbound'

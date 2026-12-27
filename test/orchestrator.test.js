@@ -47,3 +47,9 @@ test("the public action vocabulary is explicit and unique",()=>{
  assert.equal(new Set(TURN_ACTIONS).size,TURN_ACTIONS.length);
  assert.ok(TURN_ACTIONS.includes("media.send_menu"));
 });
+
+test("rejects prices that are not present in the trusted catalog or delivery areas",()=>{
+ const context=buildTurnContext(state,null,"Quanto custa?",settings);
+ assert.throws(()=>validateTurnDecision({intent:"inquiry",reply:"Custa R$ 99,90.",actions:[]},context),/TURN_UNGROUNDED_PRICE/);
+ assert.equal(validateTurnDecision({intent:"inquiry",reply:"A Coca-Cola custa R$ 12,00.",actions:[]},context).reply,"A Coca-Cola custa R$ 12,00.");
+});

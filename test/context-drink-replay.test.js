@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {seed} from "../supabase/functions/_shared/core.js";
 import {cartTurn} from "../supabase/functions/_shared/cart.js";
 import {evalStep} from "../supabase/functions/_shared/dialogue-eval.js";
-const state=seed(),cfg={provider:"gemini",agent_ops:true,emoji:false,test_mode:true};
+const state=seed(),cfg={provider:"nvidia",model:"fake",agent_ops:true,emoji:false,test_mode:true};
 state.products.find(p=>p.id===10).price=1800;
 const noFetch=async()=>{throw Error("unexpected network call")};
 const turn=(cart,message)=>cartTurn(state,cart,message,cfg,{},noFetch);
@@ -45,9 +45,9 @@ test("pickup: preserve separate and compound checkout flows",async()=>{
  }
 });
 test("evaluation does not imply attendee model coverage when rules do all work",async()=>{
- const providers={settings:{provider:"gemini",model:"fake"},GEMINI_API_KEY:"fake",NVIDIA_API_KEY:"fake2",NVIDIA_MODEL:"fake2"};
- const fake=async(url)=>{assert.match(url,/generativelanguage/);return {ok:true,json:async()=>({candidates:[{content:{parts:[{text:JSON.stringify({reply:"Quero uma pizza grande de calabresa",order:null})}]}}]})}};
- const r=await evalStep({scenarioId:"checkout",customerProvider:"gemini",attendantProvider:"nvidia"},providers,fake);
+ const providers={settings:{provider:"nvidia",model:"fake"},NVIDIA_API_KEY:"fake",NVIDIA_MODEL:"fake"};
+ const fake=async(url)=>{assert.match(url,/integrate\.api\.nvidia/);return {ok:true,json:async()=>({choices:[{message:{content:JSON.stringify({reply:"Quero uma pizza grande de calabresa",order:null})}}]})}};
+ const r=await evalStep({scenarioId:"checkout",customerProvider:"nvidia",attendantProvider:"nvidia"},providers,fake);
  assert.equal(r.calls.attendant,0);assert.equal(r.grade.modelCovered,false);assert.deepEqual(r.grade.modelCoverage,{customer:1,attendant:0});
 });
 

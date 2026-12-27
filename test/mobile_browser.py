@@ -270,7 +270,10 @@ try:
             page.locator('#modal select[name="provider_attempts"]').select_option("1")
             check_width(page,"AI policy")
             submit(page)
-            expect(page.get_by_text("2 falha(s) consecutiva(s)",exact=True)).to_be_visible()
+            action(page,"aiPolicy")
+            expect(page.locator('#modal select[name="handoff_after"]')).to_have_value("2")
+            expect(page.locator('#modal select[name="provider_attempts"]')).to_have_value("1")
+            page.locator('#modal button[data-close]').first.click()
 
             action(page,"aiTab","overview")
             expect(page.get_by_role("heading",name="Assistente de gestão",exact=True)).to_be_visible()

@@ -23,6 +23,6 @@ test("preserves two explicit pizzas and answers a Coca-Cola price question in th
  ]);
  assert.match(result.reply,/Coca-Cola 350 ml/);
  assert.match(result.reply,/Coca-Cola 2 L/);
- assert.match(result.reply,/R\$ 8,00/);
- assert.match(result.reply,/R\$ 18,00/);
+ assert.match(result.reply,/R\$\s*8,00/);
+ assert.match(result.reply,/R\$\s*18,00/);
 });

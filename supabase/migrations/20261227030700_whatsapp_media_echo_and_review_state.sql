@@ -9,7 +9,7 @@ SECURITY DEFINER
 SET search_path=''
 AS $$
 DECLARE
-  jid text := p_data->>'jid';
+  target_jid text := p_data->>'jid';
   message_text text := left(coalesce(p_data->>'text',''),4000);
 BEGIN
   IF p_op='outbound'
@@ -17,7 +17,7 @@ BEGIN
      AND EXISTS (
        SELECT 1
        FROM private.pf_outgoing o
-       WHERE o.jid=jid
+       WHERE o.jid=target_jid
          AND o.created_at >= clock_timestamp()-interval '8 seconds'
          AND o.external_id IS NOT NULL
      )

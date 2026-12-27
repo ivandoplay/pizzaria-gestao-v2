@@ -563,3 +563,43 @@ test("planejador envia papéis nativos e histórico filtrado nos três provedore
   assert.equal(wire.split("MENSAGEM_ATUAL").length-1,1);
  }
 });
+
+test("interrupted pizza-size choice resumes after a delivery-fee side question",async()=>{
+ const start=await run(["Quero uma pizza calabresa"]);
+ assert.equal(start.cart.awaiting,"size");
+ assert.equal(start.cart.items.length,1);
+ assert.equal(start.cart.items[0].size,null);
+
+ const fee=await turn(start.cart,"Qual a taxa de entrega?");
+ assert.equal(fee.cart.infoPending?.kind,"deliveryZone");
+ assert.equal(fee.cart.items[0].size,null);
+
+ const zone=await turn(fee.cart,"Centro");
+ assert.equal(zone.cart.infoPending,undefined);
+ assert.equal(zone.cart.items.length,1);
+ assert.equal(zone.cart.items[0].size,null);
+ assert.match(zone.reply,/tamanho/i);
+
+ const resumed=await turn(zone.cart,"Grande");
+ assert.equal(resumed.cart.items.length,1);
+ assert.equal(resumed.cart.items[0].size,"G");
+ assert.deepEqual(resumed.cart.items[0].flavors,[1]);
+});
+
+test("multiple read-only interruptions preserve the exact pending pizza line",async()=>{
+ const start=await run(["Quero uma pizza grande de calabresa"]);
+ const before=JSON.parse(JSON.stringify(start.cart.items));
+ const questions=["Aceitam Pix?","Qual o horário de funcionamento?","Quais sabores vocês têm?","Quanto custa a grande?"];
+ let current=start.cart;
+ for(const question of questions){
+  const side=await turn(current,question);
+  assert.deepEqual(side.cart.items,before,question);
+  assert.equal(side.cart.phase,"collect",question);
+  current=side.cart;
+ }
+ const resumed=await turn(current,"Adiciona uma Coca-Cola de 2 litros");
+ assert.equal(resumed.cart.items.length,2);
+ assert.equal(resumed.cart.items[0].product,1);
+ assert.equal(resumed.cart.items[0].size,"G");
+ assert.equal(resumed.cart.items[1].product,10);
+});

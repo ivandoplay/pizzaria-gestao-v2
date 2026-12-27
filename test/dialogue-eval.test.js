@@ -114,7 +114,7 @@ test("cartTurn persists partial-pizza state and asks only about the unresolved p
  assert.equal(first.cart.items.length,1);
  assert.equal(first.cart.pendingPizza,true);
  assert.equal(first.cart.selectedSize,"P");
- assert.match(first.reply,/apenas um sabor/i);
+ assert.match(first.reply,/pequena.*sabor/i);
  const second=await cartTurn(state,first.cart,"Deixa apenas portuguesa",{
   ...settings,history:[{role:"customer",text:original},{role:"assistant",text:first.reply}]
  },env,response({

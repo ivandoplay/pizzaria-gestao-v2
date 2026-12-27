@@ -1445,7 +1445,8 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  let ack="";
  if(changed&&c.items.length){try{ack="*Pedido atualizado*\n"+c.items.map(x=>{const l=catalogItem(state,x);return "• "+l.qty+"× "+l.name+" — "+br(l.qty*l.price)}).join("\n")+"\n\n"}catch{}}
  if(o.pendingPizza===true){
-  const clarification=safeModelReply(o.clarification,state,c)||"Uma das pizzas precisa de um ajuste. Qual sabor você deseja manter?";
+  const pendingSize=state.pizzaSizes.find(z=>z.active&&z.code===c.selectedSize);
+  const clarification=safeModelReply(o.clarification,state,c)||(pendingSize?"A pizza "+pendingSize.name.toLowerCase()+" permite até "+pendingSize.maxFlavors+" "+(pendingSize.maxFlavors===1?"sabor":"sabores")+". Qual sabor você prefere manter?":"Uma das pizzas precisa de um ajuste. Qual sabor você deseja manter?");
   c.awaiting="flavor";c.lastQuestion=clarification;
   return {cart:c,reply:ack+clarification,preserveQuestion:true,sidePending:true,rule:"partial_pizza_clarification"};
  }

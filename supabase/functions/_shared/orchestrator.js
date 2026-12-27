@@ -104,8 +104,8 @@ export function validateTurnDecision(raw, context) {
   const clarification=clean(raw.clarification,400);
   const actions=Array.isArray(raw.actions)?raw.actions:[];
   if(actions.length>12 || actions.some(action=>!validAction(action))) throw Error("TURN_SCHEMA_ACTION");
-  if(raw.intent==="confirmation" && !actions.some(a=>a.name==="orders.confirm")) throw Error("TURN_CONFIRMATION_ACTION");
-  if(raw.intent==="handoff" && !actions.some(a=>a.name==="human.request")) throw Error("TURN_HANDOFF_ACTION");
+  if(raw.intent==="confirmation" && (actions.length!==1 || actions[0].name!=="orders.confirm")) throw Error("TURN_CONFIRMATION_ACTION");
+  if(raw.intent==="handoff" && (actions.length!==1 || actions[0].name!=="human.request")) throw Error("TURN_HANDOFF_ACTION");
   if(raw.intent==="clarify" && !clarification && !reply) throw Error("TURN_CLARIFICATION_EMPTY");
   if(["conversation","inquiry"].includes(raw.intent) && actions.some(a=>["cart.add_items","cart.update_item","cart.remove_item","checkout.set_details","orders.confirm"].includes(a.name))) throw Error("TURN_INTENT_ACTION_MISMATCH");
   if(actions.some(a=>a.name==="orders.confirm") && raw.intent!=="confirmation") throw Error("TURN_CONFIRMATION_INTENT_MISMATCH");

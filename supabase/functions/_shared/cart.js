@@ -275,7 +275,7 @@ function finishSelection(state,c,ack=""){
  c.phase="collect";c.quote=null;
  const m=missing(state,c);if(m)return {cart:c,reply:(ack?ack+"\n\n":"")+m};
  const q=quote(state,c);if(needsChange(c)&&c.changeFor>0&&c.changeFor<q.total){c.changeFor=null;return {cart:c,reply:"O total é "+br(q.total)+". Para qual valor você precisa de troco?"}}
- c.phase="review";c.quote=q;return {cart:c,reply:render(q,c)};
+ c.phase="review";c.awaiting="review";c.quote=q;return {cart:c,reply:render(q,c)};
 }
 // Parse only unambiguous, simple pizza phrases; retain incomplete pizza instead of guessing size.
 function pizzaRequest(state,t){
@@ -1378,7 +1378,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  if(c.pendingPizza||c.selectedSize){
   const chosen=state.products.filter(p=>available(p)&&p.category==="Pizza"&&mentioned(p,short,state));
   const flavorOnly=chosen.length===1&&/^(?:quero (?:a |de )?|pode ser (?:a |de )?|de |sabor )?[\p{L}0-9 -]+$/u.test(short)&&!/\b(?:nao|sem|troque|tira|retira|quanto|preco|valor|mais|bebida|coca|endereco|pagar)\b/.test(short);
-  if(flavorOnly&&c.selectedSize){const flavor=chosen[0],item={product:flavor.id,qty:1,size:c.selectedSize,flavors:[flavor.id],extras:[],note:""};try{const l=catalogItem(state,item);c.items.push(item);c.pendingPizza=false;c.selectedSize="";c.awaiting="";c.phase="collect";c.quote=null;const m=missing(state,c);if(m)return {cart:c,reply:"Anotei "+l.name+" — "+br(l.price)+".\n\n"+m};const q=quote(state,c);if(needsChange(c)&&c.changeFor>0&&c.changeFor<q.total){c.changeFor=null;return {cart:c,reply:"O total é "+br(q.total)+". Para qual valor você precisa de troco?"}}c.phase="review";c.quote=q;return {cart:c,reply:render(q,c)}}catch{}}
+  if(flavorOnly&&c.selectedSize){const flavor=chosen[0],item={product:flavor.id,qty:1,size:c.selectedSize,flavors:[flavor.id],extras:[],note:""};try{const l=catalogItem(state,item);c.items.push(item);c.pendingPizza=false;c.selectedSize="";c.awaiting="";c.phase="collect";c.quote=null;const m=missing(state,c);if(m)return {cart:c,reply:"Anotei "+l.name+" — "+br(l.price)+".\n\n"+m};const q=quote(state,c);if(needsChange(c)&&c.changeFor>0&&c.changeFor<q.total){c.changeFor=null;return {cart:c,reply:"O total é "+br(q.total)+". Para qual valor você precisa de troco?"}}c.phase="review";c.awaiting="review";c.quote=q;return {cart:c,reply:render(q,c)}}catch{}}
  }
  const explicitCoke=/^(?:(?:eu )?(?:quero|queria|vou querer|me ve|me manda|adiciona|adicione|coloca|coloque|inclui|inclua)(?: tambem)? )?(?:uma |1 )?coca(?:[ -]cola)?(?: de)?\s+((?:2|dois)\s*(?:l|litros?)|(?:350|trezentos e cinquenta)\s*(?:ml|mililitros?)|lata|latinha)$/i.exec(short);
  if(explicitCoke&&c.phase!=="confirmed"&&!c.pendingDrink&&!raw.includes("?")){
@@ -1430,7 +1430,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
   }
  if(price!==null&&chosen.length!==1)return {cart:{...c,phase:"collect",quote:null},reply:(chosen.length?"Há mais de uma opção com esse preço. Qual volume você prefere?":"Não encontrei uma Coca-Cola por "+br(price)+". Veja os valores disponíveis:")+"\n\n"+drinkMenu(state)};
  if(chosen.length===1&&(ref.recognized||price!==null||/^(?:(?:quero|vou querer|prefiro|pode ser)\s+)?(?:(?:a|o)\s+)?(?:coca(?:[ -]cola)?\s*)?(?:de\s+)?(?:(?:2|dois)\s*(?:l|litros?)|(?:350|trezentos e cinquenta)\s*(?:ml|mililitros?)|lata|latinha)(?:\s+mesmo)?(?:,\s*(?:que\s+)?(?:e\s+)?a mais barata(?:\s+ne)?)?$/.test(short))){
-  const p=chosen[0];c.items.push({product:p.id,qty:1,size:null,extras:[],note:""});c.pendingDrink=false;c.offered=true;c.phase="collect";c.quote=null;const m=missing(state,c);if(m)return {cart:c,reply:p.name+" adicionada — "+br(p.price)+".\n\n"+m};const q=quote(state,c);if(needsChange(c)&&c.changeFor>0&&c.changeFor<q.total){c.changeFor=null;return {cart:c,reply:"O total é "+br(q.total)+". Para qual valor você precisa de troco?"}}c.phase="review";c.quote=q;return {cart:c,reply:render(q,c)}
+  const p=chosen[0];c.items.push({product:p.id,qty:1,size:null,extras:[],note:""});c.pendingDrink=false;c.offered=true;c.phase="collect";c.quote=null;const m=missing(state,c);if(m)return {cart:c,reply:p.name+" adicionada — "+br(p.price)+".\n\n"+m};const q=quote(state,c);if(needsChange(c)&&c.changeFor>0&&c.changeFor<q.total){c.changeFor=null;return {cart:c,reply:"O total é "+br(q.total)+". Para qual valor você precisa de troco?"}}c.phase="review";c.awaiting="review";c.quote=q;return {cart:c,reply:render(q,c)}
  }}
  if(c.items.length&&c.phase!=="confirmed"&&/^(?:oi|ola|boa noite|bom dia|boa tarde|opa)$/.test(short))return {cart:c,reply:"Olá! Seu pedido continua salvo.\n\n"+(missing(state,c)||"Quer revisar seu pedido?")};
  if(!c.items.length&&c.phase!=="confirmed"){const simple=simpleCustomerReply(state,{history:[{role:"customer",text}],draft:null},settings);if(simple)return {cart:c,reply:simple.reply}}

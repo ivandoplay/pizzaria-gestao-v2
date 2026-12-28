@@ -1,8 +1,8 @@
-import { authenticate, configuration, catalog, json, parse } from "https://raw.githubusercontent.com/ivandoplay/pizzaria-gestao-v2/main/supabase/functions/_shared/common.js";
-import { seed } from "https://raw.githubusercontent.com/ivandoplay/pizzaria-gestao-v2/main/supabase/functions/_shared/core.js";
-import { cartTurnAi as cartTurn } from "https://raw.githubusercontent.com/ivandoplay/pizzaria-gestao-v2/main/supabase/functions/_shared/cart.js";
-import { dialogueOutcome } from "https://raw.githubusercontent.com/ivandoplay/pizzaria-gestao-v2/main/supabase/functions/_shared/conversation.js";
-import { resolveChoice } from "https://raw.githubusercontent.com/ivandoplay/pizzaria-gestao-v2/main/supabase/functions/_shared/choices.js";
+import { authenticate, configuration, catalog, json, parse } from "../_shared/common.js";
+import { seed } from "../_shared/core.js";
+import { cartTurnAi as cartTurn } from "../_shared/cart.js";
+import { dialogueOutcome } from "../_shared/conversation.js";
+
 const cleanHistory = value => Array.isArray(value) ? value.slice(-24).map(x => ({role:x?.role==="assistant"?"assistant":"user",text:String(x?.text||"").slice(0,4000)})) : [];
 Deno.serve(async req => {
  if(req.method==="OPTIONS")return new Response("ok",{headers:{"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS"}});

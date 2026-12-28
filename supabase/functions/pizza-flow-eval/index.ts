@@ -42,7 +42,7 @@ Deno.serve(async req=>{
    });
    return json({...dialogueOutcome(result,b.cart,settings),statuses},200,true);
   }
-  if(b.operation==="list")return json({providers:configuredProviders(cfg),probeIds,scenarios:scenarios.map(({id,persona})=>({id,persona}))},200,true);
+  if(b.operation==="list")return json({evaluatorVersion:"2026-12-28-ai-autonomy-v2",providers:configuredProviders(cfg),probeIds,scenarios:scenarios.map(({id,persona})=>({id,persona}))},200,true);
   if(!scenarios.some(s=>s.id===b.scenarioId)||!configuredProviders(cfg).includes(b.customerProvider)||!configuredProviders(cfg).includes(b.attendantProvider))return json({error:"Cenário ou provedores inválidos"},400,true);
   if(b.operation==="step")return json(await evalStep(b,cfg),200,true);
   if(b.operation==="probe"&&probeIds.includes(b.scenarioId))return json(await probe(b,cfg),200,true);

@@ -1,0 +1,47 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { cartTurn } from "../supabase/functions/_shared/cart.js";
+import { seed } from "../supabase/functions/_shared/core.js";
+
+const settings={provider:"nvidia",model:"nvidia/nemotron-3.5-super-vl-120b-a12b",agent_ops:true,test_mode:true,upsell:true,history:[],hours:{},instructions:"Somente simulação."};
+const env={NVIDIA_API_KEY:"test-key",NVIDIA_MODEL:settings.model};
+const response=decision=>({ok:true,json:async()=>({choices:[{finish_reason:"stop",message:{content:JSON.stringify(decision)}}]})});
+const turn=(intent,reply,actions=[])=>({intent,reply,actions,clarification:null,dadosParciais:{customer:null,address:null,zone:null,method:null}});
+
+test("every customer message reaches NVIDIA before any conversational answer",async()=>{
+ const state=seed();let calls=0;
+ const fetcher=async(url,init)=>{calls++;assert.match(url,/integrate\.api\.nvidia\.com/);return response(turn("conversation","Oi! Como posso te ajudar hoje?"));};
+ const result=await cartTurn(state,null,"oi",settings,env,fetcher);
+ assert.equal(calls,1);
+ assert.equal(result.reply,"Oi! Como posso te ajudar hoje?");
+ assert.equal(result.modelUsed,true);
+ assert.equal(result.rule,"ai_only_response");
+});
+
+test("NVIDIA controls a catalog action and receives its result before replying",async()=>{
+ const state=seed();let calls=0;let secondPrompt="";
+ const fetcher=async(url,init)=>{
+  calls++;
+  const body=JSON.parse(init.body);
+  if(calls===1)return response(turn("order_change","",[{name:"cart.add_items",arguments:{items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"",evidence:"pizza grande de calabresa"}]}}]));
+  secondPrompt=body.messages.map(x=>x.content||"").join("\n");
+  return response(turn("conversation","Anotei sua pizza grande de calabresa!"));
+ };
+ const result=await cartTurn(state,null,"Quero uma pizza grande de calabresa",settings,env,fetcher);
+ assert.equal(calls,2);
+ assert.equal(result.cart.items.length,1);
+ assert.equal(result.cart.items[0].size,"G");
+ assert.match(secondPrompt,/applied|toolResults/i);
+ assert.equal(result.reply,"Anotei sua pizza grande de calabresa!");
+});
+
+test("NVIDIA outage never falls through to deterministic chatbot replies",async()=>{
+ const state=seed();let calls=0;
+ const fetcher=async()=>{calls++;return {ok:false,status:503,json:async()=>({})};};
+ const result=await cartTurn(state,null,"Quero uma pizza grande de calabresa",settings,env,fetcher);
+ assert.equal(calls,2);
+ assert.equal(result.silent,true);
+ assert.equal(result.fallback,false);
+ assert.equal(result.rule,"ai_provider_unavailable");
+ assert.equal(result.reply,"");
+});

@@ -2070,6 +2070,13 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  return {cart,reply:lastDecision?.reply||"",preserveQuestion:true,rule:"ai_only_response",fallback:false,modelUsed:true};
 }
 
+export async function cartTurnLegacyForTests(state,stored,text,settings,env,fetcher=fetch){
+ const policy=aiPolicy(settings);
+ if(!policy.memory){settings={...settings,customerMemory:null,syntheticMemory:false};if(stored?.awaiting==="savedAddress")stored={...stored,awaiting:"address",savedAddressDeclined:true};}
+ if(!policy.recommendations&&stored?.dialogue?.lastAct==="recommend")stored={...stored,dialogue:null};
+ return cartTurnInternal(state,stored,text,settings,env,fetcher);
+}
+
 export async function cartTurn(state,stored,text,settings,env,fetcher=fetch){
  const policy=aiPolicy(settings);
  if(!policy.memory){settings={...settings,customerMemory:null,syntheticMemory:false};if(stored?.awaiting==="savedAddress")stored={...stored,awaiting:"address",savedAddressDeclined:true};}

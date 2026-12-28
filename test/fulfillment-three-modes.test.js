@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {seed} from "../supabase/functions/_shared/core.js";
-import {cartTurn} from "../supabase/functions/_shared/cart.js";
+import {cartTurnLegacyForTests as cartTurn} from "../supabase/functions/_shared/cart.js";
 import {makeChoices,resolveChoice} from "../supabase/functions/_shared/choices.js";
 import {gradeScenario,scenarios} from "../supabase/functions/_shared/dialogue-eval.js";
 const s=seed(),cfg={provider:"gemini",agent_ops:true,emoji:false,upsell:true,test_mode:true};

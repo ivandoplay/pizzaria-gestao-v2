@@ -174,6 +174,46 @@ test("autonomous reasoning limit hands off with context instead of inventing com
  assert.equal(result.cart.items.length,0);
 });
 
+test("a completed order is retained only as an idempotency marker, not exposed as memory",async()=>{
+ const state=seed();let prompt="";
+ const previous={items:[{product:1,qty:2,size:"G",flavors:[1],extras:[],note:"Sem cebola",lineId:"i1"}],customer:"Ana",address:"Rua Antiga 999",zone:"Centro",method:"Pix",mode:"delivery",phase:"confirmed",orderId:123};
+ const fetcher=async(url,init)=>{
+  prompt=JSON.parse(init.body).messages.map(x=>x.content||"").join("\\n");
+  return response(turn("conversation","Vamos começar um novo pedido. O que você gostaria?"));
+ };
+ const result=await cartTurn(state,previous,"Quero começar outro pedido",settings,env,fetcher);
+ assert.doesNotMatch(prompt,/Rua Antiga 999|Sem cebola|Ana/);
+ assert.match(prompt,/"phase":"confirmed"/);
+ assert.match(prompt,/"items":\[\]/);
+ assert.equal(result.cart.items.length,0);
+ assert.equal(result.cart.customer,"");
+ assert.equal(result.cart.address,"");
+ assert.equal(result.cart.orderId,123);
+});
+
+test("the first new-order mutation clears the previous order id and all previous checkout details",async()=>{
+ const state=seed();let calls=0;let firstPrompt="";
+ const previous={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"Sem cebola",lineId:"i1"}],customer:"Ana",address:"Rua Antiga 999",zone:"Centro",method:"Pix",mode:"delivery",phase:"confirmed",orderId:123};
+ const fetcher=async(url,init)=>{
+  calls++;
+  const body=JSON.parse(init.body);
+  if(calls===1){
+   firstPrompt=body.messages.map(x=>x.content||"").join("\\n");
+   return response(turn("order_change","",[{name:"cart.add_items",arguments:{items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"",evidence:"Quero uma pizza grande de calabresa"}]}}]));
+  }
+  return response(turn("conversation","Anotei sua pizza! Você prefere entrega ou retirada?"));
+ };
+ const result=await cartTurn(state,previous,"Quero uma pizza grande de calabresa",settings,env,fetcher);
+ assert.equal(calls,2);
+ assert.doesNotMatch(firstPrompt,/Rua Antiga 999|Sem cebola|Ana/);
+ assert.equal(result.cart.phase,"collect");
+ assert.equal(result.cart.orderId,undefined);
+ assert.equal(result.cart.customer,"");
+ assert.equal(result.cart.address,"");
+ assert.equal(result.cart.method,"");
+ assert.equal(result.cart.items.length,1);
+});
+
 test("NVIDIA outage never falls through to deterministic chatbot replies",async()=>{
  const state=seed();let calls=0;
  const fetcher=async()=>{calls++;return {ok:false,status:503,json:async()=>({})};};

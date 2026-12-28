@@ -48,8 +48,11 @@ export async function chat(provider,model,key,prompt,fetcher=fetch,policy="",his
   text=r.choices?.[0]?.message?.content;
   if(typeof text!=="string"||!text.trim())throw Error(r.choices?.[0]?.finish_reason==="length"?"MODEL_LENGTH":"MODEL_EMPTY");
  }
- let data;try{data=JSON.parse(String(text||"").trim().replace(/^```(?:json)?\s*|\s*```$/g,""))}catch{throw Error("MODEL_JSON")}if(!data||typeof data!=="object"||Array.isArray(data)||(!data.order&&!(typeof data.reply==="string"&&data.reply.trim())))throw Error("MODEL_SCHEMA");
- return {reply:typeof data.reply==="string"?data.reply.slice(0,1500):"",order:data.order||null};
+ let data;try{data=JSON.parse(String(text||"").trim().replace(/^\x60\x60\x60(?:json)?\\s*|\\s*\x60\x60\x60$/g,""))}catch{throw Error("MODEL_JSON")}if(!data||typeof data!=="object"||Array.isArray(data))throw Error("MODEL_SCHEMA");
+ // Legacy planner wraps its decision in `order`; unified turns return intent/actions at the JSON root.
+ const order=data.order||(typeof data.intent==="string"||Array.isArray(data.actions)?data:null);
+ if(!order&&!(typeof data.reply==="string"&&data.reply.trim()))throw Error("MODEL_SCHEMA");
+ return {reply:typeof data.reply==="string"?data.reply.slice(0,1500):"",order};
 }
 // Conversa social usa o mesmo histórico e os mesmos provedores do Ienvia, sem permissão para alterar pedidos.
 const SOCIAL_BLOCK=/\b(?:pizza|pizzas|sabor|sabores|cardapio|menu|preco|precos|valor|valores|r\$|pix|cartao|dinheiro|pagamento|entrega|delivery|retirada|buscar|bairro|endereco|rua|pedido|carrinho|estoque|disponivel|promocao|desconto|taxa|frete|horario|abre|fecha|alergia|alergico|lactose|gluten|cancelar|confirmar|adicionar|adiciona|quero pedir|vou querer|me ve|me manda)\b/i;

@@ -11,7 +11,7 @@ export const AI_AUTONOMY_LIMITS = Object.freeze({
 // edits, long compound messages, or when a tool result requires recovery.
 export function selectReasoningEffort({cart=null,text="",toolResults=[]}={}) {
   const message=String(text||"");
-  const complex=cart?.phase==="review" || message.length>180 || /\b(meio a meio|metade|trocar|substituir|alterar|corrigir|duas pizzas|duas bebidas|pedido completo)\b/i.test(message) || toolResults.some(result=>result?.ok===false);
+  const complex=cart?.phase==="review" || cart?.pendingPizza===true || cart?.pendingDrink===true || (Array.isArray(cart?.items)&&cart.items.length>1) || message.length>180 || /\b(meio a meio|metade|trocar|substituir|alterar|corrigir|duas pizzas|duas bebidas|pedido completo)\b/i.test(message) || toolResults.some(result=>result?.ok===false);
   return complex?"high":"low";
 }
 

@@ -14,6 +14,8 @@ test("confirmation, compound edits and failed tools escalate reasoning",()=>{
   assert.equal(selectReasoningEffort({cart:{phase:"review"},text:"Sim"}),"high");
   assert.equal(selectReasoningEffort({text:"Quero meio a meio calabresa e portuguesa"}),"high");
   assert.equal(selectReasoningEffort({text:"Pode continuar",toolResults:[{ok:false,error:"VALIDATION"}]}),"high");
+  assert.equal(selectReasoningEffort({cart:{pendingDrink:true},text:"A de 18 reais"}),"high");
+  assert.equal(selectReasoningEffort({cart:{items:[{},{}]},text:"Pode adicionar"}),"high");
 });
 
 test("NVIDIA receives the selected reasoning effort and a bounded output budget",async()=>{

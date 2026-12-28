@@ -2072,14 +2072,14 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  return {cart,reply:lastDecision?.reply||"",preserveQuestion:true,rule:"ai_only_response",fallback:false,modelUsed:true};
 }
 
-async function cartTurnLegacyFull(state,stored,text,settings,env,fetcher=fetch){
+export async function cartTurn(state,stored,text,settings,env,fetcher=fetch){
  const policy=aiPolicy(settings);
  if(!policy.memory){settings={...settings,customerMemory:null,syntheticMemory:false};if(stored?.awaiting==="savedAddress")stored={...stored,awaiting:"address",savedAddressDeclined:true};}
  if(!policy.recommendations&&stored?.dialogue?.lastAct==="recommend")stored={...stored,dialogue:null};
  const nav=norm(text).replace(/[.!?]+$/,"");
  if(stored?.catalogPage&&/^(?:mais|proxima|proxima pagina|voltar|anterior|pagina anterior)$/.test(nav)){
   const c=JSON.parse(JSON.stringify(stored)),p=c.catalogPage;
-  if(p.signature!==await catalogSignature(state)){delete c.catalogPage;const refreshed=await cartTurnLegacyFull(state,c,"cardápio",settings,env,fetcher);return {...refreshed,reply:"O cardápio foi atualizado. Veja as opções atuais.\n\n"+refreshed.reply};}
+  if(p.signature!==await catalogSignature(state)){delete c.catalogPage;const refreshed=await cartTurn(state,c,"cardápio",settings,env,fetcher);return {...refreshed,reply:"O cardápio foi atualizado. Veja as opções atuais.\n\n"+refreshed.reply};}
   if(!Array.isArray(p.pages)||!p.pages.length||!Number.isInteger(p.index)||p.index<0||p.index>=p.pages.length){delete c.catalogPage;return {cart:c,reply:"O cardápio precisa ser consultado novamente.",catalogAnswer:true,preserveQuestion:true};}
   p.index=Math.max(0,Math.min(p.pages.length-1,p.index+(/^(?:mais|proxima)/.test(nav)?1:-1)));
   if(c.phase==="review"){c.awaiting="";c.lastQuestion="";c.optionsContext=null;}
@@ -2103,9 +2103,9 @@ async function cartTurnLegacyFull(state,stored,text,settings,env,fetcher=fetch){
 }
 
 export async function cartTurnLegacyForTests(state,stored,text,settings,env,fetcher=fetch){
- return cartTurnLegacyFull(state,stored,text,settings,env,fetcher);
+ return cartTurn(state,stored,text,settings,env,fetcher);
 }
-export async function cartTurn(state,stored,text,settings,env,fetcher=fetch){
+export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
  const policy=aiPolicy(settings);
  if(!policy.memory){settings={...settings,customerMemory:null,syntheticMemory:false};if(stored?.awaiting==="savedAddress")stored={...stored,awaiting:"address",savedAddressDeclined:true};}
  if(!policy.recommendations&&stored?.dialogue?.lastAct==="recommend")stored={...stored,dialogue:null};

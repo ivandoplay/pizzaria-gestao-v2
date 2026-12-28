@@ -52,7 +52,7 @@ test("live checkout multi: pizza, pickup and spontaneous Pix",async()=>{
 test("live compound: choose pending Coca 350 and add pizza in same turn",async()=>{
  const a=await run(["Quero uma Coca-Cola"]);
  for(const t of ["Vou levar a de 350 ml e quero uma pizza grande de calabresa","Vou levar a de 350 ml. Mais uma pizza grande de calabresa."]){
-  const b=await turn(a.cart,t);assert.ok(!b.fallback,b.reply);assert.deepEqual(b.cart.items.map(i=>i.product),[6,1]);assert.equal(b.cart.pendingDrink,false);assert.match(b.reply,/entrega, retirada/);
+  const b=await turn(a.cart,t);assert.ok(!b.fallback,b.reply);assert.deepEqual(b.cart.items.map(i=>i.product),[6,1]);assert.equal(b.cart.pendingDrink,false);assert.match(b.reply,/posso entregar.*retirar no balcão/);
  }
 });
 test("compound stale beverage list cannot add old price silently",async()=>{

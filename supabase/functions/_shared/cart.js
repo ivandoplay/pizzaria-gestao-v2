@@ -2041,7 +2041,16 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
    }else if(action.name==="cart.get_summary"){
     try{result.summary=cart.items.length?orderPreview(state,cart):"Carrinho vazio.";}catch{result.summary="Não foi possível calcular o resumo com os dados atuais.";}
    }else if(action.name==="checkout.request_confirmation"){
-    try{result.summary=cart.items.length?render(quote(state,cart),cart):"Carrinho vazio.";result.ready=cart.items.length>0;}catch{result.summary="Há dados pendentes para completar o pedido.";result.ready=false;}
+    try{
+     const outstanding=missing(state,cart);
+     if(cart.items.length&&!outstanding){
+      cart.quote=quote(state,cart);cart.phase="review";cart.awaiting="review";
+      result.summary=render(cart.quote,cart);result.ready=true;
+     }else{
+      result.summary=cart.items.length?"Há dados pendentes: "+String(outstanding||"complete as informações do pedido"):"Carrinho vazio.";
+      result.ready=false;result.missing=outstanding||"items";
+     }
+    }catch{result.summary="Há dados pendentes para completar o pedido.";result.ready=false;}
    }else if(action.name==="catalog.search"){
     const q=norm(a.query);
     const found=state.products.filter(p=>available(p)&&(!a.category||norm(p.category)===norm(a.category))&&(norm(p.name).includes(q)||q.includes(norm(p.name))||q.split(" ").some(w=>w.length>2&&norm(p.name).includes(w))));

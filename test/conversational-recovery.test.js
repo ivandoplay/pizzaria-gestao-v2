@@ -12,7 +12,7 @@ test("recovers a half-and-half pizza when the customer omits the word pizza",asy
  assert.equal(result.cart.items.length,1);
  assert.equal(result.cart.items[0].size,"G");
  assert.deepEqual([...result.cart.items[0].flavors].sort((a,b)=>a-b),[1,4]);
- assert.match(result.reply,/Como você prefere receber/);
+ assert.match(result.reply,/Gostaria de acrescentar alguma bebida/);
 });
 
 test("selects a listed Coca-Cola by its stated price",async()=>{

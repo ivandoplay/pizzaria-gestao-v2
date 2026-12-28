@@ -1,8 +1,8 @@
 import {authenticate,createUser,configuration,serviceEvent,json,parse,cors,catalog,rpc} from "../_shared/common.js";
 import {evolution,chat,listModels,evolutionManage,evolutionWebhook,evolutionDiagnostic,connectPizzaFlow,PIZZA_FLOW_INSTANCE,proposeAdminEdit} from "../_shared/integrations.js";
-import {cartTurn} from "../_shared/cart.js";
+import {cartTurnAi as cartTurn} from "../_shared/cart.js";
 import {seed} from "../_shared/core.js";
-import {humanRequest,dialogueOutcome,syntheticCustomer} from "../_shared/conversation.js";
+import {dialogueOutcome,syntheticCustomer} from "../_shared/conversation.js";
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
  if(req.method!=="POST")return json({error:"Método não permitido"},405,true);
@@ -18,7 +18,6 @@ Deno.serve(async req=>{
    if(!["none","returning","changed-address","previous-order"].includes(profile))return json({error:"Perfil fictício inválido"},400,true);
    const decisions: {provider:string,accepted:boolean|null,intent:string|null,reason:string|null}[]=[];
    const settings={...cfg.settings,agent_ops:true,test_mode:true,syntheticMemory:profile!=="none",customerMemory:syntheticCustomer(state,profile),history:(b.history||[]).slice(-12),onDecision:(entry:any)=>{if(decisions.length<6&&["gemini","nvidia","groq"].includes(entry?.provider))decisions.push({provider:entry.provider,accepted:typeof entry.accepted==="boolean"?entry.accepted:null,intent:["update","info","clarify","missing_or_invalid"].includes(entry.intent)?entry.intent:null,reason:typeof entry.reason==="string"?entry.reason.slice(0,100):null});}};
-   if(humanRequest(b.text))return json({reply:"Vou encaminhar para nossa equipe. [Simulação: nenhum alerta enviado.]",cart:b.cart||null,handoff:true},200,true);
    const started=Date.now();const result=dialogueOutcome(await cartTurn(state,b.cart||null,b.text,settings,cfg),b.cart||null,settings);
    return json({reply:result.reply||"",cart:result.cart,silent:!!result.silent,fallback:!!result.fallback,handoff:!!result.handoff,trace:{policyVersion:cfg.settings.ai_policy_version||1,rule:result.rule||"existing_engine",durationMs:Date.now()-started,decisions}},200,true);
   }

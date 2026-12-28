@@ -1613,8 +1613,8 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
    const ops=[];
    for(const action of actions){
     const a=action.arguments||{};
-    if(action.name==="cart.add_items")for(const item of a.items||[])ops.push({op:"add",item:{product:item.product,qty:item.qty,size:item.size??null,flavors:item.flavors||[],extras:item.extras||[],note:item.note||""},evidence:item.evidence});
-    else if(action.name==="cart.update_item")ops.push({op:"edit",lineId:a.line_id,fields:a.fields,evidence:a.evidence});
+    if(action.name==="cart.add_items")for(const item of a.items||[])ops.push({op:"add",item:{product:productId(item.product),qty:item.qty,size:item.size??null,flavors:(item.flavors||[]).map(productId),extras:(item.extras||[]).map(productId),note:item.note||""},evidence:item.evidence});
+    else if(action.name==="cart.update_item")const fields={...a.fields};if(fields.product!=null)fields.product=productId(fields.product);if(Array.isArray(fields.flavors))fields.flavors=fields.flavors.map(productId);if(Array.isArray(fields.extras))fields.extras=fields.extras.map(productId);ops.push({op:"edit",lineId:a.line_id,fields,evidence:a.evidence});
     else if(action.name==="cart.remove_item")ops.push({op:"remove",lineId:a.line_id,evidence:a.evidence});
     else if(action.name==="checkout.set_details")ops.push({op:"set",fields:a.fields,evidence:a.evidence});
     else if(action.name==="cart.defer_drink")ops.push({op:"defer_drink",evidence:a.evidence});
@@ -1993,6 +1993,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  if(settings.upsell===false)cart.offered=true;
  if(!cart.mode&&(cart.address||cart.zone))cart.mode="delivery";
  const toolResults=[];
+ const productId=value=>Number.isSafeInteger(value)?value:state.products.find(p=>norm(p.name)===norm(String(value||""))&&available(p))?.id??null;
  let lastDecision=null;
  for(let round=0;round<2;round++){
   const turnSettings={...settings,toolResults:toolResults.slice(-12)};
@@ -2047,7 +2048,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
     result.items=found.slice(0,30).map(p=>({id:p.id,name:p.name,category:p.category,price:p.price,prices:p.prices||{}}));
     result.sizes=state.pizzaSizes.filter(z=>z.active).map(z=>({code:z.code,name:z.name,maxFlavors:z.maxFlavors,slices:z.slices,diameter_cm:z.diameter_cm,serves_min:z.serves_min,serves_max:z.serves_max}));
    }else if(action.name==="catalog.get_item"){
-    const p=state.products.find(x=>x.id===a.product_id&&available(x));
+    const p=state.products.find(x=>x.id===productId(a.product_id)&&available(x));
     result.item=p?{id:p.id,name:p.name,category:p.category,price:p.price,prices:p.prices||{}}:null;
    }else if(action.name==="store.get_hours"){
     result.hours=settings.hours||{};

@@ -41,7 +41,7 @@ function similar(a,b){
  return d<=2 && d/len<=0.25;
 }
 const empty=()=>({items:[],customer:"",address:"",zone:"",method:"",changeFor:null,pixTiming:"",phase:"collect",quote:null,mode:"",offered:false,awaiting:"",lastQuestion:"",pendingPizza:false,selectedSize:"",pendingDrink:false});
-const yes=t=>/^(?:sim|pode sim|sim pode|sim pode confirmar|confirmo|confirmar|confirmado|pode confirmar|quero confirmar|quero confirmar o pedido|confirmar pedido|sim esta tudo certo|sim esta correto|pode fechar|pode finalizar|pode seguir|isso mesmo|correto|tudo certo|ta certo|esta certo|fechado|pode fazer|pode mandar|pode enviar|combinado)[.! ]*$/.test(norm(t).replace(/\s+/g," ").trim());
+const yes=t=>/^(?:sim|pode sim|sim pode|sim pode confirmar|confirmo|confirmar|confirmado|pode confirmar|quero confirmar|quero confirmar o pedido|confirmar pedido|sim esta tudo certo|sim esta correto|ta tudo certo|esta tudo certo|tudo certo|ta correto|esta correto|pode fechar|pode finalizar|pode seguir|isso mesmo|correto|tudo certo|ta certo|esta certo|fechado|pode fazer|pode mandar|pode enviar|combinado)[.! ]*$/.test(norm(t).replace(/\s+/g," ").trim());
 // Confirmation is intentionally narrow: fuzzy matching is allowed only for a
 // standalone confirmation word, never inside a sentence with unrelated details.
 export const reviewYes=t=>{

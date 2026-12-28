@@ -714,6 +714,14 @@ function drinkSelection(state,c,t){
  }
  if(pending){
   const listed=pending.options.map(o=>drinks.find(p=>p.id===o.id&&p.price===o.price)).filter(Boolean);
+  const statedPrice=/\b(?:por|de)\s*(?:r\$\s*)?(\d{1,5})(?:[,.](\d{1,2}))?\s*(?:reais?)?\b/.exec(t);
+  if(statedPrice){
+   const cents=Number(statedPrice[1])*100+Number((statedPrice[2]||"").padEnd(2,"0")||0);
+   const brandListed=/\bcoca(?:[ -]cola)?\b/.test(norm(t))?listed.filter(p=>/coca/i.test(p.name)):listed;
+   const byPrice=brandListed.filter(p=>p.price===cents);
+   if(byPrice.length===1)ps=byPrice;
+   else if(byPrice.length>1)return choose(byPrice,"Encontrei mais de uma bebida nesse preço. Qual apresentação você prefere?");
+  }
   const barePrice=/^(?:(?:quero|prefiro|pode ser) )?(?:a |o )?de (\d{1,5})(?:[,.](\d{1,2}))?$/.exec(t);
   if(barePrice&&listed.length!==pending.options.length)return choose(all,"As opções foram atualizadas. Qual bebida você prefere?");
   const matchesBare=barePrice&&!barePrice[2]?listed.filter(p=>p.price===Number(barePrice[1])*100||new RegExp("\\b"+barePrice[1]+"\\s*(?:ml|l)\\b","i").test(p.name)):[];
@@ -1654,11 +1662,25 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
    }else if(["conversation","inquiry","clarify"].includes(decision.intent)){
     return {cart:c,reply:decision.reply||decision.clarification||"Pode me explicar melhor?",preserveQuestion:true,sidePending:true,rule:"unified_dialogue"};
    }else if(["order_change","checkout"].includes(decision.intent)){
-    return {cart:c,reply:decision.clarification||"Qual item ou informação você deseja alterar?",preserveQuestion:true,sidePending:true,fallback:true,rule:"unified_action_clarify"};
+    const hasCatalogTarget=state.products.some(p=>available(p)&&mentioned(p,text,state))||/\b(?:pizza|pizzas|coca|guarana|agua|refrigerante|refri|bebida)\b/.test(normalizeBR(text));
+    if(c.items.length||!hasCatalogTarget)return {cart:c,reply:decision.clarification||(c.items.length?"Qual item ou informação você deseja alterar?":"O que você gostaria de pedir?"),preserveQuestion:true,sidePending:true,fallback:!!c.items.length,rule:"unified_action_clarify"};
+    // A model intent without executable actions must not block a new catalog item.
+    // Continue into the grounded deterministic recovery below.
    }
   }
  }
  if(!answer&&!settings.agent_ops&&aiPolicy(settings).semantic)for(const p of providerOrder(settings).slice(0,aiPolicy(settings).provider_attempts)){const model=env[p.toUpperCase()+"_MODEL"]||(p==="nvidia"?settings.model:null),key=env[p.toUpperCase()+"_API_KEY"];if(!model||!key)continue;try{const candidate=await chat(p,model,key,prompt,fetcher,agentPolicy(settings),recentDialogue(settings.history));if(candidate.order&&!["info","update","new","cancel","checkout"].includes(candidate.order.intent))throw Error("INVALID_INTENT");answer=candidate;console.log("PF_CART_PROVIDER",p);break}catch{console.warn("PF_CART_PROVIDER_FAILED",p)}}
+ // Recover an elliptical half-and-half order when the customer omits the noun "pizza"
+ // but both flavors and the size are explicit in the current conversational context.
+ const halfAndHalf=/\b(?:meio a meio|metade)\b/.test(normalizeBR(short));
+ const orderCue=/\b(?:anota|anote|coloca|coloque|adiciona|adicione|inclui|inclua|quero|queria|gostaria|vou querer|pode ser|pode anotar)\b/.test(normalizeBR(short));
+ const halfFlavors=state.products.filter(p=>available(p)&&p.category==="Pizza"&&mentioned(p,short,state));
+ const halfSizes=sizeOf(state,short);
+ if(!c.items.length&&c.phase!=="confirmed"&&halfAndHalf&&orderCue&&halfFlavors.length===2&&halfSizes.length===1){
+  const item={product:halfFlavors[0].id,qty:1,size:halfSizes[0].code,flavors:halfFlavors.map(p=>p.id),extras:[],note:""};
+  try{catalogItem(state,item);return finishSelection(state,{...c,items:[item],pendingPizza:false,selectedSize:"",awaiting:"",phase:"collect"},"Anotei sua pizza meio a meio: "+halfFlavors.map(p=>p.name).join(" + ")+".");}
+  catch{return {cart:c,reply:"Esse tamanho não comporta os dois sabores escolhidos. Quer escolher outro tamanho?",fallback:false,rule:"half_and_half_size_clarify"}}
+ }
  const pizzaIntent=c.phase!=="confirmed"&&/\bpizza\b/.test(short)&&/\b(?:quero|queria|gostaria|adiciona|adicionar|adicione|coloca|colocar|inclui|inclua|faltando|faltou|pedir)\b/.test(short)&&!/\b(?:nao|sem|tira|retira|troca|troque|quanto|preco|valor|cardapio|mexer|alterar|editar|mudar|corrigir)\b/.test(short);
  const askedFlavors=pizzaIntent?state.products.filter(p=>available(p)&&p.category==="Pizza"&&mentioned(p,short,state)).map(p=>p.id):[];
  if(pizzaIntent&&answer?.order?.pendingPizza!==true&&(!answer?.order||!["update","new","checkout"].includes(answer.order.intent)||!Array.isArray(answer.order.items)||!answer.order.items.some(x=>state.products.some(p=>p.id===x.product&&p.category==="Pizza"))||askedFlavors.some(id=>!answer.order.items.some(x=>(x.flavors||[x.product]).includes(id))))){

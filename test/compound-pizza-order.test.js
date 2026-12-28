@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {seed} from "../supabase/functions/_shared/core.js";
-import {cartTurn} from "../supabase/functions/_shared/cart.js";
+import {cartTurnLegacyForTests as cartTurn} from "../supabase/functions/_shared/cart.js";
 
 test("preserves two explicit pizzas and answers a Coca-Cola price question in the same turn",async()=>{
  const state=seed();

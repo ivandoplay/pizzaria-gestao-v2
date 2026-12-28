@@ -230,7 +230,7 @@ export async function interpretTurn(state, cart, text, settings, env, fetcher=fe
           await new Promise(resolve=>setTimeout(resolve,500));
           continue;
         }
-        if(audit) audit({provider,accepted:false,reason:/^TURN_/.test(message)?message:"PROVIDER_OR_PARSE",attempt:attempt+1});
+        if(audit) audit({provider,accepted:false,reason:/^TURN_/.test(message)?message:message.slice(0,120),attempt:attempt+1});
         console.warn("PF_UNIFIED_ENGINE_REJECT",provider,message.slice(0,120));
         break;
       }

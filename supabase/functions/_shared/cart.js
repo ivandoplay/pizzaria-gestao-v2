@@ -1996,6 +1996,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  if(!cart.mode&&(cart.address||cart.zone))cart.mode="delivery";
  const toolResults=[];
  const executedActions=new Set();
+ const actionAttempts=new Map();
  let totalToolActions=0;
  const productId=value=>Number.isSafeInteger(value)?value:state.products.find(p=>norm(p.name)===norm(String(value||""))&&available(p))?.id??null;
  let lastDecision=null;
@@ -2024,11 +2025,12 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   for(const action of actions){
    const a=action.arguments||{};
    const fingerprint=actionFingerprint(action);
-   if(executedActions.has(fingerprint)){
-    results.push({ok:false,action:action.name,error:"DUPLICATE_ACTION_SUPPRESSED",state:"Esta operação já foi executada nesta solicitação. Use o resultado anterior ou peça esclarecimento."});
+   const attempts=actionAttempts.get(fingerprint)||0;
+   if(executedActions.has(fingerprint)||attempts>=2){
+    results.push({ok:false,action:action.name,error:"DUPLICATE_ACTION_SUPPRESSED",state:"Esta operação já foi concluída ou já falhou duas vezes nesta solicitação. Use os resultados anteriores, ajuste os argumentos ou peça esclarecimento."});
     continue;
    }
-   executedActions.add(fingerprint);
+   actionAttempts.set(fingerprint,attempts+1);
    totalToolActions++;
    let result={ok:true,action:action.name};
    try{
@@ -2091,6 +2093,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
     result={ok:false,action:action.name,error:"TOOL_NOT_IMPLEMENTED"};
    }
    }catch(error){result={ok:false,action:action.name,error:String(error?.message||"TOOL_EXECUTION_FAILED").slice(0,180)};}
+   if(result.ok!==false)executedActions.add(fingerprint);
    results.push(result);
   }
   toolResults.push(...results);

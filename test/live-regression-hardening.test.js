@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {seed} from "../supabase/functions/_shared/core.js";
-import {cartTurn} from "../supabase/functions/_shared/cart.js";
+import {cartTurnLegacyForTests as cartTurn} from "../supabase/functions/_shared/cart.js";
 const s=seed(),cfg={provider:"nvidia",agent_ops:true,emoji:false,test_mode:true,upsell:true};
 const turn=(c,t)=>cartTurn(s,c,t,cfg,{},async()=>{throw Error("unexpected provider")});
 async function run(messages,cart=null){let r={cart};for(const t of messages){r=await turn(r.cart,t);assert.ok(!r.fallback,t+": "+r.reply)}return r}

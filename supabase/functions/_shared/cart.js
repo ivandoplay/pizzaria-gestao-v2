@@ -1059,6 +1059,8 @@ function parseCompoundCatalogOrder(state,cart,text){
  }
  const additions=[...pizzaGroups,...others].sort((a,b)=>a.index-b.index).map(x=>x.item);
  if(additions.length<2||!pizzaGroups.length)return null;
+ // An unqualified beverage brand is intentionally left to the planner so it can ask for volume/options.
+ if(/\b(?:coca|coca-cola|refrigerante|bebida)\b/.test(t)&&!others.some(x=>state.products.find(p=>p.id===x.item.product)?.category==="Bebida"))return null;
  const next={...cart,items:[...(cart.items||[]),...additions],phase:"collect",quote:null,pendingPizza:false,pendingDrink:false,selectedSize:"",awaiting:"",optionsContext:null};
  if(additions.some(x=>state.products.find(p=>p.id===x.product)?.category==="Bebida"))next.offered=true;
  const ack="Anotei seu pedido:\n"+additions.map(x=>"• "+catalogItem(state,x).name).join("\n");

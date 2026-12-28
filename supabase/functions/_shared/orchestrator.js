@@ -98,11 +98,11 @@ function validAction(action) {
   const a=action.arguments;
   switch(action.name) {
     case "catalog.search": return typeof a.query==="string" && a.query.trim().length>0 && a.query.length<=200 && (a.category==null || typeof a.category==="string");
-    case "catalog.get_item": return Number.isSafeInteger(a.product_id);
+    case "catalog.get_item": return Number.isSafeInteger(a.product_id)||typeof a.product_id==="string"&&a.product_id.trim().length>0&&a.product_id.length<=120;
     case "store.get_hours": return true;
     case "delivery.get_coverage": return a.neighborhood==null || typeof a.neighborhood==="string" && a.neighborhood.length<=120;
     case "faq.search": return typeof a.query==="string" && a.query.trim().length>0 && a.query.length<=300;
-    case "cart.add_items": return Array.isArray(a.items) && a.items.length>0 && a.items.length<=20 && a.items.every(x=>object(x)&&Number.isSafeInteger(x.product)&&Number.isSafeInteger(x.qty)&&x.qty>0&&x.qty<=99&&typeof x.evidence==="string"&&x.evidence.length<=500);
+    case "cart.add_items": return Array.isArray(a.items) && a.items.length>0 && a.items.length<=20 && a.items.every(x=>object(x)&&(Number.isSafeInteger(x.product)||typeof x.product==="string"&&x.product.trim().length>0&&x.product.length<=120)&&Number.isSafeInteger(x.qty)&&x.qty>0&&x.qty<=99&&typeof x.evidence==="string"&&x.evidence.length<=500&&(!x.flavors||Array.isArray(x.flavors)&&x.flavors.length<=3&&x.flavors.every(v=>Number.isSafeInteger(v)||typeof v==="string"&&v.length<=120))&&(!x.extras||Array.isArray(x.extras)&&x.extras.length<=1&&x.extras.every(v=>Number.isSafeInteger(v)||typeof v==="string"&&v.length<=120)));
     case "cart.defer_drink": return typeof a.evidence==="string" && a.evidence.length>0 && a.evidence.length<=500;
     case "cart.defer_pizza": return typeof a.evidence==="string" && a.evidence.length>0 && a.evidence.length<=500 && (a.size==null || typeof a.size==="string" && a.size.length<=16) && typeof a.clarification==="string" && a.clarification.trim().length>0 && a.clarification.length<=400;
     case "cart.update_item": return typeof a.line_id==="string" && /^i[1-9]\d{0,8}$/.test(a.line_id) && object(a.fields) && Object.keys(a.fields).length>0 && typeof a.evidence==="string";

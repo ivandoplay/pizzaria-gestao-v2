@@ -17,7 +17,7 @@ export function identifyLines(cart){
  c.nextLine=next;return c;
 }
 const supported=new Set(["product","qty","size","flavors","extras","note"]);
-function product(state,id,category){const p=state.products.find(x=>x.id===id&&x.active&&(x.stock===null||x.stock>0));if(!p||category&&p.category!==category)throw Error("Produto indisponível");return p}
+function product(state,id,category){let p;if(typeof id==="number")p=state.products.find(x=>x.id===id&&x.active&&(x.stock===null||x.stock>0));else if(typeof id==="string"){const nome=String(id).toLowerCase().replace(/\(.*?\)/g,"").trim();p=state.products.find(x=>x.active&&(x.stock===null||x.stock>0)&&(x.name.toLowerCase()===nome||nome.includes(x.name.toLowerCase())||x.name.toLowerCase().includes(nome)))}if(!p||category&&p.category!==category)throw Error("Produto indisponível");return p}
 function validateItem(state,item){
  const p=product(state,item.product);if(p.category==="Adicional"||!Number.isSafeInteger(item.qty)||item.qty<1||item.qty>99||typeof item.note!=="string"||item.note.length>200)throw Error("Item inválido");
  if(p.category==="Pizza"){

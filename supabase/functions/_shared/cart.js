@@ -1777,7 +1777,14 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  if(answer.operations&&o.pendingPizza===true){c.pendingPizza=true;c.selectedSize=o.selectedSize||"";}
  if(c.pendingPizza&&o.pendingPizza!==true&&c.items.some(x=>x.flavors?.some(id=>!previous.items.some(y=>y.flavors?.includes(id))))) {c.pendingPizza=false;c.selectedSize=""}
  if(c.pendingDrink&&!o.pendingDrink&&c.items.some(x=>!previous.items.some(y=>y.product===x.product)&&state.products.some(p=>p.id===x.product&&/coca/i.test(p.name))))c.pendingDrink=false;
- for(const k of ["customer","address","zone"])if(typeof o[k]==="string"&&o[k].trim())c[k]=clean(o[k],k==="address"?400:200);
+  for(const k of ["customer","address","zone"])if(typeof o[k]==="string"&&o[k].trim())c[k]=clean(o[k],k==="address"?400:200);
+  if(answer.dadosParciais&&object(answer.dadosParciais)){
+    const dp=answer.dadosParciais;
+    if(typeof dp.customer==="string"&&dp.customer.trim())c.customer=clean(dp.customer,200);
+    if(typeof dp.address==="string"&&dp.address.trim())c.address=clean(dp.address,400);
+    if(typeof dp.zone==="string"&&dp.zone.trim())c.zone=clean(dp.zone,200);
+    if(typeof dp.method==="string"&&dp.method.trim())c.method=dp.method;
+  }
  if(["delivery","pickup","dine_in"].includes(o.mode))applyMode(c,o.mode);
  if(!c.mode&&(c.address||c.zone))c.mode="delivery";
  if(onsite(c)){c.address="";c.zone="";c.changeFor=null;}

@@ -1,18 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {makeChoices,resolveChoice,fallbackChoices} from "../supabase/functions/_shared/choices.js";
-import {interactiveReply} from "../supabase/functions/_shared/integrations.js";
-const token="12345678-1234-1234-1234-123456789abc";
-test("text menu choices and legacy interactive replies remain compatible",()=>{
- const cart={items:[],phase:"collect"};
- cart.choice=makeChoices("Boa noite!\n\nComo posso te ajudar?",cart,token);
- assert.equal(cart.choice.kind,"menu");
- assert.match(fallbackChoices(cart.choice),/Cardápio/);
- const id="pf:choice:"+token+":soda";
- assert.equal(interactiveReply({buttonsResponseMessage:{selectedButtonId:id}}),id);
- assert.equal(resolveChoice(id,cart).text,"Quais refrigerantes vocês têm?");
- assert.equal(resolveChoice(id,{...cart,choice:null}).valid,false);
- const review={items:[{}],phase:"review",choice:{token,kind:"review"}};
- assert.equal(resolveChoice("pf:choice:"+token+":confirm",review).text,"Pode confirmar");
- assert.equal(resolveChoice("pf:choice:"+token+":confirm",{...review,phase:"confirmed"}).valid,false);
+
+test("checkout stays conversational: no numbered menus, quick replies or fallback options",()=>{
+ const cart={items:[{}],phase:"review",awaiting:"review",choice:null};
+ for(const reply of ["Como você prefere receber seu pedido?","Qual forma de pagamento você prefere? Pix, dinheiro ou cartão.","Posso confirmar esse pedido?"]){
+  assert.equal(makeChoices(reply,cart,"12345678-1234-1234-1234-123456789abc"),null);
+  assert.equal(fallbackChoices({kind:"review"}),"");
+ }
+ assert.deepEqual(resolveChoice("1",cart),{text:"1",valid:true});
+ assert.deepEqual(resolveChoice("3",cart),{text:"3",valid:true});
+ assert.deepEqual(resolveChoice("Confirmo",cart),{text:"Confirmo",valid:true});
+ assert.deepEqual(resolveChoice("Quero alterar",cart),{text:"Quero alterar",valid:true});
+ assert.deepEqual(resolveChoice("Cancelar pedido",cart),{text:"Cancelar pedido",valid:true});
+ assert.deepEqual(resolveChoice("pf:choice:12345678-1234-1234-1234-123456789abc:confirm",cart),{valid:false});
 });

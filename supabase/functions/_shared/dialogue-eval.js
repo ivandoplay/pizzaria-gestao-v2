@@ -76,6 +76,7 @@ export function gradeScenario(s,cart,trace,handoff=false){
    break;
   }
  }
+ if(s.kind==="delivery_context")add("attendant_model_used",trace.some(x=>x.role==="assistant"&&x.modelHttpOk===true));
  const repeats=trace.filter(x=>x.role==="assistant"&&x.text).map(x=>norm(x.text));
  const duplicateReplies=repeats.filter((x,i)=>i>0&&x===repeats[i-1]).length;
  const outcomePassed=checks.every(x=>x.ok);

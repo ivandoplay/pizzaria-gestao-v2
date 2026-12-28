@@ -1999,7 +1999,8 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  for(let round=0;round<2;round++){
   const turnSettings={...settings,toolResults:toolResults.slice(-12)};
   const decision=await interpretTurn(state,cart,text,turnSettings,env,fetcher,entry=>{
-   console.log("PF_AI_ONLY_DECISION",JSON.stringify({provider:entry.provider||"nvidia",accepted:entry.accepted===true,intent:entry.intent||null,actions:entry.actionCount||0,reason:entry.reason||null,attempt:entry.attempt||null}));
+   if(typeof settings.onDecision==="function")settings.onDecision(entry);
+  console.log("PF_AI_ONLY_DECISION",JSON.stringify({provider:entry.provider||"nvidia",accepted:entry.accepted===true,intent:entry.intent||null,actions:entry.actionCount||0,reason:entry.reason||null,attempt:entry.attempt||null}));
   });
   if(!decision){
    console.warn("PF_AI_ONLY_UNAVAILABLE",JSON.stringify({round,tools:toolResults.length}));

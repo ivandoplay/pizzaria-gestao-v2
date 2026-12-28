@@ -4,7 +4,7 @@ import getpass, json, os, sys, time, urllib.request, urllib.error
 from datetime import datetime
 
 SUPABASE_URL = "https://zazwnxzwfnsetkfzbual.supabase.co"
-ANON_KEY = "COLE_AQUI_A_ANON_KEY_PUBLICA_DO_SUPABASE"
+ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InphendueHp3Zm5zZXRrZnpidWFsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgwMTUwMjMsImV4cCI6MjExMzU5MTAyM30.bmd6Qw4kIwZtrtlg_To1upmet40O3bAyTUK_23FJZLg"
 FUNCTION_URL = SUPABASE_URL + "/functions/v1/pizza-flow-simulate"
 
 SCENARIOS = [

@@ -133,7 +133,7 @@ export function applyOperations(state,cart,text,plan){
     // An explicit rejection of one complete, unique single-flavor pizza in review.
     // Never infer removal of a half-and-half pizza from rejection of one flavor.
     const raw=String(op.evidence).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
-    const denied=original.phase==="review"&&old.flavors?.length===1&&name&&original.items.filter(x=>x.flavors?.includes(old.product)).length===1&&new RegExp("(?:^|[,.;!]\\s*)nao\\s+(?:(?:quero|pedi)\\s+)?(?:a\\s+)?"+name+"(?:\\s+(?:tambem|tbm))?[.! ]*$").test(raw);
+    const denied=original.phase==="review"&&old.flavors?.length===1&&name&&original.items.filter(x=>x.flavors?.includes(old.product)).length===1&&new RegExp("(?:^|[,.;!]\s*)nao\s+(?:(?:quero|pedi)\s+)?(?:a\s+)?"+name+"(?:\s+(?:tambem|tbm))?[.! ]*$").test(raw);
     if(!denied&&(!edit.test(ev)||!targetEvidence(state,original,old,op.evidence,true)||/\b(?:cebola|tomate|azeitona|borda|ingrediente)\b/.test(ev)&&!/\b(?:pizza|bebida|refrigerante)\b/.test(ev)))throw Error("Remoção não solicitada");
     c.items.splice(idx,1);
    }

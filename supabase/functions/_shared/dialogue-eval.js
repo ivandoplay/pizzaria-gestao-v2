@@ -1,5 +1,5 @@
 import {seed,catalogItem} from "./core.js";
-import {cartTurn,reviewYes} from "./cart.js";
+import {cartTurnAi as cartTurn,reviewYes} from "./cart.js";
 import {chat,providers} from "./integrations.js";
 import {humanRequest,dialogueOutcome} from "./conversation.js";
 

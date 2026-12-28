@@ -44,3 +44,12 @@ test("administrative proposals expand safe scope without changing state",async()
  await assert.rejects(()=>proposeAdminEdit(s,cfg,env,"Pix antes",mock({kind:"faq",value:{q:"Aceita Pix?",a:"Pague antes"}})));
  assert.equal(JSON.stringify(s),before);
 });
+
+
+test("NVIDIA chat preserves the unified top-level decision contract",async()=>{
+ const mock=async()=>({ok:true,json:async()=>({choices:[{message:{content:'{"intent":"inquiry","reply":"Vou conferir para você.","actions":[],"clarification":null,"dadosParciais":null}'}}]})});
+ const result=await chat("nvidia","modelo","fake","teste",mock);
+ assert.equal(result.order.intent,"inquiry");
+ assert.deepEqual(result.order.actions,[]);
+ assert.equal(result.reply,"Vou conferir para você.");
+});

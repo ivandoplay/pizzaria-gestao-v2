@@ -1982,10 +1982,100 @@ function renderCatalogPage(p){
  if(p.index>0)parts.push("Digite *voltar* para a página anterior.");
  return parts.join("\n\n");
 }
+
+/**
+ * AI-first conversational runtime. The model owns interpretation and the next
+ * conversational move. Server-side code only executes validated tools and
+ * returns their factual results to the model.
+ */
+async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
+ let cart=stored&&Array.isArray(stored.items)?{...empty(),...JSON.parse(JSON.stringify(stored))}:empty();
+ if(settings.upsell===false)cart.offered=true;
+ if(!cart.mode&&(cart.address||cart.zone))cart.mode="delivery";
+ const toolResults=[];
+ let lastDecision=null;
+ for(let round=0;round<3;round++){
+  const turnSettings={...settings,toolResults:toolResults.slice(-12)};
+  const decision=await interpretTurn(state,cart,text,turnSettings,env,fetcher,entry=>{
+   console.log("PF_AI_ONLY_DECISION",JSON.stringify({provider:entry.provider||"nvidia",accepted:entry.accepted===true,intent:entry.intent||null,actions:entry.actionCount||0,reason:entry.reason||null,attempt:entry.attempt||null}));
+  });
+  if(!decision){
+   console.warn("PF_AI_ONLY_UNAVAILABLE",JSON.stringify({round,tools:toolResults.length}));
+   return {cart,reply:"",silent:true,handoff:true,handoffReason:"O atendente de IA está temporariamente indisponível. É necessária intervenção humana.",rule:"ai_provider_unavailable",fallback:false};
+  }
+  lastDecision=decision;
+  const actions=decision.actions||[];
+  if(!actions.length)return {cart,reply:decision.reply||decision.clarification||"",preserveQuestion:true,rule:"ai_only_response",fallback:false,provider:decision.provider,modelUsed:true};
+  const results=[];
+  let changed=false;
+  for(const action of actions){
+   const a=action.arguments||{};
+   let result={ok:true,action:action.name};
+   if(action.name==="human.request"){
+    return {cart,reply:decision.reply||"Vou chamar uma pessoa da nossa equipe para continuar com você.",handoff:true,handoffReason:a.reason,rule:"ai_only_handoff",fallback:false,provider:decision.provider,modelUsed:true};
+   }
+   if(action.name==="orders.confirm"){
+    if(cart.phase==="review"&&cart.quote&&cart.awaiting==="review"&&reviewYes(text)){
+     cart={...cart,phase:"confirmed",awaiting:"",misses:0};
+     result.confirmed=true;changed=true;
+    }else result={ok:false,action:action.name,error:"CONFIRMATION_NOT_AUTHORIZED",state:"A confirmação exige resumo válido e autorização explícita atual."};
+   }else if(action.name==="media.send_menu"){
+    return {cart,reply:decision.reply||"Vou te mostrar o cardápio.",sendMenuImage:true,preserveQuestion:true,rule:"ai_only_menu",fallback:false,provider:decision.provider,modelUsed:true};
+   }else if(action.name==="cart.add_items"||action.name==="cart.update_item"||action.name==="cart.remove_item"||action.name==="checkout.set_details"||action.name==="cart.defer_drink"){
+    const ops=[];
+    if(action.name==="cart.add_items")for(const item of a.items||[])ops.push({op:"add",item:{product:item.product,qty:item.qty,size:item.size??null,flavors:item.flavors||[],extras:item.extras||[],note:item.note||""},evidence:item.evidence});
+    if(action.name==="cart.update_item")ops.push({op:"edit",lineId:a.line_id,fields:a.fields,evidence:a.evidence});
+    if(action.name==="cart.remove_item")ops.push({op:"remove",lineId:a.line_id,evidence:a.evidence});
+    if(action.name==="checkout.set_details")ops.push({op:"set",fields:a.fields,evidence:a.evidence});
+    if(action.name==="cart.defer_drink")ops.push({op:"defer_drink",evidence:a.evidence});
+    const applied=applyOperations(state,cart,text,{intent:"update",ops});
+    cart={...cart,...applied,quote:null,phase:"collect",awaiting:"",lastQuestion:"",misses:0};
+    result={...result,applied:{items:cart.items.length,customer:!!cart.customer,address:!!cart.address,zone:cart.zone||null,mode:cart.mode||null,method:cart.method||null}};
+    changed=true;
+   }else if(action.name==="cart.defer_pizza"){
+    cart={...cart,pendingPizza:true,selectedSize:a.size||cart.selectedSize||"",phase:"collect",quote:null,awaiting:""};
+    result.pendingPizza=true;result.clarification=a.clarification||null;changed=true;
+   }else if(action.name==="cart.get_summary"){
+    try{result.summary=cart.items.length?orderPreview(state,cart):"Carrinho vazio.";}catch{result.summary="Não foi possível calcular o resumo com os dados atuais.";}
+   }else if(action.name==="checkout.request_confirmation"){
+    try{result.summary=cart.items.length?render(quote(state,cart),cart):"Carrinho vazio.";result.ready=cart.items.length>0;}catch{result.summary="Há dados pendentes para completar o pedido.";result.ready=false;}
+   }else if(action.name==="catalog.search"){
+    const q=norm(a.query);
+    const found=state.products.filter(p=>available(p)&&(!a.category||norm(p.category)===norm(a.category))&&(norm(p.name).includes(q)||q.includes(norm(p.name))||q.split(" ").some(w=>w.length>2&&norm(p.name).includes(w))));
+    result.items=found.slice(0,30).map(p=>({id:p.id,name:p.name,category:p.category,price:p.price,prices:p.prices||{}}));
+    result.sizes=state.pizzaSizes.filter(z=>z.active).map(z=>({code:z.code,name:z.name,maxFlavors:z.maxFlavors,slices:z.slices,diameter_cm:z.diameter_cm,serves_min:z.serves_min,serves_max:z.serves_max}));
+   }else if(action.name==="catalog.get_item"){
+    const p=state.products.find(x=>x.id===a.product_id&&available(x));
+    result.item=p?{id:p.id,name:p.name,category:p.category,price:p.price,prices:p.prices||{}}:null;
+   }else if(action.name==="store.get_hours"){
+    result.hours=settings.hours||{};
+   }else if(action.name==="delivery.get_coverage"){
+    const zones=state.zones.filter(z=>!a.neighborhood||norm(z.name).includes(norm(a.neighborhood)));
+    result.areas=zones.map(z=>({name:z.name,fee:z.fee}));
+   }else if(action.name==="faq.search"){
+    const candidates=(decision.context?.faqCandidates||[]).filter(x=>norm(x.question).includes(norm(a.query))||norm(a.query).includes(norm(x.question)));
+    result.knowledge=candidates.map(x=>({id:x.id,question:x.question,answer:groundedKnowledge(text,settings,x.id)||null}));
+   }else{
+    result={ok:false,action:action.name,error:"TOOL_NOT_IMPLEMENTED"};
+   }
+   results.push(result);
+  }
+  toolResults.push(...results);
+  if(actions.some(a=>a.name==="orders.confirm")&&cart.phase==="confirmed")return {cart,reply:decision.reply||"Pedido confirmado.",rule:"ai_only_confirmation",fallback:false,provider:decision.provider,modelUsed:true};
+  if(round===2){
+   const final=decision.reply||decision.clarification||"";
+   return {cart,reply:final,preserveQuestion:true,rule:"ai_only_tool_limit",fallback:false,provider:decision.provider,modelUsed:true};
+  }
+ }
+ return {cart,reply:lastDecision?.reply||"",preserveQuestion:true,rule:"ai_only_response",fallback:false,modelUsed:true};
+}
+
 export async function cartTurn(state,stored,text,settings,env,fetcher=fetch){
  const policy=aiPolicy(settings);
  if(!policy.memory){settings={...settings,customerMemory:null,syntheticMemory:false};if(stored?.awaiting==="savedAddress")stored={...stored,awaiting:"address",savedAddressDeclined:true};}
  if(!policy.recommendations&&stored?.dialogue?.lastAct==="recommend")stored={...stored,dialogue:null};
+ // All customer-facing turns are interpreted by NVIDIA before any business-flow logic.
+ return aiOnlyTurn(state,stored,text,settings,env,fetcher);
  const nav=norm(text).replace(/[.!?]+$/,"");
  if(stored?.catalogPage&&/^(?:mais|proxima|proxima pagina|voltar|anterior|pagina anterior)$/.test(nav)){
   const c=JSON.parse(JSON.stringify(stored)),p=c.catalogPage;

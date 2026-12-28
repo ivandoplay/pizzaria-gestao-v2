@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {gradeScenario,scenarios,configuredProviders,evalStep} from "../supabase/functions/_shared/dialogue-eval.js";
+import {gradeScenario,scenarios,configuredProviders,evalStep,modelCoverageForTrace} from "../supabase/functions/_shared/dialogue-eval.js";
 import {seed,catalogItem} from "../supabase/functions/_shared/core.js";
 const scenario=id=>scenarios.find(s=>s.id===id);
 test("judge rejects verbal success without correct cart",()=>{
@@ -130,4 +130,15 @@ test("cartTurn persists partial-pizza state and asks only about the unresolved p
  assert.equal(second.cart.items.length,2);
  assert.deepEqual(second.cart.items.map(x=>x.size),["M","P"]);
  assert.equal(second.cart.pendingPizza,false);
+});
+
+
+test("model coverage counts successful NVIDIA customer and attendant turns independently",()=>{
+ const trace=[
+  {role:"customer",text:"oi",modelHttpOk:true},
+  {role:"assistant",text:"Olá!",modelHttpOk:true,modelUsed:true,modelProvider:"nvidia"},
+  {role:"customer",text:"Quero pizza",modelHttpOk:true},
+  {role:"assistant",text:"Qual tamanho?",modelHttpOk:false,modelUsed:false}
+ ];
+ assert.deepEqual(modelCoverageForTrace(trace),{customer:2,attendant:1,attendantHttp:1});
 });

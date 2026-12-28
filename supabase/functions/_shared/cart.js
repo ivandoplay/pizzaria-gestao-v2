@@ -3,7 +3,7 @@ import {interpretTurn} from "./orchestrator.js";
 import {catalogItem} from "./core.js";
 import {applyOperations,identifyLines} from "./agent.js";
 import {agentPolicy,recentDialogue,groundedInformation,courtesy,informationalCourtesy,trainingAnswer,optionReference,safeModelReply,retrievedKnowledge,groundedKnowledge,dialogueResponse,aiPolicy} from "./conversation.js";
-import {AI_AUTONOMY_LIMITS,actionFingerprint,canExecuteActions} from "./autonomy.js";
+import {AI_AUTONOMY_LIMITS,actionFingerprint,canExecuteActions,selectReasoningEffort} from "./autonomy.js";
 const norm=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
 const clean=(v,n=200)=>typeof v==="string"?v.trim().slice(0,n):"";
 const br=n=>(n/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
@@ -2007,7 +2007,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  const productId=value=>Number.isSafeInteger(value)?value:state.products.find(p=>norm(p.name)===norm(String(value||""))&&available(p))?.id??null;
  let lastDecision=null;
  for(let round=0;round<AI_AUTONOMY_LIMITS.maxModelRounds;round++){
-  const turnSettings={...settings,toolResults:toolResults.slice(-12),agentRuntime:{
+  const turnSettings={...settings,toolResults:toolResults.slice(-12),reasoningEffort:selectReasoningEffort({cart,text,toolResults}),agentRuntime:{
    mode:"autonomous",modelRound:round+1,maxModelRounds:AI_AUTONOMY_LIMITS.maxModelRounds,
    toolActionsUsed:totalToolActions,maxToolActions:AI_AUTONOMY_LIMITS.maxToolActions
   }};

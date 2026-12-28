@@ -1002,10 +1002,63 @@ function localReference(state,c,text){
   return finishSelection(state,next,ack);
  }catch{return {cart:c,reply:"Não consegui aplicar essa alteração com a disponibilidade atual. Qual item deseja revisar?",repair:true};}
 }
+function parseCompoundCatalogOrder(state,cart,text){
+ const raw=normalizeBR(text),t=norm(raw);
+ if(cart.phase==="confirmed"||cart.correction||cart.editPizza||cart.needsReview||cart.infoPending||cart.hypothetical)return null;
+ if(!/\b(?:quero|queria|gostaria|vou querer|coloca|colocar|adiciona|adicionar|inclui|inclua|pode colocar|me ve|me manda)\b/.test(t))return null;
+ if(/\b(?:nao quero|nao pedi|cancela|cancelar|troca|troque|retira|retire|remove|remova)\b/.test(t))return null;
+ const escapeRe=s=>s.replace(/[.*+?^\${}()|[\]\\]/g,"\\async function rawTurn(state,stored,text,settings,env,fetcher=fetch){");
+ const sizes=[];
+ for(const z of state.pizzaSizes.filter(x=>x.active)){
+  for(const alias of [z.name,z.code]){
+   if(!alias)continue;
+   const value=norm(alias),re=new RegExp("(?<![a-z0-9])"+escapeRe(value)+"(?![a-z0-9])","g");
+   for(const m of t.matchAll(re))sizes.push({code:z.code,start:m.index,end:m.index+m[0].length});
+  }
+ }
+ sizes.sort((a,b)=>a.start-b.start||b.end-a.end);
+ const unique=sizes.filter((x,i)=>!sizes.slice(0,i).some(y=>y.start===x.start));
+ if(!unique.length)return null;
+ const pizzaGroups=[];
+ for(let i=0;i<unique.length;i++){
+  const from=unique[i].end,to=unique[i+1]?.start??t.length,segment=t.slice(from,to);
+  const flavors=state.products.filter(p=>available(p)&&p.category==="Pizza"&&mentioned(p,segment,state));
+  if(!flavors.length)return null;
+  const size=state.pizzaSizes.find(z=>z.active&&z.code===unique[i].code);
+  if(!size||flavors.length>size.maxFlavors)return null;
+  const item={product:flavors[0].id,qty:1,size:size.code,flavors:flavors.map(p=>p.id),extras:[],note:""};
+  try{catalogItem(state,item)}catch{return null}
+  pizzaGroups.push({item,index:unique[i].start});
+ }
+ const others=[];
+ for(const p of state.products.filter(x=>available(x)&&["Bebida","Porção"].includes(x.category))){
+  if(!mentioned(p,t,state))continue;
+  const siblings=p.category==="Bebida"?state.products.filter(x=>available(x)&&x.category==="Bebida"&&norm(x.name).replace(/[\s-]+/g," ").split(" ")[0]===norm(p.name).replace(/[\s-]+/g," ").split(" ")[0]):[];
+  if(p.category==="Bebida"&&siblings.length>1){
+   const matched=siblings.filter(x=>mentioned(x,t,state));
+   if(matched.length!==1)continue;
+   if(matched[0].id!==p.id)continue;
+  }
+  const item={product:p.id,qty:1,size:null,extras:[],note:""};
+  try{catalogItem(state,item)}catch{continue}
+  const brand=norm(p.name).replace(/[\s-]+/g," ").split(" ")[0];
+  const at=t.indexOf(brand);
+  others.push({item,index:at<0?t.length:at});
+ }
+ const additions=[...pizzaGroups,...others].sort((a,b)=>a.index-b.index).map(x=>x.item);
+ if(additions.length<2||!pizzaGroups.length)return null;
+ const next={...cart,items:[...(cart.items||[]),...additions],phase:"collect",quote:null,pendingPizza:false,pendingDrink:false,selectedSize:"",awaiting:"",optionsContext:null};
+ if(additions.some(x=>state.products.find(p=>p.id===x.product)?.category==="Bebida"))next.offered=true;
+ const ack="Anotei seu pedido:\n"+additions.map(x=>"• "+catalogItem(state,x).name).join("\n");
+ return finishSelection(state,next,ack);
+}
+
 async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  let c=stored&&Array.isArray(stored.items)?{...empty(),...JSON.parse(JSON.stringify(stored))}:empty();
  if(settings.upsell===false)c.offered=true;
  if(!c.mode&&(c.address||c.zone))c.mode="delivery";
+ const compound=parseCompoundCatalogOrder(state,c,text);
+ if(compound)return {...compound,fallback:false,rule:"deterministic_compound_catalog_order"};
  if(onsite(c)){c.changeFor=null;c.address="";c.zone="";if(c.awaiting==="method"&&!c.method){c.awaiting="";c.lastQuestion="";c.choice=null;}}
  if(c.method==="Pix"){if(c.pixTiming!=="delivery"&&c.phase==="review"){c.phase="collect";c.quote=null;c.awaiting=""}c.pixTiming="delivery";}
  const repeat=/^(?:(?:quero|gostaria de|pode|vamos|vou)\s+)?(?:repetir (?:o |meu |meu ultimo |o ultimo |ultimo )?pedido(?: anterior)?|(?:o )?mesmo pedido(?: de (?:sempre|ontem|antes))?|(?:o )?(?:pedido anterior|ultimo pedido)|(?:a |o )?(?:de sempre|habitual))[.!? ]*$/.test(norm(text));

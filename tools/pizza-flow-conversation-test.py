@@ -36,8 +36,11 @@ def main():
         raise RuntimeError("Endpoint de avaliação desatualizado (versão: %s). Não execute a bateria contra esse motor. Atualize a Edge Function pizza-flow-eval primeiro." % (version or "não informada"))
     scenarios=listing.get("scenarios",[])
     if not scenarios: raise RuntimeError("O laboratório não retornou cenários.")
-    print("\n%d cenários disponíveis. Começando a bateria completa...\n"%len(scenarios))
-    report={"started_at":datetime.now().astimezone().isoformat(),"provider":"nvidia","scenarios":[]}
+    created=request(FUNCTION_URL,{"operation":"create_run","evaluatorVersion":version},token)
+    run_id=created.get("runId")
+    if not run_id: raise RuntimeError("O Supabase não confirmou a criação da rodada.")
+    print("\n%d cenários disponíveis. Rodada Supabase: %s\n"%(len(scenarios),run_id))
+    report={"run_id":run_id,"started_at":datetime.now().astimezone().isoformat(),"provider":"nvidia","scenarios":[]}
     for index,scenario in enumerate(scenarios,1):
         sid=scenario["id"]
         print("="*64+"\n[%02d/%02d] %s"%(index,len(scenarios),sid))
@@ -47,7 +50,7 @@ def main():
         for step in range(14):
             try:
                 result=request(FUNCTION_URL,{
-                    "operation":"step","scenarioId":sid,
+                    "operation":"step","scenarioId":sid,"runId":run_id,
                     "customerProvider":"nvidia","attendantProvider":"nvidia",
                     "session":session
                 },token)
@@ -99,6 +102,8 @@ def main():
                        "average_scenario_ms":round(sum(latencies)/len(latencies)) if latencies else 0,
                        "p95_scenario_ms":p95,
                        "model_coverage_failures":sum(1 for x in report["scenarios"] if not x.get("grade",{}).get("modelCovered"))}
+    saved=request(FUNCTION_URL,{"operation":"finish_run","runId":run_id,"summary":report["summary"]},token)
+    if not saved.get("saved"): raise RuntimeError("O Supabase não confirmou o fechamento da rodada.")
     filename="pizza-flow-relatorio-"+datetime.now().strftime("%Y%m%d-%H%M%S")+".json"
     with open(filename,"w",encoding="utf-8") as fp: json.dump(report,fp,ensure_ascii=False,indent=2)
     print("="*64)

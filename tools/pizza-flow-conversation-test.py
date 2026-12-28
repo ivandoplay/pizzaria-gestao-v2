@@ -69,6 +69,9 @@ def main():
         }
         report["scenarios"].append(scenario_report)
         passed=grade.get("passed")
+        coverage=grade.get("modelCoverage",{})
+        print("  IA NVIDIA: cliente=%s | atendente=%s | HTTP atendente=%s"%(
+            coverage.get("customer",0),coverage.get("attendant",0),coverage.get("attendantHttp",0)))
         print("  RESULTADO: %s | motivo=%s | falhas=%s"%(
             "APROVADO" if passed else "REPROVADO",
             scenario_report["reason"],",".join(grade.get("failed",[])) or "nenhuma"))

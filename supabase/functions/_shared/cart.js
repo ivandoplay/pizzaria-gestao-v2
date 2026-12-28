@@ -233,6 +233,7 @@ function fullMenu(state){
  return "Claro! 😊 Vou te enviar nosso cardápio. Dá uma olhadinha e, se precisar, é só me chamar!\n\n"+sections.join("\n\n");
 }
 const onsite=c=>c.mode==="pickup"||c.mode==="dine_in";
+const pixTimingFor=c=>c.mode==="pickup"?"pickup":c.mode==="dine_in"?"dine_in":"delivery";
 const modeQuestion="Como você prefere receber seu pedido: posso entregar, deixar para você retirar no balcão ou preparar para comer aqui. Pode me responder por mensagem ou mandar um áudio, do jeito que ficar melhor para você.";
 function fulfillmentChoice(text){
  const t=norm(text).replace(/[?!.,]+$/,"").trim().replace(/^(?:na verdade|agora|mudei de ideia)[, ]+/,"").replace(/^(?:(?:vai ser|sera|e|quero|prefiro|vou|pode ser|gostaria de|vamos|vou querer)\s+)?(?:(?:para|pra)\s+)?/,"").replace(/\s+(?:mesmo|por favor|pfv)$/,"");
@@ -404,7 +405,7 @@ function compoundCheckout(state,original,raw){
   if(!changed||!next.items.length)return null;
   if(next.mode!==original.mode&&!seen.has("method")){next.method="";next.pixTiming="";}if(onsite(next)){next.address="";next.zone="";next.changeFor=null;if(next.infoPending?.kind==="deliveryZone")delete next.infoPending;}
   if(next.method!==original.method)next.changeFor=null;
-  if(next.method==="Pix")next.pixTiming="delivery";else next.pixTiming="";
+  if(next.method==="Pix")next.pixTiming=pixTimingFor(next);else next.pixTiming="";
   if(next.mode||next.customer||next.method)next.offered=true;
   next.awaiting="";next.optionsContext=null;
   return finishSelection(state,next,ack.join("\n"));
@@ -1082,7 +1083,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  const compound=parseCompoundCatalogOrder(state,c,text);
  if(compound)return {...compound,fallback:false,rule:"deterministic_compound_catalog_order"};
  if(onsite(c)){c.changeFor=null;c.address="";c.zone="";if(c.awaiting==="method"&&!c.method){c.awaiting="";c.lastQuestion="";c.choice=null;}}
- if(c.method==="Pix"){if(c.pixTiming!=="delivery"&&c.phase==="review"){c.phase="collect";c.quote=null;c.awaiting=""}c.pixTiming="delivery";}
+ if(c.method==="Pix"){if(c.pixTiming!=="delivery"&&c.phase==="review"){c.phase="collect";c.quote=null;c.awaiting=""}c.pixTiming=pixTimingFor(c);}
  const repeat=/^(?:(?:quero|gostaria de|pode|vamos|vou)\s+)?(?:repetir (?:o |meu |meu ultimo |o ultimo |ultimo )?pedido(?: anterior)?|(?:o )?mesmo pedido(?: de (?:sempre|ontem|antes))?|(?:o )?(?:pedido anterior|ultimo pedido)|(?:a |o )?(?:de sempre|habitual))[.!? ]*$/.test(norm(text));
  if(repeat){
   if(c.phase!=="confirmed"&&(c.items.length||c.pendingPizza||c.pendingDrink))return {cart:c,reply:"Já existe um pedido em montagem. Se quiser repetir o anterior, envie Novo pedido e depois Repetir último pedido."};
@@ -1589,7 +1590,8 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  }
  if(!answer&&settings.agent_ops){
   const decision=await interpretTurn(state,c,text,settings,env,fetcher,entry=>{
-   console.log("PF_UNIFIED_TURN_AUDIT",JSON.stringify({provider:entry.provider||"nvidia",intent:entry.intent||"unknown",accepted:entry.accepted===true,actionCount:entry.actionCount||0,reason:entry.reason||null}));
+   console.log("PF_UNIFIED_TURN_AUDIT",JSON.stringify({provider:entry.provider||"nvidia",intent:entry.intent||"unknown",accepted:entry.accepted===true,actionCount:entry.actionCount||0,reason:entry.reason||null,attempt:entry.attempt||null}));
+   if(typeof settings.turnAudit==="function")settings.turnAudit(entry);
   });
   if(decision){
     const dp=decision.dadosParciais;
@@ -1781,7 +1783,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  if(onsite(c)){c.address="";c.zone="";c.changeFor=null;}
  if(declinedBeverage||c.mode||c.items.some(x=>state.products.find(p=>p.id===x.product)?.category==="Bebida")||c.customer||c.address||c.method)c.offered=true;
  if(["Pix","Dinheiro","Cartão"].includes(o.method)&&o.method!==c.method){c.method=o.method;c.pixTiming="";c.changeFor=null}
- if(c.method==="Pix")c.pixTiming="delivery";
+ if(c.method==="Pix")c.pixTiming=pixTimingFor(c);
  if(needsChange(c)&&Number.isSafeInteger(o.changeFor)&&o.changeFor>=0&&o.changeFor<100000000)c.changeFor=o.changeFor;
  c.phase="collect";c.quote=null;
  const m=missing(state,c);

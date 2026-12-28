@@ -44,11 +44,14 @@ const empty=()=>({items:[],customer:"",address:"",zone:"",method:"",changeFor:nu
 const yes=t=>/^(sim|pode sim|sim pode|sim, pode|sim pode confirmar|sim, pode confirmar|confirmo|confirmar|pode confirmar|pode fechar|isso mesmo|correto|fechado|confirmado|pode fazer|pode mandar|pode finalizar|pode ser|tudo certo|ta certo|esta certo|isso|fechado|manda|manda ver|pode mandar|pode enviar|pode seguir|perfeito|ok|beleza|certo|combinado|top|bora|isso ai|esta bom|ta bom|confirmado|confirmo sim)[.! ]*$/.test(norm(t));
 // Criativo: entende qualquer afirmativa natural, não só frase exata — mas nunca inventa sabor/preço
 export const reviewYes=t=>{
- const n=norm(t);
+ const n=norm(t).replace(/[!?.,;]+/g," ").replace(/\\s+/g," ").trim();
  if(yes(n)) return true;
+ // Tolerância contextual a um erro simples de digitação em "confirmar".
+ const words=n.split(" ");
+ const confirmationVerb=words.some(w=>w==="confirmar"||w==="confirmo"||w==="confirmado"||(w.length>=7&&lev(w,"confirmar")<=1));
+ if(confirmationVerb&&(/\\b(?:quero|queria|gostaria|vou|pode|poderia|confirmo|confirmar|confirmado)\\b/.test(n)||/\\bpedido\\b/.test(n)))return true;
  if(/^si{2,4}m{1,3}[.! ]*$/.test(n)||/^sim{2,4}[.! ]*$/.test(n)) return true;
  if(/^(?:sim[, ]+)?(?:esta tudo certo|ta tudo certo|tudo certo|esta correto|ta correto|esta tudo correto|tudo correto|esta certinho|ta certinho|esta tudo certinho|ta tudo certinho|tudo certinho|isso mesmo|fechado|perfeito|ok|beleza|isso ai|manda|pode mandar|confirmo)(?:[, ]+(?:pode confirmar|pode fechar|pode mandar|pode enviar))?[.! ]*$/.test(n)) return true;
- // qualquer frase curta com verbo de afirmação + confirmação
  if(/^(?:tudo (?:certo|ok|beleza)|esta (?:certo|ok)|ta (?:certo|ok|bom)|isso (?:mesmo|ai)|fechado|perfeito|confirmo|pode (?:mandar|enviar|confirmar|fechar|fazer)|manda ver|bora|top)[.! ]*$/.test(n)) return true;
  return false;
 };
@@ -1705,10 +1708,16 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
   c.phase="collect";c.quote=null;c.pendingPizza=true;c.selectedSize=psize?.code||c.selectedSize;
   return {cart:c,reply:askedFlavors.length?"Só pra confirmar 😊 Qual o tamanho e os sabores da pizza?":"Qual tamanho e sabor você deseja para a pizza?"};
  }
- if(!answer){const draft=settings.agent_ops&&c.phase==="review"?{...c,phase:"collect",quote:null,awaiting:""}:c;
-  const question=/\?|^(?:qual|quais|quanto|quantos|quantas|como|tem|serve|onde|quando|por que|voces)\b/.test(short);
+ if(!answer){
+  // A falha do interpretador não pode apagar uma revisão pronta.
+  if(c.phase==="review"&&c.quote&&c.awaiting==="review"){
+   return {cart:c,reply:"Não entendi sua resposta. Se estiver tudo certo, pode dizer “sim”, “confirmar” ou “pode confirmar”. Seu pedido continua aguardando confirmação.",preserveQuestion:true,fallback:true,rule:"review_confirmation_clarify"};
+  }
+  const draft=c;
+  const question=/\\?|^(?:qual|quais|quanto|quantos|quantas|como|tem|serve|onde|quando|por que|voces)\\b/.test(short);
   const reply=draft.drinkList||draft.pendingDrink||draft.awaiting==="upsell"?"Qual bebida você prefere? Posso mostrar as opções ou você pode me dizer o nome, volume ou preço.":question?"Pode me dizer qual produto ou característica você quer consultar?":draft.pendingPizza?"Qual tamanho ou sabor você prefere?":draft.items.length?"Não consegui identificar essa solicitação. "+(missing(state,draft)||"Qual item deseja alterar?"):"O que você gostaria de consultar ou pedir?";
-  return {cart:draft,reply,fallback:true,rule:"clarify_unresolved"};}
+  return {cart:draft,reply,fallback:true,rule:"clarify_unresolved"};
+ }
  const o=answer.order;if(!o||!["info","update","new","cancel","checkout"].includes(o.intent))return {cart:c,reply:c.items.length?(missing(state,c)||"Seu pedido está salvo. O que deseja alterar?"):(safeModelReply(answer.reply,state,c)||"Pode me explicar melhor o que deseja?")};
  if(o.intent==="info"&&answer.operations){
   const topic=o.topic;
@@ -1891,7 +1900,10 @@ async function cartTurnInternal(state,stored,text,settings,env,fetcher=fetch){
   }
   return result;
  }
- if(result.fallback){if(c.phase==="review"){c.phase="collect";c.quote=null;c.awaiting="";c.optionsContext=null;}return result;}
+ if(result.fallback){
+  if(c.phase==="review"&&c.quote){c.phase="review";c.awaiting="review";}
+  return result;
+ }
  const mem=settings.test_mode===false||settings.test_mode===true&&settings.syntheticMemory===true?settings.customerMemory:null;
  if(mem&&c.items.length&&c.phase==="collect"&&!c.pendingPizza&&!c.pendingDrink&&!pendingSize(state,c)){
   if(!c.customer&&typeof mem.customer==="string"&&mem.customer.trim()&&r.includes("Qual é o seu nome?")){c.customer=mem.customer.slice(0,200);const next=finishSelection(state,c,"");result.reply=next.reply;r=next.reply;}

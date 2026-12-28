@@ -1614,7 +1614,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
    for(const action of actions){
     const a=action.arguments||{};
     if(action.name==="cart.add_items")for(const item of a.items||[])ops.push({op:"add",item:{product:productId(item.product),qty:item.qty,size:item.size??null,flavors:(item.flavors||[]).map(productId),extras:(item.extras||[]).map(productId),note:item.note||""},evidence:item.evidence});
-    else if(action.name==="cart.update_item")const fields={...a.fields};if(fields.product!=null)fields.product=productId(fields.product);if(Array.isArray(fields.flavors))fields.flavors=fields.flavors.map(productId);if(Array.isArray(fields.extras))fields.extras=fields.extras.map(productId);ops.push({op:"edit",lineId:a.line_id,fields,evidence:a.evidence});
+    else if(action.name==="cart.update_item"){const fields={...a.fields};if(fields.product!=null)fields.product=productId(fields.product);if(Array.isArray(fields.flavors))fields.flavors=fields.flavors.map(productId);if(Array.isArray(fields.extras))fields.extras=fields.extras.map(productId);ops.push({op:"edit",lineId:a.line_id,fields,evidence:a.evidence});}
     else if(action.name==="cart.remove_item")ops.push({op:"remove",lineId:a.line_id,evidence:a.evidence});
     else if(action.name==="checkout.set_details")ops.push({op:"set",fields:a.fields,evidence:a.evidence});
     else if(action.name==="cart.defer_drink")ops.push({op:"defer_drink",evidence:a.evidence});

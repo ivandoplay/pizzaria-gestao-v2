@@ -117,9 +117,11 @@ function pizzaMenu(state,size){
 function catalogBrowse(state,text){
  const t=norm(text).replace(/[?!.,]+$/,"").replace(/\s+/g," ").trim()
   .replace(/^(?:oi|ola|opa|bom dia|boa tarde|boa noite)[!,. ]+/,"")
-  .replace(/(?:,? (?:por favor|pfv|por gentileza))$/,"");
+  .replace(/\bporfavor\b/g,"por favor")
+  .replace(/(?:,? (?:por favor|pfv|por gentileza))$/,"")
+  .replace(/^(?:o|a|um|uma)\s+/,"");
  const inquiry=/^(?:quais?|que|quantos?|tem|voces tem|vcs tem|me (?:mostra|mostre|manda|mande|diz|diga|fala|fale|passa|informa)|(?:pode|podem) (?:me )?(?:mostrar|mandar|informar|dizer)|(?:quero|queria|gostaria de) (?:ver|saber|consultar|conhecer)|lista(?: de)?|mostra|mostre)\b/.test(t);
- const shorthand=/^(?:tamanhos?(?: de pizzas?)?|sabores?(?: de pizzas?)?|pizzas|bebidas|porcoes|adicionais|bordas)$/.test(t);
+ const shorthand=/^(?:tamanhos?(?: de pizzas?)?|sabores?(?: de pizzas?)?|pizzas|bebidas|porcoes|adicionais|bordas|cardapio(?: completo)?)(?: por favor)?$/.test(t);
  if(!inquiry&&!shorthand)return null;
  if(/\b(?:adiciona|adicione|adicionar|troca|troque|trocar|retira|retire|tira|remove|cancela|confirmar|fechar|vou pedir|quero pedir|quero comprar|quero uma|quero duas|gostaria de pedir|quanto custa|qual (?:o )?(?:preco|valor))\b/.test(t))return null;
  const activeSizes=state.pizzaSizes.filter(z=>z.active&&state.products.some(p=>available(p)&&p.category==="Pizza"&&p.prices?.[z.code]>0));

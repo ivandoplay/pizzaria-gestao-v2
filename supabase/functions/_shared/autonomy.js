@@ -7,6 +7,14 @@ export const AI_AUTONOMY_LIMITS = Object.freeze({
   maxToolActions: 24
 });
 
+// Keep ordinary turns fast; spend full reasoning on confirmation, ambiguity-heavy
+// edits, long compound messages, or when a tool result requires recovery.
+export function selectReasoningEffort({cart=null,text="",toolResults=[]}={}) {
+  const message=String(text||"");
+  const complex=cart?.phase==="review" || message.length>180 || /\\b(meio a meio|metade|trocar|substituir|alterar|corrigir|duas pizzas|duas bebidas|pedido completo)\\b/i.test(message) || toolResults.some(result=>result?.ok===false);
+  return complex?"high":"low";
+}
+
 function stable(value) {
   if (Array.isArray(value)) return value.map(stable);
   if (value && typeof value === "object") {

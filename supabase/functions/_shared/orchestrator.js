@@ -61,7 +61,7 @@ export function buildTurnContext(state, cart, text, settings={}) {
     message:clean(text,4000),
     history,
     cart:safeCart(cart),
-    dadosParciais:{customer:cart.customer||null,address:cart.address||null,zone:cart.zone||null,method:cart.method||null},
+    dadosParciais:{customer:cart?.customer||null,address:cart?.address||null,zone:cart?.zone||null,method:cart?.method||null},
     catalog:products,
     sizes:(state?.pizzaSizes || []).filter(x=>x.active).slice(0,20).map(x=>({code:x.code,name:x.name,maxFlavors:x.maxFlavors})),
     deliveryAreas:(state?.zones || []).slice(0,100).map(x=>({name:x.name,fee:x.fee})),

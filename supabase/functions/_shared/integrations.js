@@ -30,6 +30,16 @@ export async function httpJson(url,body,headers={},fetcher=fetch){
  if(!res.ok)throw Error("Provedor HTTP "+res.status);
  return res.json();
 }
+export function parseModelObject(value){
+ const raw=typeof value==="string"?value.trim():Array.isArray(value)?value.map(x=>typeof x?.text==="string"?x.text:"").join("").trim():"";
+ if(!raw)throw Error("MODEL_EMPTY");
+ const candidates=[raw,raw.replace(/^```(?:json)?\\s*/i,"").replace(/\\s*```$/,"").trim()];
+ const first=raw.indexOf("{"),last=raw.lastIndexOf("}");
+ if(first>=0&&last>first)candidates.push(raw.slice(first,last+1));
+ for(const candidate of candidates){try{const parsed=JSON.parse(candidate);if(parsed&&typeof parsed==="object"&&!Array.isArray(parsed))return parsed}catch{}}
+ throw Error("MODEL_JSON");
+}
+const BASIC_OUTPUT_SCHEMA={type:"object",properties:{reply:{type:"string"},order:{type:["object","null"],additionalProperties:true}},required:["reply","order"],additionalProperties:true};
 export async function chat(provider,model,key,prompt,fetcher=fetch,policy="",history=[],temperature=0.2){
  const generationTemperature=Number.isFinite(Number(temperature))?Math.max(0,Math.min(1,Number(temperature))):0.2;
  if(provider!=="nvidia"||!model||!key)throw Error("O motor conversacional aceita somente NVIDIA");
@@ -44,11 +54,16 @@ export async function chat(provider,model,key,prompt,fetcher=fetch,policy="",his
   text=r.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("");
  }else{
   const url=provider==="groq"?"https://api.groq.com/openai/v1/chat/completions":"https://integrate.api.nvidia.com/v1/chat/completions";
-  const r=await httpJson(url,{model,messages:[{role:"system",content:"Responda somente com um objeto JSON válido."+(policy?"\n"+policy:"")},...turns],temperature:generationTemperature,max_tokens:provider==="nvidia"&&model==="nvidia/nemotron-3.5-super-vl-120b-a12b"?2048:1024,stream:false,...(provider==="nvidia"&&model==="nvidia/nemotron-3.5-super-vl-120b-a12b"?{chat_template_kwargs:{enable_thinking:false}}:{})},{Authorization:"Bearer "+key},fetcher);
-  text=r.choices?.[0]?.message?.content;
-  if(typeof text!=="string"||!text.trim())throw Error(r.choices?.[0]?.finish_reason==="length"?"MODEL_LENGTH":"MODEL_EMPTY");
+  const schema=outputSchema&&typeof outputSchema==="object"?outputSchema:BASIC_OUTPUT_SCHEMA;
+  const r=await httpJson(url,{model,messages:[{role:"system",content:"Responda somente no formato JSON exigido pelo esquema."+(policy?"\\n"+policy:"")},...turns],temperature:generationTemperature,max_tokens:provider==="nvidia"&&model==="nvidia/nemotron-3.5-super-vl-120b-a12b"?2048:1024,stream:false,response_format:{type:"json_schema",json_schema:{name:"pizza_flow_response",strict:false,schema}},...(provider==="nvidia"&&model==="nvidia/nemotron-3.5-super-vl-120b-a12b"?{reasoning_effort:"none",chat_template_kwargs:{enable_thinking:false}}:{})},{Authorization:"Bearer "+key},fetcher);
+  const choice=r.choices?.[0],message=choice?.message;
+  if(choice?.finish_reason==="length")throw Error("MODEL_LENGTH");
+  if(message?.refusal)throw Error("MODEL_REFUSAL");
+  text=message?.content;
+  if(Array.isArray(text))text=text.map(x=>x?.text||"").join("");
+  if(typeof text!=="string"||!text.trim())throw Error("MODEL_EMPTY");
  }
- let data;try{data=JSON.parse(String(text||"").trim().replace(/^\x60\x60\x60(?:json)?\s*|\s*\x60\x60\x60$/g,""))}catch{throw Error("MODEL_JSON")}if(!data||typeof data!=="object"||Array.isArray(data))throw Error("MODEL_SCHEMA");
+ const data=parseModelObject(text);
  // Legacy planner wraps its decision in `order`; unified turns return intent/actions at the JSON root.
  const order=data.order||(typeof data.intent==="string"||Array.isArray(data.actions)?data:null);
  if(!order&&!(typeof data.reply==="string"&&data.reply.trim()))throw Error("MODEL_SCHEMA");

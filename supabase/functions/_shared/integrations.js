@@ -254,7 +254,7 @@ export async function sendWhatsAppText(env,number,value,{before=async()=>true,on
  return {status:"sent",sent};
 }
 export function wantsMenuImage(text){
- const t=String(text||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[!?.,]+/g," ").replace(/\s+/g," ").trim();
+ const t=String(text||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[!?.,]+/g," ").replace(/\bporfavor\b/g,"por favor").replace(/\s+/g," ").trim();
  if(/\b(?:nao|dispenso|sem|texto|escrito|escreve|escrever)\b/.test(t))return false;
  if(/\b(?:foto|imagem|arquivo)\b/.test(t)&&/\b(?:cardapio|menu)\b/.test(t)&&!/\b(?:adiciona|troca|retira|quero pedir|vou pedir)\b/.test(t))return true;
  const clean=t.replace(/^(?:oi|ola|opa|bom dia|boa tarde|boa noite|sim|sim por favor|por favor|claro|por favor sim)\s+/,"").replace(/^(?:sim|por favor|sim por favor)\s+/,"").replace(/^(?:oi|ola|opa|bom dia|boa tarde|boa noite)\s+/,"").replace(/\s+(?:por favor|pfv|por gentileza|ai|pra mim|para mim)$/,"").trim();

@@ -101,7 +101,7 @@ test("NVIDIA may request confirmation only after the server builds a complete re
  assert.equal(result.cart.phase,"review");
  assert.equal(result.cart.awaiting,"review");
  assert.ok(result.cart.quote);
- assert.match(result.reply,/confira seu pedido/i);
+ assert.match(result.reply,/pronto para conferência/i);
 });
 
 test("NVIDIA outage never falls through to deterministic chatbot replies",async()=>{

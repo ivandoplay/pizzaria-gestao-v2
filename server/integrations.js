@@ -66,7 +66,8 @@ export function normalizarItemIA(it,produtosMap,tamanhosMap){
   if(!it||!it.product)return null;
   let p=produtosMap.get(it.product);
   if(!p&&typeof it.product==="string"){
-    p=[...produtosMap.values()].find(x=>x.name.toLowerCase()===String(it.product).toLowerCase());
+    const nome=String(it.product).toLowerCase().replace(/\(.*?\)/g,"").trim();
+    p=[...produtosMap.values()].find(x=>x.name.toLowerCase()===nome||nome.includes(x.name.toLowerCase())||x.name.toLowerCase().includes(nome));
   }
   if(!p)return null;
   let size=null;
@@ -79,7 +80,10 @@ export function normalizarItemIA(it,produtosMap,tamanhosMap){
   const flavorsRaw=Array.isArray(it.flavors)?it.flavors:[];
   const flavors=flavorsRaw.map(f=>{
     let fp=produtosMap.get(f);
-    if(!fp&&typeof f==="string")fp=[...produtosMap.values()].find(x=>x.name.toLowerCase()===String(f).toLowerCase());
+    if(!fp&&typeof f==="string"){
+      const nome=String(f).toLowerCase().replace(/\(.*?\)/g,"").trim();
+      fp=[...produtosMap.values()].find(x=>x.name.toLowerCase()===nome||nome.includes(x.name.toLowerCase())||x.name.toLowerCase().includes(nome));
+    }
     return fp;
   }).filter(Boolean);
   if(p.category==="Pizza"){
@@ -90,7 +94,10 @@ export function normalizarItemIA(it,produtosMap,tamanhosMap){
   const extrasRaw=Array.isArray(it.extras)?it.extras:[];
   const extras=extrasRaw.map(e=>{
     let ep=produtosMap.get(e);
-    if(!ep&&typeof e==="string")ep=[...produtosMap.values()].find(x=>x.name.toLowerCase()===String(e).toLowerCase());
+    if(!ep&&typeof e==="string"){
+      const nome=String(e).toLowerCase().replace(/\(.*?\)/g,"").trim();
+      ep=[...produtosMap.values()].find(x=>x.name.toLowerCase()===nome||nome.includes(x.name.toLowerCase())||x.name.toLowerCase().includes(nome));
+    }
     return ep;
   }).filter(Boolean);
   const precoUnitario=p.category==="Pizza"?Math.round(flavors.reduce((s,f)=>s+(f.prices?.[size.code]||0),0)/flavors.length):p.price;

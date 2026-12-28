@@ -58,18 +58,15 @@ async function process(ev,cfg){
  try{
   const closed=!cfg.settings.test_mode&&Object.keys(cfg.settings.hours||{}).length&&!isOpen(cfg.settings.hours);
   {
-   if(humanRequest(text)){handoff="Cliente solicitou atendimento humano ou relatou problema no pedido.";reply=closed?"Vou registrar sua solicitação para nossa equipe. Estamos fora do horário e o retorno ocorrerá quando houver atendimento.":"Vou interromper o atendimento automático para que nossa equipe possa ajudar.";cart=init.cart?.phase==="review"?{...init.cart,phase:"collect",quote:null,awaiting:""}:init.cart;}
-   else if(ev.audio&&!cfg.GROQ_API_KEY)reply="Ainda não consigo transcrever áudio. Pode me escrever sua mensagem?";
+   if(ev.audio&&!cfg.GROQ_API_KEY)reply="Não consegui acessar a transcrição de áudio agora. Pode me enviar a mensagem por texto?";
    else{
     if(ev.audio){try{text=await transcribe(ev,cfg)}catch{text="";reply="Não consegui compreender esse áudio. Pode escrever sua mensagem?"}}
-    if(!reply&&ev.audio&&humanRequest(text)){handoff="Cliente solicitou atendimento humano ou relatou problema no pedido por áudio.";reply=closed?"Vou registrar sua solicitação para nossa equipe. Estamos fora do horário e o retorno ocorrerá quando houver atendimento.":"Vou interromper o atendimento automático para que nossa equipe possa ajudar.";cart=init.cart?.phase==="review"?{...init.cart,phase:"collect",quote:null,awaiting:""}:init.cart;}
-    if(!reply&&closed){reply=closedReply(cfg.settings.hours);if(await send(reply)){await serviceEvent("finish",{...args,text,reply});return "closed"}await serviceEvent("finish",{...args,text,reply:""});return "human"}
     if(!reply&&text.trim()){
      const db=await catalog(),state={...seed(),products:db.products.map(p=>({...p,min:p.min_stock,prices:p.size_prices})),pizzaSizes:db.sizes.map(z=>({...z,maxFlavors:z.max_flavors})),zones:db.zones};
-     const settings={...cfg.settings,agent_ops:true,history:init.history||[],customerMemory:init.memory||null,instructions:String(cfg.settings.instructions||"")+(cfg.settings.test_mode?"\nMODO DE HOMOLOGAÇÃO: apenas simule o atendimento. Não confirme compra, pagamento ou entrega.":"\nATENDIMENTO REAL: Pix somente na entrega ou no estabelecimento. Pergunte forma de pagamento somente para entrega. Não solicite chave, comprovante ou pagamento antecipado. Confirmação e registro são exclusivos do servidor.")};
+     const settings={...cfg.settings,agent_ops:true,storeOpen:!closed,history:init.history||[],customerMemory:init.memory||null,instructions:String(cfg.settings.instructions||"")+(cfg.settings.test_mode?"\nMODO DE HOMOLOGAÇÃO: apenas simule o atendimento. Não confirme compra, pagamento ou entrega.":"\nATENDIMENTO REAL: Pix somente na entrega ou no estabelecimento. Pergunte forma de pagamento somente para entrega. Não solicite chave, comprovante ou pagamento antecipado. Confirmação e registro são exclusivos do servidor.")};
      if(!reply){
       stage="generation";
-       const started=Date.now(),result=dialogueOutcome(await cartTurn(state,init.cart,text,settings,cfg),init.cart,settings);cart=result.cart;reply=result.reply;if(result.silent){await serviceEvent("finish",{...args,text,reply:"",test_mode:!!cfg.settings.test_mode,cart});return "silent"}if(result.sendMenuImage){const media=cfg.settings.menu_media_available?await rpc("pf_menu_media_get"):null;stage="media_send";if(media&&await trySendMenuImage(cfg,number,media,ev.jid,before))reply="Aqui está 😍 Me manda seu pedido que eu já anoto pra você!";else{const fallback=await cartTurn(state,cart,"cardápio completo",settings,cfg);cart=fallback.cart;reply=fallback.sendMenuImage?"Não consegui enviar a imagem agora, mas posso te passar o cardápio por texto.":fallback.reply||"Não consegui enviar a imagem agora. Posso te ajudar com alguma opção específica?";}}generationFallback=!!result.fallback||generationFallback;if(result.handoff)handoff=result.handoffReason||"Cliente solicitou atendimento humano.";console.log("PF_DIALOGUE_DECISION",JSON.stringify({thread:init.id,rule:result.rule||"existing_engine",before:init.cart?.phase||"new",after:cart?.phase||"none",providerConfigured:settings.provider,fallback:generationFallback,handoff:!!handoff,durationMs:Date.now()-started}));
+       const started=Date.now(),result=dialogueOutcome(await cartTurn(state,init.cart,text,settings,cfg),init.cart,settings);cart=result.cart;reply=result.reply;if(result.silent){await serviceEvent("finish",{...args,text,reply:"",test_mode:!!cfg.settings.test_mode,cart});return "silent"}if(result.sendMenuImage){const media=cfg.settings.menu_media_available?await rpc("pf_menu_media_get"):null;stage="media_send";if(media&&await trySendMenuImage(cfg,number,media,ev.jid,before)){/* The NVIDIA-authored reply is preserved. */}else{const fallback=await cartTurn(state,cart,"cardápio completo",settings,cfg);cart=fallback.cart;reply=fallback.sendMenuImage?"Não consegui enviar a imagem agora, mas posso te passar o cardápio por texto.":fallback.reply||"Não consegui enviar a imagem agora. Posso te ajudar com alguma opção específica?";}}generationFallback=!!result.fallback||generationFallback;if(result.handoff)handoff=result.handoffReason||"Cliente solicitou atendimento humano.";console.log("PF_DIALOGUE_DECISION",JSON.stringify({thread:init.id,rule:result.rule||"existing_engine",before:init.cart?.phase||"new",after:cart?.phase||"none",providerConfigured:settings.provider,fallback:generationFallback,handoff:!!handoff,durationMs:Date.now()-started}));
        // Atendimento exclusivamente conversacional: nenhuma opção numerada ou botão.
        if(cart)cart={...cart,choice:null};
        if(!cfg.settings.test_mode&&!handoff&&cart?.phase==="confirmed"){
@@ -84,7 +81,7 @@ async function process(ev,cfg){
       }
       stage="prepare";
     }
-    if(!reply)reply="Pode me enviar sua mensagem em texto?";
+    if(!reply){await serviceEvent("finish",{...args,text,reply:"",test_mode:!!cfg.settings.test_mode,cart});return "silent";}
    }
    // Replies that bypass cartTurn (media, unsupported audio, stale choices) must
    // invalidate an earlier confirmation before sending a different question.

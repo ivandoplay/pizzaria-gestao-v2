@@ -13,7 +13,7 @@ def request(url, payload, token=None):
     if token: headers["Authorization"]="Bearer "+token
     req=urllib.request.Request(url,data=data,headers=headers,method="POST")
     try:
-        with urllib.request.urlopen(req,timeout=120) as res:
+        with urllib.request.urlopen(req,timeout=180) as res:
             return json.loads(res.read().decode())
     except urllib.error.HTTPError as e:
         try: detail=e.read().decode()

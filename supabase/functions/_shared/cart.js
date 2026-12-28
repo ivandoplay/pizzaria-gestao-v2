@@ -2018,7 +2018,8 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
     return {cart,reply:decision.reply||"Vou chamar uma pessoa da nossa equipe para continuar com você.",handoff:true,handoffReason:a.reason,rule:"ai_only_handoff",fallback:false,provider:decision.provider,modelUsed:true};
    }
    if(action.name==="orders.confirm"){
-    if(cart.phase==="review"&&cart.quote&&cart.awaiting==="review"&&reviewYes(text)){
+    if(settings.storeOpen===false){result={ok:false,action:action.name,error:"STORE_CLOSED",state:"A loja está fechada. Não confirme pedidos enquanto estiver fora do horário."};}
+    else if(cart.phase==="review"&&cart.quote&&cart.awaiting==="review"&&reviewYes(text)){
      cart={...cart,phase:"confirmed",awaiting:"",misses:0};
      result.confirmed=true;changed=true;
     }else result={ok:false,action:action.name,error:"CONFIRMATION_NOT_AUTHORIZED",state:"A confirmação exige resumo válido e autorização explícita atual."};

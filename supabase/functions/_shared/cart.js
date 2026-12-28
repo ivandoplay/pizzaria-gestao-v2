@@ -2017,7 +2017,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   });
   if(!decision){
    console.warn("PF_AI_ONLY_UNAVAILABLE",JSON.stringify({round,tools:toolResults.length}));
-   return {cart,reply:"",silent:true,handoff:true,handoffReason:"O atendente de IA está temporariamente indisponível. É necessária intervenção humana.",rule:"ai_provider_unavailable",fallback:false};
+   return {cart,reply:"Estou com uma instabilidade momentânea no atendimento. Vou chamar uma pessoa da equipe para continuar com você, tudo bem?",silent:false,handoff:true,handoffReason:"O atendente de IA está temporariamente indisponível. É necessária intervenção humana.",rule:"ai_provider_unavailable",fallback:false};
   }
   lastDecision=decision;
   const actions=decision.actions||[];

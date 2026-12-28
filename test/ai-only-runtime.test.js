@@ -53,6 +53,23 @@ test("NVIDIA self-corrects a rejected confirmation decision after a cart tool re
  assert.equal(result.modelUsed,true);
 });
 
+test("NVIDIA must act on an order-change decision or ask a real clarification",async()=>{
+ const state=seed();let calls=0;let correctionPrompt="";
+ const fetcher=async(url,init)=>{
+  calls++;
+  const body=JSON.parse(init.body);
+  if(calls===1)return response(turn("order_change","",[{name:"catalog.search",arguments:{query:"calabresa",category:"Pizza"}}]));
+  if(calls===2)return response(turn("order_change","Oi! Como posso ajudar?",[]));
+  correctionPrompt=body.messages.map(x=>x.content||"").join("\n");
+  return response(turn("order_change","Anotei sua pizza grande de calabresa.",[{name:"cart.add_items",arguments:{items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"",evidence:"pizza grande de calabresa"}]}}]));
+ };
+ const result=await cartTurn(state,null,"Quero uma pizza grande de calabresa",settings,env,fetcher);
+ assert.equal(calls,3);
+ assert.match(correctionPrompt,/TURN_ORDER_ACTION_REQUIRED/);
+ assert.equal(result.cart.items.length,1);
+ assert.match(result.reply,/Anotei sua pizza/i);
+});
+
 test("NVIDIA outage never falls through to deterministic chatbot replies",async()=>{
  const state=seed();let calls=0;
  const fetcher=async()=>{calls++;return {ok:false,status:503,json:async()=>({})};};

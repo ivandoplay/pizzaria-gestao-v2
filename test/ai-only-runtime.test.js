@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { cartTurnAi as cartTurn } from "../supabase/functions/_shared/cart.js";
 import { seed } from "../supabase/functions/_shared/core.js";
+import { recentDialogue } from "../supabase/functions/_shared/conversation.js";
 
 const settings={provider:"nvidia",model:"nvidia/nemotron-3.5-super-vl-120b-a12b",agent_ops:true,test_mode:true,upsell:true,history:[],hours:{},instructions:"Somente simulação."};
 const env={NVIDIA_API_KEY:"test-key",NVIDIA_MODEL:settings.model};
@@ -130,4 +131,28 @@ test("NVIDIA remains conversational while closed-store confirmation is rejected"
  assert.equal(result.cart.awaiting,"review");
  assert.match(correctionPrompt,/STORE_CLOSED/);
  assert.match(result.reply,/fechados/i);
+});
+
+test("a completed order is a hard boundary for conversational history",()=>{
+ const history=[
+  {role:"customer",text:"Quero uma pizza de calabresa sem cebola."},
+  {role:"assistant",text:"Pedido #123 confirmado!"},
+  {role:"customer",text:"Oi, tudo bem?"}
+ ];
+ assert.deepEqual(recentDialogue(history),[{role:"cliente",text:"Oi, tudo bem?"}]);
+});
+
+test("AI-only runtime does not expose previous-order memory to NVIDIA",async()=>{
+ const state=seed();let prompt="";
+ const fetcher=async(url,init)=>{
+  prompt=JSON.parse(init.body).messages.map(x=>x.content||"").join("\\n");
+  return response(turn("conversation","Vamos montar um novo pedido!"));
+ };
+ const result=await cartTurn(state,null,"Quero fazer um pedido novo",{
+  ...settings,ai_policy:{memory:false},
+  customerMemory:{customer:"MEMORIA_ANTIGA_NAO_USAR",address:"Rua Antiga 999",items:[{product:1,qty:9,size:"G"}]},
+  syntheticMemory:false
+ },env,fetcher);
+ assert.equal(result.reply,"Vamos montar um novo pedido!");
+ assert.doesNotMatch(prompt,/MEMORIA_ANTIGA_NAO_USAR|Rua Antiga 999/);
 });

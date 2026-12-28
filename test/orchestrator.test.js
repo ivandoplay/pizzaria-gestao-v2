@@ -59,3 +59,13 @@ test("confirmation and handoff cannot be mixed with other actions",()=>{
  assert.throws(()=>validateTurnDecision({intent:"confirmation",reply:"",actions:[{name:"orders.confirm",arguments:{}},{name:"cart.get_summary",arguments:{}}]},context),/TURN_CONFIRMATION_ACTION/);
  assert.throws(()=>validateTurnDecision({intent:"handoff",reply:"",actions:[{name:"human.request",arguments:{reason:"Pedido errado"}},{name:"cart.remove_item",arguments:{line_id:"i1",evidence:"remove"}}]},context),/TURN_HANDOFF_ACTION/);
 });
+
+
+test("read-only and confirmation actions tolerate harmless model metadata",()=>{
+ const context=buildTurnContext(state,null,"Quais são os horários?",settings);
+ for(const name of ["store.get_hours","cart.get_summary","checkout.request_confirmation","orders.confirm","media.send_menu"]){
+  const intent=name==="orders.confirm"?"confirmation":"inquiry";
+  const result=validateTurnDecision({intent,reply:"Certo.",actions:[{name,arguments:{reasoning:"metadata ignored by executor"}}],clarification:null},context);
+  assert.equal(result.actions[0].name,name);
+ }
+});

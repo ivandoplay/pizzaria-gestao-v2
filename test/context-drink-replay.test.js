@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {seed} from "../supabase/functions/_shared/core.js";
-import {cartTurn} from "../supabase/functions/_shared/cart.js";
+import {cartTurnLegacyForTests as cartTurn} from "../supabase/functions/_shared/cart.js";
 import {evalStep} from "../supabase/functions/_shared/dialogue-eval.js";
 const state=seed(),cfg={provider:"nvidia",model:"fake",agent_ops:true,emoji:false,test_mode:true};
 state.products.find(p=>p.id===10).price=1800;

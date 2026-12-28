@@ -33,7 +33,7 @@ export async function httpJson(url,body,headers={},fetcher=fetch){
 export function parseModelObject(value){
  const raw=typeof value==="string"?value.trim():Array.isArray(value)?value.map(x=>typeof x?.text==="string"?x.text:"").join("").trim():"";
  if(!raw)throw Error("MODEL_EMPTY");
- const candidates=[raw,raw.replace(/^```(?:json)?\\s*/i,"").replace(/\\s*```$/,"").trim()];
+ const candidates=[raw,raw.replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/,"").trim()];
  const first=raw.indexOf("{"),last=raw.lastIndexOf("}");
  if(first>=0&&last>first)candidates.push(raw.slice(first,last+1));
  for(const candidate of candidates){try{const parsed=JSON.parse(candidate);if(parsed&&typeof parsed==="object"&&!Array.isArray(parsed))return parsed}catch{}}
@@ -55,7 +55,7 @@ export async function chat(provider,model,key,prompt,fetcher=fetch,policy="",his
  }else{
   const url=provider==="groq"?"https://api.groq.com/openai/v1/chat/completions":"https://integrate.api.nvidia.com/v1/chat/completions";
   const schema=outputSchema&&typeof outputSchema==="object"?outputSchema:BASIC_OUTPUT_SCHEMA;
-  const r=await httpJson(url,{model,messages:[{role:"system",content:"Responda somente no formato JSON exigido pelo esquema."+(policy?"\\n"+policy:"")},...turns],temperature:generationTemperature,max_tokens:provider==="nvidia"&&model==="nvidia/nemotron-3.5-super-vl-120b-a12b"?2048:1024,stream:false,response_format:{type:"json_schema",json_schema:{name:"pizza_flow_response",strict:false,schema}},...(provider==="nvidia"&&model==="nvidia/nemotron-3.5-super-vl-120b-a12b"?{reasoning_effort:"none",chat_template_kwargs:{enable_thinking:false}}:{})},{Authorization:"Bearer "+key},fetcher);
+  const r=await httpJson(url,{model,messages:[{role:"system",content:"Responda somente no formato JSON exigido pelo esquema."+(policy?"\n"+policy:"")},...turns],temperature:generationTemperature,max_tokens:provider==="nvidia"&&model==="nvidia/nemotron-3.5-super-vl-120b-a12b"?2048:1024,stream:false,response_format:{type:"json_schema",json_schema:{name:"pizza_flow_response",strict:false,schema}},...(provider==="nvidia"&&model==="nvidia/nemotron-3.5-super-vl-120b-a12b"?{reasoning_effort:"none",chat_template_kwargs:{enable_thinking:false}}:{})},{Authorization:"Bearer "+key},fetcher);
   const choice=r.choices?.[0],message=choice?.message;
   if(choice?.finish_reason==="length")throw Error("MODEL_LENGTH");
   if(message?.refusal)throw Error("MODEL_REFUSAL");

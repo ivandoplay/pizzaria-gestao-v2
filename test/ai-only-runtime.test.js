@@ -142,6 +142,38 @@ test("autonomous loop recovers from a rejected cart operation using tool feedbac
  assert.match(result.reply,/entrega ou retirada/i);
 });
 
+test("autonomous tool budget stops before the 25th side effect and preserves the cart",async()=>{
+ const state=seed();let calls=0;
+ const fetcher=async()=>{
+  calls++;
+  if(calls===1||calls===2){
+   const offset=(calls-1)*12;
+   return response(turn("inquiry","",Array.from({length:12},(_,i)=>({name:"catalog.search",arguments:{query:"consulta-"+(offset+i)}}))));
+  }
+  return response(turn("inquiry","",[{name:"catalog.search",arguments:{query:"consulta-25"}}]));
+ };
+ const result=await cartTurn(state,null,"Quais opções vocês têm?",settings,env,fetcher);
+ assert.equal(calls,3);
+ assert.equal(result.handoff,true);
+ assert.equal(result.rule,"ai_only_action_budget");
+ assert.equal(result.cart.items.length,0);
+});
+
+test("autonomous reasoning limit hands off with context instead of inventing completion",async()=>{
+ const state=seed();let calls=0;
+ const fetcher=async()=>{
+  calls++;
+  return response(turn("inquiry","",[{name:"catalog.search",arguments:{query:"consulta-round-"+calls}}]));
+ };
+ const result=await cartTurn(state,null,"Quais opções vocês têm?",settings,env,fetcher);
+ assert.equal(calls,8);
+ assert.equal(result.handoff,true);
+ assert.equal(result.rule,"ai_only_iteration_limit");
+ assert.equal(result.silent,true);
+ assert.equal(result.fallback,false);
+ assert.equal(result.cart.items.length,0);
+});
+
 test("NVIDIA outage never falls through to deterministic chatbot replies",async()=>{
  const state=seed();let calls=0;
  const fetcher=async()=>{calls++;return {ok:false,status:503,json:async()=>({})};};

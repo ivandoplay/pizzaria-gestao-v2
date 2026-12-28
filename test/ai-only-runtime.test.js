@@ -79,6 +79,26 @@ test("NVIDIA may select catalog products by their exact names",async()=>{
  assert.equal(result.cart.items[0].flavors[0],1);
 });
 
+test("NVIDIA may request confirmation only after the server builds a complete review",async()=>{
+ const state=seed();let calls=0;
+ const fetcher=async()=>{
+  calls++;
+  if(calls===1)return response(turn("order_change","",[
+   {name:"cart.add_items",arguments:{items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"",evidence:"pizza grande de calabresa"}]}},
+   {name:"checkout.set_details",arguments:{fields:{customer:"Ana",address:"Rua das Flores 25",zone:"Centro",mode:"delivery",method:"Pix"},evidence:"entrega na Rua das Flores 25, Centro. Meu nome é Ana e vou pagar no Pix"}}
+  ]));
+  return response(turn("checkout","Ana, confira seu pedido: pizza grande de calabresa, entrega no Centro e pagamento via Pix.",[{name:"checkout.request_confirmation",arguments:{}}]));
+ };
+ const result=await cartTurn(state,null,"Quero uma pizza grande de calabresa, entrega na Rua das Flores 25, Centro. Meu nome é Ana e vou pagar no Pix.",settings,env,fetcher);
+ assert.equal(calls,2);
+ assert.equal(result.cart.items.length,1);
+ assert.equal(result.cart.customer,"Ana");
+ assert.equal(result.cart.phase,"review");
+ assert.equal(result.cart.awaiting,"review");
+ assert.ok(result.cart.quote);
+ assert.match(result.reply,/confira seu pedido/i);
+});
+
 test("NVIDIA outage never falls through to deterministic chatbot replies",async()=>{
  const state=seed();let calls=0;
  const fetcher=async()=>{calls++;return {ok:false,status:503,json:async()=>({})};};

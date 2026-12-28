@@ -212,7 +212,7 @@ export async function interpretTurn(state, cart, text, settings, env, fetcher=fe
     const model=env[provider.toUpperCase()+"_MODEL"]||(provider===settings.provider?settings.model:null);
     for(let attempt=0;attempt<2;attempt++) {
       try {
-        const result=await chat(provider,model,env[provider.toUpperCase()+"_API_KEY"],prompt,fetcher,agentPolicy(settings),[],settings.creativity??0.35,TURN_OUTPUT_SCHEMA);
+        const result=await chat(provider,model,env[provider.toUpperCase()+"_API_KEY"],prompt,fetcher,agentPolicy(settings),[],settings.creativity??0.35,TURN_OUTPUT_SCHEMA,settings.reasoningEffort||"low");
         const decision=validateTurnDecision(result.order,context);
         if(audit) audit({provider,intent:decision.intent,actionCount:decision.actions.length,accepted:true,attempt:attempt+1});
         return {...decision,provider,context};

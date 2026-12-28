@@ -1991,7 +1991,13 @@ function renderCatalogPage(p){
  * returns their factual results to the model.
  */
 async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
- let cart=stored&&Array.isArray(stored.items)?{...empty(),...JSON.parse(JSON.stringify(stored))}:empty();
+ // A completed order is an idempotency marker, not reusable customer memory.
+ // Keep only its phase/order id for duplicate-confirmation handling; never expose
+ // its products, customer, address, payment or preferences to the next order.
+ const completedOrder=stored?.phase==="confirmed";
+ let cart=completedOrder
+  ? {...empty(),phase:"confirmed",...(stored.orderId!=null?{orderId:stored.orderId}:{})}
+  : stored&&Array.isArray(stored.items)?{...empty(),...JSON.parse(JSON.stringify(stored))}:empty();
  if(settings.upsell===false)cart.offered=true;
  if(!cart.mode&&(cart.address||cart.zone))cart.mode="delivery";
  const toolResults=[];
@@ -2053,12 +2059,16 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
     if(action.name==="cart.remove_item")ops.push({op:"remove",lineId:a.line_id,evidence:a.evidence});
     if(action.name==="checkout.set_details")ops.push({op:"set",fields:a.fields,evidence:a.evidence});
     if(action.name==="cart.defer_drink")ops.push({op:"defer_drink",evidence:a.evidence});
+    const startsNewOrder=cart.phase==="confirmed";
     const applied=applyOperations(state,cart,text,{intent:"update",ops});
     cart={...cart,...applied,quote:null,phase:"collect",awaiting:"",lastQuestion:"",misses:0};
+    if(startsNewOrder)delete cart.orderId;
     result={...result,applied:{items:cart.items.length,customer:!!cart.customer,address:!!cart.address,zone:cart.zone||null,mode:cart.mode||null,method:cart.method||null}};
     changed=true;
    }else if(action.name==="cart.defer_pizza"){
+    const startsNewOrder=cart.phase==="confirmed";
     cart={...cart,pendingPizza:true,selectedSize:a.size||cart.selectedSize||"",phase:"collect",quote:null,awaiting:""};
+    if(startsNewOrder)delete cart.orderId;
     result.pendingPizza=true;result.clarification=a.clarification||null;changed=true;
    }else if(action.name==="cart.get_summary"){
     try{result.summary=cart.items.length?orderPreview(state,cart):"Carrinho vazio.";}catch{result.summary="Não foi possível calcular o resumo com os dados atuais.";}

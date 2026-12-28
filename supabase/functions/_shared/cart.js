@@ -132,7 +132,7 @@ function catalogBrowse(state,text){
    const items=state.products.filter(p=>available(p)&&p.category===category);
    if(items.length)sections.push("*"+label+"*\n"+items.map(p=>p.name+" — "+br(p.price)).join("\n"));
   }
-  return sections.length?sections.join("\n\n"):"O cardápio está sendo atualizado. Quer consultar alguma categoria?";
+  return sections.length?"*Cardápio*\n\n"+sections.join("\n\n"):"O cardápio está sendo atualizado. Quer consultar alguma categoria?";
  }
  const activeSizes=state.pizzaSizes.filter(z=>z.active&&state.products.some(p=>available(p)&&p.category==="Pizza"&&p.prices?.[z.code]>0));
  const named=activeSizes.filter(z=>tokens(t).includes(tokens(z.name))||tokens(t).includes(tokens(norm(z.name)+"s")));

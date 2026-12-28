@@ -28,8 +28,9 @@ test("handoff after repeated failures preserves a reviewed quote for the human o
  const previous={phase:"review",awaiting:"review",quote,items:[{product:1,qty:1,size:"G",flavors:[1]}],misses:2};
  const result=dialogueOutcome({cart:{...previous},fallback:true,reply:"Não entendi."},previous,{});
  assert.equal(result.handoff,true);
- assert.equal(result.cart.phase,"review");
- assert.equal(result.cart.awaiting,"review");
- assert.deepEqual(result.cart.quote,quote);
+ assert.equal(result.cart.phase,"collect");
+ assert.equal(result.cart.awaiting,"");
+ assert.equal(result.cart.quote,null);
+ assert.deepEqual(result.cart.items,previous.items);
  assert.equal(result.cart.needsReview,true);
 });

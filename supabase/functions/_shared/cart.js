@@ -1076,6 +1076,7 @@ function parseCompoundCatalogOrder(state,cart,text){
 }
 
 async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
+ const productId=value=>Number.isSafeInteger(value)?value:state.products.find(p=>norm(p.name)===norm(String(value||""))&&available(p))?.id??null;
  let c=stored&&Array.isArray(stored.items)?{...empty(),...JSON.parse(JSON.stringify(stored))}:empty();
  if(settings.upsell===false)c.offered=true;
  if(!c.mode&&(c.address||c.zone))c.mode="delivery";
@@ -2026,8 +2027,8 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
     else return {cart,reply:decision.reply||"",sendMenuImage:true,preserveQuestion:true,rule:"ai_only_menu",fallback:false,provider:decision.provider,modelUsed:true};
    }else if(action.name==="cart.add_items"||action.name==="cart.update_item"||action.name==="cart.remove_item"||action.name==="checkout.set_details"||action.name==="cart.defer_drink"){
     const ops=[];
-    if(action.name==="cart.add_items")for(const item of a.items||[])ops.push({op:"add",item:{product:item.product,qty:item.qty,size:item.size??null,flavors:item.flavors||[],extras:item.extras||[],note:item.note||""},evidence:item.evidence});
-    if(action.name==="cart.update_item")ops.push({op:"edit",lineId:a.line_id,fields:a.fields,evidence:a.evidence});
+    if(action.name==="cart.add_items")for(const item of a.items||[])ops.push({op:"add",item:{product:productId(item.product),qty:item.qty,size:item.size??null,flavors:(item.flavors||[]).map(productId),extras:(item.extras||[]).map(productId),note:item.note||""},evidence:item.evidence});
+    if(action.name==="cart.update_item"){const fields={...a.fields};if(fields.product!=null)fields.product=productId(fields.product);if(Array.isArray(fields.flavors))fields.flavors=fields.flavors.map(productId);if(Array.isArray(fields.extras))fields.extras=fields.extras.map(productId);ops.push({op:"edit",lineId:a.line_id,fields,evidence:a.evidence});}
     if(action.name==="cart.remove_item")ops.push({op:"remove",lineId:a.line_id,evidence:a.evidence});
     if(action.name==="checkout.set_details")ops.push({op:"set",fields:a.fields,evidence:a.evidence});
     if(action.name==="cart.defer_drink")ops.push({op:"defer_drink",evidence:a.evidence});

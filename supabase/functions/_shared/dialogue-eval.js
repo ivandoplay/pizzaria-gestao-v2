@@ -28,7 +28,7 @@ function isolated(cfg,p){
  const prefix=p.toUpperCase(),model=cfg[prefix+"_MODEL"]||cfg.settings?.model;
  return {model,key:cfg[prefix+"_API_KEY"],env:{[prefix+"_MODEL"]:model,[prefix+"_API_KEY"]:cfg[prefix+"_API_KEY"]}};
 }
-export function modelCoverageForTrace(trace=[]){return {customer:trace.filter(x=>x.role==="customer"&&x.modelHttpOk===true).length,attendant:trace.filter(x=>x.role==="assistant"&&x.modelUsed===true).length,attendantHttp:trace.filter(x=>x.role==="assistant"&&x.modelHttpOk===true).length};}
+export function modelCoverageForTrace(trace=[]){return {customer:trace.filter(x=>x.role==="customer"&&x.modelHttpOk===true).length,attendant:trace.filter(x=>x.role==="assistant"&&x.modelUsed===true).length,attendantHttp:trace.filter(x=>x.role==="assistant").reduce((sum,x)=>sum+(Number.isSafeInteger(x.modelHttpCalls)?x.modelHttpCalls:Number(x.modelHttpOk===true)),0)};}
 export function gradeScenario(s,cart,trace,handoff=false,requireModelProof=false){
  const state=scenarioState(s);
  const checks=[];
@@ -96,7 +96,6 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,se
  if(trace.length%2!==0||trace.length>=28||trace.some(x=>!["customer","assistant"].includes(x.role)||typeof x.text!=="string"||x.text.length>5000))throw Error("Sessão de teste inválida");
  const settings={provider:attendantProvider,model:attendant.model,agent_ops:true,test_mode:true,emoji:false,upsell:true,customerMemory:null,history:trace.slice(),attendant_name:"Lia",tone:"cordial",hours:{},instructions:"Ambiente fictício, nunca registre ou envie pedidos reais."};
  const calls={customer:0,attendant:0};
- const priorCoverage={customer:trace.filter(x=>x.role==="customer"&&x.modelHttpOk===true).length,attendant:trace.filter(x=>x.role==="assistant"&&x.modelUsed===true).length};
  let customerOk=false,attendantOk=false;
  const measuredGrade=(handoff)=>{const grade=gradeScenario(s,cart,trace,handoff,true);const coverage=modelCoverageForTrace(trace);return {...grade,functionalPassed:grade.outcomePassed,modelCoverage:coverage,modelCovered:coverage.customer>0&&coverage.attendant>0};};
  const start=Date.now();
@@ -115,10 +114,10 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,se
  const text=customerReply.replace(/\s*\[FIM\][.! ]*$/i,"").trim();
  if(!customerReply)throw Error("Cliente virtual retornou vazio");
  if(ending&&!text)return {trace,cart,done:true,reason:"customer_finished",grade:measuredGrade(!!session?.handoff),calls,elapsedMs:Date.now()-start};
- trace.push({role:"customer",text,modelHttpOk:customerOk});
+ trace.push({role:"customer",text,modelHttpOk:customerOk,modelHttpCalls:calls.customer});
  let result;
  result=dialogueOutcome(await cartTurn(scenarioState(s),cart,text,settings,attendant.env,async(...a)=>{calls.attendant++;const response=await fetcher(...a);attendantOk=response.ok||attendantOk;return response}),cart,settings);
- cart=result.cart;trace.push({role:"assistant",text:result.reply||"",fallback:!!result.fallback,modelHttpOk:attendantOk,modelUsed:result.modelUsed===true,modelProvider:result.provider||null,modelRule:result.rule||null});
+ cart=result.cart;trace.push({role:"assistant",text:result.reply||"",fallback:!!result.fallback,modelHttpOk:attendantOk,modelHttpCalls:calls.attendant,modelUsed:result.modelUsed===true,modelProvider:result.provider||null,modelRule:result.rule||null});
  const done=!!result.handoff||cart?.phase==="confirmed"||ending||trace.length>=28;
  return {trace,cart,done,handoff:!!result.handoff,reason:result.handoff?"handoff":cart?.phase==="confirmed"?"confirmed":ending?"customer_finished":done?"turn_limit":"continue",grade:measuredGrade(!!result.handoff),calls,elapsedMs:Date.now()-start};
 }

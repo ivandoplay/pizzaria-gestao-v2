@@ -89,7 +89,8 @@ export function buildTurnContext(state, cart, text, settings={}) {
       modelRound:Number.isSafeInteger(settings.agentRuntime?.modelRound)?Math.max(1,Math.min(AI_AUTONOMY_LIMITS.maxModelRounds,settings.agentRuntime.modelRound)):1,
       maxModelRounds:AI_AUTONOMY_LIMITS.maxModelRounds,
       toolActionsUsed:Number.isSafeInteger(settings.agentRuntime?.toolActionsUsed)?Math.max(0,Math.min(AI_AUTONOMY_LIMITS.maxToolActions,settings.agentRuntime.toolActionsUsed)):0,
-      maxToolActions:AI_AUTONOMY_LIMITS.maxToolActions
+      maxToolActions:AI_AUTONOMY_LIMITS.maxToolActions,
+      toolActionsRemaining:Math.max(0,AI_AUTONOMY_LIMITS.maxToolActions-(Number.isSafeInteger(settings.agentRuntime?.toolActionsUsed)?Math.max(0,Math.min(AI_AUTONOMY_LIMITS.maxToolActions,settings.agentRuntime.toolActionsUsed)):0))
     },
     policies:{
       testMode:!!settings.test_mode,

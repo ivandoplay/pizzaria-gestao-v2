@@ -109,3 +109,21 @@ test("NVIDIA outage never falls through to deterministic chatbot replies",async(
  assert.equal(result.rule,"ai_provider_unavailable");
  assert.equal(result.reply,"");
 });
+
+test("NVIDIA remains conversational while closed-store confirmation is rejected",async()=>{
+ const state=seed();let calls=0;let correctionPrompt="";
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],phase:"review",quote:{total:50,lines:[]},awaiting:"review"};
+ const fetcher=async(url,init)=>{
+  calls++;
+  const body=JSON.parse(init.body);
+  if(calls===1)return response(turn("confirmation","Pedido confirmado.",[{name:"orders.confirm",arguments:{}}]));
+  correctionPrompt=body.messages.map(x=>x.content||"").join("\n");
+  return response(turn("conversation","Estamos fechados agora, mas posso deixar seu pedido encaminhado para a equipe confirmar quando abrirmos."));
+ };
+ const result=await cartTurn(state,stored,"Sim, pode confirmar.",{...settings,storeOpen:false},env,fetcher);
+ assert.equal(calls,2);
+ assert.equal(result.cart.phase,"review");
+ assert.equal(result.cart.awaiting,"review");
+ assert.match(correctionPrompt,/STORE_CLOSED/);
+ assert.match(result.reply,/fechados/i);
+});

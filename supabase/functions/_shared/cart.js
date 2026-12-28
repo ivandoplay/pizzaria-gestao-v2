@@ -233,7 +233,7 @@ function fullMenu(state){
  return "Claro! 😊 Vou te enviar nosso cardápio. Dá uma olhadinha e, se precisar, é só me chamar!\n\n"+sections.join("\n\n");
 }
 const onsite=c=>c.mode==="pickup"||c.mode==="dine_in";
-const modeQuestion="Vai ser para entrega, retirada no balcão ou comer no local?";
+const modeQuestion="Como você prefere receber seu pedido: posso entregar, deixar para você retirar no balcão ou preparar para comer aqui. Pode me responder por mensagem ou mandar um áudio, do jeito que ficar melhor para você.";
 function fulfillmentChoice(text){
  const t=norm(text).replace(/[?!.,]+$/,"").trim().replace(/^(?:na verdade|agora|mudei de ideia)[, ]+/,"").replace(/^(?:(?:vai ser|sera|e|quero|prefiro|vou|pode ser|gostaria de|vamos|vou querer)\s+)?(?:(?:para|pra)\s+)?/,"").replace(/\s+(?:mesmo|por favor|pfv)$/,"");
  if(/^(?:entrega|delivery|entregar)(?: em casa| no endereco)?$/.test(t))return "delivery";

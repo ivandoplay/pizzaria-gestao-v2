@@ -1,92 +1,94 @@
 #!/usr/bin/env python3
-# Pizza Flow — auditor conversacional ponta a ponta (ambiente isolado)
+# Pizza Flow — laboratório conversacional com cliente virtual NVIDIA
 import getpass, json, os, sys, time, urllib.request, urllib.error
 from datetime import datetime
 
 SUPABASE_URL = "https://zazwnxzwfnsetkfzbual.supabase.co"
 ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InphendueHp3Zm5zZXRrZnpidWFsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgwMTUwMjMsImV4cCI6MjExMzU5MTAyM30.bmd6Qw4kIwZtrtlg_To1upmet40O3bAyTUK_23FJZLg"
-FUNCTION_URL = SUPABASE_URL + "/functions/v1/pizza-flow-simulate"
+FUNCTION_URL = SUPABASE_URL + "/functions/v1/pizza-flow-eval"
 
-SCENARIOS = [
- ("Saudação + pedido", ["oii", "queria uma pizza de calabresa", "grande", "pra entrega"]),
- ("Erro de digitação", ["opa, manda o cardapaio", "quero uma calabresa", "media"]),
- ("Abreviações", ["boa noite", "tem refri?", "uma coca 2l e uma pizza frango c catupiry"]),
- ("Mensagem fragmentada", ["quero pedir", "uma pizza", "portuguesa", "grande"]),
- ("Correção de item", ["quero uma pizza de calabresa", "na verdade troca pra frango com catupiry"]),
- ("Mudança de tamanho", ["uma pizza margherita", "media", "pensando bem grande"]),
- ("Adição depois", ["quero uma pizza portuguesa grande", "coloca uma coca cola 2 litros também"]),
- ("Retirada", ["quero uma pizza de quatro queijos", "vou buscar aí"]),
- ("Consumo local", ["boa tarde, quero fazer um pedido", "uma pizza de calabresa média", "vou comer aí"]),
- ("Pergunta no meio", ["quero uma pizza de frango com catupiry", "quais tamanhos vocês têm?", "então pode ser grande"]),
- ("Texto bagunçado", ["oiii td bem??", "manda uma calabresa grd pfv", "e uma coca 2l tbm"]),
- ("Ambiguidade", ["quero uma pizza metade calabresa metade portuguesa"]),
- ("Cancelar/trocar", ["quero uma pizza de calabresa", "cancela essa e coloca portuguesa"]),
- ("Cardápio com typo", ["me manda o cardapioo completo"]),
- ("Preço e pedido", ["quanto custa uma pizza grande?", "quero uma dessas de calabresa"]),
- ("Contexto e continuidade", ["quero pedir uma pizza", "calabresa", "grande", "adiciona borda de catupiry"]),
- ("Correção de quantidade", ["quero duas coca cola 2 litros", "na verdade só uma"]),
- ("Linguagem coloquial", ["falaaa, blz? queria uma pizza de frango c catupiry e uma guarana"]),
-]
-
-def request(url, payload, token=None, apikey=None):
-    data = json.dumps(payload).encode()
-    headers = {"Content-Type":"application/json", "apikey": apikey or ANON_KEY}
-    if token: headers["Authorization"] = "Bearer " + token
-    req = urllib.request.Request(url, data=data, headers=headers, method="POST")
+def request(url, payload, token=None):
+    data=json.dumps(payload,ensure_ascii=False).encode()
+    headers={"Content-Type":"application/json","apikey":ANON_KEY}
+    if token: headers["Authorization"]="Bearer "+token
+    req=urllib.request.Request(url,data=data,headers=headers,method="POST")
     try:
-        with urllib.request.urlopen(req, timeout=90) as res:
+        with urllib.request.urlopen(req,timeout=120) as res:
             return json.loads(res.read().decode())
     except urllib.error.HTTPError as e:
-        try: detail = e.read().decode()
-        except: detail = str(e)
-        raise RuntimeError("HTTP %s: %s" % (e.code, detail[:500]))
+        try: detail=e.read().decode()
+        except: detail=str(e)
+        raise RuntimeError("HTTP %s: %s"%(e.code,detail[:700]))
 
 def main():
-    global ANON_KEY
-    if ANON_KEY.startswith("COLE_AQUI"):
-        print("Configure a chave anon/publica do Supabase no início do arquivo.")
-        sys.exit(2)
-    email = input("E-mail do administrador Pizza Flow: ").strip()
-    password = getpass.getpass("Senha: ")
-    auth = request(SUPABASE_URL + "/auth/v1/token?grant_type=password",
-                   {"email":email,"password":password}, apikey=ANON_KEY)
-    token = auth["access_token"]
-    print("\nAutenticado. Iniciando bateria com %d conversas...\n" % len(SCENARIOS))
-    report = {"started_at":datetime.now().astimezone().isoformat(),"scenarios":[]}
-    for idx,(name,turns) in enumerate(SCENARIOS,1):
-        cart,history=None,[]
-        convo={"name":name,"turns":[]}
-        print("[%02d/%02d] %s" % (idx,len(SCENARIOS),name))
-        for message in turns:
-            started=time.time()
+    print("PIZZA FLOW | LABORATÓRIO DE CONVERSAÇÃO")
+    print("O cliente virtual e o atendente usam NVIDIA. Nenhuma mensagem sai no WhatsApp.\n")
+    email=input("E-mail do administrador Pizza Flow: ").strip()
+    password=getpass.getpass("Senha: ")
+    auth=request(SUPABASE_URL+"/auth/v1/token?grant_type=password",{"email":email,"password":password})
+    token=auth["access_token"]
+    listing=request(FUNCTION_URL,{"operation":"list"},token)
+    providers=listing.get("providers",[])
+    if "nvidia" not in providers:
+        raise RuntimeError("NVIDIA não aparece como provedor configurado: "+str(providers))
+    scenarios=listing.get("scenarios",[])
+    if not scenarios: raise RuntimeError("O laboratório não retornou cenários.")
+    print("\n%d cenários disponíveis. Começando a bateria completa...\n"%len(scenarios))
+    report={"started_at":datetime.now().astimezone().isoformat(),"provider":"nvidia","scenarios":[]}
+    for index,scenario in enumerate(scenarios,1):
+        sid=scenario["id"]
+        print("="*64+"\n[%02d/%02d] %s"%(index,len(scenarios),sid))
+        session=None; result=None; error=None
+        for step in range(14):
             try:
-                out=request(FUNCTION_URL,{"message":message,"cart":cart,"history":history},token,ANON_KEY)
-                if not out.get("ok"): raise RuntimeError(out.get("error","Resposta inválida"))
-                cart,history=out.get("cart"),out.get("history",history)
-                reply=out.get("reply","")
-                meta=out.get("meta",{})
-                item={"user":message,"assistant":reply,"meta":meta,"ok":True}
-                print("  VOCÊ: "+message)
-                print("  IA:   "+reply.replace("\n"," ")[:260])
-                print("  [%d ms | %s | fallback=%s]" % (meta.get("latency_ms",int((time.time()-started)*1000)),meta.get("rule","?"),meta.get("fallback",False)))
+                result=request(FUNCTION_URL,{
+                    "operation":"step","scenarioId":sid,
+                    "customerProvider":"nvidia","attendantProvider":"nvidia",
+                    "session":session
+                },token)
+                session={"trace":result.get("trace",[]),"cart":result.get("cart"),"handoff":result.get("handoff",False)}
+                trace=result.get("trace",[])
+                if trace:
+                    item=trace[-2:] if step==0 else trace[-2:]
+                    for turn in item:
+                        who="CLIENTE" if turn.get("role")=="customer" else "PIZZA FLOW"
+                        print("  %s: %s"%(who,turn.get("text","").replace("\n"," ")[:320]))
+                if result.get("done"): break
+                time.sleep(0.25)
             except Exception as e:
-                item={"user":message,"error":str(e),"ok":False}
-                print("  ERRO: "+str(e))
-                break
-            convo["turns"].append(item)
-            time.sleep(0.35)
-        convo["turn_count"]=len(convo["turns"])
-        convo["passed_transport"]=all(t.get("ok") for t in convo["turns"])
-        report["scenarios"].append(convo)
+                error=str(e); print("  FALHA: "+error); break
+        grade=(result or {}).get("grade",{})
+        scenario_report={
+            "id":sid,"trace":(result or {}).get("trace",[]),
+            "cart":(result or {}).get("cart"),
+            "done":bool((result or {}).get("done")),
+            "reason":(result or {}).get("reason"),
+            "grade":grade,"calls":(result or {}).get("calls"),
+            "elapsed_ms":(result or {}).get("elapsedMs"),
+            "error":error
+        }
+        report["scenarios"].append(scenario_report)
+        passed=grade.get("passed")
+        print("  RESULTADO: %s | motivo=%s | falhas=%s"%(
+            "APROVADO" if passed else "REPROVADO",
+            scenario_report["reason"],",".join(grade.get("failed",[])) or "nenhuma"))
         print()
-    total=sum(len(x["turns"]) for x in report["scenarios"])
-    failed=sum(1 for x in report["scenarios"] for t in x["turns"] if not t.get("ok"))
+    completed=[x for x in report["scenarios"] if not x.get("error")]
+    passed=sum(1 for x in completed if x.get("grade",{}).get("passed"))
     report["finished_at"]=datetime.now().astimezone().isoformat()
-    report["summary"]={"scenarios":len(report["scenarios"]),"turns":total,"transport_errors":failed}
+    report["summary"]={"scenarios":len(report["scenarios"]),"completed":len(completed),
+                       "passed":passed,"failed":len(completed)-passed,
+                       "runtime_errors":len(report["scenarios"])-len(completed)}
     filename="pizza-flow-relatorio-"+datetime.now().strftime("%Y%m%d-%H%M%S")+".json"
-    with open(filename,"w",encoding="utf-8") as f: json.dump(report,f,ensure_ascii=False,indent=2)
-    print("FINALIZADO: %d conversas | %d turnos | %d erros de transporte" % (len(report["scenarios"]),total,failed))
-    print("Relatório salvo em: "+os.path.abspath(filename))
-    print("Obs.: o teste exercita o motor real NVIDIA e o carrinho isolado; não envia WhatsApp nem cria pedidos reais.")
+    with open(filename,"w",encoding="utf-8") as fp: json.dump(report,fp,ensure_ascii=False,indent=2)
+    print("="*64)
+    print("BATERIA CONCLUÍDA: %d/%d aprovados | %d erros de execução"%(
+        passed,len(report["scenarios"]),report["summary"]["runtime_errors"]))
+    print("Relatório completo: "+os.path.abspath(filename))
+    print("Ambiente: cliente virtual NVIDIA + atendente Pizza Flow/NVIDIA; catálogo fictício do avaliador.")
+    print("Isolamento: sem WhatsApp, sem pedidos reais, sem estoque e sem impressão.")
 
-if __name__ == "__main__": main()
+if __name__=="__main__":
+    try: main()
+    except KeyboardInterrupt: print("\nTeste interrompido pelo usuário."); sys.exit(130)
+    except Exception as exc: print("\nERRO: "+str(exc)); sys.exit(1)

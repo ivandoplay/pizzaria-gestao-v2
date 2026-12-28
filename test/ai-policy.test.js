@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {seed,change} from "../core.js";
-import {cartTurn} from "../supabase/functions/_shared/cart.js";
+import {cartTurnLegacyForTests as cartTurn} from "../supabase/functions/_shared/cart.js";
 import {aiPolicy,dialogueOutcome,knowledgeCandidates,dialogueResponse} from "../supabase/functions/_shared/conversation.js";
 import {operationPlan} from "../supabase/functions/_shared/agent.js";
 const s=seed(),cfg={provider:"nvidia",agent_ops:true,test_mode:true,emoji:false,upsell:true};

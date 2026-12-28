@@ -1,0 +1,27 @@
+name: Pizza Flow validation
+
+on:
+  push:
+    branches:
+      - feat/ai-autonomous-tool-loop-20261228
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run unit tests
+        run: npm test
+      - name: Build Cloudflare static bundle
+        run: npm run build

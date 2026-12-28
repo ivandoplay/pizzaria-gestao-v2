@@ -80,6 +80,7 @@ export function buildTurnContext(state, cart, text, settings={}) {
     deliveryAreas:(state?.zones || []).slice(0,100).map(x=>({name:x.name,fee:x.fee})),
     hours:object(settings.hours)?settings.hours:{},
     faqCandidates:knowledge,
+    toolResults:Array.isArray(settings.toolResults)?settings.toolResults.slice(-12):[],
     policies:{
       testMode:!!settings.test_mode,
       paymentMethods:["Pix","Dinheiro","Cartão"],

@@ -60,11 +60,14 @@ test("NVIDIA must act on an order-change decision or ask a real clarification",a
   const body=JSON.parse(init.body);
   if(calls===1)return response(turn("order_change","",[{name:"catalog.search",arguments:{query:"calabresa",category:"Pizza"}}]));
   if(calls===2)return response(turn("order_change","Oi! Como posso ajudar?",[]));
-  correctionPrompt=body.messages.map(x=>x.content||"").join("\n");
-  return response(turn("order_change","Anotei sua pizza grande de calabresa.",[{name:"cart.add_items",arguments:{items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"",evidence:"pizza grande de calabresa"}]}}]));
+  if(calls===3){
+   correctionPrompt=body.messages.map(x=>x.content||"").join("\n");
+   return response(turn("order_change","Anotei sua pizza grande de calabresa.",[{name:"cart.add_items",arguments:{items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"",evidence:"pizza grande de calabresa"}]}}]));
+  }
+  return response(turn("conversation","Anotei sua pizza grande de calabresa! Você prefere entrega ou retirada?"));
  };
  const result=await cartTurn(state,null,"Quero uma pizza grande de calabresa",settings,env,fetcher);
- assert.equal(calls,3);
+ assert.equal(calls,4);
  assert.match(correctionPrompt,/TURN_ORDER_ACTION_REQUIRED/);
  assert.equal(result.cart.items.length,1);
  assert.match(result.reply,/Anotei sua pizza/i);
@@ -87,10 +90,11 @@ test("NVIDIA may request confirmation only after the server builds a complete re
    {name:"cart.add_items",arguments:{items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"",evidence:"pizza grande de calabresa"}]}},
    {name:"checkout.set_details",arguments:{fields:{customer:"Ana",address:"Rua das Flores 25",zone:"Centro",mode:"delivery",method:"Pix"},evidence:"entrega na Rua das Flores 25, Centro. Meu nome é Ana e vou pagar no Pix"}}
   ]));
-  return response(turn("checkout","Ana, confira seu pedido: pizza grande de calabresa, entrega no Centro e pagamento via Pix.",[{name:"checkout.request_confirmation",arguments:{}}]));
+  if(calls===2)return response(turn("checkout","Ana, confira seu pedido: pizza grande de calabresa, entrega no Centro e pagamento via Pix.",[{name:"checkout.request_confirmation",arguments:{}}]));
+  return response(turn("conversation","Perfeito, Ana! Seu pedido está pronto para conferência. Posso confirmar?"));
  };
  const result=await cartTurn(state,null,"Quero uma pizza grande de calabresa, entrega na Rua das Flores 25, Centro. Meu nome é Ana e vou pagar no Pix.",settings,env,fetcher);
- assert.equal(calls,2);
+ assert.equal(calls,3);
  assert.equal(result.cart.items.length,1);
  assert.equal(result.cart.customer,"Ana");
  assert.equal(result.cart.phase,"review");

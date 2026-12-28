@@ -31,6 +31,9 @@ def main():
     providers=listing.get("providers",[])
     if "nvidia" not in providers:
         raise RuntimeError("NVIDIA não aparece como provedor configurado: "+str(providers))
+    version=listing.get("evaluatorVersion")
+    if version != "2026-12-28-ai-autonomy-v2":
+        raise RuntimeError("Endpoint de avaliação desatualizado (versão: %s). Não execute a bateria contra esse motor. Atualize a Edge Function pizza-flow-eval primeiro." % (version or "não informada"))
     scenarios=listing.get("scenarios",[])
     if not scenarios: raise RuntimeError("O laboratório não retornou cenários.")
     print("\n%d cenários disponíveis. Começando a bateria completa...\n"%len(scenarios))
@@ -39,6 +42,8 @@ def main():
         sid=scenario["id"]
         print("="*64+"\n[%02d/%02d] %s"%(index,len(scenarios),sid))
         session=None; result=None; error=None
+        scenario_calls={"customer":0,"attendant":0}
+        scenario_elapsed_ms=0
         for step in range(14):
             try:
                 result=request(FUNCTION_URL,{
@@ -46,6 +51,9 @@ def main():
                     "customerProvider":"nvidia","attendantProvider":"nvidia",
                     "session":session
                 },token)
+                for role in ("customer","attendant"):
+                    scenario_calls[role] += int((result.get("calls") or {}).get(role,0))
+                scenario_elapsed_ms += int(result.get("elapsedMs") or 0)
                 session={"trace":result.get("trace",[]),"cart":result.get("cart"),"handoff":result.get("handoff",False)}
                 trace=result.get("trace",[])
                 if trace:
@@ -63,8 +71,8 @@ def main():
             "cart":(result or {}).get("cart"),
             "done":bool((result or {}).get("done")),
             "reason":(result or {}).get("reason"),
-            "grade":grade,"calls":(result or {}).get("calls"),
-            "elapsed_ms":(result or {}).get("elapsedMs"),
+            "grade":grade,"calls":scenario_calls,
+            "elapsed_ms":scenario_elapsed_ms,
             "error":error
         }
         report["scenarios"].append(scenario_report)
@@ -89,6 +97,7 @@ def main():
         passed,len(report["scenarios"]),report["summary"]["runtime_errors"]))
     print("Relatório completo: "+os.path.abspath(filename))
     print("Ambiente: cliente virtual NVIDIA + atendente Pizza Flow/NVIDIA; catálogo fictício do avaliador.")
+    print("Versão do avaliador: "+version)
     print("Isolamento: sem WhatsApp, sem pedidos reais, sem estoque e sem impressão.")
 
 if __name__=="__main__":

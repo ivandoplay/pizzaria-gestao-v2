@@ -104,6 +104,44 @@ test("NVIDIA may request confirmation only after the server builds a complete re
  assert.match(result.reply,/pronto para conferência/i);
 });
 
+test("autonomous loop suppresses a repeated completed tool action and uses its prior result",async()=>{
+ const state=seed();let calls=0;let duplicatePrompt="";
+ const repeated={name:"catalog.search",arguments:{query:"calabresa",category:"Pizza"}};
+ const fetcher=async(url,init)=>{
+  calls++;
+  const prompt=JSON.parse(init.body).messages.map(x=>x.content||"").join("\\n");
+  if(calls===1)return response(turn("inquiry","",[{...repeated}]));
+  if(calls===2){duplicatePrompt=prompt;return response(turn("inquiry","",[{...repeated}]));}
+  return response(turn("conversation","Encontrei as opções de calabresa no cardápio."));
+ };
+ const result=await cartTurn(state,null,"Quais pizzas de calabresa vocês têm?",settings,env,fetcher);
+ assert.equal(calls,3);
+ assert.match(duplicatePrompt,/catalog\.search/);
+ assert.match(duplicatePrompt,/DUPLICATE_ACTION_SUPPRESSED/);
+ assert.match(result.reply,/opções de calabresa/i);
+ assert.equal(result.cart.items.length,0);
+});
+
+test("autonomous loop recovers from a rejected cart operation using tool feedback",async()=>{
+ const state=seed();let calls=0;let recoveryPrompt="";
+ const fetcher=async(url,init)=>{
+  calls++;
+  const prompt=JSON.parse(init.body).messages.map(x=>x.content||"").join("\\n");
+  if(calls===1)return response(turn("order_change","",[{name:"cart.add_items",arguments:{items:[{product:999999,qty:1,size:"G",flavors:[999999],extras:[],note:"",evidence:"pizza grande de calabresa"}]}}]));
+  if(calls===2){
+   recoveryPrompt=prompt;
+   return response(turn("order_change","",[{name:"cart.add_items",arguments:{items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"",evidence:"pizza grande de calabresa"}]}}]));
+  }
+  return response(turn("conversation","Agora sim, anotei sua pizza grande de calabresa! Você prefere entrega ou retirada?"));
+ };
+ const result=await cartTurn(state,null,"Quero uma pizza grande de calabresa",settings,env,fetcher);
+ assert.equal(calls,3);
+ assert.match(recoveryPrompt,/TOOL_EXECUTION_FAILED|Produto|indisponível|não encontrado/i);
+ assert.equal(result.cart.items.length,1);
+ assert.equal(result.cart.items[0].product,1);
+ assert.match(result.reply,/entrega ou retirada/i);
+});
+
 test("NVIDIA outage never falls through to deterministic chatbot replies",async()=>{
  const state=seed();let calls=0;
  const fetcher=async()=>{calls++;return {ok:false,status:503,json:async()=>({})};};

@@ -48,7 +48,7 @@ export async function chat(provider,model,key,prompt,fetcher=fetch,policy="",his
   text=r.choices?.[0]?.message?.content;
   if(typeof text!=="string"||!text.trim())throw Error(r.choices?.[0]?.finish_reason==="length"?"MODEL_LENGTH":"MODEL_EMPTY");
  }
- let data;try{data=JSON.parse(String(text||"").trim().replace(/^\x60\x60\x60(?:json)?\\s*|\\s*\x60\x60\x60$/g,""))}catch{throw Error("MODEL_JSON")}if(!data||typeof data!=="object"||Array.isArray(data))throw Error("MODEL_SCHEMA");
+ let data;try{data=JSON.parse(String(text||"").trim().replace(/^\x60\x60\x60(?:json)?\s*|\s*\x60\x60\x60$/g,""))}catch{throw Error("MODEL_JSON")}if(!data||typeof data!=="object"||Array.isArray(data))throw Error("MODEL_SCHEMA");
  // Legacy planner wraps its decision in `order`; unified turns return intent/actions at the JSON root.
  const order=data.order||(typeof data.intent==="string"||Array.isArray(data.actions)?data:null);
  if(!order&&!(typeof data.reply==="string"&&data.reply.trim()))throw Error("MODEL_SCHEMA");

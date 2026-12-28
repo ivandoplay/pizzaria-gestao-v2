@@ -94,7 +94,8 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,se
  const trace=Array.isArray(session?.trace)?session.trace.slice(0,28):[];
  let cart=session?.cart||null;
  if(trace.length%2!==0||trace.length>=28||trace.some(x=>!["customer","assistant"].includes(x.role)||typeof x.text!=="string"||x.text.length>5000))throw Error("Sessão de teste inválida");
- const settings={provider:attendantProvider,model:attendant.model,agent_ops:true,test_mode:true,emoji:false,upsell:true,customerMemory:null,history:trace.slice(),attendant_name:"Lia",tone:"cordial",hours:{},instructions:"Ambiente fictício, nunca registre ou envie pedidos reais."};
+ const toolEvents=[];
+ const settings={provider:attendantProvider,model:attendant.model,agent_ops:true,test_mode:true,emoji:false,upsell:true,customerMemory:null,history:trace.slice(),attendant_name:"Lia",tone:"cordial",hours:{},instructions:"Ambiente fictício, nunca registre ou envie pedidos reais.",onToolEvent:event=>toolEvents.push(event)};
  const calls={customer:0,attendant:0};
  let customerOk=false,attendantOk=false;
  const measuredGrade=(handoff)=>{const grade=gradeScenario(s,cart,trace,handoff,true);const coverage=modelCoverageForTrace(trace);return {...grade,functionalPassed:grade.outcomePassed,modelCoverage:coverage,modelCovered:coverage.customer>0&&coverage.attendant>0};};
@@ -117,7 +118,7 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,se
  trace.push({role:"customer",text,modelHttpOk:customerOk,modelHttpCalls:calls.customer});
  let result;
  result=dialogueOutcome(await cartTurn(scenarioState(s),cart,text,settings,attendant.env,async(...a)=>{calls.attendant++;const response=await fetcher(...a);attendantOk=response.ok||attendantOk;return response}),cart,settings);
- cart=result.cart;trace.push({role:"assistant",text:result.reply||"",fallback:!!result.fallback,modelHttpOk:attendantOk,modelHttpCalls:calls.attendant,modelUsed:result.modelUsed===true,modelProvider:result.provider||null,modelRule:result.rule||null});
+ cart=result.cart;trace.push({role:"assistant",text:result.reply||"",fallback:!!result.fallback,modelHttpOk:attendantOk,modelHttpCalls:calls.attendant,modelUsed:result.modelUsed===true,modelProvider:result.provider||null,modelRule:result.rule||null,toolEvents});
  const done=!!result.handoff||cart?.phase==="confirmed"||ending||trace.length>=28;
  return {trace,cart,done,handoff:!!result.handoff,reason:result.handoff?"handoff":cart?.phase==="confirmed"?"confirmed":ending?"customer_finished":done?"turn_limit":"continue",grade:measuredGrade(!!result.handoff),calls,elapsedMs:Date.now()-start};
 }

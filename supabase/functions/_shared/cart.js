@@ -1517,7 +1517,14 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
    console.log("PF_UNIFIED_TURN_AUDIT",JSON.stringify({provider:entry.provider||"nvidia",intent:entry.intent||"unknown",accepted:entry.accepted===true,actionCount:entry.actionCount||0,reason:entry.reason||null}));
   });
   if(decision){
-   const actions=decision.actions||[];
+    const dp=decision.dadosParciais;
+    if(dp){
+      if(dp.customer)c.customer=dp.customer;
+      if(dp.address)c.address=dp.address;
+      if(dp.zone)c.zone=dp.zone;
+      if(dp.method)c.method=dp.method;
+    }
+    const actions=decision.actions||[];
    const handoff=actions.find(a=>a.name==="human.request");
    const confirm=actions.find(a=>a.name==="orders.confirm");
    const menu=actions.find(a=>a.name==="media.send_menu");

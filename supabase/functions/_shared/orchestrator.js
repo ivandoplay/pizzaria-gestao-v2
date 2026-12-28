@@ -1,5 +1,6 @@
 import {chat,providerOrder} from "./integrations.js";
 import {agentPolicy,recentDialogue,knowledgeCandidates} from "./conversation.js";
+import {AI_AUTONOMY_LIMITS} from "./autonomy.js";
 
 export const TURN_INTENTS = Object.freeze([
   "conversation","inquiry","order_change","checkout","confirmation","handoff","clarify"
@@ -83,6 +84,13 @@ export function buildTurnContext(state, cart, text, settings={}) {
     menuMediaAvailable:settings.menu_media_available!==false,
     faqCandidates:knowledge,
     toolResults:Array.isArray(settings.toolResults)?settings.toolResults.slice(-12):[],
+    agentRuntime:{
+      mode:"autonomous",
+      modelRound:Number.isSafeInteger(settings.agentRuntime?.modelRound)?Math.max(1,Math.min(AI_AUTONOMY_LIMITS.maxModelRounds,settings.agentRuntime.modelRound)):1,
+      maxModelRounds:AI_AUTONOMY_LIMITS.maxModelRounds,
+      toolActionsUsed:Number.isSafeInteger(settings.agentRuntime?.toolActionsUsed)?Math.max(0,Math.min(AI_AUTONOMY_LIMITS.maxToolActions,settings.agentRuntime.toolActionsUsed)):0,
+      maxToolActions:AI_AUTONOMY_LIMITS.maxToolActions
+    },
     policies:{
       testMode:!!settings.test_mode,
       paymentMethods:["Pix","Dinheiro","Cartão"],
@@ -164,6 +172,8 @@ const system = [
   "Não classifique por palavras isoladas. Entenda intenção, referência contextual, correções, mensagens compostas e linguagem coloquial.",
   "Não repita perguntas respondidas. Se a pessoa responder à última pergunta com uma palavra ou número, interprete no contexto das opções realmente apresentadas.",
   "Quando houver mais de uma interpretação plausível, não escolha: faça uma pergunta curta e específica.",
+  "Você opera em um ciclo autônomo: interprete, planeje, execute ferramentas, observe os resultados e decida novamente. Quando houver toolResults, não encerre só porque uma ferramenta respondeu; continue até resolver a solicitação, precisar de uma informação do cliente ou atingir um limite operacional.",
+  "Se uma ferramenta retornar DUPLICATE_ACTION_SUPPRESSED, não repita a mesma ação. Use o resultado anterior e escolha outra ação ou responda com uma pergunta objetiva.",
   "Quando CONTEXTO CONFIÁVEL incluir toolResults, leia os resultados como fatos retornados pelas ferramentas. Corrija seu plano diante de erros, não repita uma ação já concluída e continue a conversa com base nesses dados.",
   "Pedido explícito de produto: use cart.add_items se produto, quantidade e especificações necessárias estiverem claros. Se faltar tamanho ou sabor de pizza, use cart.defer_pizza com uma pergunta objetiva. Nunca diga que anotou sem a ferramenta confirmar a inclusão.",
   "Quando a mesma mensagem trouxer itens e dados de checkout, execute cart.add_items e checkout.set_details no mesmo turno, sem perder nenhuma informação.",

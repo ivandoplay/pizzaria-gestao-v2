@@ -1,7 +1,7 @@
 import {configuration,serviceEvent,catalog,equalSecret,json,parse,rpc} from "../_shared/common.js";
 import {seed} from "../_shared/core.js";
 import {cartTurn} from "../_shared/cart.js";
-import {makeChoices,resolveChoice,fallbackChoices} from "../_shared/choices.js";
+import {resolveChoice} from "../_shared/choices.js";
 import {normalizeEvent,transcribe,isOpen,closedReply,whatsappText,sendWhatsAppText,wantsMenuImage,sendMenuImage,evolution} from "../_shared/integrations.js";
 const queue=(op,data={})=>rpc("pf_queue",{p_op:op,p_data:data});
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -77,11 +77,8 @@ async function process(ev,cfg){
       if(!selected.valid){reply="Essa opção não está mais disponível. Pode escrever o que deseja?";cart=init.cart?{...init.cart,awaiting:"",lastQuestion:"",choice:null,optionsContext:null}:null;}
       else{
        const started=Date.now(),result=dialogueOutcome(await cartTurn(state,init.cart,selected.text,settings,cfg),init.cart,settings);cart=result.cart;reply=result.reply;if(result.silent){await serviceEvent("finish",{...args,text,reply:"",test_mode:!!cfg.settings.test_mode,cart});return "silent"}if(result.sendMenuImage){const media=cfg.settings.menu_media_available?await rpc("pf_menu_media_get"):null;stage="media_send";if(media&&await trySendMenuImage(cfg,number,media,ev.jid,before))reply="Aqui está 😍 Me manda seu pedido que eu já anoto pra você!";else{const fallback=await cartTurn(state,cart,"cardápio completo",settings,cfg);cart=fallback.cart;reply=fallback.sendMenuImage?"Não consegui enviar a imagem agora, mas posso te passar o cardápio por texto.":fallback.reply||"Não consegui enviar a imagem agora. Posso te ajudar com alguma opção específica?";}}generationFallback=!!result.fallback||generationFallback;if(result.handoff)handoff=result.handoffReason||"Cliente solicitou atendimento humano.";console.log("PF_DIALOGUE_DECISION",JSON.stringify({thread:init.id,rule:result.rule||"existing_engine",before:init.cart?.phase||"new",after:cart?.phase||"none",providerConfigured:settings.provider,fallback:generationFallback,handoff:!!handoff,durationMs:Date.now()-started}));
-       // Text-only choices: preserve numbered replies without sending WhatsApp interactive messages
-       if(cart&&!generationFallback&&!handoff){
-        choice=makeChoices(reply,cart,crypto.randomUUID());
-        if(choice){cart={...cart,choice};reply+=fallbackChoices(choice);}
-       } else if(cart) { cart={...cart,choice:null}; }
+       // Atendimento exclusivamente conversacional: nenhuma opção numerada ou botão.
+       if(cart)cart={...cart,choice:null};
        if(!cfg.settings.test_mode&&!handoff&&cart?.phase==="confirmed"){
         if(init.cart?.phase==="confirmed"){if(!result.preserveQuestion&&/já foi registrado|já está confirmado/.test(reply))reply=init.cart.orderId?"Seu pedido #"+init.cart.orderId+" já está confirmado. Para outro pedido, envie Novo pedido.":"Seu pedido já está confirmado."}
         else if(ev.audio||ev.fragmentCount>1){cart={...init.cart,choice:null};reply="Para confirmar o orçamento, envie uma mensagem separada com Sim."}

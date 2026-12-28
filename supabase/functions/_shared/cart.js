@@ -2011,6 +2011,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   for(const action of actions){
    const a=action.arguments||{};
    let result={ok:true,action:action.name};
+   try{
    if(action.name==="human.request"){
     return {cart,reply:decision.reply||"Vou chamar uma pessoa da nossa equipe para continuar com você.",handoff:true,handoffReason:a.reason,rule:"ai_only_handoff",fallback:false,provider:decision.provider,modelUsed:true};
    }
@@ -2058,6 +2059,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
    }else{
     result={ok:false,action:action.name,error:"TOOL_NOT_IMPLEMENTED"};
    }
+   }catch(error){result={ok:false,action:action.name,error:String(error?.message||"TOOL_EXECUTION_FAILED").slice(0,180)};}
    results.push(result);
   }
   toolResults.push(...results);

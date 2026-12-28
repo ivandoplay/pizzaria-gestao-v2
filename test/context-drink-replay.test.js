@@ -64,7 +64,7 @@ test("multiple factual questions answer both topics without adding items",async(
 test("explicit beverage choice plus factual question adds one item and answers the question",async()=>{
  const a=await run(["Quero uma pizza grande de calabresa","sim quais vc tem??"]);
  for(const message of ["vou querer a coca de 18 reais então, mas ainda não me falaram quantos pedaços tem a grande?","eu quero a coca de 18 reais, mas preciso saber quantos pedaços vem na grande antes de fechar, consegue ver?"]){
-  const b=await turn(a.cart,message);assert.ok(!b.fallback,b.reply);assert.match(b.reply,/pedaços/);assert.deepEqual(b.cart.items.map(i=>i.product),[1,10]);assert.equal(b.cart.items[1].qty,1);assert.match(b.reply,/entrega, retirada/i);
+  const b=await turn(a.cart,message);assert.ok(!b.fallback,b.reply);assert.match(b.reply,/pedaços/);assert.deepEqual(b.cart.items.map(i=>i.product),[1,10]);assert.equal(b.cart.items[1].qty,1);assert.match(b.reply,/posso entregar.*retirar no balcão/i);
  }
 });
 test("purchase plus characteristic question uses catalog without inferring missing facts",async()=>{

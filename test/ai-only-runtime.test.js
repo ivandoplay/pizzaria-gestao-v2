@@ -70,6 +70,15 @@ test("NVIDIA must act on an order-change decision or ask a real clarification",a
  assert.match(result.reply,/Anotei sua pizza/i);
 });
 
+test("NVIDIA may select catalog products by their exact names",async()=>{
+ const state=seed();let calls=0;
+ const fetcher=async()=>{calls++;return response(calls===1?turn("order_change","",[{name:"cart.add_items",arguments:{items:[{product:"Calabresa",qty:1,size:"G",flavors:["Calabresa"],extras:[],note:"",evidence:"pizza grande de calabresa"}]}}]):turn("conversation","Sua pizza grande de calabresa foi adicionada. Você prefere entrega ou retirada?"));};
+ const result=await cartTurn(state,null,"Quero uma pizza grande de calabresa",settings,env,fetcher);
+ assert.equal(calls,2);
+ assert.equal(result.cart.items[0].product,1);
+ assert.equal(result.cart.items[0].flavors[0],1);
+});
+
 test("NVIDIA outage never falls through to deterministic chatbot replies",async()=>{
  const state=seed();let calls=0;
  const fetcher=async()=>{calls++;return {ok:false,status:503,json:async()=>({})};};

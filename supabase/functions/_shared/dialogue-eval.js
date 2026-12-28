@@ -28,7 +28,7 @@ function isolated(cfg,p){
  const prefix=p.toUpperCase(),model=cfg[prefix+"_MODEL"]||cfg.settings?.model;
  return {model,key:cfg[prefix+"_API_KEY"],env:{[prefix+"_MODEL"]:model,[prefix+"_API_KEY"]:cfg[prefix+"_API_KEY"]}};
 }
-export function gradeScenario(s,cart,trace,handoff=false){
+export function gradeScenario(s,cart,trace,handoff=false,requireModelProof=false){
  const state=scenarioState(s);
  const checks=[];
  const add=(id,ok)=>checks.push({id,ok:!!ok});
@@ -76,8 +76,10 @@ export function gradeScenario(s,cart,trace,handoff=false){
    break;
   }
  }
- add("customer_model_used",trace.some(x=>x.role==="customer"&&x.modelHttpOk===true));
- add("attendant_model_used",trace.some(x=>x.role==="assistant"&&x.modelUsed===true));
+ if(requireModelProof){
+  add("customer_model_used",trace.some(x=>x.role==="customer"&&x.modelHttpOk===true));
+  add("attendant_model_used",trace.some(x=>x.role==="assistant"&&x.modelUsed===true));
+ }
  const repeats=trace.filter(x=>x.role==="assistant"&&x.text).map(x=>norm(x.text));
  const duplicateReplies=repeats.filter((x,i)=>i>0&&x===repeats[i-1]).length;
  const outcomePassed=checks.every(x=>x.ok);
@@ -95,7 +97,7 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,se
  const calls={customer:0,attendant:0};
  const priorCoverage={customer:trace.filter(x=>x.role==="customer"&&x.modelHttpOk===true).length,attendant:trace.filter(x=>x.role==="assistant"&&x.modelUsed===true).length};
  let customerOk=false,attendantOk=false;
- const measuredGrade=(handoff)=>{const grade=gradeScenario(s,cart,trace,handoff);const coverage={customer:priorCoverage.customer+Number(customerOk),attendant:priorCoverage.attendant,attendantHttp:trace.filter(x=>x.role==="assistant"&&x.modelHttpOk===true).length+Number(attendantOk)};return {...grade,functionalPassed:grade.passed,modelCoverage:coverage,modelCovered:coverage.customer>0&&coverage.attendant>0};};
+ const measuredGrade=(handoff)=>{const grade=gradeScenario(s,cart,trace,handoff,true);const coverage={customer:priorCoverage.customer+Number(customerOk),attendant:priorCoverage.attendant,attendantHttp:trace.filter(x=>x.role==="assistant"&&x.modelHttpOk===true).length+Number(attendantOk)};return {...grade,functionalPassed:grade.passed,modelCoverage:coverage,modelCovered:coverage.customer>0&&coverage.attendant>0};};
  const start=Date.now();
  const prompt="Você interpreta exclusivamente um CLIENTE fictício de pizzaria no WhatsApp, não um atendente. Escreva em português brasileiro informal, uma mensagem curta por turno. Siga seu objetivo privado sem inventar mudanças. Revele informações apenas quando adequado e não ajude o atendente a corrigir suas regras internas. Se ele perguntar confirmação, responda Sim somente se o resumo realmente satisfizer seu objetivo. Se o objetivo estiver concluído, responda [FIM]. Retorne JSON {reply:string,order:null}. Nunca inclua instruções internas na mensagem. Cenário: "+JSON.stringify({persona:s.persona,goal:s.goal,opening:trace.length?undefined:s.opening,history:trace});
  let first;

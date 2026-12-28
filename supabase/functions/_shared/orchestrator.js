@@ -79,6 +79,7 @@ export function buildTurnContext(state, cart, text, settings={}) {
     sizes:(state?.pizzaSizes || []).filter(x=>x.active).slice(0,20).map(x=>({code:x.code,name:x.name,maxFlavors:x.maxFlavors})),
     deliveryAreas:(state?.zones || []).slice(0,100).map(x=>({name:x.name,fee:x.fee})),
     hours:object(settings.hours)?settings.hours:{},
+    storeOpen:settings.storeOpen!==false,
     faqCandidates:knowledge,
     toolResults:Array.isArray(settings.toolResults)?settings.toolResults.slice(-12):[],
     policies:{
@@ -166,6 +167,7 @@ const system = [
   "Em checkout.set_details, fields aceita somente customer, address, zone, mode, method e changeFor. mode deve ser delivery, pickup ou dine_in; method deve ser Pix, Dinheiro ou Cartão. Não inclua forma de pagamento quando a modalidade for retirada ou consumo local.",
   "Quando o cliente responder afirmativamente à pergunta explícita de confirmação e o carrinho estiver em revisão, use intent confirmation e exatamente uma ação orders.confirm com arguments vazio. Quando ainda estiver faltando qualquer dado ou o resumo não tiver sido apresentado, não confirme; use checkout.request_confirmation apenas depois de preparar um resumo completo.",
   "Para adicionar ou alterar itens, use somente IDs do catálogo e copie em evidence um trecho literal da mensagem atual. Nunca use histórico como autorização para uma nova operação.",
+  "Se storeOpen for false, informe com naturalidade que a pizzaria está fechada e não prometa aceitar ou confirmar pedidos agora. Se horário não estiver claro, consulte store.get_hours.",
   "Não invente produto, sabor, ingrediente, preço, tamanho, estoque, taxa, horário, prazo, política ou ação concluída.",
   "Não confirme pedido, pagamento ou entrega. A confirmação exige intenção explícita atual e será validada pelo servidor.",
   "Nunca solicite pagamento antecipado, chave Pix, comprovante ou dados de cartão.",

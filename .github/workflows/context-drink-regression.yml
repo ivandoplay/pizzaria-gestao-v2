@@ -36,7 +36,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node scripts/audit-real-provider-smoke.mjs
+      - name: Check NVIDIA credential availability
+        id: nvidia
+        shell: bash
+        run: |
+          if [ -n "$NVIDIA_API_KEY" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Real NVIDIA smoke skipped: configure the NVIDIA_API_KEY repository secret to enable it."
+          fi
+        env:
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+      - name: Run real NVIDIA smoke
+        if: steps.nvidia.outputs.available == 'true'
+        run: node scripts/audit-real-provider-smoke.mjs
         env:
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
           NVIDIA_MODEL: ${{ vars.NVIDIA_MODEL || 'nvidia/nemotron-3.5-super-vl-120b-a12b' }}

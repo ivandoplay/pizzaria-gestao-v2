@@ -17,8 +17,8 @@ const TURN_OUTPUT_SCHEMA={
   intent:{type:"string",enum:TURN_INTENTS},
   reply:{type:"string"},
   actions:{type:"array",items:{type:"object",properties:{name:{type:"string",enum:TURN_ACTIONS},arguments:{type:"object",additionalProperties:true}},required:["name","arguments"],additionalProperties:false}},
-  clarification:{type:"string"},
-  dadosParciais:{type:"object",properties:{customer:{type:["string","null"]},address:{type:["string","null"]},zone:{type:["string","null"]},method:{type:["string","null"]}},required:["customer","address","zone","method"],additionalProperties:false}
+  clarification:{type:["string","null"]},
+  dadosParciais:{type:["object","null"],properties:{customer:{type:["string","null"]},address:{type:["string","null"]},zone:{type:["string","null"]},method:{type:["string","null"]}},required:["customer","address","zone","method"],additionalProperties:false}
  },
  required:["intent","reply","actions","clarification","dadosParciais"],
  additionalProperties:false

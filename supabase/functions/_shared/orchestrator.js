@@ -11,6 +11,19 @@ export const TURN_ACTIONS = Object.freeze([
   "cart.get_summary","checkout.set_details","checkout.request_confirmation",
   "orders.confirm","human.request","media.send_menu"
 ]);
+const TURN_OUTPUT_SCHEMA={
+ type:"object",
+ properties:{
+  intent:{type:"string",enum:TURN_INTENTS},
+  reply:{type:"string"},
+  actions:{type:"array",items:{type:"object",properties:{name:{type:"string",enum:TURN_ACTIONS},arguments:{type:"object",additionalProperties:true}},required:["name","arguments"],additionalProperties:false}},
+  clarification:{type:"string"},
+  dadosParciais:{type:"object",properties:{customer:{type:["string","null"]},address:{type:["string","null"]},zone:{type:["string","null"]},method:{type:["string","null"]}},required:["customer","address","zone","method"],additionalProperties:false}
+ },
+ required:["intent","reply","actions","clarification","dadosParciais"],
+ additionalProperties:false
+};
+
 
 const object = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const clean = (value, max=1000) => String(value ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g,"").trim().slice(0,max);
@@ -170,7 +183,7 @@ export async function interpretTurn(state, cart, text, settings, env, fetcher=fe
   for(const provider of providers) {
     const model=env[provider.toUpperCase()+"_MODEL"]||(provider===settings.provider?settings.model:null);
     try {
-      const result=await chat(provider,model,env[provider.toUpperCase()+"_API_KEY"],prompt,fetcher,agentPolicy(settings),[],settings.creativity??0.72);
+      const result=await chat(provider,model,env[provider.toUpperCase()+"_API_KEY"],prompt,fetcher,agentPolicy(settings),[],settings.creativity??0.72,TURN_OUTPUT_SCHEMA);
       const decision=validateTurnDecision(result.order,context);
       if(audit) audit({provider,intent:decision.intent,actionCount:decision.actions.length,accepted:true});
       return {...decision,provider,context};

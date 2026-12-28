@@ -23,7 +23,7 @@ def request(url, payload, token=None):
 def main():
     print("PIZZA FLOW | LABORATÓRIO DE CONVERSAÇÃO")
     print("O cliente virtual e o atendente usam NVIDIA. Nenhuma mensagem sai no WhatsApp.\n")
-    email=input("E-mail do administrador Pizza Flow: ").strip()
+    email=input("E-mail do administrador Pizza Flow [ivanjeffersong8@gmail.com]: ").strip() or "ivanjeffersong8@gmail.com"
     password=getpass.getpass("Senha: ")
     auth=request(SUPABASE_URL+"/auth/v1/token?grant_type=password",{"email":email,"password":password})
     token=auth["access_token"]

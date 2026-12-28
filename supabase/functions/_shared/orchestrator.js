@@ -133,6 +133,8 @@ export function validateTurnDecision(raw, context) {
   if(raw.intent==="confirmation" && (actions.length!==1 || actions[0].name!=="orders.confirm")) throw Error("TURN_CONFIRMATION_ACTION");
   if(raw.intent==="handoff" && (actions.length!==1 || actions[0].name!=="human.request")) throw Error("TURN_HANDOFF_ACTION");
   if(raw.intent==="clarify" && !clarification && !reply) throw Error("TURN_CLARIFICATION_EMPTY");
+  if(raw.intent==="order_change" && actions.length===0 && !clarification && !(context.toolResults||[]).some(r=>r?.ok===true&&["cart.add_items","cart.update_item","cart.remove_item"].includes(r.action))) throw Error("TURN_ORDER_ACTION_REQUIRED");
+
   if(["conversation","inquiry"].includes(raw.intent) && actions.some(a=>["cart.add_items","cart.defer_drink","cart.defer_pizza","cart.update_item","cart.remove_item","checkout.set_details","orders.confirm"].includes(a.name))) throw Error("TURN_INTENT_ACTION_MISMATCH");
   if(actions.some(a=>a.name==="orders.confirm") && raw.intent!=="confirmation") throw Error("TURN_CONFIRMATION_INTENT_MISMATCH");
   if(actions.some(a=>a.name==="human.request") && raw.intent!=="handoff") throw Error("TURN_HANDOFF_INTENT_MISMATCH");
@@ -208,7 +210,7 @@ export async function interpretTurn(state, cart, text, settings, env, fetcher=fe
         const invalidDecision=/^TURN_/.test(message);
         if(attempt===0&&invalidDecision){
           console.warn("PF_UNIFIED_ENGINE_REPLAN",provider,message.slice(0,100));
-          prompt+="\n\nCORREÇÃO OBRIGATÓRIA: sua decisão anterior foi rejeitada pelo validador: "+message+". Releia o contexto atualizado e produza uma nova decisão válida. Não repita a ação inválida. orders.confirm só pode ser usado quando o cliente responder afirmativamente ao resumo atual e o carrinho estiver aguardando confirmação.";
+          prompt+="\n\nCORREÇÃO OBRIGATÓRIA: sua decisão anterior foi rejeitada pelo validador: "+message+". Releia o contexto atualizado e produza uma nova decisão válida. Não repita a ação inválida. orders.confirm só pode ser usado quando o cliente responder afirmativamente ao resumo atual e o carrinho estiver aguardando confirmação. Se intent for order_change, execute uma ferramenta de carrinho ou preencha clarification com a pergunta necessária; não responda com saudação genérica.";
           continue;
         }
         const transient=/^Provedor HTTP (?:408|425|429|5\d\d)$/.test(message)||/fetch failed|connection reset|network error/i.test(message);

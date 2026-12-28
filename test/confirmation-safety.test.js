@@ -7,6 +7,8 @@ test("confirmation accepts a standalone typo without accepting unrelated checkou
  assert.equal(reviewYes("Comfirmar"),true);
  assert.equal(reviewYes("quero confirmar o pedido"),true);
  assert.equal(reviewYes("Sim, pode confirmar."),true);
+ assert.equal(reviewYes("Sim, está tudo certinho."),true);
+ assert.equal(reviewYes("Sim, tudo certo, pode confirmar"),true);
  assert.equal(reviewYes("Sim, está certinho. Pode confirmar."),false);
  assert.equal(reviewYes("É Ana Teste. Vou pagar no Pix na retirada, tá?"),false);
  assert.equal(reviewYes("não quero confirmar o pedido"),false);
@@ -23,7 +25,7 @@ test("two interpretation failures preserve the exact reviewed cart and quote",()
  assert.deepEqual(result.cart.items,previous.items);
 });
 
-test("handoff after repeated failures preserves a reviewed quote for the human operator",()=>{
+test("handoff after repeated failures preserves items and forces a fresh human review",()=>{
  const quote={subtotal:4800,fee:0,total:4800};
  const previous={phase:"review",awaiting:"review",quote,items:[{product:1,qty:1,size:"G",flavors:[1]}],misses:2};
  const result=dialogueOutcome({cart:{...previous},fallback:true,reply:"Não entendi."},previous,{});

@@ -1994,7 +1994,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  if(!cart.mode&&(cart.address||cart.zone))cart.mode="delivery";
  const toolResults=[];
  let lastDecision=null;
- for(let round=0;round<3;round++){
+ for(let round=0;round<2;round++){
   const turnSettings={...settings,toolResults:toolResults.slice(-12)};
   const decision=await interpretTurn(state,cart,text,turnSettings,env,fetcher,entry=>{
    console.log("PF_AI_ONLY_DECISION",JSON.stringify({provider:entry.provider||"nvidia",accepted:entry.accepted===true,intent:entry.intent||null,actions:entry.actionCount||0,reason:entry.reason||null,attempt:entry.attempt||null}));
@@ -2065,7 +2065,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   }
   toolResults.push(...results);
   if(actions.some(a=>a.name==="orders.confirm")&&cart.phase==="confirmed")return {cart,reply:decision.reply||"Pedido confirmado.",rule:"ai_only_confirmation",fallback:false,provider:decision.provider,modelUsed:true};
-  if(round===2){
+  if(round===1){
    if(results.some(x=>x.ok===false)){
     console.warn("PF_AI_ONLY_TOOL_FAILURE",JSON.stringify({actions:results.filter(x=>x.ok===false).map(x=>x.action)}));
     return {cart,reply:"",silent:true,handoff:true,handoffReason:"Uma operação não pôde ser validada com segurança. A equipe precisa continuar o atendimento.",rule:"ai_only_tool_failure",fallback:false};

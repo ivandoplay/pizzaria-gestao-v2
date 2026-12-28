@@ -38,11 +38,21 @@ export function resumoCarrinho(draft){
 }
 export function context(state,conversation){return {catalog:state.products.filter(x=>x.active&&(x.stock===null||x.stock>0)).map(({id,name,category,price,prices,stock})=>({id,name,category,priceCents:category==="Pizza"?undefined:price,pricesBySize:category==="Pizza"?prices:undefined,availableUnits:stock})),sizes:state.pizzaSizes.filter(z=>z.active),zones:state.zones,history:conversation.history.slice(-16).map(h=>h.role==="assistant"?{...h,text:stripTestPrefix(h.text)}:h),draft:conversation.draft?.payload||null,resumoCarrinho:conversation.draft?resumoCarrinho(conversation.draft):"Carrinho vazio.",totalCarrinho:conversation.draft?conversation.draft.itens.reduce((s,it)=>s+(it.qty*(it.preco||0)),0):0}}
 export async function httpJson(url,body,headers={},fetcher=fetch){
- const res=await fetcher(url,{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(body),signal:AbortSignal.timeout(25000),redirect:"error"});
+ const res=await fetcher(url,{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(body),signal:AbortSignal.timeout(35000),redirect:"error"});
  if(!res.ok)throw Error("Provedor HTTP "+res.status);
  return res.json();
 }
-export async function chat(provider,model,key,prompt,fetcher=fetch,policy="",history=[],temperature=0.2){
+export function parseModelObject(value){
+ const raw=typeof value==="string"?value.trim():Array.isArray(value)?value.map(x=>typeof x?.text==="string"?x.text:"").join("").trim():"";
+ if(!raw)throw Error("MODEL_EMPTY");
+ const candidates=[raw,raw.replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/,"").trim()];
+ const first=raw.indexOf("{"),last=raw.lastIndexOf("}");
+ if(first>=0&&last>first)candidates.push(raw.slice(first,last+1));
+ for(const candidate of candidates){try{const parsed=JSON.parse(candidate);if(parsed&&typeof parsed==="object"&&!Array.isArray(parsed))return parsed}catch{}}
+ throw Error("MODEL_JSON");
+}
+const BASIC_OUTPUT_SCHEMA={type:"object",properties:{reply:{type:"string"},order:{type:["object","null"],additionalProperties:true}},required:["reply","order"],additionalProperties:true};
+export async function chat(provider,model,key,prompt,fetcher=fetch,policy="",history=[],temperature=0.2,outputSchema=BASIC_OUTPUT_SCHEMA){
  const generationTemperature=Number.isFinite(Number(temperature))?Math.max(0,Math.min(1,Number(temperature))):0.2;
  if(provider!=="nvidia"||!model||!key)throw Error("O motor conversacional aceita somente NVIDIA");
  const turns=history.map(({role,text})=>({role:["cliente","customer","user"].includes(String(role||"").toLowerCase())?"user":"assistant",content:text}));
@@ -56,12 +66,20 @@ export async function chat(provider,model,key,prompt,fetcher=fetch,policy="",his
   text=r.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("");
  }else{
   const url=provider==="groq"?"https://api.groq.com/openai/v1/chat/completions":"https://integrate.api.nvidia.com/v1/chat/completions";
-  const r=await httpJson(url,{model,messages:[{role:"system",content:"Responda somente com um objeto JSON válido."+(policy?"\n"+policy:"")},...turns],temperature:generationTemperature,max_tokens:provider==="nvidia"&&model==="nvidia/nemotron-3.5-super-vl-120b-a12b"?2048:1024,stream:false,...(provider==="nvidia"&&model==="nvidia/nemotron-3.5-super-vl-120b-a12b"?{chat_template_kwargs:{enable_thinking:false}}:{})},{Authorization:"Bearer "+key},fetcher);
-  text=r.choices?.[0]?.message?.content;
-  if(typeof text!=="string"||!text.trim())throw Error(r.choices?.[0]?.finish_reason==="length"?"MODEL_LENGTH":"MODEL_EMPTY");
+  const schema=outputSchema&&typeof outputSchema==="object"?outputSchema:BASIC_OUTPUT_SCHEMA;
+  const r=await httpJson(url,{model,messages:[{role:"system",content:"Responda somente no formato JSON exigido pelo esquema."+(policy?"\n"+policy:"")},...turns],temperature:1,top_p:0.95,max_tokens:8192,stream:false,response_format:{type:"json_schema",json_schema:{name:"pizza_flow_response",strict:false,schema}},...(provider==="nvidia"&&model==="nvidia/nemotron-3.5-super-vl-120b-a12b"?{reasoning_effort:"high",chat_template_kwargs:{enable_thinking:true}}:{})},{Authorization:"Bearer "+key},fetcher);
+  const choice=r.choices?.[0],message=choice?.message;
+  if(choice?.finish_reason==="length")throw Error("MODEL_LENGTH");
+  if(message?.refusal)throw Error("MODEL_REFUSAL");
+  text=message?.content;
+  if(Array.isArray(text))text=text.map(x=>x?.text||"").join("");
+  if(typeof text!=="string"||!text.trim())throw Error("MODEL_EMPTY");
  }
- let data;try{data=JSON.parse(String(text||"").trim().replace(/^```(?:json)?\s*|\s*```$/g,""))}catch{throw Error("MODEL_JSON")}if(!data||typeof data!=="object"||Array.isArray(data)||(!data.order&&!(typeof data.reply==="string"&&data.reply.trim())))throw Error("MODEL_SCHEMA");
- return {reply:typeof data.reply==="string"?data.reply.slice(0,1500):"",order:data.order||null};
+ const data=parseModelObject(text);
+ // Legacy planner wraps its decision in `order`; unified turns return intent/actions at the JSON root.
+ const order=data.order||(typeof data.intent==="string"||Array.isArray(data.actions)?data:null);
+ if(!order&&!(typeof data.reply==="string"&&data.reply.trim()))throw Error("MODEL_SCHEMA");
+ return {reply:typeof data.reply==="string"?data.reply.slice(0,1500):"",order};
 }
 // Conversa social usa o mesmo histórico e os mesmos provedores do Ienvia, sem permissão para alterar pedidos.
 const SOCIAL_BLOCK=/\b(?:pizza|pizzas|sabor|sabores|cardapio|menu|preco|precos|valor|valores|r\$|pix|cartao|dinheiro|pagamento|entrega|delivery|retirada|buscar|bairro|endereco|rua|pedido|carrinho|estoque|disponivel|promocao|desconto|taxa|frete|horario|abre|fecha|alergia|alergico|lactose|gluten|cancelar|confirmar|adicionar|adiciona|quero pedir|vou querer|me ve|me manda)\b/i;
@@ -263,7 +281,7 @@ export async function sendWhatsAppText(env,number,value,{before=async()=>true,on
  return {status:"sent",sent};
 }
 export function wantsMenuImage(text){
- const t=String(text||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[!?.,]+/g," ").replace(/\s+/g," ").trim();
+ const t=String(text||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[!?.,]+/g," ").replace(/\bporfavor\b/g,"por favor").replace(/\s+/g," ").trim();
  if(/\b(?:nao|dispenso|sem|texto|escrito|escreve|escrever)\b/.test(t))return false;
  if(/\b(?:foto|imagem|arquivo)\b/.test(t)&&/\b(?:cardapio|menu)\b/.test(t)&&!/\b(?:adiciona|troca|retira|quero pedir|vou pedir)\b/.test(t))return true;
  const clean=t.replace(/^(?:oi|ola|opa|bom dia|boa tarde|boa noite|sim|sim por favor|por favor|claro|por favor sim)\s+/,"").replace(/^(?:sim|por favor|sim por favor)\s+/,"").replace(/^(?:oi|ola|opa|bom dia|boa tarde|boa noite)\s+/,"").replace(/\s+(?:por favor|pfv|por gentileza|ai|pra mim|para mim)$/,"").trim();

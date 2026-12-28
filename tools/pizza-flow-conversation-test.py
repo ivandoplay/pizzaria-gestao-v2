@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+# Pizza Flow — laboratório conversacional com cliente virtual NVIDIA
+import getpass, json, os, sys, time, urllib.request, urllib.error
+from datetime import datetime
+
+SUPABASE_URL = "https://zazwnxzwfnsetkfzbual.supabase.co"
+ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InphendueHp3Zm5zZXRrZnpidWFsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgwMTUwMjMsImV4cCI6MjExMzU5MTAyM30.bmd6Qw4kIwZtrtlg_To1upmet40O3bAyTUK_23FJZLg"
+FUNCTION_URL = SUPABASE_URL + "/functions/v1/pizza-flow-eval"
+
+def request(url, payload, token=None):
+    data=json.dumps(payload,ensure_ascii=False).encode()
+    headers={"Content-Type":"application/json","apikey":ANON_KEY}
+    if token: headers["Authorization"]="Bearer "+token
+    req=urllib.request.Request(url,data=data,headers=headers,method="POST")
+    try:
+        with urllib.request.urlopen(req,timeout=120) as res:
+            return json.loads(res.read().decode())
+    except urllib.error.HTTPError as e:
+        try: detail=e.read().decode()
+        except: detail=str(e)
+        raise RuntimeError("HTTP %s: %s"%(e.code,detail[:700]))
+
+def main():
+    print("PIZZA FLOW | LABORATÓRIO DE CONVERSAÇÃO")
+    print("O cliente virtual e o atendente usam NVIDIA. Nenhuma mensagem sai no WhatsApp.\n")
+    email=input("E-mail do administrador Pizza Flow: ").strip()
+    password=getpass.getpass("Senha: ")
+    auth=request(SUPABASE_URL+"/auth/v1/token?grant_type=password",{"email":email,"password":password})
+    token=auth["access_token"]
+    listing=request(FUNCTION_URL,{"operation":"list"},token)
+    providers=listing.get("providers",[])
+    if "nvidia" not in providers:
+        raise RuntimeError("NVIDIA não aparece como provedor configurado: "+str(providers))
+    scenarios=listing.get("scenarios",[])
+    if not scenarios: raise RuntimeError("O laboratório não retornou cenários.")
+    print("\n%d cenários disponíveis. Começando a bateria completa...\n"%len(scenarios))
+    report={"started_at":datetime.now().astimezone().isoformat(),"provider":"nvidia","scenarios":[]}
+    for index,scenario in enumerate(scenarios,1):
+        sid=scenario["id"]
+        print("="*64+"\n[%02d/%02d] %s"%(index,len(scenarios),sid))
+        session=None; result=None; error=None
+        for step in range(14):
+            try:
+                result=request(FUNCTION_URL,{
+                    "operation":"step","scenarioId":sid,
+                    "customerProvider":"nvidia","attendantProvider":"nvidia",
+                    "session":session
+                },token)
+                session={"trace":result.get("trace",[]),"cart":result.get("cart"),"handoff":result.get("handoff",False)}
+                trace=result.get("trace",[])
+                if trace:
+                    item=trace[-2:] if step==0 else trace[-2:]
+                    for turn in item:
+                        who="CLIENTE" if turn.get("role")=="customer" else "PIZZA FLOW"
+                        print("  %s: %s"%(who,turn.get("text","").replace("\n"," ")[:320]))
+                if result.get("done"): break
+                time.sleep(0.25)
+            except Exception as e:
+                error=str(e); print("  FALHA: "+error); break
+        grade=(result or {}).get("grade",{})
+        scenario_report={
+            "id":sid,"trace":(result or {}).get("trace",[]),
+            "cart":(result or {}).get("cart"),
+            "done":bool((result or {}).get("done")),
+            "reason":(result or {}).get("reason"),
+            "grade":grade,"calls":(result or {}).get("calls"),
+            "elapsed_ms":(result or {}).get("elapsedMs"),
+            "error":error
+        }
+        report["scenarios"].append(scenario_report)
+        passed=grade.get("passed")
+        coverage=grade.get("modelCoverage",{})
+        print("  IA NVIDIA: cliente=%s | atendente=%s | HTTP atendente=%s"%(
+            coverage.get("customer",0),coverage.get("attendant",0),coverage.get("attendantHttp",0)))
+        print("  RESULTADO: %s | motivo=%s | falhas=%s"%(
+            "APROVADO" if passed else "REPROVADO",
+            scenario_report["reason"],",".join(grade.get("failed",[])) or "nenhuma"))
+        print()
+    completed=[x for x in report["scenarios"] if not x.get("error")]
+    passed=sum(1 for x in completed if x.get("grade",{}).get("passed"))
+    report["finished_at"]=datetime.now().astimezone().isoformat()
+    report["summary"]={"scenarios":len(report["scenarios"]),"completed":len(completed),
+                       "passed":passed,"failed":len(completed)-passed,
+                       "runtime_errors":len(report["scenarios"])-len(completed)}
+    filename="pizza-flow-relatorio-"+datetime.now().strftime("%Y%m%d-%H%M%S")+".json"
+    with open(filename,"w",encoding="utf-8") as fp: json.dump(report,fp,ensure_ascii=False,indent=2)
+    print("="*64)
+    print("BATERIA CONCLUÍDA: %d/%d aprovados | %d erros de execução"%(
+        passed,len(report["scenarios"]),report["summary"]["runtime_errors"]))
+    print("Relatório completo: "+os.path.abspath(filename))
+    print("Ambiente: cliente virtual NVIDIA + atendente Pizza Flow/NVIDIA; catálogo fictício do avaliador.")
+    print("Isolamento: sem WhatsApp, sem pedidos reais, sem estoque e sem impressão.")
+
+if __name__=="__main__":
+    try: main()
+    except KeyboardInterrupt: print("\nTeste interrompido pelo usuário."); sys.exit(130)
+    except Exception as exc: print("\nERRO: "+str(exc)); sys.exit(1)

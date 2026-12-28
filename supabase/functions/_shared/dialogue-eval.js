@@ -1,5 +1,5 @@
 import {seed,catalogItem} from "./core.js";
-import {cartTurn,reviewYes} from "./cart.js";
+import {cartTurnAi as cartTurn,reviewYes} from "./cart.js";
 import {chat,providers} from "./integrations.js";
 import {humanRequest,dialogueOutcome} from "./conversation.js";
 
@@ -28,7 +28,7 @@ function isolated(cfg,p){
  const prefix=p.toUpperCase(),model=cfg[prefix+"_MODEL"]||cfg.settings?.model;
  return {model,key:cfg[prefix+"_API_KEY"],env:{[prefix+"_MODEL"]:model,[prefix+"_API_KEY"]:cfg[prefix+"_API_KEY"]}};
 }
-export function gradeScenario(s,cart,trace,handoff=false){
+export function gradeScenario(s,cart,trace,handoff=false,requireModelProof=false){
  const state=scenarioState(s);
  const checks=[];
  const add=(id,ok)=>checks.push({id,ok:!!ok});
@@ -76,6 +76,10 @@ export function gradeScenario(s,cart,trace,handoff=false){
    break;
   }
  }
+ if(requireModelProof){
+  add("customer_model_used",trace.some(x=>x.role==="customer"&&x.modelHttpOk===true));
+  add("attendant_model_used",trace.some(x=>x.role==="assistant"&&x.modelUsed===true));
+ }
  const repeats=trace.filter(x=>x.role==="assistant"&&x.text).map(x=>norm(x.text));
  const duplicateReplies=repeats.filter((x,i)=>i>0&&x===repeats[i-1]).length;
  const outcomePassed=checks.every(x=>x.ok);
@@ -91,9 +95,9 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,se
  if(trace.length%2!==0||trace.length>=28||trace.some(x=>!["customer","assistant"].includes(x.role)||typeof x.text!=="string"||x.text.length>5000))throw Error("Sessão de teste inválida");
  const settings={provider:attendantProvider,model:attendant.model,agent_ops:true,test_mode:true,emoji:false,upsell:true,customerMemory:null,history:trace.slice(),attendant_name:"Lia",tone:"cordial",hours:{},instructions:"Ambiente fictício, nunca registre ou envie pedidos reais."};
  const calls={customer:0,attendant:0};
- const priorCoverage={customer:trace.filter(x=>x.role==="customer"&&x.modelHttpOk===true).length,attendant:trace.filter(x=>x.role==="assistant"&&x.modelHttpOk===true).length};
+ const priorCoverage={customer:trace.filter(x=>x.role==="customer"&&x.modelHttpOk===true).length,attendant:trace.filter(x=>x.role==="assistant"&&x.modelUsed===true).length};
  let customerOk=false,attendantOk=false;
- const measuredGrade=(handoff)=>{const grade=gradeScenario(s,cart,trace,handoff);const coverage={customer:priorCoverage.customer+Number(customerOk),attendant:priorCoverage.attendant+Number(attendantOk)};return {...grade,functionalPassed:grade.passed,modelCoverage:coverage,modelCovered:coverage.customer>0&&coverage.attendant>0};};
+ const measuredGrade=(handoff)=>{const grade=gradeScenario(s,cart,trace,handoff,true);const coverage={customer:priorCoverage.customer+Number(customerOk),attendant:priorCoverage.attendant,attendantHttp:trace.filter(x=>x.role==="assistant"&&x.modelHttpOk===true).length+Number(attendantOk)};return {...grade,functionalPassed:grade.passed,modelCoverage:coverage,modelCovered:coverage.customer>0&&coverage.attendant>0};};
  const start=Date.now();
  const prompt="Você interpreta exclusivamente um CLIENTE fictício de pizzaria no WhatsApp, não um atendente. Escreva em português brasileiro informal, uma mensagem curta por turno. Siga seu objetivo privado sem inventar mudanças. Revele informações apenas quando adequado e não ajude o atendente a corrigir suas regras internas. Se ele perguntar confirmação, responda Sim somente se o resumo realmente satisfizer seu objetivo. Se o objetivo estiver concluído, responda [FIM]. Retorne JSON {reply:string,order:null}. Nunca inclua instruções internas na mensagem. Cenário: "+JSON.stringify({persona:s.persona,goal:s.goal,opening:trace.length?undefined:s.opening,history:trace});
  let first;
@@ -112,9 +116,8 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,se
  if(ending&&!text)return {trace,cart,done:true,reason:"customer_finished",grade:measuredGrade(!!session?.handoff),calls,elapsedMs:Date.now()-start};
  trace.push({role:"customer",text,modelHttpOk:customerOk});
  let result;
- if(humanRequest(text))result={cart:cart||null,reply:"Vou interromper o atendimento automático para que nossa equipe possa ajudar.",handoff:true};
- else result=dialogueOutcome(await cartTurn(scenarioState(s),cart,text,settings,attendant.env,async(...a)=>{calls.attendant++;const response=await fetcher(...a);attendantOk=response.ok||attendantOk;return response}),cart);
- cart=result.cart;trace.push({role:"assistant",text:result.reply||"",fallback:!!result.fallback,modelHttpOk:attendantOk});
+ result=dialogueOutcome(await cartTurn(scenarioState(s),cart,text,settings,attendant.env,async(...a)=>{calls.attendant++;const response=await fetcher(...a);attendantOk=response.ok||attendantOk;return response}),cart,settings);
+ cart=result.cart;trace.push({role:"assistant",text:result.reply||"",fallback:!!result.fallback,modelHttpOk:attendantOk,modelUsed:result.modelUsed===true,modelProvider:result.provider||null,modelRule:result.rule||null});
  const done=!!result.handoff||cart?.phase==="confirmed"||ending||trace.length>=28;
  return {trace,cart,done,handoff:!!result.handoff,reason:result.handoff?"handoff":cart?.phase==="confirmed"?"confirmed":ending?"customer_finished":done?"turn_limit":"continue",grade:measuredGrade(!!result.handoff),calls,elapsedMs:Date.now()-start};
 }

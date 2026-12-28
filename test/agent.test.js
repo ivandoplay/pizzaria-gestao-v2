@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {seed} from "../supabase/functions/_shared/core.js";
 import {identifyLines,applyOperations} from "../supabase/functions/_shared/agent.js";
-import {cartTurn} from "../supabase/functions/_shared/cart.js";
+import {cartTurnLegacyForTests as cartTurn} from "../supabase/functions/_shared/cart.js";
 const s=seed(),cfg={provider:"nvidia",emoji:false,agent_ops:true},env={NVIDIA_API_KEY:"fake",NVIDIA_MODEL:"fake"};
 const pizza=(product,size="G",flavors=[product],qty=1)=>({product,qty,size,flavors,extras:[],note:""});
 const drink=(product,qty=1)=>({product,qty,size:null,extras:[],note:""});

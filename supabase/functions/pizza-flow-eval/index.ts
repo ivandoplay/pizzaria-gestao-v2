@@ -1,6 +1,6 @@
 import {seed} from "../_shared/core.js";
-import {cartTurn} from "../_shared/cart.js";
-import {humanRequest,dialogueOutcome} from "../_shared/conversation.js";
+import {cartTurnAi as cartTurn} from "../_shared/cart.js";
+import {dialogueOutcome} from "../_shared/conversation.js";
 import {authenticate,configuration,equalSecret,json,parse,cors} from "../_shared/common.js";
 import {scenarios,configuredProviders,evalStep,runScenario,probe,probeIds} from "../_shared/dialogue-eval.js";
 // Internal synthetic audit uses a time-bound signature, not the raw webhook secret.
@@ -33,17 +33,17 @@ Deno.serve(async req=>{
   // Internal single-turn audit. No customer database, order commits or outbound messaging.
   if(internal&&b.operation==="turn"){
    const p=b.attendantProvider;
-   if(!["nvidia","gemini"].includes(p)||!configuredProviders(cfg).includes(p)||typeof b.text!=="string"||!b.text.trim()||b.text.length>1000||!Array.isArray(b.history)||b.history.length>16)return json({error:"Invalid audit turn"},400,true);
+   if(p!=="nvidia"||!configuredProviders(cfg).includes(p)||typeof b.text!=="string"||!b.text.trim()||b.text.length>1000||!Array.isArray(b.history)||b.history.length>16)return json({error:"Invalid audit turn"},400,true);
    const env={[p.toUpperCase()+"_MODEL"]:cfg[p.toUpperCase()+"_MODEL"],[p.toUpperCase()+"_API_KEY"]:cfg[p.toUpperCase()+"_API_KEY"]};
    const settings={provider:p,agent_ops:true,test_mode:true,emoji:false,upsell:true,history:b.history,customerMemory:null,hours:{},instructions:"Somente simulação."};
    const statuses:number[]=[];
-   const result=humanRequest(b.text)?{cart:b.cart,handoff:true,reply:"Vou chamar a equipe."}:await cartTurn(seed(),b.cart,b.text,settings,env,async(url:string,options:RequestInit)=>{
+   const result=await cartTurn(seed(),b.cart,b.text,settings,env,async(url:string,options:RequestInit)=>{
     const r=await fetch(url,options);statuses.push(r.status);return r;
    });
    return json({...dialogueOutcome(result,b.cart,settings),statuses},200,true);
   }
   if(b.operation==="list")return json({providers:configuredProviders(cfg),probeIds,scenarios:scenarios.map(({id,persona})=>({id,persona}))},200,true);
-  if(!scenarios.some(s=>s.id===b.scenarioId)||b.customerProvider===b.attendantProvider||!configuredProviders(cfg).includes(b.customerProvider)||!configuredProviders(cfg).includes(b.attendantProvider))return json({error:"Cenário ou provedores inválidos"},400,true);
+  if(!scenarios.some(s=>s.id===b.scenarioId)||!configuredProviders(cfg).includes(b.customerProvider)||!configuredProviders(cfg).includes(b.attendantProvider))return json({error:"Cenário ou provedores inválidos"},400,true);
   if(b.operation==="step")return json(await evalStep(b,cfg),200,true);
   if(b.operation==="probe"&&probeIds.includes(b.scenarioId))return json(await probe(b,cfg),200,true);
   if(b.operation==="run"&&internal)return json(await runScenario(b,cfg),200,true);

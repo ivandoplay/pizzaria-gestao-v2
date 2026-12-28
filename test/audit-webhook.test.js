@@ -8,6 +8,14 @@ const json=x=>new Response(JSON.stringify(x),{headers:{"Content-Type":"applicati
 let claimed=false,payload=null;
 globalThis.fetch=async(url,opts={})=>{
  const u=String(url),body=typeof opts.body==="string"?JSON.parse(opts.body):{};
+ if(u.includes("integrate.api.nvidia.com/v1/chat/completions")){
+  const body=JSON.parse(opts.body),prompt=String(body.messages?.at(-1)?.content||"");
+  const handoff=/pedido veio errado|falar com (?:algu[eé]m|uma pessoa)/i.test(prompt);
+  const price=/taxa de entrega no Centro/i.test(prompt);
+  const reply=handoff?"Vou chamar nossa equipe para resolver isso.":price?"A taxa de entrega para Centro é R$ 5,00.":/Horários\?/i.test(prompt)?"Nosso horário de atendimento está disponível no cadastro da pizzaria.":"Oi! Como posso ajudar você?";
+  const decision={intent:handoff?"handoff":price?"inquiry":"conversation",reply,actions:handoff?[{name:"human.request",arguments:{reason:"Cliente relatou problema no pedido."}}]:[],clarification:null,dadosParciais:{customer:null,address:null,zone:null,method:null}};
+  return json({choices:[{finish_reason:"stop",message:{content:JSON.stringify(decision)}}]});
+ }
  if(u.endsWith("/rpc/pf_service_config"))return json(cfg);
  if(u.endsWith("/rpc/pf_webhook_observe"))return json({});
  if(u.endsWith("/rpc/pf_queue")){
@@ -36,7 +44,7 @@ globalThis.fetch=async(url,opts={})=>{
 await import("../supabase/functions/pizza-flow-whatsapp/index.ts");
 const event=(id,text="oi",audio=false)=>({key:{id,remoteJid:"00000000000@s.whatsapp.net",fromMe:false},message:audio?{audioMessage:{mimetype:"audio/ogg"}}:{conversation:text}});
 const request=data=>handler(new Request("https://test.invalid",{method:"POST",headers:{Authorization:"Bearer "+secret,"Content-Type":"application/json"},body:JSON.stringify({instance:"pizzaflow",event:"messages.upsert",data})}));
-const config=()=>({WEBHOOK_SECRET:secret,EVOLUTION_INSTANCE:"pizzaflow",EVOLUTION_URL:"https://evolution.invalid",EVOLUTION_API_KEY:"synthetic",GROQ_API_KEY:"synthetic",settings:{enabled:true,test_mode:false,hours:{}}});
+const config=()=>({WEBHOOK_SECRET:secret,EVOLUTION_INSTANCE:"pizzaflow",EVOLUTION_URL:"https://evolution.invalid",EVOLUTION_API_KEY:"synthetic",GROQ_API_KEY:"synthetic",NVIDIA_API_KEY:"synthetic",NVIDIA_MODEL:"test-model",settings:{enabled:true,test_mode:false,provider:"nvidia",model:"test-model",hours:{}}});
 test("audit 10: real webhook handler enqueues full batch, including more than ten events",async()=>{
  mode="queue";cfg=config();
  for(const n of [1,10,11,25]){

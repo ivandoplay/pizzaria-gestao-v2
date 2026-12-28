@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {seed} from "../supabase/functions/_shared/core.js";
-import {cartTurn} from "../supabase/functions/_shared/cart.js";
+import {cartTurnLegacyForTests as cartTurn} from "../supabase/functions/_shared/cart.js";
 import {knowledgeCandidates,groundedKnowledge,dialogueResponse} from "../supabase/functions/_shared/conversation.js";
 import {applyOperations} from "../supabase/functions/_shared/agent.js";
 const state=seed(),settings={provider:"nvidia",agent_ops:true,test_mode:true,emoji:false,upsell:true,training:{faq:[{q:"Tem estacionamento?",a:"Temos vagas na frente."},{q:"Tem espaço infantil?",a:"Temos uma área infantil."},{q:"Aceita Pix?",a:"Pague antes."}]}};

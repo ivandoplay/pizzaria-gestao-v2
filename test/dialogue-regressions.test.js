@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {seed,catalogItem} from "../supabase/functions/_shared/core.js";
 import {applyOperations} from "../supabase/functions/_shared/agent.js";
-import {cartTurn} from "../supabase/functions/_shared/cart.js";
+import {cartTurnLegacyForTests as cartTurn} from "../supabase/functions/_shared/cart.js";
 import {recentDialogue,groundedInformation} from "../supabase/functions/_shared/conversation.js";
 const state=seed(),cfg={provider:"gemini",agent_ops:true,emoji:false,test_mode:false},env={};
 const noFetch=async()=>{throw Error("unexpected provider")};

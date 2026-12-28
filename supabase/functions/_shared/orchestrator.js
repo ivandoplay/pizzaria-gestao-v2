@@ -11,6 +11,19 @@ export const TURN_ACTIONS = Object.freeze([
   "cart.get_summary","checkout.set_details","checkout.request_confirmation",
   "orders.confirm","human.request","media.send_menu"
 ]);
+const TURN_OUTPUT_SCHEMA={
+ type:"object",
+ properties:{
+  intent:{type:"string",enum:TURN_INTENTS},
+  reply:{type:"string"},
+  actions:{type:"array",items:{type:"object",properties:{name:{type:"string",enum:TURN_ACTIONS},arguments:{type:"object",additionalProperties:true}},required:["name","arguments"],additionalProperties:false}},
+  clarification:{type:["string","null"]},
+  dadosParciais:{type:["object","null"],properties:{customer:{type:["string","null"]},address:{type:["string","null"]},zone:{type:["string","null"]},method:{type:["string","null"]}},required:["customer","address","zone","method"],additionalProperties:false}
+ },
+ required:["intent","reply","actions","clarification","dadosParciais"],
+ additionalProperties:false
+};
+
 
 const object = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const clean = (value, max=1000) => String(value ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g,"").trim().slice(0,max);
@@ -66,7 +79,10 @@ export function buildTurnContext(state, cart, text, settings={}) {
     sizes:(state?.pizzaSizes || []).filter(x=>x.active).slice(0,20).map(x=>({code:x.code,name:x.name,maxFlavors:x.maxFlavors})),
     deliveryAreas:(state?.zones || []).slice(0,100).map(x=>({name:x.name,fee:x.fee})),
     hours:object(settings.hours)?settings.hours:{},
+    storeOpen:settings.storeOpen!==false,
+    menuMediaAvailable:settings.menu_media_available!==false,
     faqCandidates:knowledge,
+    toolResults:Array.isArray(settings.toolResults)?settings.toolResults.slice(-12):[],
     policies:{
       testMode:!!settings.test_mode,
       paymentMethods:["Pix","Dinheiro","Cartão"],
@@ -82,21 +98,21 @@ function validAction(action) {
   const a=action.arguments;
   switch(action.name) {
     case "catalog.search": return typeof a.query==="string" && a.query.trim().length>0 && a.query.length<=200 && (a.category==null || typeof a.category==="string");
-    case "catalog.get_item": return Number.isSafeInteger(a.product_id);
-    case "store.get_hours": return Object.keys(a).length===0;
+    case "catalog.get_item": return Number.isSafeInteger(a.product_id)||typeof a.product_id==="string"&&a.product_id.trim().length>0&&a.product_id.length<=120;
+    case "store.get_hours": return true;
     case "delivery.get_coverage": return a.neighborhood==null || typeof a.neighborhood==="string" && a.neighborhood.length<=120;
     case "faq.search": return typeof a.query==="string" && a.query.trim().length>0 && a.query.length<=300;
-    case "cart.add_items": return Array.isArray(a.items) && a.items.length>0 && a.items.length<=20 && a.items.every(x=>object(x)&&Number.isSafeInteger(x.product)&&Number.isSafeInteger(x.qty)&&x.qty>0&&x.qty<=99&&typeof x.evidence==="string"&&x.evidence.length<=500);
+    case "cart.add_items": return Array.isArray(a.items) && a.items.length>0 && a.items.length<=20 && a.items.every(x=>object(x)&&(Number.isSafeInteger(x.product)||typeof x.product==="string"&&x.product.trim().length>0&&x.product.length<=120)&&Number.isSafeInteger(x.qty)&&x.qty>0&&x.qty<=99&&typeof x.evidence==="string"&&x.evidence.length<=500&&(!x.flavors||Array.isArray(x.flavors)&&x.flavors.length<=3&&x.flavors.every(v=>Number.isSafeInteger(v)||typeof v==="string"&&v.length<=120))&&(!x.extras||Array.isArray(x.extras)&&x.extras.length<=1&&x.extras.every(v=>Number.isSafeInteger(v)||typeof v==="string"&&v.length<=120)));
     case "cart.defer_drink": return typeof a.evidence==="string" && a.evidence.length>0 && a.evidence.length<=500;
     case "cart.defer_pizza": return typeof a.evidence==="string" && a.evidence.length>0 && a.evidence.length<=500 && (a.size==null || typeof a.size==="string" && a.size.length<=16) && typeof a.clarification==="string" && a.clarification.trim().length>0 && a.clarification.length<=400;
     case "cart.update_item": return typeof a.line_id==="string" && /^i[1-9]\d{0,8}$/.test(a.line_id) && object(a.fields) && Object.keys(a.fields).length>0 && typeof a.evidence==="string";
     case "cart.remove_item": return typeof a.line_id==="string" && /^i[1-9]\d{0,8}$/.test(a.line_id) && typeof a.evidence==="string";
-    case "cart.get_summary": return Object.keys(a).length===0;
+    case "cart.get_summary": return true;
     case "checkout.set_details": return object(a.fields) && Object.keys(a.fields).length>0 && typeof a.evidence==="string";
-    case "checkout.request_confirmation": return Object.keys(a).length===0;
-    case "orders.confirm": return Object.keys(a).length===0;
+    case "checkout.request_confirmation": return true;
+    case "orders.confirm": return true;
     case "human.request": return typeof a.reason==="string" && a.reason.length>0 && a.reason.length<=300;
-    case "media.send_menu": return Object.keys(a).length===0;
+    case "media.send_menu": return true;
     default: return false;
   }
 }
@@ -117,6 +133,8 @@ export function validateTurnDecision(raw, context) {
   if(raw.intent==="confirmation" && (actions.length!==1 || actions[0].name!=="orders.confirm")) throw Error("TURN_CONFIRMATION_ACTION");
   if(raw.intent==="handoff" && (actions.length!==1 || actions[0].name!=="human.request")) throw Error("TURN_HANDOFF_ACTION");
   if(raw.intent==="clarify" && !clarification && !reply) throw Error("TURN_CLARIFICATION_EMPTY");
+  if(raw.intent==="order_change" && actions.length===0 && !clarification && !(context.toolResults||[]).some(r=>r?.ok===true&&["cart.add_items","cart.update_item","cart.remove_item"].includes(r.action))) throw Error("TURN_ORDER_ACTION_REQUIRED");
+
   if(["conversation","inquiry"].includes(raw.intent) && actions.some(a=>["cart.add_items","cart.defer_drink","cart.defer_pizza","cart.update_item","cart.remove_item","checkout.set_details","orders.confirm"].includes(a.name))) throw Error("TURN_INTENT_ACTION_MISMATCH");
   if(actions.some(a=>a.name==="orders.confirm") && raw.intent!=="confirmation") throw Error("TURN_CONFIRMATION_INTENT_MISMATCH");
   if(actions.some(a=>a.name==="human.request") && raw.intent!=="handoff") throw Error("TURN_HANDOFF_INTENT_MISMATCH");
@@ -146,8 +164,20 @@ const system = [
   "Não classifique por palavras isoladas. Entenda intenção, referência contextual, correções, mensagens compostas e linguagem coloquial.",
   "Não repita perguntas respondidas. Se a pessoa responder à última pergunta com uma palavra ou número, interprete no contexto das opções realmente apresentadas.",
   "Quando houver mais de uma interpretação plausível, não escolha: faça uma pergunta curta e específica.",
+  "Quando CONTEXTO CONFIÁVEL incluir toolResults, leia os resultados como fatos retornados pelas ferramentas. Corrija seu plano diante de erros, não repita uma ação já concluída e continue a conversa com base nesses dados.",
+  "Pedido explícito de produto: use cart.add_items se produto, quantidade e especificações necessárias estiverem claros. Se faltar tamanho ou sabor de pizza, use cart.defer_pizza com uma pergunta objetiva. Nunca diga que anotou sem a ferramenta confirmar a inclusão.",
+  "Quando a mesma mensagem trouxer itens e dados de checkout, execute cart.add_items e checkout.set_details no mesmo turno, sem perder nenhuma informação.",
+  "Dúvidas sobre preço, produto, horário, entrega ou política exigem a ferramenta correspondente. Use os resultados retornados, não estime nem invente.",
+  "Alterações e remoções exigem line_id de uma linha existente no carrinho. Se houver mais de um alvo possível, pergunte qual linha antes de executar.",
+  "Após receber resultado de ferramenta, continue como atendente: explique o que aconteceu e faça a próxima pergunta útil. Não repita uma ferramenta concluída, a menos que o cliente tenha pedido uma nova consulta.",
   "Use ações somente quando necessárias. Pode propor várias ações independentes no mesmo turno, preservando a ordem e todos os detalhes explicitamente informados.",
-  "Para adicionar ou alterar itens, use somente IDs do catálogo e copie em evidence um trecho literal da mensagem atual. Nunca use histórico como autorização para uma nova operação.",
+  "CONTRATO EXATO DAS AÇÕES (arguments sempre é um objeto): catalog.search={query,category?}; catalog.get_item={product_id}; store.get_hours={}; delivery.get_coverage={neighborhood?}; faq.search={query}; cart.add_items={items:[{product,qty,size,flavors,extras,note,evidence}]}; cart.defer_drink={evidence}; cart.defer_pizza={evidence,size,clarification}; cart.update_item={line_id,fields,evidence}; cart.remove_item={line_id,evidence}; cart.get_summary={}; checkout.set_details={fields,evidence}; checkout.request_confirmation={}; orders.confirm={}; human.request={reason}; media.send_menu={}. Não invente nomes de ações, não use singular em cart.add_items e não coloque os campos diretamente fora de arguments.",
+  "Em cart.add_items, cada item precisa de product e qty inteiros, size como código ou null, flavors e extras como arrays de IDs, note como texto e evidence como trecho literal da mensagem atual. Para bebida, use size:null, flavors:[], extras:[].",
+  "Em checkout.set_details, fields aceita somente customer, address, zone, mode, method e changeFor. mode deve ser delivery, pickup ou dine_in; method deve ser Pix, Dinheiro ou Cartão. Não inclua forma de pagamento quando a modalidade for retirada ou consumo local.",
+  "Quando o cliente responder afirmativamente à pergunta explícita de confirmação e o carrinho estiver em revisão, use intent confirmation e exatamente uma ação orders.confirm com arguments vazio. Quando ainda estiver faltando qualquer dado ou o resumo não tiver sido apresentado, não confirme; use checkout.request_confirmation apenas depois de preparar um resumo completo.",
+  "Para adicionar ou alterar itens, prefira os IDs do catálogo; se usar um nome, copie exatamente o nome de um produto disponível no catálogo. Em evidence, copie um trecho literal da mensagem atual. Nunca use histórico como autorização para uma nova operação.",
+  "Se storeOpen for false, informe com naturalidade que a pizzaria está fechada e não prometa aceitar ou confirmar pedidos agora. Se horário não estiver claro, consulte store.get_hours.",
+  "Só use media.send_menu quando menuMediaAvailable for true. Se for false, consulte o catálogo e apresente as opções por texto.",
   "Não invente produto, sabor, ingrediente, preço, tamanho, estoque, taxa, horário, prazo, política ou ação concluída.",
   "Não confirme pedido, pagamento ou entrega. A confirmação exige intenção explícita atual e será validada pelo servidor.",
   "Nunca solicite pagamento antecipado, chave Pix, comprovante ou dados de cartão.",
@@ -165,18 +195,34 @@ const system = [
 /** One model interpretation for every conversational turn. No social-only side engine. */
 export async function interpretTurn(state, cart, text, settings, env, fetcher=fetch, audit=null) {
   const context=buildTurnContext(state,cart,text,settings);
-  const prompt=system+"\n\nCONTEXTO CONFIÁVEL:\n"+JSON.stringify(context);
+  let prompt=system+"\n\nCONTEXTO CONFIÁVEL:\n"+JSON.stringify(context);
   const providers=providerOrder(settings).filter(p=>!!env[p.toUpperCase()+"_API_KEY"]&&!!(env[p.toUpperCase()+"_MODEL"]||(p==="nvidia"?settings.model:null))).slice(0,3);
   for(const provider of providers) {
     const model=env[provider.toUpperCase()+"_MODEL"]||(provider===settings.provider?settings.model:null);
-    try {
-      const result=await chat(provider,model,env[provider.toUpperCase()+"_API_KEY"],prompt,fetcher,agentPolicy(settings),[],settings.creativity??0.72);
-      const decision=validateTurnDecision(result.order,context);
-      if(audit) audit({provider,intent:decision.intent,actionCount:decision.actions.length,accepted:true});
-      return {...decision,provider,context};
-    } catch(error) {
-      if(audit) audit({provider,accepted:false,reason:/^TURN_/.test(String(error?.message||""))?String(error.message):"PROVIDER_OR_PARSE"});
-      console.warn("PF_UNIFIED_ENGINE_REJECT",provider,String(error?.message||error).slice(0,120));
+    for(let attempt=0;attempt<2;attempt++) {
+      try {
+        const result=await chat(provider,model,env[provider.toUpperCase()+"_API_KEY"],prompt,fetcher,agentPolicy(settings),[],settings.creativity??0.35,TURN_OUTPUT_SCHEMA);
+        const decision=validateTurnDecision(result.order,context);
+        if(audit) audit({provider,intent:decision.intent,actionCount:decision.actions.length,accepted:true,attempt:attempt+1});
+        return {...decision,provider,context};
+      } catch(error) {
+        const message=String(error?.message||error);
+        const invalidDecision=/^TURN_/.test(message);
+        if(attempt===0&&invalidDecision){
+          console.warn("PF_UNIFIED_ENGINE_REPLAN",provider,message.slice(0,100));
+          prompt+="\n\nCORREÇÃO OBRIGATÓRIA: sua decisão anterior foi rejeitada pelo validador: "+message+". Releia o contexto atualizado e produza uma nova decisão válida. Não repita a ação inválida. orders.confirm só pode ser usado quando o cliente responder afirmativamente ao resumo atual e o carrinho estiver aguardando confirmação. Se intent for order_change, execute uma ferramenta de carrinho ou preencha clarification com a pergunta necessária; não responda com saudação genérica.";
+          continue;
+        }
+        const transient=/^Provedor HTTP (?:408|425|429|5\d\d)$/.test(message)||/fetch failed|connection reset|network error/i.test(message);
+        if(attempt===0&&transient) {
+          console.warn("PF_UNIFIED_ENGINE_RETRY",provider,message.slice(0,80));
+          await new Promise(resolve=>setTimeout(resolve,500));
+          continue;
+        }
+        if(audit) audit({provider,accepted:false,reason:/^TURN_/.test(message)?message:"PROVIDER_OR_PARSE",attempt:attempt+1});
+        console.warn("PF_UNIFIED_ENGINE_REJECT",provider,message.slice(0,120));
+        break;
+      }
     }
   }
   return null;

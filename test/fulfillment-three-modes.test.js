@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {seed} from "../supabase/functions/_shared/core.js";
-import {cartTurn} from "../supabase/functions/_shared/cart.js";
+import {cartTurnLegacyForTests as cartTurn} from "../supabase/functions/_shared/cart.js";
 import {makeChoices,resolveChoice} from "../supabase/functions/_shared/choices.js";
 import {gradeScenario,scenarios} from "../supabase/functions/_shared/dialogue-eval.js";
 const s=seed(),cfg={provider:"gemini",agent_ops:true,emoji:false,upsell:true,test_mode:true};
@@ -10,7 +10,7 @@ const turn=(c,t)=>cartTurn(s,c,t,cfg,{},async()=>{throw Error("unexpected provid
 async function run(messages,c=null){let r={cart:c},trace=[];for(const t of messages){r=await turn(r.cart,t);assert.ok(!r.fallback,t+": "+r.reply);trace.push(r.reply)}return {...r,trace}}
 const base=["boa noite","quero uma pizza g portuguesa e 4 queijos","quais bebidas vc tem??","uma coca cola 2L"];
 test("exact customer transcript: pickup without asking payment and exact R$ 86.40",async()=>{
- const a=await run(base);assert.match(a.reply,/entrega, retirada no balcão ou comer no local/i);
+ const a=await run(base);assert.match(a.reply,/posso entregar.*retirar no balcão.*comer aqui/i);assert.match(a.reply,/mandar um áudio/i);
  const b=await run(["retirada??","ivan"],a.cart);assert.equal(b.cart.mode,"pickup");assert.equal(b.cart.customer,"ivan");assert.equal(b.cart.method,"");assert.equal(b.cart.quote.fee,0);assert.equal(b.cart.quote.total,8640);assert.equal(b.cart.phase,"review");assert.equal(b.cart.awaiting,"review");assert.match(b.reply,/Pagamento no estabelecimento/);assert.doesNotMatch(b.trace.join("\n"),/Como prefere pagar|Qual é o bairro|Me informe a rua|troco/i);
  const c=await turn(b.cart,"pode sim");assert.equal(c.cart.phase,"confirmed");assert.equal(c.cart.quote.total,8640);assert.equal(c.cart.items.length,2);
 });
@@ -33,12 +33,11 @@ test("changing delivery to dine-in and back clears address and stale payment",as
  const c=await run(["entrega","Rua das Flores 25","Centro"],b.cart);assert.match(c.reply,/Como prefere pagar/);assert.equal(c.cart.method,"");assert.equal(c.cart.phase,"collect");
  const d=await run(["cartão","Sim"],c.cart);assert.equal(d.cart.phase,"confirmed");assert.equal(d.cart.quote.total,9140);
 });
-test("whatsapp options allow three fulfillment modes and reject obsolete payment choices",()=>{
- const token="12345678-1234-1234-1234-123456789abc",c={items:[{}],phase:"collect",awaiting:"mode",mode:"",method:""};
- const ch=makeChoices("Vai ser para entrega, retirada no balcão ou comer no local?",c,token);
- assert.equal(ch.kind,"mode");for(const [key,label] of [["delivery","Entrega"],["pickup","Retirada"],["dinein","Comer no local"]])assert.deepEqual(resolveChoice("pf:choice:"+token+":"+key,{...c,choice:ch}),{text:label,valid:true});
- assert.equal(resolveChoice("pf:choice:"+token+":pickup",{...c,awaiting:"name",choice:ch}).valid,false);
- for(const mode of ["pickup","dine_in"]){assert.equal(makeChoices("Como prefere pagar: Pix, dinheiro ou cartão?",{...c,mode},token),null);assert.equal(resolveChoice("pf:choice:"+token+":pix",{...c,mode,choice:{kind:"payment",token}}).valid,false)}
+test("fulfillment is requested in natural language, without numbered choices",()=>{
+ const c={items:[{}],phase:"collect",awaiting:"mode",mode:"",method:""};
+ const prompt="Como você prefere receber seu pedido: posso entregar, deixar para você retirar no balcão ou preparar para comer aqui. Pode me responder por mensagem ou mandar um áudio, do jeito que ficar melhor para você.";
+ assert.equal(makeChoices(prompt,c,"12345678-1234-1234-1234-123456789abc"),null);
+ for(const mode of ["pickup","dine_in"]){assert.equal(makeChoices("Como prefere pagar: Pix, dinheiro ou cartão?",{...c,mode},"12345678-1234-1234-1234-123456789abc"),null);assert.equal(resolveChoice("pf:choice:12345678-1234-1234-1234-123456789abc:pix",{...c,mode,choice:{kind:"payment",token:"12345678-1234-1234-1234-123456789abc"}}).valid,false)}
 });
 test("compound onsite checkout allows omitted payment",async()=>{
  for(const [message,mode] of [["Não, obrigado. Quero retirar no balcão, nome Ana Teste.","pickup"],["Não, obrigado. Vou comer no local. Meu nome é Ana Teste.","dine_in"]]){

@@ -41,16 +41,16 @@ function similar(a,b){
  return d<=2 && d/len<=0.25;
 }
 const empty=()=>({items:[],customer:"",address:"",zone:"",method:"",changeFor:null,pixTiming:"",phase:"collect",quote:null,mode:"",offered:false,awaiting:"",lastQuestion:"",pendingPizza:false,selectedSize:"",pendingDrink:false});
-const yes=t=>/^(sim|pode sim|sim pode|sim, pode|sim pode confirmar|sim, pode confirmar|confirmo|confirmar|pode confirmar|pode fechar|isso mesmo|correto|fechado|confirmado|pode fazer|pode mandar|pode finalizar|pode ser|tudo certo|ta certo|esta certo|isso|fechado|manda|manda ver|pode mandar|pode enviar|pode seguir|perfeito|ok|beleza|certo|combinado|top|bora|isso ai|esta bom|ta bom|confirmado|confirmo sim)[.! ]*$/.test(norm(t));
-// Criativo: entende qualquer afirmativa natural, não só frase exata — mas nunca inventa sabor/preço
+const yes=t=>/^(?:sim|pode sim|sim pode|sim pode confirmar|confirmo|confirmar|confirmado|pode confirmar|quero confirmar|quero confirmar o pedido|confirmar pedido|sim esta tudo certo|sim esta tudo certinho|sim esta tudo certo pode confirmar|sim ta tudo certo pode confirmar|sim tudo certo pode confirmar|sim esta correto pode confirmar|sim esta correto|ta tudo certo|esta tudo certo|tudo certo|ta correto|esta correto|pode fechar|pode finalizar|pode seguir|isso mesmo|correto|tudo certo|ta certo|esta certo|fechado|pode fazer|pode mandar|pode enviar|combinado)[.! ]*$/.test(norm(t).replace(/\s+/g," ").trim());
+// Confirmation is intentionally narrow: fuzzy matching is allowed only for a
+// standalone confirmation word, never inside a sentence with unrelated details.
 export const reviewYes=t=>{
- const n=norm(t);
- if(yes(n)) return true;
- if(/^si{2,4}m{1,3}[.! ]*$/.test(n)||/^sim{2,4}[.! ]*$/.test(n)) return true;
- if(/^(?:sim[, ]+)?(?:esta tudo certo|ta tudo certo|tudo certo|esta correto|ta correto|esta tudo correto|tudo correto|esta certinho|ta certinho|esta tudo certinho|ta tudo certinho|tudo certinho|isso mesmo|fechado|perfeito|ok|beleza|isso ai|manda|pode mandar|confirmo)(?:[, ]+(?:pode confirmar|pode fechar|pode mandar|pode enviar))?[.! ]*$/.test(n)) return true;
- // qualquer frase curta com verbo de afirmação + confirmação
- if(/^(?:tudo (?:certo|ok|beleza)|esta (?:certo|ok)|ta (?:certo|ok|bom)|isso (?:mesmo|ai)|fechado|perfeito|confirmo|pode (?:mandar|enviar|confirmar|fechar|fazer)|manda ver|bora|top)[.! ]*$/.test(n)) return true;
- return false;
+ const n=norm(t).replace(/[!?.,;:]+/g," ").replace(/\s+/g," ").trim();
+ if(!n)return false;
+ if(yes(n))return true;
+ if(/^si{2,4}m{1,3}$/.test(n)||/^sim{2,4}$/.test(n))return true;
+ if(n.split(" ").length!==1)return false;
+ return ["confirmar","confirmo","confirmado"].some(word=>lev(n,word)<=1);
 };
 
 // JSONB may reorder keys; compare content, never property insertion order.
@@ -117,11 +117,23 @@ function pizzaMenu(state,size){
 function catalogBrowse(state,text){
  const t=norm(text).replace(/[?!.,]+$/,"").replace(/\s+/g," ").trim()
   .replace(/^(?:oi|ola|opa|bom dia|boa tarde|boa noite)[!,. ]+/,"")
-  .replace(/(?:,? (?:por favor|pfv|por gentileza))$/,"");
+  .replace(/\bporfavor\b/g,"por favor")
+  .replace(/(?:,? (?:por favor|pfv|por gentileza))$/,"")
+  .replace(/^(?:o|a|um|uma)\s+/,"");
  const inquiry=/^(?:quais?|que|quantos?|tem|voces tem|vcs tem|me (?:mostra|mostre|manda|mande|diz|diga|fala|fale|passa|informa)|(?:pode|podem) (?:me )?(?:mostrar|mandar|informar|dizer)|(?:quero|queria|gostaria de) (?:ver|saber|consultar|conhecer)|lista(?: de)?|mostra|mostre)\b/.test(t);
- const shorthand=/^(?:tamanhos?(?: de pizzas?)?|sabores?(?: de pizzas?)?|pizzas|bebidas|porcoes|adicionais|bordas)$/.test(t);
+ const shorthand=/^(?:tamanhos?(?: de pizzas?)?|sabores?(?: de pizzas?)?|pizzas|bebidas|porcoes|adicionais|bordas|cardapio(?: completo)?)(?: por favor)?$/.test(t);
  if(!inquiry&&!shorthand)return null;
  if(/\b(?:adiciona|adicione|adicionar|troca|troque|trocar|retira|retire|tira|remove|cancela|confirmar|fechar|vou pedir|quero pedir|quero comprar|quero uma|quero duas|gostaria de pedir|quanto custa|qual (?:o )?(?:preco|valor))\b/.test(t))return null;
+ if(/\bcardapio\b/.test(t)){
+  const sections=[];
+  const pizzas=state.products.filter(p=>available(p)&&p.category==="Pizza");
+  if(pizzas.length)sections.push("*Pizzas*\n"+pizzas.map(p=>p.name+" — "+state.pizzaSizes.filter(z=>z.active&&p.prices?.[z.code]>0).map(z=>z.name+": "+br(p.prices[z.code])).join(" · ")).join("\n"));
+  for(const [category,label] of [["Bebida","Bebidas"],["Porção","Porções"],["Adicional","Adicionais"]]){
+   const items=state.products.filter(p=>available(p)&&p.category===category);
+   if(items.length)sections.push("*"+label+"*\n"+items.map(p=>p.name+" — "+br(p.price)).join("\n"));
+  }
+  return sections.length?"*Cardápio*\n\n"+sections.join("\n\n"):"O cardápio está sendo atualizado. Quer consultar alguma categoria?";
+ }
  const activeSizes=state.pizzaSizes.filter(z=>z.active&&state.products.some(p=>available(p)&&p.category==="Pizza"&&p.prices?.[z.code]>0));
  const named=activeSizes.filter(z=>tokens(t).includes(tokens(z.name))||tokens(t).includes(tokens(norm(z.name)+"s")));
  const z=named.length===1?named[0]:null;
@@ -221,7 +233,7 @@ function fullMenu(state){
  return "Claro! 😊 Vou te enviar nosso cardápio. Dá uma olhadinha e, se precisar, é só me chamar!\n\n"+sections.join("\n\n");
 }
 const onsite=c=>c.mode==="pickup"||c.mode==="dine_in";
-const modeQuestion="Vai ser para entrega, retirada no balcão ou comer no local?";
+const modeQuestion="Como você prefere receber seu pedido: posso entregar, deixar para você retirar no balcão ou preparar para comer aqui. Pode me responder por mensagem ou mandar um áudio, do jeito que ficar melhor para você.";
 function fulfillmentChoice(text){
  const t=norm(text).replace(/[?!.,]+$/,"").trim().replace(/^(?:na verdade|agora|mudei de ideia)[, ]+/,"").replace(/^(?:(?:vai ser|sera|e|quero|prefiro|vou|pode ser|gostaria de|vamos|vou querer)\s+)?(?:(?:para|pra)\s+)?/,"").replace(/\s+(?:mesmo|por favor|pfv)$/,"");
  if(/^(?:entrega|delivery|entregar)(?: em casa| no endereco)?$/.test(t))return "delivery";
@@ -702,6 +714,14 @@ function drinkSelection(state,c,t){
  }
  if(pending){
   const listed=pending.options.map(o=>drinks.find(p=>p.id===o.id&&p.price===o.price)).filter(Boolean);
+  const statedPrice=/\b(?:por|de)\s*(?:r\$\s*)?(\d{1,5})(?:[,.](\d{1,2}))?\s*(?:reais?)?\b/.exec(t);
+  if(statedPrice){
+   const cents=Number(statedPrice[1])*100+Number((statedPrice[2]||"").padEnd(2,"0")||0);
+   const brandListed=/\bcoca(?:[ -]cola)?\b/.test(norm(t))?listed.filter(p=>/coca/i.test(p.name)):listed;
+   const byPrice=brandListed.filter(p=>p.price===cents);
+   if(byPrice.length===1)ps=byPrice;
+   else if(byPrice.length>1)return choose(byPrice,"Encontrei mais de uma bebida nesse preço. Qual apresentação você prefere?");
+  }
   const barePrice=/^(?:(?:quero|prefiro|pode ser) )?(?:a |o )?de (\d{1,5})(?:[,.](\d{1,2}))?$/.exec(t);
   if(barePrice&&listed.length!==pending.options.length)return choose(all,"As opções foram atualizadas. Qual bebida você prefere?");
   const matchesBare=barePrice&&!barePrice[2]?listed.filter(p=>p.price===Number(barePrice[1])*100||new RegExp("\\b"+barePrice[1]+"\\s*(?:ml|l)\\b","i").test(p.name)):[];
@@ -1002,10 +1022,66 @@ function localReference(state,c,text){
   return finishSelection(state,next,ack);
  }catch{return {cart:c,reply:"Não consegui aplicar essa alteração com a disponibilidade atual. Qual item deseja revisar?",repair:true};}
 }
+function parseCompoundCatalogOrder(state,cart,text){
+ const raw=normalizeBR(text),t=norm(raw);
+ if(cart.phase==="confirmed"||cart.correction||cart.editPizza||cart.needsReview||cart.infoPending||cart.hypothetical)return null;
+ if(!/\b(?:quero|queria|gostaria|vou querer|coloca|colocar|adiciona|adicionar|inclui|inclua|pode colocar|me ve|me manda)\b/.test(t))return null;
+ if(/\b(?:nao quero|nao pedi|cancela|cancelar|troca|troque|retira|retire|remove|remova)\b/.test(t))return null;
+ const escapeRe=s=>s.replace(/[.*+?^()|[\]\\]/g,ch=>String.fromCharCode(92)+ch);
+ const sizes=[];
+ for(const z of state.pizzaSizes.filter(x=>x.active)){
+  for(const alias of [z.name,z.code]){
+   if(!alias)continue;
+   const value=norm(alias),re=new RegExp("(?<![a-z0-9])"+escapeRe(value)+"(?![a-z0-9])","g");
+   for(const m of t.matchAll(re))sizes.push({code:z.code,start:m.index,end:m.index+m[0].length});
+  }
+ }
+ sizes.sort((a,b)=>a.start-b.start||b.end-a.end);
+ const unique=sizes.filter((x,i)=>!sizes.slice(0,i).some(y=>y.start===x.start));
+ if(!unique.length)return null;
+ const pizzaGroups=[];
+ for(let i=0;i<unique.length;i++){
+  const from=unique[i].end,to=unique[i+1]?.start??t.length,segment=t.slice(from,to);
+  const flavors=state.products.filter(p=>available(p)&&p.category==="Pizza"&&mentioned(p,segment,state));
+  if(!flavors.length)return null;
+  const size=state.pizzaSizes.find(z=>z.active&&z.code===unique[i].code);
+  if(!size||flavors.length>size.maxFlavors)return null;
+  const item={product:flavors[0].id,qty:1,size:size.code,flavors:flavors.map(p=>p.id),extras:[],note:""};
+  try{catalogItem(state,item)}catch{return null}
+  pizzaGroups.push({item,index:unique[i].start});
+ }
+ const others=[];
+ for(const p of state.products.filter(x=>available(x)&&["Bebida","Porção"].includes(x.category))){
+  if(!mentioned(p,t,state))continue;
+  const siblings=p.category==="Bebida"?state.products.filter(x=>available(x)&&x.category==="Bebida"&&norm(x.name).replace(/[\s-]+/g," ").split(" ")[0]===norm(p.name).replace(/[\s-]+/g," ").split(" ")[0]):[];
+  if(p.category==="Bebida"&&siblings.length>1){
+   const matched=siblings.filter(x=>mentioned(x,t,state));
+   if(matched.length!==1)continue;
+   if(matched[0].id!==p.id)continue;
+  }
+  const item={product:p.id,qty:1,size:null,extras:[],note:""};
+  try{catalogItem(state,item)}catch{continue}
+  const brand=norm(p.name).replace(/[\s-]+/g," ").split(" ")[0];
+  const at=t.indexOf(brand);
+  others.push({item,index:at<0?t.length:at});
+ }
+ const additions=[...pizzaGroups,...others].sort((a,b)=>a.index-b.index).map(x=>x.item);
+ if(additions.length<2||!pizzaGroups.length)return null;
+ // An unqualified beverage brand is intentionally left to the planner so it can ask for volume/options.
+ if(/\b(?:coca|coca-cola|refrigerante|bebida)\b/.test(t)&&!others.some(x=>state.products.find(p=>p.id===x.item.product)?.category==="Bebida"))return null;
+ const next={...cart,items:[...(cart.items||[]),...additions],phase:"collect",quote:null,pendingPizza:false,pendingDrink:false,selectedSize:"",awaiting:"",optionsContext:null};
+ if(additions.some(x=>state.products.find(p=>p.id===x.product)?.category==="Bebida"))next.offered=true;
+ const ack="Anotei seu pedido:\n"+additions.map(x=>"• "+catalogItem(state,x).name).join("\n");
+ return finishSelection(state,next,ack);
+}
+
 async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
+ const productId=value=>Number.isSafeInteger(value)?value:state.products.find(p=>norm(p.name)===norm(String(value||""))&&available(p))?.id??null;
  let c=stored&&Array.isArray(stored.items)?{...empty(),...JSON.parse(JSON.stringify(stored))}:empty();
  if(settings.upsell===false)c.offered=true;
  if(!c.mode&&(c.address||c.zone))c.mode="delivery";
+ const compound=parseCompoundCatalogOrder(state,c,text);
+ if(compound)return {...compound,fallback:false,rule:"deterministic_compound_catalog_order"};
  if(onsite(c)){c.changeFor=null;c.address="";c.zone="";if(c.awaiting==="method"&&!c.method){c.awaiting="";c.lastQuestion="";c.choice=null;}}
  if(c.method==="Pix"){if(c.pixTiming!=="delivery"&&c.phase==="review"){c.phase="collect";c.quote=null;c.awaiting=""}c.pixTiming="delivery";}
  const repeat=/^(?:(?:quero|gostaria de|pode|vamos|vou)\s+)?(?:repetir (?:o |meu |meu ultimo |o ultimo |ultimo )?pedido(?: anterior)?|(?:o )?mesmo pedido(?: de (?:sempre|ontem|antes))?|(?:o )?(?:pedido anterior|ultimo pedido)|(?:a |o )?(?:de sempre|habitual))[.!? ]*$/.test(norm(text));
@@ -1538,8 +1614,8 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
    const ops=[];
    for(const action of actions){
     const a=action.arguments||{};
-    if(action.name==="cart.add_items")for(const item of a.items||[])ops.push({op:"add",item:{product:item.product,qty:item.qty,size:item.size??null,flavors:item.flavors||[],extras:item.extras||[],note:item.note||""},evidence:item.evidence});
-    else if(action.name==="cart.update_item")ops.push({op:"edit",lineId:a.line_id,fields:a.fields,evidence:a.evidence});
+    if(action.name==="cart.add_items")for(const item of a.items||[])ops.push({op:"add",item:{product:productId(item.product),qty:item.qty,size:item.size??null,flavors:(item.flavors||[]).map(productId),extras:(item.extras||[]).map(productId),note:item.note||""},evidence:item.evidence});
+    else if(action.name==="cart.update_item"){const fields={...a.fields};if(fields.product!=null)fields.product=productId(fields.product);if(Array.isArray(fields.flavors))fields.flavors=fields.flavors.map(productId);if(Array.isArray(fields.extras))fields.extras=fields.extras.map(productId);ops.push({op:"edit",lineId:a.line_id,fields,evidence:a.evidence});}
     else if(action.name==="cart.remove_item")ops.push({op:"remove",lineId:a.line_id,evidence:a.evidence});
     else if(action.name==="checkout.set_details")ops.push({op:"set",fields:a.fields,evidence:a.evidence});
     else if(action.name==="cart.defer_drink")ops.push({op:"defer_drink",evidence:a.evidence});
@@ -1587,11 +1663,25 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
    }else if(["conversation","inquiry","clarify"].includes(decision.intent)){
     return {cart:c,reply:decision.reply||decision.clarification||"Pode me explicar melhor?",preserveQuestion:true,sidePending:true,rule:"unified_dialogue"};
    }else if(["order_change","checkout"].includes(decision.intent)){
-    return {cart:c,reply:decision.clarification||"Qual item ou informação você deseja alterar?",preserveQuestion:true,sidePending:true,fallback:true,rule:"unified_action_clarify"};
+    const hasCatalogTarget=state.products.some(p=>available(p)&&mentioned(p,text,state))||/\b(?:pizza|pizzas|coca|guarana|agua|refrigerante|refri|bebida)\b/.test(normalizeBR(text));
+    if(c.items.length||!hasCatalogTarget)return {cart:c,reply:decision.clarification||(c.items.length?"Qual item ou informação você deseja alterar?":"O que você gostaria de pedir?"),preserveQuestion:true,sidePending:true,fallback:!!c.items.length,rule:"unified_action_clarify"};
+    // A model intent without executable actions must not block a new catalog item.
+    // Continue into the grounded deterministic recovery below.
    }
   }
  }
  if(!answer&&!settings.agent_ops&&aiPolicy(settings).semantic)for(const p of providerOrder(settings).slice(0,aiPolicy(settings).provider_attempts)){const model=env[p.toUpperCase()+"_MODEL"]||(p==="nvidia"?settings.model:null),key=env[p.toUpperCase()+"_API_KEY"];if(!model||!key)continue;try{const candidate=await chat(p,model,key,prompt,fetcher,agentPolicy(settings),recentDialogue(settings.history));if(candidate.order&&!["info","update","new","cancel","checkout"].includes(candidate.order.intent))throw Error("INVALID_INTENT");answer=candidate;console.log("PF_CART_PROVIDER",p);break}catch{console.warn("PF_CART_PROVIDER_FAILED",p)}}
+ // Recover an elliptical half-and-half order when the customer omits the noun "pizza"
+ // but both flavors and the size are explicit in the current conversational context.
+ const halfAndHalf=/\b(?:meio a meio|metade)\b/.test(normalizeBR(short));
+ const orderCue=/\b(?:anota|anote|coloca|coloque|adiciona|adicione|inclui|inclua|quero|queria|gostaria|vou querer|pode ser|pode anotar)\b/.test(normalizeBR(short));
+ const halfFlavors=state.products.filter(p=>available(p)&&p.category==="Pizza"&&mentioned(p,short,state));
+ const halfSizes=sizeOf(state,short);
+ if(!c.items.length&&c.phase!=="confirmed"&&halfAndHalf&&orderCue&&halfFlavors.length===2&&halfSizes.length===1){
+  const item={product:halfFlavors[0].id,qty:1,size:halfSizes[0].code,flavors:halfFlavors.map(p=>p.id),extras:[],note:""};
+  try{catalogItem(state,item);return finishSelection(state,{...c,items:[item],pendingPizza:false,selectedSize:"",awaiting:"",phase:"collect"},"Anotei sua pizza meio a meio: "+halfFlavors.map(p=>p.name).join(" + ")+".");}
+  catch{return {cart:c,reply:"Esse tamanho não comporta os dois sabores escolhidos. Quer escolher outro tamanho?",fallback:false,rule:"half_and_half_size_clarify"}}
+ }
  const pizzaIntent=c.phase!=="confirmed"&&/\bpizza\b/.test(short)&&/\b(?:quero|queria|gostaria|adiciona|adicionar|adicione|coloca|colocar|inclui|inclua|faltando|faltou|pedir)\b/.test(short)&&!/\b(?:nao|sem|tira|retira|troca|troque|quanto|preco|valor|cardapio|mexer|alterar|editar|mudar|corrigir)\b/.test(short);
  const askedFlavors=pizzaIntent?state.products.filter(p=>available(p)&&p.category==="Pizza"&&mentioned(p,short,state)).map(p=>p.id):[];
  if(pizzaIntent&&answer?.order?.pendingPizza!==true&&(!answer?.order||!["update","new","checkout"].includes(answer.order.intent)||!Array.isArray(answer.order.items)||!answer.order.items.some(x=>state.products.some(p=>p.id===x.product&&p.category==="Pizza"))||askedFlavors.some(id=>!answer.order.items.some(x=>(x.flavors||[x.product]).includes(id))))){
@@ -1638,10 +1728,16 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
   c.phase="collect";c.quote=null;c.pendingPizza=true;c.selectedSize=psize?.code||c.selectedSize;
   return {cart:c,reply:askedFlavors.length?"Só pra confirmar 😊 Qual o tamanho e os sabores da pizza?":"Qual tamanho e sabor você deseja para a pizza?"};
  }
- if(!answer){const draft=settings.agent_ops&&c.phase==="review"?{...c,phase:"collect",quote:null,awaiting:""}:c;
-  const question=/\?|^(?:qual|quais|quanto|quantos|quantas|como|tem|serve|onde|quando|por que|voces)\b/.test(short);
+ if(!answer){
+  // A falha do interpretador não pode apagar uma revisão pronta.
+  if(c.phase==="review"&&c.quote&&c.awaiting==="review"){
+   return {cart:c,reply:"Não entendi sua resposta. Se estiver tudo certo, pode dizer “sim”, “confirmar” ou “pode confirmar”. Seu pedido continua aguardando confirmação.",preserveQuestion:true,fallback:true,rule:"review_confirmation_clarify"};
+  }
+  const draft=c;
+  const question=/\\?|^(?:qual|quais|quanto|quantos|quantas|como|tem|serve|onde|quando|por que|voces)\\b/.test(short);
   const reply=draft.drinkList||draft.pendingDrink||draft.awaiting==="upsell"?"Qual bebida você prefere? Posso mostrar as opções ou você pode me dizer o nome, volume ou preço.":question?"Pode me dizer qual produto ou característica você quer consultar?":draft.pendingPizza?"Qual tamanho ou sabor você prefere?":draft.items.length?"Não consegui identificar essa solicitação. "+(missing(state,draft)||"Qual item deseja alterar?"):"O que você gostaria de consultar ou pedir?";
-  return {cart:draft,reply,fallback:true,rule:"clarify_unresolved"};}
+  return {cart:draft,reply,fallback:true,rule:"clarify_unresolved"};
+ }
  const o=answer.order;if(!o||!["info","update","new","cancel","checkout"].includes(o.intent))return {cart:c,reply:c.items.length?(missing(state,c)||"Seu pedido está salvo. O que deseja alterar?"):(safeModelReply(answer.reply,state,c)||"Pode me explicar melhor o que deseja?")};
  if(o.intent==="info"&&answer.operations){
   const topic=o.topic;
@@ -1824,7 +1920,10 @@ async function cartTurnInternal(state,stored,text,settings,env,fetcher=fetch){
   }
   return result;
  }
- if(result.fallback){if(c.phase==="review"){c.phase="collect";c.quote=null;c.awaiting="";c.optionsContext=null;}return result;}
+ if(result.fallback){
+  if(c.phase==="review"&&c.quote){c.phase="review";c.awaiting="review";}
+  return result;
+ }
  const mem=settings.test_mode===false||settings.test_mode===true&&settings.syntheticMemory===true?settings.customerMemory:null;
  if(mem&&c.items.length&&c.phase==="collect"&&!c.pendingPizza&&!c.pendingDrink&&!pendingSize(state,c)){
   if(!c.customer&&typeof mem.customer==="string"&&mem.customer.trim()&&r.includes("Qual é o seu nome?")){c.customer=mem.customer.slice(0,200);const next=finishSelection(state,c,"");result.reply=next.reply;r=next.reply;}
@@ -1884,6 +1983,113 @@ function renderCatalogPage(p){
  if(p.index>0)parts.push("Digite *voltar* para a página anterior.");
  return parts.join("\n\n");
 }
+
+/**
+ * AI-first conversational runtime. The model owns interpretation and the next
+ * conversational move. Server-side code only executes validated tools and
+ * returns their factual results to the model.
+ */
+async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
+ let cart=stored&&Array.isArray(stored.items)?{...empty(),...JSON.parse(JSON.stringify(stored))}:empty();
+ if(settings.upsell===false)cart.offered=true;
+ if(!cart.mode&&(cart.address||cart.zone))cart.mode="delivery";
+ const toolResults=[];
+ const productId=value=>Number.isSafeInteger(value)?value:state.products.find(p=>norm(p.name)===norm(String(value||""))&&available(p))?.id??null;
+ let lastDecision=null;
+ for(let round=0;round<2;round++){
+  const turnSettings={...settings,toolResults:toolResults.slice(-12)};
+  const decision=await interpretTurn(state,cart,text,turnSettings,env,fetcher,entry=>{
+   if(typeof settings.onDecision==="function")settings.onDecision(entry);
+  console.log("PF_AI_ONLY_DECISION",JSON.stringify({provider:entry.provider||"nvidia",accepted:entry.accepted===true,intent:entry.intent||null,actions:entry.actionCount||0,reason:entry.reason||null,attempt:entry.attempt||null}));
+  });
+  if(!decision){
+   console.warn("PF_AI_ONLY_UNAVAILABLE",JSON.stringify({round,tools:toolResults.length}));
+   return {cart,reply:"",silent:true,handoff:true,handoffReason:"O atendente de IA está temporariamente indisponível. É necessária intervenção humana.",rule:"ai_provider_unavailable",fallback:false};
+  }
+  lastDecision=decision;
+  const actions=decision.actions||[];
+  if(!actions.length)return {cart,reply:decision.reply||decision.clarification||"",preserveQuestion:true,rule:"ai_only_response",fallback:false,provider:decision.provider,modelUsed:true};
+  const results=[];
+  let changed=false;
+  for(const action of actions){
+   const a=action.arguments||{};
+   let result={ok:true,action:action.name};
+   try{
+   if(action.name==="human.request"){
+    return {cart,reply:decision.reply||"Vou chamar uma pessoa da nossa equipe para continuar com você.",handoff:true,handoffReason:a.reason,rule:"ai_only_handoff",fallback:false,provider:decision.provider,modelUsed:true};
+   }
+   if(action.name==="orders.confirm"){
+    if(settings.storeOpen===false){result={ok:false,action:action.name,error:"STORE_CLOSED",state:"A loja está fechada. Não confirme pedidos enquanto estiver fora do horário."};}
+    else if(cart.phase==="review"&&cart.quote&&cart.awaiting==="review"&&reviewYes(text)){
+     cart={...cart,phase:"confirmed",awaiting:"",misses:0};
+     result.confirmed=true;changed=true;
+    }else result={ok:false,action:action.name,error:"CONFIRMATION_NOT_AUTHORIZED",state:"A confirmação exige resumo válido e autorização explícita atual."};
+   }else if(action.name==="media.send_menu"){
+    if(settings.menu_media_available===false){result={ok:false,action:action.name,error:"MEDIA_NOT_AVAILABLE"};}
+    else return {cart,reply:decision.reply||"",sendMenuImage:true,preserveQuestion:true,rule:"ai_only_menu",fallback:false,provider:decision.provider,modelUsed:true};
+   }else if(action.name==="cart.add_items"||action.name==="cart.update_item"||action.name==="cart.remove_item"||action.name==="checkout.set_details"||action.name==="cart.defer_drink"){
+    const ops=[];
+    if(action.name==="cart.add_items")for(const item of a.items||[])ops.push({op:"add",item:{product:productId(item.product),qty:item.qty,size:item.size??null,flavors:(item.flavors||[]).map(productId),extras:(item.extras||[]).map(productId),note:item.note||""},evidence:item.evidence});
+    if(action.name==="cart.update_item"){const fields={...a.fields};if(fields.product!=null)fields.product=productId(fields.product);if(Array.isArray(fields.flavors))fields.flavors=fields.flavors.map(productId);if(Array.isArray(fields.extras))fields.extras=fields.extras.map(productId);ops.push({op:"edit",lineId:a.line_id,fields,evidence:a.evidence});}
+    if(action.name==="cart.remove_item")ops.push({op:"remove",lineId:a.line_id,evidence:a.evidence});
+    if(action.name==="checkout.set_details")ops.push({op:"set",fields:a.fields,evidence:a.evidence});
+    if(action.name==="cart.defer_drink")ops.push({op:"defer_drink",evidence:a.evidence});
+    const applied=applyOperations(state,cart,text,{intent:"update",ops});
+    cart={...cart,...applied,quote:null,phase:"collect",awaiting:"",lastQuestion:"",misses:0};
+    result={...result,applied:{items:cart.items.length,customer:!!cart.customer,address:!!cart.address,zone:cart.zone||null,mode:cart.mode||null,method:cart.method||null}};
+    changed=true;
+   }else if(action.name==="cart.defer_pizza"){
+    cart={...cart,pendingPizza:true,selectedSize:a.size||cart.selectedSize||"",phase:"collect",quote:null,awaiting:""};
+    result.pendingPizza=true;result.clarification=a.clarification||null;changed=true;
+   }else if(action.name==="cart.get_summary"){
+    try{result.summary=cart.items.length?orderPreview(state,cart):"Carrinho vazio.";}catch{result.summary="Não foi possível calcular o resumo com os dados atuais.";}
+   }else if(action.name==="checkout.request_confirmation"){
+    try{
+     const outstanding=missing(state,cart);
+     if(cart.items.length&&!outstanding){
+      cart.quote=quote(state,cart);cart.phase="review";cart.awaiting="review";
+      result.summary=render(cart.quote,cart);result.ready=true;
+     }else{
+      result.summary=cart.items.length?"Há dados pendentes: "+String(outstanding||"complete as informações do pedido"):"Carrinho vazio.";
+      result.ready=false;result.missing=outstanding||"items";
+     }
+    }catch{result.summary="Há dados pendentes para completar o pedido.";result.ready=false;}
+   }else if(action.name==="catalog.search"){
+    const q=norm(a.query);
+    const found=state.products.filter(p=>available(p)&&(!a.category||norm(p.category)===norm(a.category))&&(norm(p.name).includes(q)||q.includes(norm(p.name))||q.split(" ").some(w=>w.length>2&&norm(p.name).includes(w))));
+    result.items=found.slice(0,30).map(p=>({id:p.id,name:p.name,category:p.category,price:p.price,prices:p.prices||{}}));
+    result.sizes=state.pizzaSizes.filter(z=>z.active).map(z=>({code:z.code,name:z.name,maxFlavors:z.maxFlavors,slices:z.slices,diameter_cm:z.diameter_cm,serves_min:z.serves_min,serves_max:z.serves_max}));
+   }else if(action.name==="catalog.get_item"){
+    const p=state.products.find(x=>x.id===productId(a.product_id)&&available(x));
+    result.item=p?{id:p.id,name:p.name,category:p.category,price:p.price,prices:p.prices||{}}:null;
+   }else if(action.name==="store.get_hours"){
+    result.hours=settings.hours||{};
+   }else if(action.name==="delivery.get_coverage"){
+    const zones=state.zones.filter(z=>!a.neighborhood||norm(z.name).includes(norm(a.neighborhood)));
+    result.areas=zones.map(z=>({name:z.name,fee:z.fee}));
+   }else if(action.name==="faq.search"){
+    const candidates=(decision.context?.faqCandidates||[]).filter(x=>norm(x.question).includes(norm(a.query))||norm(a.query).includes(norm(x.question)));
+    result.knowledge=candidates.map(x=>({id:x.id,question:x.question,answer:groundedKnowledge(text,settings,x.id)||null}));
+   }else{
+    result={ok:false,action:action.name,error:"TOOL_NOT_IMPLEMENTED"};
+   }
+   }catch(error){result={ok:false,action:action.name,error:String(error?.message||"TOOL_EXECUTION_FAILED").slice(0,180)};}
+   results.push(result);
+  }
+  toolResults.push(...results);
+  if(actions.some(a=>a.name==="orders.confirm")&&cart.phase==="confirmed")return {cart,reply:decision.reply||"Pedido confirmado.",rule:"ai_only_confirmation",fallback:false,provider:decision.provider,modelUsed:true};
+  if(round===1){
+   if(results.some(x=>x.ok===false)){
+    console.warn("PF_AI_ONLY_TOOL_FAILURE",JSON.stringify({actions:results.filter(x=>x.ok===false).map(x=>x.action)}));
+    return {cart,reply:"",silent:true,handoff:true,handoffReason:"Uma operação não pôde ser validada com segurança. A equipe precisa continuar o atendimento.",rule:"ai_only_tool_failure",fallback:false};
+   }
+   const final=decision.reply||decision.clarification||"";
+   return {cart,reply:final,preserveQuestion:true,rule:"ai_only_tool_limit",fallback:false,provider:decision.provider,modelUsed:true};
+  }
+ }
+ return {cart,reply:lastDecision?.reply||"",preserveQuestion:true,rule:"ai_only_response",fallback:false,modelUsed:true};
+}
+
 export async function cartTurn(state,stored,text,settings,env,fetcher=fetch){
  const policy=aiPolicy(settings);
  if(!policy.memory){settings={...settings,customerMemory:null,syntheticMemory:false};if(stored?.awaiting==="savedAddress")stored={...stored,awaiting:"address",savedAddressDeclined:true};}
@@ -1912,4 +2118,14 @@ export async function cartTurn(state,stored,text,settings,env,fetcher=fetch){
   result.catalogAnswer=true;result.rule="catalog_page";
  }
  return result;
+}
+
+export async function cartTurnLegacyForTests(state,stored,text,settings,env,fetcher=fetch){
+ return cartTurn(state,stored,text,settings,env,fetcher);
+}
+export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
+ const policy=aiPolicy(settings);
+ if(!policy.memory){settings={...settings,customerMemory:null,syntheticMemory:false};if(stored?.awaiting==="savedAddress")stored={...stored,awaiting:"address",savedAddressDeclined:true};}
+ if(!policy.recommendations&&stored?.dialogue?.lastAct==="recommend")stored={...stored,dialogue:null};
+ return aiOnlyTurn(state,stored,text,settings,env,fetcher);
 }

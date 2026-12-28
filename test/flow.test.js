@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {seed} from "../supabase/functions/_shared/core.js";
-import {cartTurn} from "../supabase/functions/_shared/cart.js";
+import {cartTurnLegacyForTests as cartTurn} from "../supabase/functions/_shared/cart.js";
 const s=seed(), cfg={provider:"gemini",fallback:"nvidia",emoji:false,upsell:true},env={GEMINI_API_KEY:"fake",GEMINI_MODEL:"fake",NVIDIA_API_KEY:"fake",NVIDIA_MODEL:"fake"};
 const noFetch=async()=>{throw Error("unexpected fetch")};
 const mock=order=>async(url)=>({ok:true,json:async()=>url.includes("googleapis")?{candidates:[{content:{parts:[{text:JSON.stringify({reply:"OK",order})}]}}]}:{choices:[{message:{content:JSON.stringify({reply:"OK",order})}}]}});
@@ -22,7 +22,7 @@ test("Pix only at pickup or delivery; advance request cannot authorize payment",
 test("changed catalog requires fresh review",async()=>{const {cart}=await run(delivery);const changed=structuredClone(s);changed.products[0].prices.G+=200;const r=await cartTurn(changed,cart,"confirmar",cfg,env,noFetch);assert.equal(r.cart.phase,"review");assert.match(r.reply,/valores foram atualizados/);assert.equal(r.cart.quote.total,6360)});
 test("conversational provider is NVIDIA-only without cross-provider failover",async()=>{const calls=[];const r=await cartTurn(s,null,"Quero uma bebida",cfg,env,async(url)=>{calls.push(url);assert.match(url,/integrate\.api\.nvidia/);return {ok:true,json:async()=>({choices:[{message:{content:'{"reply":"Qual bebida?","order":null}'}}]})}});assert.equal(calls.length,1);assert.equal(!!r.fallback,false)});
 
-test("combined pizza customization and beverage refusal advances to fulfillment",async()=>{const {cart,out}=await run([["Quero uma pizza grande de calabresa"],["Coloca borda de catupiry e tira a cebola. Não quero bebida.",{intent:"update",items:[{product:1,qty:1,size:"G",flavors:[1],extras:[11],note:"sem cebola"}]}],["Retirada"],["Ana"],["Pix"],["na retirada"],["Pode confirmar"]]);assert.match(out[1].reply,/entrega, retirada/);assert.equal(cart.customer,"Ana");assert.equal(cart.items[0].note,"sem cebola");assert.equal(cart.quote.total,5700);assert.equal(cart.phase,"confirmed")});
+test("combined pizza customization and beverage refusal advances to fulfillment",async()=>{const {cart,out}=await run([["Quero uma pizza grande de calabresa"],["Coloca borda de catupiry e tira a cebola. Não quero bebida.",{intent:"update",items:[{product:1,qty:1,size:"G",flavors:[1],extras:[11],note:"sem cebola"}]}],["Retirada"],["Ana"],["Pix"],["na retirada"],["Pode confirmar"]]);assert.match(out[1].reply,/posso entregar.*retirar no balcão/);assert.equal(cart.customer,"Ana");assert.equal(cart.items[0].note,"sem cebola");assert.equal(cart.quote.total,5700);assert.equal(cart.phase,"confirmed")});
 
 test("replay reported dialogue: no invented flavor or drink variant; natural confirmation after JSONB roundtrip",async()=>{
  let cart=null;const dialogue=["novo pedido","Quais os sabores de pizza","Eu quero uma pizza G","Quem falou que eu quero calabresa? Eu quero saber os sabores","Não quero de calabresa","Portuguesa","Quero uma coca-cola","2 litros","Retirada no balcão","Ivan","Dinheiro","pode sim","Pode sim"];

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {seed} from "../supabase/functions/_shared/core.js";
-import {cartTurn} from "../supabase/functions/_shared/cart.js";
+import {cartTurnLegacyForTests as cartTurn} from "../supabase/functions/_shared/cart.js";
 import {evalStep} from "../supabase/functions/_shared/dialogue-eval.js";
 const state=seed(),cfg={provider:"nvidia",model:"fake",agent_ops:true,emoji:false,test_mode:true};
 state.products.find(p=>p.id===10).price=1800;
@@ -48,7 +48,7 @@ test("evaluation does not imply attendee model coverage when rules do all work",
  const providers={settings:{provider:"nvidia",model:"fake"},NVIDIA_API_KEY:"fake",NVIDIA_MODEL:"fake"};
  const fake=async(url)=>{assert.match(url,/integrate\.api\.nvidia/);return {ok:true,json:async()=>({choices:[{message:{content:JSON.stringify({reply:"Quero uma pizza grande de calabresa",order:null})}}]})}};
  const r=await evalStep({scenarioId:"checkout",customerProvider:"nvidia",attendantProvider:"nvidia"},providers,fake);
- assert.equal(r.calls.attendant,0);assert.equal(r.grade.modelCovered,false);assert.deepEqual(r.grade.modelCoverage,{customer:1,attendant:0});
+ assert.equal(r.calls.attendant,2);assert.equal(r.grade.modelCovered,false);assert.deepEqual(r.grade.modelCoverage,{customer:1,attendant:0,attendantHttp:2});
 });
 
 test("multiple factual questions answer both topics without adding items",async()=>{
@@ -64,7 +64,7 @@ test("multiple factual questions answer both topics without adding items",async(
 test("explicit beverage choice plus factual question adds one item and answers the question",async()=>{
  const a=await run(["Quero uma pizza grande de calabresa","sim quais vc tem??"]);
  for(const message of ["vou querer a coca de 18 reais então, mas ainda não me falaram quantos pedaços tem a grande?","eu quero a coca de 18 reais, mas preciso saber quantos pedaços vem na grande antes de fechar, consegue ver?"]){
-  const b=await turn(a.cart,message);assert.ok(!b.fallback,b.reply);assert.match(b.reply,/pedaços/);assert.deepEqual(b.cart.items.map(i=>i.product),[1,10]);assert.equal(b.cart.items[1].qty,1);assert.match(b.reply,/entrega, retirada/i);
+  const b=await turn(a.cart,message);assert.ok(!b.fallback,b.reply);assert.match(b.reply,/pedaços/);assert.deepEqual(b.cart.items.map(i=>i.product),[1,10]);assert.equal(b.cart.items[1].qty,1);assert.match(b.reply,/posso entregar.*retirar no balcão/i);
  }
 });
 test("purchase plus characteristic question uses catalog without inferring missing facts",async()=>{

@@ -193,7 +193,7 @@ const system = [
 /** One model interpretation for every conversational turn. No social-only side engine. */
 export async function interpretTurn(state, cart, text, settings, env, fetcher=fetch, audit=null) {
   const context=buildTurnContext(state,cart,text,settings);
-  const prompt=system+"\n\nCONTEXTO CONFIÁVEL:\n"+JSON.stringify(context);
+  let prompt=system+"\n\nCONTEXTO CONFIÁVEL:\n"+JSON.stringify(context);
   const providers=providerOrder(settings).filter(p=>!!env[p.toUpperCase()+"_API_KEY"]&&!!(env[p.toUpperCase()+"_MODEL"]||(p==="nvidia"?settings.model:null))).slice(0,3);
   for(const provider of providers) {
     const model=env[provider.toUpperCase()+"_MODEL"]||(provider===settings.provider?settings.model:null);
@@ -205,6 +205,12 @@ export async function interpretTurn(state, cart, text, settings, env, fetcher=fe
         return {...decision,provider,context};
       } catch(error) {
         const message=String(error?.message||error);
+        const invalidDecision=/^TURN_/.test(message);
+        if(attempt===0&&invalidDecision){
+          console.warn("PF_UNIFIED_ENGINE_REPLAN",provider,message.slice(0,100));
+          prompt+="\n\nCORREÇÃO OBRIGATÓRIA: sua decisão anterior foi rejeitada pelo validador: "+message+". Releia o contexto atualizado e produza uma nova decisão válida. Não repita a ação inválida. orders.confirm só pode ser usado quando o cliente responder afirmativamente ao resumo atual e o carrinho estiver aguardando confirmação.";
+          continue;
+        }
         const transient=/^Provedor HTTP (?:408|425|429|5\d\d)$/.test(message)||/fetch failed|connection reset|network error/i.test(message);
         if(attempt===0&&transient) {
           console.warn("PF_UNIFIED_ENGINE_RETRY",provider,message.slice(0,80));

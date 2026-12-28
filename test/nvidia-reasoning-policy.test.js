@@ -29,7 +29,7 @@ test("NVIDIA receives the selected reasoning effort and a bounded output budget"
     const result=await chat("nvidia",model,"test-key","Responda em JSON.",fetcher,"",[],0.2,undefined,effort);
     assert.equal(result.reply,"Tudo certo.");
     assert.equal(body.reasoning_effort,effort);
-    assert.equal(body.max_tokens,4096);
+    assert.equal(body.max_tokens,2048);
     assert.equal(body.chat_template_kwargs,undefined);
   }
 });

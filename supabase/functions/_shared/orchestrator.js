@@ -96,7 +96,7 @@ function validAction(action) {
   switch(action.name) {
     case "catalog.search": return typeof a.query==="string" && a.query.trim().length>0 && a.query.length<=200 && (a.category==null || typeof a.category==="string");
     case "catalog.get_item": return Number.isSafeInteger(a.product_id);
-    case "store.get_hours": return Object.keys(a).length===0;
+    case "store.get_hours": return true;
     case "delivery.get_coverage": return a.neighborhood==null || typeof a.neighborhood==="string" && a.neighborhood.length<=120;
     case "faq.search": return typeof a.query==="string" && a.query.trim().length>0 && a.query.length<=300;
     case "cart.add_items": return Array.isArray(a.items) && a.items.length>0 && a.items.length<=20 && a.items.every(x=>object(x)&&Number.isSafeInteger(x.product)&&Number.isSafeInteger(x.qty)&&x.qty>0&&x.qty<=99&&typeof x.evidence==="string"&&x.evidence.length<=500);
@@ -104,12 +104,12 @@ function validAction(action) {
     case "cart.defer_pizza": return typeof a.evidence==="string" && a.evidence.length>0 && a.evidence.length<=500 && (a.size==null || typeof a.size==="string" && a.size.length<=16) && typeof a.clarification==="string" && a.clarification.trim().length>0 && a.clarification.length<=400;
     case "cart.update_item": return typeof a.line_id==="string" && /^i[1-9]\d{0,8}$/.test(a.line_id) && object(a.fields) && Object.keys(a.fields).length>0 && typeof a.evidence==="string";
     case "cart.remove_item": return typeof a.line_id==="string" && /^i[1-9]\d{0,8}$/.test(a.line_id) && typeof a.evidence==="string";
-    case "cart.get_summary": return Object.keys(a).length===0;
+    case "cart.get_summary": return true;
     case "checkout.set_details": return object(a.fields) && Object.keys(a.fields).length>0 && typeof a.evidence==="string";
-    case "checkout.request_confirmation": return Object.keys(a).length===0;
-    case "orders.confirm": return Object.keys(a).length===0;
+    case "checkout.request_confirmation": return true;
+    case "orders.confirm": return true;
     case "human.request": return typeof a.reason==="string" && a.reason.length>0 && a.reason.length<=300;
-    case "media.send_menu": return Object.keys(a).length===0;
+    case "media.send_menu": return true;
     default: return false;
   }
 }
@@ -160,6 +160,10 @@ const system = [
   "Não repita perguntas respondidas. Se a pessoa responder à última pergunta com uma palavra ou número, interprete no contexto das opções realmente apresentadas.",
   "Quando houver mais de uma interpretação plausível, não escolha: faça uma pergunta curta e específica.",
   "Use ações somente quando necessárias. Pode propor várias ações independentes no mesmo turno, preservando a ordem e todos os detalhes explicitamente informados.",
+  "CONTRATO EXATO DAS AÇÕES (arguments sempre é um objeto): catalog.search={query,category?}; catalog.get_item={product_id}; store.get_hours={}; delivery.get_coverage={neighborhood?}; faq.search={query}; cart.add_items={items:[{product,qty,size,flavors,extras,note,evidence}]}; cart.defer_drink={evidence}; cart.defer_pizza={evidence,size,clarification}; cart.update_item={line_id,fields,evidence}; cart.remove_item={line_id,evidence}; cart.get_summary={}; checkout.set_details={fields,evidence}; checkout.request_confirmation={}; orders.confirm={}; human.request={reason}; media.send_menu={}. Não invente nomes de ações, não use singular em cart.add_items e não coloque os campos diretamente fora de arguments.",
+  "Em cart.add_items, cada item precisa de product e qty inteiros, size como código ou null, flavors e extras como arrays de IDs, note como texto e evidence como trecho literal da mensagem atual. Para bebida, use size:null, flavors:[], extras:[].",
+  "Em checkout.set_details, fields aceita somente customer, address, zone, mode, method e changeFor. mode deve ser delivery, pickup ou dine_in; method deve ser Pix, Dinheiro ou Cartão. Não inclua forma de pagamento quando a modalidade for retirada ou consumo local.",
+  "Quando o cliente responder afirmativamente à pergunta explícita de confirmação e o carrinho estiver em revisão, use intent confirmation e exatamente uma ação orders.confirm com arguments vazio. Quando ainda estiver faltando qualquer dado ou o resumo não tiver sido apresentado, não confirme; use checkout.request_confirmation apenas depois de preparar um resumo completo.",
   "Para adicionar ou alterar itens, use somente IDs do catálogo e copie em evidence um trecho literal da mensagem atual. Nunca use histórico como autorização para uma nova operação.",
   "Não invente produto, sabor, ingrediente, preço, tamanho, estoque, taxa, horário, prazo, política ou ação concluída.",
   "Não confirme pedido, pagamento ou entrega. A confirmação exige intenção explícita atual e será validada pelo servidor.",

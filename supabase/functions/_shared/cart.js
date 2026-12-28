@@ -49,7 +49,7 @@ export const reviewYes=t=>{
  // Tolerância contextual a um erro simples de digitação em "confirmar".
  const words=n.split(" ");
  const confirmationVerb=words.some(w=>w==="confirmar"||w==="confirmo"||w==="confirmado"||(w.length>=7&&lev(w,"confirmar")<=1));
- if(confirmationVerb&&(/\\b(?:quero|queria|gostaria|vou|pode|poderia|confirmo|confirmar|confirmado)\\b/.test(n)||/\\bpedido\\b/.test(n)))return true;
+ if(confirmationVerb&&(words.length===1||/\\b(?:quero|queria|gostaria|vou|pode|poderia|confirmo|confirmar|confirmado)\\b/.test(n)||/\\bpedido\\b/.test(n)))return true;
  if(/^si{2,4}m{1,3}[.! ]*$/.test(n)||/^sim{2,4}[.! ]*$/.test(n)) return true;
  if(/^(?:sim[, ]+)?(?:esta tudo certo|ta tudo certo|tudo certo|esta correto|ta correto|esta tudo correto|tudo correto|esta certinho|ta certinho|esta tudo certinho|ta tudo certinho|tudo certinho|isso mesmo|fechado|perfeito|ok|beleza|isso ai|manda|pode mandar|confirmo)(?:[, ]+(?:pode confirmar|pode fechar|pode mandar|pode enviar))?[.! ]*$/.test(n)) return true;
  if(/^(?:tudo (?:certo|ok|beleza)|esta (?:certo|ok)|ta (?:certo|ok|bom)|isso (?:mesmo|ai)|fechado|perfeito|confirmo|pode (?:mandar|enviar|confirmar|fechar|fazer)|manda ver|bora|top)[.! ]*$/.test(n)) return true;

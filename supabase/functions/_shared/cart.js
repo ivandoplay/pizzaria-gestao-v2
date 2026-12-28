@@ -3,6 +3,7 @@ import {interpretTurn} from "./orchestrator.js";
 import {catalogItem} from "./core.js";
 import {applyOperations,identifyLines} from "./agent.js";
 import {agentPolicy,recentDialogue,groundedInformation,courtesy,informationalCourtesy,trainingAnswer,optionReference,safeModelReply,retrievedKnowledge,groundedKnowledge,dialogueResponse,aiPolicy} from "./conversation.js";
+import {AI_AUTONOMY_LIMITS,actionFingerprint,canExecuteActions} from "./autonomy.js";
 const norm=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
 const clean=(v,n=200)=>typeof v==="string"?v.trim().slice(0,n):"";
 const br=n=>(n/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
@@ -1994,13 +1995,18 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  if(settings.upsell===false)cart.offered=true;
  if(!cart.mode&&(cart.address||cart.zone))cart.mode="delivery";
  const toolResults=[];
+ const executedActions=new Set();
+ let totalToolActions=0;
  const productId=value=>Number.isSafeInteger(value)?value:state.products.find(p=>norm(p.name)===norm(String(value||""))&&available(p))?.id??null;
  let lastDecision=null;
- for(let round=0;round<2;round++){
-  const turnSettings={...settings,toolResults:toolResults.slice(-12)};
+ for(let round=0;round<AI_AUTONOMY_LIMITS.maxModelRounds;round++){
+  const turnSettings={...settings,toolResults:toolResults.slice(-12),agentRuntime:{
+   mode:"autonomous",modelRound:round+1,maxModelRounds:AI_AUTONOMY_LIMITS.maxModelRounds,
+   toolActionsUsed:totalToolActions,maxToolActions:AI_AUTONOMY_LIMITS.maxToolActions
+  }};
   const decision=await interpretTurn(state,cart,text,turnSettings,env,fetcher,entry=>{
    if(typeof settings.onDecision==="function")settings.onDecision(entry);
-  console.log("PF_AI_ONLY_DECISION",JSON.stringify({provider:entry.provider||"nvidia",accepted:entry.accepted===true,intent:entry.intent||null,actions:entry.actionCount||0,reason:entry.reason||null,attempt:entry.attempt||null}));
+   console.log("PF_AI_ONLY_DECISION",JSON.stringify({provider:entry.provider||"nvidia",accepted:entry.accepted===true,intent:entry.intent||null,actions:entry.actionCount||0,reason:entry.reason||null,attempt:entry.attempt||null,round:round+1}));
   });
   if(!decision){
    console.warn("PF_AI_ONLY_UNAVAILABLE",JSON.stringify({round,tools:toolResults.length}));
@@ -2009,10 +2015,21 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   lastDecision=decision;
   const actions=decision.actions||[];
   if(!actions.length)return {cart,reply:decision.reply||decision.clarification||"",preserveQuestion:true,rule:"ai_only_response",fallback:false,provider:decision.provider,modelUsed:true};
+  const budget=canExecuteActions(totalToolActions,actions.length);
+  if(!budget.allowed){
+   return {cart,reply:"",silent:true,handoff:true,handoffReason:"A solicitação ultrapassou o limite seguro de operações autônomas. A equipe precisa continuar o atendimento.",rule:"ai_only_action_budget",fallback:false,provider:decision.provider,modelUsed:true};
+  }
   const results=[];
   let changed=false;
   for(const action of actions){
    const a=action.arguments||{};
+   const fingerprint=actionFingerprint(action);
+   if(executedActions.has(fingerprint)){
+    results.push({ok:false,action:action.name,error:"DUPLICATE_ACTION_SUPPRESSED",state:"Esta operação já foi executada nesta solicitação. Use o resultado anterior ou peça esclarecimento."});
+    continue;
+   }
+   executedActions.add(fingerprint);
+   totalToolActions++;
    let result={ok:true,action:action.name};
    try{
    if(action.name==="human.request"){
@@ -2078,16 +2095,14 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   }
   toolResults.push(...results);
   if(actions.some(a=>a.name==="orders.confirm")&&cart.phase==="confirmed")return {cart,reply:decision.reply||"Pedido confirmado.",rule:"ai_only_confirmation",fallback:false,provider:decision.provider,modelUsed:true};
-  if(round===1){
-   if(results.some(x=>x.ok===false)){
-    console.warn("PF_AI_ONLY_TOOL_FAILURE",JSON.stringify({actions:results.filter(x=>x.ok===false).map(x=>x.action)}));
-    return {cart,reply:"",silent:true,handoff:true,handoffReason:"Uma operação não pôde ser validada com segurança. A equipe precisa continuar o atendimento.",rule:"ai_only_tool_failure",fallback:false};
-   }
-   const final=decision.reply||decision.clarification||"";
-   return {cart,reply:final,preserveQuestion:true,rule:"ai_only_tool_limit",fallback:false,provider:decision.provider,modelUsed:true};
+  if(results.some(x=>x.ok===false)){
+   console.warn("PF_AI_ONLY_TOOL_FAILURE",JSON.stringify({round:round+1,actions:results.filter(x=>x.ok===false).map(x=>x.action)}));
   }
+  // Every tool result is fed into the next NVIDIA decision. The model may
+  // recover from validation errors, perform dependent operations, or finish.
  }
- return {cart,reply:lastDecision?.reply||"",preserveQuestion:true,rule:"ai_only_response",fallback:false,modelUsed:true};
+ console.warn("PF_AI_ONLY_ITERATION_LIMIT",JSON.stringify({rounds:AI_AUTONOMY_LIMITS.maxModelRounds,toolActions:totalToolActions}));
+ return {cart,reply:"",silent:true,handoff:true,handoffReason:"O atendimento atingiu o limite de raciocínio autônomo desta solicitação. A equipe precisa continuar com o contexto preservado.",rule:"ai_only_iteration_limit",fallback:false,provider:lastDecision?.provider||"nvidia",modelUsed:true};
 }
 
 export async function cartTurn(state,stored,text,settings,env,fetcher=fetch){

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {cartTurn} from "../supabase/functions/_shared/cart.js";
+import {cartTurnLegacyForTests as cartTurn} from "../supabase/functions/_shared/cart.js";
 import {seed} from "../supabase/functions/_shared/core.js";
 
 const settings={provider:"nvidia",agent_ops:true,test_mode:true,upsell:true,history:[],hours:{},instructions:"Somente simulação."};

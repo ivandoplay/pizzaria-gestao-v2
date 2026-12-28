@@ -32,7 +32,7 @@ def main():
     if "nvidia" not in providers:
         raise RuntimeError("NVIDIA não aparece como provedor configurado: "+str(providers))
     version=listing.get("evaluatorVersion")
-    if version != "2026-12-28-ai-autonomy-v2":
+    if version != "2026-12-28-ai-autonomy-v3-lab":
         raise RuntimeError("Endpoint de avaliação desatualizado (versão: %s). Não execute a bateria contra esse motor. Atualize a Edge Function pizza-flow-eval primeiro." % (version or "não informada"))
     scenarios=listing.get("scenarios",[])
     if not scenarios: raise RuntimeError("O laboratório não retornou cenários.")
@@ -67,7 +67,15 @@ def main():
                 if result.get("done"): break
                 time.sleep(0.25)
             except Exception as e:
-                error=str(e); print("  FALHA: "+error); break
+                error=str(e); print("  FALHA: "+error)
+                try:
+                    request(FUNCTION_URL,{"operation":"save_error","runId":run_id,"scenarioId":sid,
+                                           "trace":(session or {}).get("trace",[]),
+                                           "cart":(session or {}).get("cart"),
+                                           "error":error[:1000],"calls":scenario_calls},token)
+                except Exception as persist_error:
+                    print("  AVISO: não foi possível persistir a falha: "+str(persist_error)[:180])
+                break
         grade=(result or {}).get("grade",{})
         scenario_report={
             "id":sid,"trace":(result or {}).get("trace",[]),

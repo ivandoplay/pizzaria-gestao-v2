@@ -80,6 +80,7 @@ export function buildTurnContext(state, cart, text, settings={}) {
     deliveryAreas:(state?.zones || []).slice(0,100).map(x=>({name:x.name,fee:x.fee})),
     hours:object(settings.hours)?settings.hours:{},
     storeOpen:settings.storeOpen!==false,
+    menuMediaAvailable:settings.menu_media_available!==false,
     faqCandidates:knowledge,
     toolResults:Array.isArray(settings.toolResults)?settings.toolResults.slice(-12):[],
     policies:{
@@ -174,6 +175,7 @@ const system = [
   "Quando o cliente responder afirmativamente à pergunta explícita de confirmação e o carrinho estiver em revisão, use intent confirmation e exatamente uma ação orders.confirm com arguments vazio. Quando ainda estiver faltando qualquer dado ou o resumo não tiver sido apresentado, não confirme; use checkout.request_confirmation apenas depois de preparar um resumo completo.",
   "Para adicionar ou alterar itens, use somente IDs do catálogo e copie em evidence um trecho literal da mensagem atual. Nunca use histórico como autorização para uma nova operação.",
   "Se storeOpen for false, informe com naturalidade que a pizzaria está fechada e não prometa aceitar ou confirmar pedidos agora. Se horário não estiver claro, consulte store.get_hours.",
+  "Só use media.send_menu quando menuMediaAvailable for true. Se for false, consulte o catálogo e apresente as opções por texto.",
   "Não invente produto, sabor, ingrediente, preço, tamanho, estoque, taxa, horário, prazo, política ou ação concluída.",
   "Não confirme pedido, pagamento ou entrega. A confirmação exige intenção explícita atual e será validada pelo servidor.",
   "Nunca solicite pagamento antecipado, chave Pix, comprovante ou dados de cartão.",

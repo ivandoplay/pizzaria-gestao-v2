@@ -222,9 +222,9 @@ export function dialogueOutcome(result,previous,settings={}){
  cart.misses=misses;cart.lastReply=reply.slice(0,4000);
  if(misses>=aiPolicy(settings).handoff_after&&cart.phase!=="confirmed"){
   handoff=true;handoffReason=misses+" dificuldade(s) consecutiva(s) de compreensão.";
-  // Preserve a reviewed quote during handoff. The human operator must see the
-  // exact cart and total that the customer was asked to confirm.
-  cart=awaitingReview?{...cart,needsReview:true}:{...cart,phase:"collect",quote:null,awaiting:"",needsReview:true};
+  // Escalate with the items preserved, but force a fresh review by the human
+  // operator instead of carrying forward a possibly stale quote.
+  cart={...cart,phase:"collect",quote:null,awaiting:"",needsReview:true};
   reply="Não consegui entender seu pedido com segurança. Vou interromper o atendimento automático para nossa equipe ajudar.";
  }else if(misses===2&&cart.phase!=="confirmed"){
   reply="Para eu acertar seu pedido, me diga o produto, o tamanho ou volume e o que deseja mudar. Seu carrinho continua salvo.";

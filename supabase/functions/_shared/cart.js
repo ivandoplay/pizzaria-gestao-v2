@@ -41,19 +41,16 @@ function similar(a,b){
  return d<=2 && d/len<=0.25;
 }
 const empty=()=>({items:[],customer:"",address:"",zone:"",method:"",changeFor:null,pixTiming:"",phase:"collect",quote:null,mode:"",offered:false,awaiting:"",lastQuestion:"",pendingPizza:false,selectedSize:"",pendingDrink:false});
-const yes=t=>/^(sim|pode sim|sim pode|sim, pode|sim pode confirmar|sim, pode confirmar|confirmo|confirmar|pode confirmar|pode fechar|isso mesmo|correto|fechado|confirmado|pode fazer|pode mandar|pode finalizar|pode ser|tudo certo|ta certo|esta certo|isso|fechado|manda|manda ver|pode mandar|pode enviar|pode seguir|perfeito|ok|beleza|certo|combinado|top|bora|isso ai|esta bom|ta bom|confirmado|confirmo sim)[.! ]*$/.test(norm(t));
-// Criativo: entende qualquer afirmativa natural, não só frase exata — mas nunca inventa sabor/preço
+const yes=t=>/^(?:sim|pode sim|sim pode|sim pode confirmar|confirmo|confirmar|confirmado|pode confirmar|quero confirmar|quero confirmar o pedido|confirmar pedido|pode fechar|pode finalizar|pode seguir|isso mesmo|correto|tudo certo|ta certo|esta certo|fechado|pode fazer|pode mandar|pode enviar|combinado)[.! ]*$/.test(norm(t).replace(/\\s+/g," ").trim());
+// Confirmation is intentionally narrow: fuzzy matching is allowed only for a
+// standalone confirmation word, never inside a sentence with unrelated details.
 export const reviewYes=t=>{
- const n=norm(t).replace(/[!?.,;]+/g," ").replace(/\\s+/g," ").trim();
- if(yes(n)) return true;
- // Tolerância contextual a um erro simples de digitação em "confirmar".
- const words=n.split(" ");
- const confirmationVerb=words.some(w=>w==="confirmar"||w==="confirmo"||w==="confirmado"||(w.length>=7&&lev(w,"confirmar")<=1));
- if(confirmationVerb&&(words.length===1||/\\b(?:quero|queria|gostaria|vou|pode|poderia|confirmo|confirmar|confirmado)\\b/.test(n)||/\\bpedido\\b/.test(n)))return true;
- if(/^si{2,4}m{1,3}[.! ]*$/.test(n)||/^sim{2,4}[.! ]*$/.test(n)) return true;
- if(/^(?:sim[, ]+)?(?:esta tudo certo|ta tudo certo|tudo certo|esta correto|ta correto|esta tudo correto|tudo correto|esta certinho|ta certinho|esta tudo certinho|ta tudo certinho|tudo certinho|isso mesmo|fechado|perfeito|ok|beleza|isso ai|manda|pode mandar|confirmo)(?:[, ]+(?:pode confirmar|pode fechar|pode mandar|pode enviar))?[.! ]*$/.test(n)) return true;
- if(/^(?:tudo (?:certo|ok|beleza)|esta (?:certo|ok)|ta (?:certo|ok|bom)|isso (?:mesmo|ai)|fechado|perfeito|confirmo|pode (?:mandar|enviar|confirmar|fechar|fazer)|manda ver|bora|top)[.! ]*$/.test(n)) return true;
- return false;
+ const n=norm(t).replace(/[!?.,;:]+/g," ").replace(/\\s+/g," ").trim();
+ if(!n)return false;
+ if(yes(n))return true;
+ if(/^si{2,4}m{1,3}$/.test(n)||/^sim{2,4}$/.test(n))return true;
+ if(n.split(" ").length!==1)return false;
+ return ["confirmar","confirmo","confirmado"].some(word=>lev(n,word)<=1);
 };
 
 // JSONB may reorder keys; compare content, never property insertion order.

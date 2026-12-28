@@ -8,6 +8,15 @@ const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 import {humanRequest,dialogueOutcome} from "../_shared/conversation.js";
 async function reserve(jid,text){return (await queue("reserve",{jid,text})).id}
 async function sent(reservation,response){if(reservation)await queue("sent",{reservation,id:response?.key?.id||response?.data?.key?.id||""})}
+async function trySendMenuImage(cfg,number,media,jid,before){
+ try{
+  if(!media||!await before())return false;
+  const reservation=await reserve(jid,"🍕 Nosso cardápio 🍕");
+  const response=await sendMenuImage(cfg,number,media);
+  await sent(reservation,response);
+  return true;
+ }catch(error){console.warn("PF_MENU_MEDIA_FAILURE",String(error?.message||error).slice(0,120));return false}
+}
 async function sendAlert(cfg){
  const a=await queue("alert_claim");if(a.status!=="ready")return;
  try{
@@ -60,14 +69,14 @@ async function process(ev,cfg){
      const settings={...cfg.settings,agent_ops:true,history:init.history||[],customerMemory:init.memory||null,instructions:String(cfg.settings.instructions||"")+(cfg.settings.test_mode?"\nMODO DE HOMOLOGAÇÃO: apenas simule o atendimento. Não confirme compra, pagamento ou entrega.":"\nATENDIMENTO REAL: Pix somente na entrega ou no estabelecimento. Pergunte forma de pagamento somente para entrega. Não solicite chave, comprovante ou pagamento antecipado. Confirmação e registro são exclusivos do servidor.")};
      if(wantsMenuImage(text)){
       const media=cfg.settings.menu_media_available?await rpc("pf_menu_media_get"):null;
-      if(media&&await before()){stage="media_send";const reservation=await reserve(ev.jid,"🍕 Nosso cardápio 🍕");const response=await sendMenuImage(cfg,number,media);await sent(reservation,response);reply="Aqui está 😍 Me manda seu pedido que eu já anoto pra você!"}
-      else if(!media){text="cardápio completo";}
+      if(media){stage="media_send";if(await trySendMenuImage(cfg,number,media,ev.jid,before))reply="Aqui está 😍 Me manda seu pedido que eu já anoto pra você!";else text="cardápio completo";}
+      else text="cardápio completo";
      }
      if(!reply){
       stage="generation";const selected=resolveChoice(text,init.cart);
       if(!selected.valid){reply="Essa opção não está mais disponível. Pode escrever o que deseja?";cart=init.cart?{...init.cart,awaiting:"",lastQuestion:"",choice:null,optionsContext:null}:null;}
       else{
-       const started=Date.now(),result=dialogueOutcome(await cartTurn(state,init.cart,selected.text,settings,cfg),init.cart,settings);cart=result.cart;reply=result.reply;if(result.silent){await serviceEvent("finish",{...args,text,reply:"",test_mode:!!cfg.settings.test_mode,cart});return "silent"}if(result.sendMenuImage){const media=cfg.settings.menu_media_available?await rpc("pf_menu_media_get"):null;if(media&&await before()){stage="media_send";const reservation=await reserve(ev.jid,"🍕 Nosso cardápio 🍕");const response=await sendMenuImage(cfg,number,media);await sent(reservation,response);reply="Aqui está 😍 Me manda seu pedido que eu já anoto pra você!"}else reply="Não consegui acessar a imagem do cardápio agora. Posso te ajudar com alguma opção específica?"}generationFallback=!!result.fallback;if(result.handoff)handoff=result.handoffReason||"Cliente solicitou atendimento humano.";console.log("PF_DIALOGUE_DECISION",JSON.stringify({thread:init.id,rule:result.rule||"existing_engine",before:init.cart?.phase||"new",after:cart?.phase||"none",providerConfigured:settings.provider,fallback:generationFallback,handoff:!!handoff,durationMs:Date.now()-started}));
+       const started=Date.now(),result=dialogueOutcome(await cartTurn(state,init.cart,selected.text,settings,cfg),init.cart,settings);cart=result.cart;reply=result.reply;if(result.silent){await serviceEvent("finish",{...args,text,reply:"",test_mode:!!cfg.settings.test_mode,cart});return "silent"}if(result.sendMenuImage){const media=cfg.settings.menu_media_available?await rpc("pf_menu_media_get"):null;stage="media_send";if(media&&await trySendMenuImage(cfg,number,media,ev.jid,before))reply="Aqui está 😍 Me manda seu pedido que eu já anoto pra você!";else{const fallback=await cartTurn(state,cart,"cardápio completo",settings,cfg);cart=fallback.cart;reply=fallback.sendMenuImage?"Não consegui enviar a imagem agora, mas posso te passar o cardápio por texto.":fallback.reply||"Não consegui enviar a imagem agora. Posso te ajudar com alguma opção específica?";}}generationFallback=!!result.fallback||generationFallback;if(result.handoff)handoff=result.handoffReason||"Cliente solicitou atendimento humano.";console.log("PF_DIALOGUE_DECISION",JSON.stringify({thread:init.id,rule:result.rule||"existing_engine",before:init.cart?.phase||"new",after:cart?.phase||"none",providerConfigured:settings.provider,fallback:generationFallback,handoff:!!handoff,durationMs:Date.now()-started}));
        // Text-only choices: preserve numbered replies without sending WhatsApp interactive messages
        if(cart&&!generationFallback&&!handoff){
         choice=makeChoices(reply,cart,crypto.randomUUID());

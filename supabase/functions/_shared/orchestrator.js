@@ -161,6 +161,7 @@ const system = [
   "Não classifique por palavras isoladas. Entenda intenção, referência contextual, correções, mensagens compostas e linguagem coloquial.",
   "Não repita perguntas respondidas. Se a pessoa responder à última pergunta com uma palavra ou número, interprete no contexto das opções realmente apresentadas.",
   "Quando houver mais de uma interpretação plausível, não escolha: faça uma pergunta curta e específica.",
+  "Quando CONTEXTO CONFIÁVEL incluir toolResults, leia os resultados como fatos retornados pelas ferramentas. Corrija seu plano diante de erros, não repita uma ação já concluída e continue a conversa com base nesses dados.",
   "Use ações somente quando necessárias. Pode propor várias ações independentes no mesmo turno, preservando a ordem e todos os detalhes explicitamente informados.",
   "CONTRATO EXATO DAS AÇÕES (arguments sempre é um objeto): catalog.search={query,category?}; catalog.get_item={product_id}; store.get_hours={}; delivery.get_coverage={neighborhood?}; faq.search={query}; cart.add_items={items:[{product,qty,size,flavors,extras,note,evidence}]}; cart.defer_drink={evidence}; cart.defer_pizza={evidence,size,clarification}; cart.update_item={line_id,fields,evidence}; cart.remove_item={line_id,evidence}; cart.get_summary={}; checkout.set_details={fields,evidence}; checkout.request_confirmation={}; orders.confirm={}; human.request={reason}; media.send_menu={}. Não invente nomes de ações, não use singular em cart.add_items e não coloque os campos diretamente fora de arguments.",
   "Em cart.add_items, cada item precisa de product e qty inteiros, size como código ou null, flavors e extras como arrays de IDs, note como texto e evidence como trecho literal da mensagem atual. Para bebida, use size:null, flavors:[], extras:[].",
@@ -191,7 +192,7 @@ export async function interpretTurn(state, cart, text, settings, env, fetcher=fe
     const model=env[provider.toUpperCase()+"_MODEL"]||(provider===settings.provider?settings.model:null);
     for(let attempt=0;attempt<2;attempt++) {
       try {
-        const result=await chat(provider,model,env[provider.toUpperCase()+"_API_KEY"],prompt,fetcher,agentPolicy(settings),[],settings.creativity??0.72,TURN_OUTPUT_SCHEMA);
+        const result=await chat(provider,model,env[provider.toUpperCase()+"_API_KEY"],prompt,fetcher,agentPolicy(settings),[],settings.creativity??0.35,TURN_OUTPUT_SCHEMA);
         const decision=validateTurnDecision(result.order,context);
         if(audit) audit({provider,intent:decision.intent,actionCount:decision.actions.length,accepted:true,attempt:attempt+1});
         return {...decision,provider,context};

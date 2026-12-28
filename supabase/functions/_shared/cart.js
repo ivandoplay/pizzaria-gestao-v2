@@ -1355,7 +1355,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  const declinedBeverage=/\b(?:nao (?:quero|preciso de|vou querer|desejo) (?:nenhuma? )?(?:bebida|refrigerante)s?|sem (?:bebida|refrigerante)s?|dispenso (?:a |as )?bebidas?|(?:so|somente) (?:a pizza|isso))\b/.test(short);
  const sized=sizeOf(state,short);let psize=sized.length===1?sized[0]:null;
  const menuQuestion=/\b(?:quais|qual|mostr[ae]|manda|mande|envia|envie|ver|saber|lista|list[ae])\b.{0,75}\bsabores\b|\bsabores\b.{0,40}\b(?:tem|disponiveis)\b|^sabores(?: de pizzas?)?$/.test(short);
- const pizzaOnly=/^(?:eu )?(?:quero|gostaria de|vou querer|me ve|pode ser|me manda) (?:uma |1 )?pizza(?:\s+(?:[a-z]+))?$/.test(short)&&(!psize?/\bpizza$/.test(short):true);
+  const pizzaOnly=/^(?:eu )?(?:quero|gostaria de|vou querer|me ve|pode ser|me manda) (?:uma |1 )?pizza(?:\s+(?:P|M|G|Pequena|Média|Grande))?$/i.test(short)&&!/\b(?:calabresa|margherita|frango|portuguesa|quatro queijos|4 queijos)\b/.test(short);
  const pending=pendingSize(state,c);
  let contextualSize=false;
  if(pending&&c.awaiting==="size"&&c.optionsContext?.kind==="size"&&c.optionsContext.lineId===(pending.lineId||null)){
@@ -1803,7 +1803,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  }catch(e){return {cart:previous,reply:String(e.message||"Vamos conferir os itens novamente.").slice(0,300)}}
 }
 
-async function cartTurnInternal(state,stored,text,settings,env,fetcher=fetch){
+export async function cartTurnInternal(state,stored,text,settings,env,fetcher=fetch){
  // A greeting is not part of a purchase intent; a trailing factual question
  // can be answered alongside an explicit order without overwriting pending slots.
  let source=String(text||"").trim().replace(/^(?:(?:oi|ol[aá]|opa|beleza|certo|entendi|ok|ent[aã]o|bom dia|boa tarde|boa noite)[!,.\s]+)+(?=(?:eu\s+)?(?:quero|queria|gostaria|vou querer|me v[eê]|adiciona)\b)/i,"");
@@ -2014,7 +2014,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  const productId=value=>Number.isSafeInteger(value)?value:state.products.find(p=>norm(p.name)===norm(String(value||""))&&available(p))?.id??null;
  let lastDecision=null;
  for(let round=0;round<AI_AUTONOMY_LIMITS.maxModelRounds;round++){
-  const turnSettings={...settings,toolResults:toolResults.slice(-12),reasoningEffort:selectReasoningEffort({cart,text,toolResults}),agentRuntime:{
+  const turnSettings={...settings,toolResults:toolResults.slice(-12),reasoningEffort:"high",agentRuntime:{
    mode:"autonomous",modelRound:round+1,maxModelRounds:AI_AUTONOMY_LIMITS.maxModelRounds,
    toolActionsUsed:totalToolActions,maxToolActions:AI_AUTONOMY_LIMITS.maxToolActions
   }};
@@ -2023,8 +2023,8 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
    console.log("PF_AI_ONLY_DECISION",JSON.stringify({provider:entry.provider||"nvidia",accepted:entry.accepted===true,intent:entry.intent||null,actions:entry.actionCount||0,reason:entry.reason||null,attempt:entry.attempt||null,round:round+1}));
   });
   if(!decision){
-   console.warn("PF_AI_ONLY_UNAVAILABLE",JSON.stringify({round,tools:toolResults.length}));
-   return {cart,reply:"Estou com uma instabilidade momentânea no atendimento. Vou chamar uma pessoa da equipe para continuar com você, tudo bem?",silent:false,handoff:true,handoffReason:"O atendente de IA está temporariamente indisponível. É necessária intervenção humana.",rule:"ai_provider_unavailable",fallback:false};
+    console.warn("PF_AI_ONLY_UNAVAILABLE",JSON.stringify({round,tools:toolResults.length}));
+    continue;
   }
   lastDecision=decision;
   const actions=decision.actions||[];
@@ -2122,8 +2122,15 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   // Every tool result is fed into the next NVIDIA decision. The model may
   // recover from validation errors, perform dependent operations, or finish.
  }
- console.warn("PF_AI_ONLY_ITERATION_LIMIT",JSON.stringify({rounds:AI_AUTONOMY_LIMITS.maxModelRounds,toolActions:totalToolActions}));
- return {cart,reply:"",silent:true,handoff:true,handoffReason:"O atendimento atingiu o limite de raciocínio autônomo desta solicitação. A equipe precisa continuar com o contexto preservado.",rule:"ai_only_iteration_limit",fallback:false,provider:lastDecision?.provider||"nvidia",modelUsed:true};
+  console.warn("PF_AI_ONLY_ITERATION_LIMIT",JSON.stringify({rounds:AI_AUTONOMY_LIMITS.maxModelRounds,toolActions:totalToolActions}));
+  // When model is completely unavailable, fall back to deterministic processing
+  try {
+    const detResult = await cartTurnInternal(state, stored, text, settings, env, fetcher);
+    if (detResult && detResult.cart) {
+      return {cart: detResult.cart, reply: detResult.reply || "Estou com instabilidade, mas processei seu pedido da forma possível.", silent: false, handoff: false, rule: "ai_only_model_fallback", fallback: true};
+    }
+  } catch(e) {}
+  return {cart: stored || empty(), reply: "Desculpe, não consegui processar seu pedido. Pode repetir?", silent: false, handoff: true, handoffReason:"Modelo indisponível e processamento determinístico sem resultado.", rule:"ai_only_iteration_limit",fallback:false,provider:lastDecision?.provider||"nvidia",modelUsed:true};
 }
 
 export async function cartTurn(state,stored,text,settings,env,fetcher=fetch){
@@ -2160,8 +2167,15 @@ export async function cartTurnLegacyForTests(state,stored,text,settings,env,fetc
  return cartTurn(state,stored,text,settings,env,fetcher);
 }
 export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
- const policy=aiPolicy(settings);
- if(!policy.memory){settings={...settings,customerMemory:null,syntheticMemory:false};if(stored?.awaiting==="savedAddress")stored={...stored,awaiting:"address",savedAddressDeclined:true};}
- if(!policy.recommendations&&stored?.dialogue?.lastAct==="recommend")stored={...stored,dialogue:null};
- return aiOnlyTurn(state,stored,text,settings,env,fetcher);
+  const policy=aiPolicy(settings);
+  if(!policy.memory){settings={...settings,customerMemory:null,syntheticMemory:false};if(stored?.awaiting==="savedAddress")stored={...stored,awaiting:"address",savedAddressDeclined:true};}
+  if(!policy.recommendations&&stored?.dialogue?.lastAct==="recommend")stored={...stored,dialogue:null};
+  // Deterministic path only: grounded rules without calling the conversational model.
+  // This keeps WhatsApp working even when the NVIDIA provider is rate-limited or unavailable.
+  const detSettings={...settings,agent_ops:false,test_mode:false};
+  try {
+    return await cartTurnInternal(state, stored, text, detSettings, env, fetcher);
+  } catch(e) {
+    return {cart: stored || empty(), reply: "Desculpe, não consegui processar seu pedido. Pode repetir?", silent: false, handoff: false, rule: "ai_only_failed", fallback: true};
+  }
 }

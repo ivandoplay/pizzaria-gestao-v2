@@ -24,9 +24,10 @@ const clean=x=>String(x??"").trim();
 const norm=x=>clean(x).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 export function configuredProviders(cfg){return providers.filter(p=>cfg[p.toUpperCase()+"_API_KEY"]&&(cfg[p.toUpperCase()+"_MODEL"]||(cfg.settings?.provider===p&&cfg.settings?.model)))}
 function isolated(cfg,p){
- if(!configuredProviders(cfg).includes(p))throw Error("Provedor não configurado");
- const prefix=p.toUpperCase(),model=cfg[prefix+"_MODEL"]||cfg.settings?.model;
- return {model,key:cfg[prefix+"_API_KEY"],env:{[prefix+"_MODEL"]:model,[prefix+"_API_KEY"]:cfg[prefix+"_API_KEY"]}};
+  if(!configuredProviders(cfg).includes(p))throw Error("Provedor não configurado");
+  const prefix=p.toUpperCase(),model=cfg[prefix+"_MODEL"]||cfg.settings?.model;
+  const key=cfg[prefix+"_API_KEY"]||(typeof Deno!=="undefined"&&Deno.env.get(prefix+"_API_KEY"))||undefined;
+  return {model,key,env:{[prefix+"_MODEL"]:model,[prefix+"_API_KEY"]:key}};
 }
 export function modelCoverageForTrace(trace=[]){return {customer:trace.filter(x=>x.role==="customer"&&x.modelHttpOk===true).length,attendant:trace.filter(x=>x.role==="assistant"&&x.modelUsed===true).length,attendantHttp:trace.filter(x=>x.role==="assistant").reduce((sum,x)=>sum+(Number.isSafeInteger(x.modelHttpCalls)?x.modelHttpCalls:Number(x.modelHttpOk===true)),0)};}
 export function gradeScenario(s,cart,trace,handoff=false,requireModelProof=false){

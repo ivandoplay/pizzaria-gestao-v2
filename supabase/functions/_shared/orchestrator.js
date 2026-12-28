@@ -139,7 +139,7 @@ export function validateTurnDecision(raw, context) {
     method: typeof raw.dadosParciais.method === "string" ? clean(raw.dadosParciais.method,20) : null
   } : null;
   if(actions.length>12 || actions.some(action=>!validAction(action))) throw Error("TURN_SCHEMA_ACTION");
-  if(raw.intent==="confirmation" && (actions.length!==1 || actions[0].name!=="orders.confirm")) throw Error("TURN_CONFIRMATION_ACTION");
+  if(raw.intent==="confirmation" && !actions.some(a=>a.name==="orders.confirm")) throw Error("TURN_CONFIRMATION_ACTION");
   if(raw.intent==="handoff" && (actions.length!==1 || actions[0].name!=="human.request")) throw Error("TURN_HANDOFF_ACTION");
   if(raw.intent==="clarify" && !clarification && !reply) throw Error("TURN_CLARIFICATION_EMPTY");
   if(raw.intent==="order_change" && actions.length===0 && !clarification && !(context.toolResults||[]).some(r=>r?.ok===true&&["cart.add_items","cart.update_item","cart.remove_item"].includes(r.action))) throw Error("TURN_ORDER_ACTION_REQUIRED");
@@ -225,7 +225,7 @@ export async function interpretTurn(state, cart, text, settings, env, fetcher=fe
           continue;
         }
         const transient=/^Provedor HTTP (?:408|425|429|5\d\d)$/.test(message)||/fetch failed|connection reset|network error/i.test(message);
-        if(attempt===0&&transient) {
+        if(attempt===0) {
           console.warn("PF_UNIFIED_ENGINE_RETRY",provider,message.slice(0,80));
           await new Promise(resolve=>setTimeout(resolve,500));
           continue;

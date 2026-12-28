@@ -38,9 +38,9 @@ export function resumoCarrinho(draft){
 }
 export function context(state,conversation){return {catalog:state.products.filter(x=>x.active&&(x.stock===null||x.stock>0)).map(({id,name,category,price,prices,stock})=>({id,name,category,priceCents:category==="Pizza"?undefined:price,pricesBySize:category==="Pizza"?prices:undefined,availableUnits:stock})),sizes:state.pizzaSizes.filter(z=>z.active),zones:state.zones,history:conversation.history.slice(-16).map(h=>h.role==="assistant"?{...h,text:stripTestPrefix(h.text)}:h),draft:conversation.draft?.payload||null,resumoCarrinho:conversation.draft?resumoCarrinho(conversation.draft):"Carrinho vazio.",totalCarrinho:conversation.draft?conversation.draft.itens.reduce((s,it)=>s+(it.qty*(it.preco||0)),0):0}}
 export async function httpJson(url,body,headers={},fetcher=fetch){
- const res=await fetcher(url,{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(body),signal:AbortSignal.timeout(90000),redirect:"error"});
- if(!res.ok)throw Error("Provedor HTTP "+res.status);
- return res.json();
+  const res=await fetcher(url,{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(body),signal:AbortSignal.timeout(90000),redirect:"error"});
+  if(!res.ok){const txt=await res.text().catch(()=>"");console.log("PF_HTTP_ERROR",url,txt.slice(0,500));throw Error("Provedor HTTP "+res.status);}
+  return res.json();
 }
 export function parseModelObject(value){
  const raw=typeof value==="string"?value.trim():Array.isArray(value)?value.map(x=>typeof x?.text==="string"?x.text:"").join("").trim():"";

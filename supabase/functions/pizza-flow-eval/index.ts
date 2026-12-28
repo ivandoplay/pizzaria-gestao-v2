@@ -20,6 +20,13 @@ async function signedAudit(req:Request,key:unknown){
  const expected=Array.from(digest,x=>x.toString(16).padStart(2,"0")).join("");
  return equalSecret(sig,expected);
 }
+async function persistLab(path:string,method:string,body:unknown){
+ const base=String(Deno.env.get("SUPABASE_URL")||"").replace(/\/+$/,"");
+ const key=String(Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"");
+ if(!base||!key)throw Error("Persistência do laboratório indisponível");
+ const response=await fetch(base+"/rest/v1/"+path,{method,headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(body),signal:AbortSignal.timeout(12000)});
+ if(!response.ok)throw Error("Falha ao salvar evidência do laboratório ("+response.status+")");
+}
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
  if(req.method!=="POST")return json({error:"Método não permitido"},405,true);
@@ -28,7 +35,7 @@ Deno.serve(async req=>{
   // Browser operations require the existing authenticated administrator role.
   const cfg=await configuration();
   const internal=req.headers.has("x-pf-audit-signature")&&await signedAudit(req.clone(),cfg.WEBHOOK_SECRET);
-  if(!internal)await authenticate(req);
+  const actor=internal?null:await authenticate(req);
   const b=await parse(req,64000);
   // Internal single-turn audit. No customer database, order commits or outbound messaging.
   if(internal&&b.operation==="turn"){
@@ -43,8 +50,26 @@ Deno.serve(async req=>{
    return json({...dialogueOutcome(result,b.cart,settings),statuses},200,true);
   }
   if(b.operation==="list")return json({evaluatorVersion:"2026-12-28-ai-autonomy-v2",providers:configuredProviders(cfg),probeIds,scenarios:scenarios.map(({id,persona})=>({id,persona}))},200,true);
+  if(b.operation==="create_run"){
+   if(!actor?.id||b.evaluatorVersion!=="2026-12-28-ai-autonomy-v2")return json({error:"Versão ou sessão inválida"},400,true);
+   const id=crypto.randomUUID();
+   await persistLab("pf_lab_runs","POST",{id,actor_id:actor.id,branch:"feat/ai-autonomous-tool-loop-20261228",evaluator_version:b.evaluatorVersion,status:"running"});
+   return json({runId:id,status:"running"},200,true);
+  }
+  if(b.operation==="finish_run"){
+   if(!actor?.id||!/^[0-9a-f-]{36}$/i.test(String(b.runId||"")))return json({error:"Execução inválida"},400,true);
+   await persistLab("pf_lab_runs?id=eq."+encodeURIComponent(b.runId)+"&actor_id=eq."+encodeURIComponent(actor.id),"PATCH",{status:"completed",finished_at:new Date().toISOString(),summary:b.summary||{}});
+   return json({saved:true},200,true);
+  }
   if(!scenarios.some(s=>s.id===b.scenarioId)||!configuredProviders(cfg).includes(b.customerProvider)||!configuredProviders(cfg).includes(b.attendantProvider))return json({error:"Cenário ou provedores inválidos"},400,true);
-  if(b.operation==="step")return json(await evalStep(b,cfg),200,true);
+  if(b.operation==="step"){
+   const result=await evalStep(b,cfg);
+   if(b.runId){
+    if(!/^[0-9a-f-]{36}$/i.test(String(b.runId)))return json({error:"Execução inválida"},400,true);
+    await persistLab("pf_lab_scenarios?on_conflict=run_id,scenario_id","POST",{run_id:b.runId,scenario_id:b.scenarioId,trace:result.trace||[],cart:result.cart||null,grade:result.grade||{},calls:result.calls||{},elapsed_ms:result.elapsedMs||0,error:result.errorCode||null,done:!!result.done,updated_at:new Date().toISOString()});
+   }
+   return json(result,200,true);
+  }
   if(b.operation==="probe"&&probeIds.includes(b.scenarioId))return json(await probe(b,cfg),200,true);
   if(b.operation==="run"&&internal)return json(await runScenario(b,cfg),200,true);
   return json({error:"Operação inválida"},400,true);

@@ -124,6 +124,16 @@ function catalogBrowse(state,text){
  const shorthand=/^(?:tamanhos?(?: de pizzas?)?|sabores?(?: de pizzas?)?|pizzas|bebidas|porcoes|adicionais|bordas|cardapio(?: completo)?)(?: por favor)?$/.test(t);
  if(!inquiry&&!shorthand)return null;
  if(/\b(?:adiciona|adicione|adicionar|troca|troque|trocar|retira|retire|tira|remove|cancela|confirmar|fechar|vou pedir|quero pedir|quero comprar|quero uma|quero duas|gostaria de pedir|quanto custa|qual (?:o )?(?:preco|valor))\b/.test(t))return null;
+ if(/\bcardapio\b/.test(t)){
+  const sections=[];
+  const pizzas=state.products.filter(p=>available(p)&&p.category==="Pizza");
+  if(pizzas.length)sections.push("*Pizzas*\n"+pizzas.map(p=>p.name+" — "+state.pizzaSizes.filter(z=>z.active&&p.prices?.[z.code]>0).map(z=>z.name+": "+br(p.prices[z.code])).join(" · ")).join("\n"));
+  for(const [category,label] of [["Bebida","Bebidas"],["Porção","Porções"],["Adicional","Adicionais"]]){
+   const items=state.products.filter(p=>available(p)&&p.category===category);
+   if(items.length)sections.push("*"+label+"*\n"+items.map(p=>p.name+" — "+br(p.price)).join("\n"));
+  }
+  return sections.length?sections.join("\n\n"):"O cardápio está sendo atualizado. Quer consultar alguma categoria?";
+ }
  const activeSizes=state.pizzaSizes.filter(z=>z.active&&state.products.some(p=>available(p)&&p.category==="Pizza"&&p.prices?.[z.code]>0));
  const named=activeSizes.filter(z=>tokens(t).includes(tokens(z.name))||tokens(t).includes(tokens(norm(z.name)+"s")));
  const z=named.length===1?named[0]:null;

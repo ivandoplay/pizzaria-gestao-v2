@@ -218,14 +218,18 @@ export function dialogueOutcome(result,previous,settings={}){
  let cart={...result.cart,choice:null},reply=result.reply||"",handoff=!!result.handoff,handoffReason=handoff?String(result.handoffReason||"Cliente solicitou atendimento humano.").slice(0,300):"";
  const failed=result.fallback===true;
  const misses=failed?(Number(previous?.misses)||0)+1:0;
+ const awaitingReview=cart.phase==="review"&&!!cart.quote&&cart.awaiting==="review";
  cart.misses=misses;cart.lastReply=reply.slice(0,4000);
  if(misses>=aiPolicy(settings).handoff_after&&cart.phase!=="confirmed"){
   handoff=true;handoffReason=misses+" dificuldade(s) consecutiva(s) de compreensão.";
-  cart={...cart,phase:"collect",quote:null,awaiting:"",needsReview:true};
+  // Preserve a reviewed quote during handoff. The human operator must see the
+  // exact cart and total that the customer was asked to confirm.
+  cart=awaitingReview?{...cart,needsReview:true}:{...cart,phase:"collect",quote:null,awaiting:"",needsReview:true};
   reply="Não consegui entender seu pedido com segurança. Vou interromper o atendimento automático para nossa equipe ajudar.";
  }else if(misses===2&&cart.phase!=="confirmed"){
   reply="Para eu acertar seu pedido, me diga o produto, o tamanho ou volume e o que deseja mudar. Seu carrinho continua salvo.";
-  if(cart.phase==="review")cart={...cart,phase:"collect",quote:null,awaiting:""};
+  // An interpretation failure must never downgrade review or erase its quote.
+  if(awaitingReview)cart={...cart,phase:"review",awaiting:"review"};
  }else if(!failed&&!result.catalogAnswer&&!result.preserveQuestion&&!result.repair){
   // Keep an explicit unresolved repair state until the actual repair clears it.
   if(!previous?.needsReview||cart.needsReview===false)cart.needsReview=false;

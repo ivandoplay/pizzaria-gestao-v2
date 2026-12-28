@@ -49,12 +49,17 @@ Deno.serve(async req=>{
    });
    return json({...dialogueOutcome(result,b.cart,settings),statuses},200,true);
   }
-  if(b.operation==="list")return json({evaluatorVersion:"2026-12-28-ai-autonomy-v2",providers:configuredProviders(cfg),probeIds,scenarios:scenarios.map(({id,persona})=>({id,persona}))},200,true);
+  if(b.operation==="list")return json({evaluatorVersion:"2026-12-28-ai-autonomy-v3-lab",providers:configuredProviders(cfg),probeIds,scenarios:scenarios.map(({id,persona})=>({id,persona}))},200,true);
   if(b.operation==="create_run"){
-   if(!actor?.id||b.evaluatorVersion!=="2026-12-28-ai-autonomy-v2")return json({error:"Versão ou sessão inválida"},400,true);
+   if(!actor?.id||b.evaluatorVersion!=="2026-12-28-ai-autonomy-v3-lab")return json({error:"Versão ou sessão inválida"},400,true);
    const id=crypto.randomUUID();
    await persistLab("pf_lab_runs","POST",{id,actor_id:actor.id,branch:"feat/ai-autonomous-tool-loop-20261228",evaluator_version:b.evaluatorVersion,status:"running"});
    return json({runId:id,status:"running"},200,true);
+  }
+  if(b.operation==="save_error"){
+   if(!actor?.id||!/^[0-9a-f-]{36}$/i.test(String(b.runId||""))||!scenarios.some(s=>s.id===b.scenarioId))return json({error:"Execução ou cenário inválido"},400,true);
+   await persistLab("pf_lab_scenarios?on_conflict=run_id,scenario_id","POST",{run_id:b.runId,scenario_id:b.scenarioId,trace:Array.isArray(b.trace)?b.trace:[],cart:b.cart||null,grade:{passed:false,failed:["runtime_error"]},calls:b.calls||{},elapsed_ms:0,error:String(b.error||"Falha de execução").slice(0,1000),done:true,updated_at:new Date().toISOString()});
+   return json({saved:true},200,true);
   }
   if(b.operation==="finish_run"){
    if(!actor?.id||!/^[0-9a-f-]{36}$/i.test(String(b.runId||"")))return json({error:"Execução inválida"},400,true);

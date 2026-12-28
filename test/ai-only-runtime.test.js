@@ -219,10 +219,11 @@ test("NVIDIA outage never falls through to deterministic chatbot replies",async(
  const fetcher=async()=>{calls++;return {ok:false,status:503,json:async()=>({})};};
  const result=await cartTurn(state,null,"Quero uma pizza grande de calabresa",settings,env,fetcher);
  assert.equal(calls,2);
- assert.equal(result.silent,true);
+ assert.equal(result.silent,false);
+ assert.equal(result.handoff,true);
  assert.equal(result.fallback,false);
  assert.equal(result.rule,"ai_provider_unavailable");
- assert.equal(result.reply,"");
+ assert.match(result.reply,/instabilidade momentânea/);
 });
 
 test("NVIDIA remains conversational while closed-store confirmation is rejected",async()=>{

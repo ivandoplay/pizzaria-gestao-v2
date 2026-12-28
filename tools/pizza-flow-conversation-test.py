@@ -87,15 +87,29 @@ def main():
     completed=[x for x in report["scenarios"] if not x.get("error")]
     passed=sum(1 for x in completed if x.get("grade",{}).get("passed"))
     report["finished_at"]=datetime.now().astimezone().isoformat()
+    latencies=sorted(int(x.get("elapsed_ms") or 0) for x in report["scenarios"])
+    total_calls={role:sum(int((x.get("calls") or {}).get(role,0)) for x in report["scenarios"])
+                 for role in ("customer","attendant")}
+    p95=latencies[min(len(latencies)-1,max(0,int(len(latencies)*0.95+0.9999)-1))] if latencies else 0
     report["summary"]={"scenarios":len(report["scenarios"]),"completed":len(completed),
                        "passed":passed,"failed":len(completed)-passed,
-                       "runtime_errors":len(report["scenarios"])-len(completed)}
+                       "runtime_errors":len(report["scenarios"])-len(completed),
+                       "total_model_calls":total_calls,
+                       "total_elapsed_ms":sum(latencies),
+                       "average_scenario_ms":round(sum(latencies)/len(latencies)) if latencies else 0,
+                       "p95_scenario_ms":p95,
+                       "model_coverage_failures":sum(1 for x in report["scenarios"] if not x.get("grade",{}).get("modelCovered"))}
     filename="pizza-flow-relatorio-"+datetime.now().strftime("%Y%m%d-%H%M%S")+".json"
     with open(filename,"w",encoding="utf-8") as fp: json.dump(report,fp,ensure_ascii=False,indent=2)
     print("="*64)
     print("BATERIA CONCLUÍDA: %d/%d aprovados | %d erros de execução"%(
         passed,len(report["scenarios"]),report["summary"]["runtime_errors"]))
     print("Relatório completo: "+os.path.abspath(filename))
+    print("Chamadas NVIDIA: cliente=%d | atendente=%d"%(
+        total_calls["customer"],total_calls["attendant"]))
+    print("Latência por cenário: média=%d ms | P95=%d ms"%(
+        report["summary"]["average_scenario_ms"],p95))
+    print("Falhas de cobertura de IA: %d"%report["summary"]["model_coverage_failures"])
     print("Ambiente: cliente virtual NVIDIA + atendente Pizza Flow/NVIDIA; catálogo fictício do avaliador.")
     print("Versão do avaliador: "+version)
     print("Isolamento: sem WhatsApp, sem pedidos reais, sem estoque e sem impressão.")

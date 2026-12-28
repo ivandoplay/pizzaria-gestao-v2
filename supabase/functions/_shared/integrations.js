@@ -26,7 +26,7 @@ export function summary(order,code){return [...order.lines,"Entrega: "+br(order.
 export function isConfirmation(text,code){return typeof code==="string"&&text.trim().toUpperCase()==="CONFIRMAR "+code}
 export function context(state,conversation){return {catalog:state.products.filter(x=>x.active&&(x.stock===null||x.stock>0)).map(({id,name,category,price,prices,stock})=>({id,name,category,priceCents:category==="Pizza"?undefined:price,pricesBySize:category==="Pizza"?prices:undefined,availableUnits:stock})),sizes:state.pizzaSizes.filter(z=>z.active),zones:state.zones,history:conversation.history.slice(-16).map(h=>h.role==="assistant"?{...h,text:stripTestPrefix(h.text)}:h),draft:conversation.draft?.payload||null}}
 export async function httpJson(url,body,headers={},fetcher=fetch){
- const res=await fetcher(url,{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(body),signal:AbortSignal.timeout(25000),redirect:"error"});
+ const res=await fetcher(url,{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(body),signal:AbortSignal.timeout(55000),redirect:"error"});
  if(!res.ok)throw Error("Provedor HTTP "+res.status);
  return res.json();
 }

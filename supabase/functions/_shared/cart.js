@@ -2021,7 +2021,8 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
      result.confirmed=true;changed=true;
     }else result={ok:false,action:action.name,error:"CONFIRMATION_NOT_AUTHORIZED",state:"A confirmação exige resumo válido e autorização explícita atual."};
    }else if(action.name==="media.send_menu"){
-    return {cart,reply:decision.reply||"Vou te mostrar o cardápio.",sendMenuImage:true,preserveQuestion:true,rule:"ai_only_menu",fallback:false,provider:decision.provider,modelUsed:true};
+    if(settings.menu_media_available===false){result={ok:false,action:action.name,error:"MEDIA_NOT_AVAILABLE"};}
+    else return {cart,reply:decision.reply||"",sendMenuImage:true,preserveQuestion:true,rule:"ai_only_menu",fallback:false,provider:decision.provider,modelUsed:true};
    }else if(action.name==="cart.add_items"||action.name==="cart.update_item"||action.name==="cart.remove_item"||action.name==="checkout.set_details"||action.name==="cart.defer_drink"){
     const ops=[];
     if(action.name==="cart.add_items")for(const item of a.items||[])ops.push({op:"add",item:{product:item.product,qty:item.qty,size:item.size??null,flavors:item.flavors||[],extras:item.extras||[],note:item.note||""},evidence:item.evidence});

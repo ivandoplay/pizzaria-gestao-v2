@@ -1007,7 +1007,7 @@ function parseCompoundCatalogOrder(state,cart,text){
  if(cart.phase==="confirmed"||cart.correction||cart.editPizza||cart.needsReview||cart.infoPending||cart.hypothetical)return null;
  if(!/\b(?:quero|queria|gostaria|vou querer|coloca|colocar|adiciona|adicionar|inclui|inclua|pode colocar|me ve|me manda)\b/.test(t))return null;
  if(/\b(?:nao quero|nao pedi|cancela|cancelar|troca|troque|retira|retire|remove|remova)\b/.test(t))return null;
- const escapeRe=s=>s.replace(/[.*+?^\${}()|[\]\\]/g,"\\async function rawTurn(state,stored,text,settings,env,fetcher=fetch){");
+ const escapeRe=s=>s.replace(/[.*+?^()|[\]\\]/g,ch=>"\\\\"+ch);
  const sizes=[];
  for(const z of state.pizzaSizes.filter(x=>x.active)){
   for(const alias of [z.name,z.code]){

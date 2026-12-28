@@ -2104,6 +2104,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
    }
    }catch(error){result={ok:false,action:action.name,error:String(error?.message||"TOOL_EXECUTION_FAILED").slice(0,180)};}
    if(result.ok!==false)executedActions.add(fingerprint);
+   if(typeof settings.onToolEvent==="function")settings.onToolEvent({action:action.name,arguments:a,result});
    results.push(result);
   }
   toolResults.push(...results);

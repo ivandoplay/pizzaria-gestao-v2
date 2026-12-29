@@ -1,0 +1,141 @@
+# Diretrizes de Desenvolvimento — Pizza Flow
+
+> Documento de referência vivo. Consultar antes de planejar, implementar, revisar ou publicar mudanças.
+> Atualizar quando o coordenador aprovar uma nova decisão. Não transformar hipóteses em requisitos.
+
+## 1. Objetivo do projeto
+
+O Pizza Flow é um sistema de gestão de pizzaria feito para uso real e entrega a um cliente. O MVP existente deve ser lapidado: corrigir bugs, completar e estabilizar funcionalidades, melhorar a experiência visual e operacional e organizar o código para facilitar manutenção e evolução.
+
+O objetivo não é reescrever o sistema por preferência técnica. Evoluir preservando o que já funciona.
+
+## 2. Papéis e colaboração
+
+- O usuário é o coordenador do produto e participa das decisões funcionais e de prioridade; não precisa programar para orientar o desenvolvimento.
+- O engenheiro responsável deve traduzir necessidades em requisitos claros, auditar o estado real do repositório, propor soluções, implementar, testar e explicar resultados em linguagem simples.
+- Não perguntar repetidamente decisões já registradas aqui.
+- Fazer perguntas quando faltar uma decisão de produto, houver ambiguidade que altere o comportamento esperado, risco relevante ou impacto comercial.
+- Decisões técnicas reversíveis e de baixo risco podem ser tomadas autonomamente, desde que respeitem este documento.
+- Não afirmar que algo foi testado, corrigido, publicado ou concluído sem evidência da execução correspondente.
+
+## 3. Princípios obrigatórios
+
+1. **Preservar funcionalidades:** não remover, simplificar ou alterar fluxos existentes sem necessidade demonstrada e sem registrar o impacto.
+2. **Auditar antes de alterar:** entender código, dados, dependências e fluxo atual antes de editar.
+3. **Resolver a causa:** evitar correções cosméticas que escondam problemas de lógica.
+4. **Trabalhar por etapas:** uma área/aba por vez, com escopo, critérios de aceite e testes.
+5. **Consistência:** manter padrões visuais e comportamentais entre todas as abas.
+6. **Responsividade real:** validar uso em celular e desktop, não apenas reduzir a largura da tela.
+7. **Manutenibilidade:** reduzir duplicação e acoplamento; organizar módulos de acordo com responsabilidades reais.
+8. **Segurança e integridade dos dados:** validar permissões, entradas, dinheiro, estoque e operações que não podem ser duplicadas.
+9. **Transparência:** distinguir fato verificado, hipótese, risco e decisão pendente.
+10. **Documentação útil:** registrar decisões, regras e instruções que evitem redescobrir contexto.
+
+## 4. Ordem de trabalho aprovada
+
+1. Diagnóstico geral do produto e das abas, sem refatoração prematura.
+2. Definição de padrões comuns de interface e experiência.
+3. Avaliação e decisão da arquitetura, navegação, rotas e carregamento.
+4. Lapidação funcional e visual, uma aba por vez.
+5. Testes de regressão, integração, desktop e mobile.
+6. Revisão final e publicação controlada.
+
+A primeira área funcional escolhida é **Visão Geral**. WhatsApp e IA ficam para a etapa final, pois a qualidade conversacional atual foi considerada boa pelo coordenador. Preservar esse comportamento; não reescrever o motor de IA durante a lapidação de outras abas sem uma necessidade crítica comprovada.
+
+## 5. Stack e publicação
+
+Arquitetura oficial informada pelo coordenador:
+- GitHub: repositório e histórico do código.
+- Supabase: banco de dados e Edge Functions.
+- Cloudflare: publicação/infraestrutura de frontend e serviços conforme a configuração do projeto.
+
+Não introduzir Vercel como arquitetura ou destino de deploy, salvo decisão explícita posterior do coordenador.
+
+Não publicar automaticamente mudanças só porque foram implementadas. Separar commit, validação e deploy; confirmar o ambiente e o efeito antes de publicar.
+
+## 6. Processo obrigatório para cada aba
+
+Para cada aba:
+1. Mapear o comportamento atual e as dependências.
+2. Identificar bugs, lacunas funcionais, inconsistências visuais e riscos.
+3. Descrever o comportamento desejado em linguagem simples.
+4. Registrar requisitos e critérios de aceite.
+5. Implementar mudanças pequenas e rastreáveis.
+6. Testar cenários normais, limites, erros e permissões.
+7. Validar desktop e mobile.
+8. Verificar regressões nas áreas conectadas.
+9. Atualizar este documento ou a especificação da aba quando uma regra mudar.
+10. Entregar um resumo: o que mudou, o que foi testado, o que ficou pendente e evidências.
+
+Não marcar uma aba como pronta apenas por estar visualmente bonita.
+
+## 7. Critérios gerais de qualidade
+
+- A interface deve ser clara, consistente, legível e rápida.
+- Componentes, botões, filtros e formulários devem ter comportamento funcional, estados de carregamento, vazio e erro quando aplicável.
+- Navegação deve preservar contexto e evitar ações inesperadas.
+- Dados exibidos devem ter origem e regra de cálculo identificáveis.
+- Valores monetários devem usar centavos inteiros internamente e formatação pt-BR na interface.
+- Datas e períodos devem respeitar o fuso de negócio definido pelo sistema; não depender inadvertidamente do fuso do dispositivo.
+- Ações financeiras e de estoque devem ser idempotentes ou protegidas contra duplicação quando aplicável.
+- Acessibilidade básica: rótulos, foco visível, contraste, semântica e alvos de toque adequados.
+
+## 8. Visão Geral — requisitos já aprovados
+
+Finalidade: ser um resumo geral da pizzaria, combinando visão comercial, financeira e operacional do dia.
+
+### Indicadores principais
+
+No topo, apresentar:
+1. **Faturamento do dia:** valor total dos pedidos realizados no dia, conforme a regra de negócio a ser validada com o modelo de dados. O coordenador indicou que os pedidos do dia devem ser pagos; não criar uma categoria de pedidos "a prazo" ou "fiado".
+2. **Pedidos do dia:** quantidade de pedidos registrados na data atual até o momento, não apenas pedidos abertos.
+3. **Ticket médio:** faturamento do dia dividido pela quantidade de pedidos do dia, com tratamento para zero pedidos.
+
+Os três indicadores devem considerar a mesma data e a mesma população de pedidos, para evitar números incompatíveis. Atualizar quando novos pedidos forem registrados.
+
+### Resumos e atalhos
+
+- Mostrar resumo de entregas e retiradas.
+- Mostrar alertas de produtos com estoque baixo e produtos esgotados.
+- Incluir atalhos aprovados:
+  - Novo pedido/comanda.
+  - Pedidos em andamento.
+  - Financeiro.
+- Alertas de estoque devem permitir acesso à área de estoque quando essa navegação estiver definida.
+
+### Regras ainda a confirmar tecnicamente
+
+- Identificar a fonte canônica dos pedidos e o momento em que um pedido é contado.
+- Confirmar como delivery, retirada e salão são representados e se compartilham o mesmo identificador de pedido.
+- Confirmar o significado de cancelamento, estorno e pedidos não concluídos no cálculo dos indicadores.
+- Confirmar fuso horário e virada operacional do dia.
+- Não inferir regras de cancelamento ou estorno sem consultar o coordenador caso alterem os indicadores.
+
+### Critérios de aceite iniciais
+
+- Os indicadores refletem apenas o dia atual no fuso de negócio.
+- Pedidos do dia são contados uma única vez, sem confundir itens, comandas ou vendas.
+- Faturamento e ticket médio usam a mesma regra de inclusão.
+- Com zero pedidos, ticket médio aparece como R$ 0,00 sem erro.
+- Atualizações de pedidos atualizam os indicadores sem exigir recarga manual indevida.
+- Atalhos levam às ações/abas corretas e respeitam permissões.
+- Estoque baixo e esgotado não são confundidos.
+- A tela funciona em celular e desktop, inclusive com nomes e valores longos.
+- Não quebrar a navegação, login, permissões ou outras páginas.
+
+## 9. Registro de decisões
+
+- A evolução começa pelo diagnóstico geral e pela definição funcional de cada aba.
+- A primeira aba a ser especificada e lapidada é Visão Geral.
+- Visão Geral é um resumo misto: vendas/faturamento do dia, contexto financeiro, operação e estoque.
+- Atalhos aprovados: Novo pedido/comanda, Pedidos em andamento e Financeiro.
+- Indicadores aprovados: Faturamento do dia, Pedidos do dia até o momento e Ticket médio.
+- A IA conversacional atual é considerada boa pelo coordenador; preservar e deixar sua revisão para a última etapa.
+- A decisão de rotas e da arquitetura definitiva será tomada depois do diagnóstico, não antecipadamente.
+
+## 10. Como atualizar este documento
+
+- Acrescentar decisões aprovadas com linguagem objetiva e data quando útil.
+- Marcar itens não decididos como pendentes; nunca preencher lacunas com suposições.
+- Se uma decisão nova contradizer uma antiga, atualizar a regra antiga e registrar a mudança.
+- Consultar este documento no início de cada nova etapa de desenvolvimento.

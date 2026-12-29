@@ -20,7 +20,7 @@ const moduleScope={
 };
 const stripModules=source=>source
   .replace(/^import\s+[\s\S]*?;\s*/gm,"")
-  .replace(/^export\s*\\{[\s\S]*?\\};?\s*/gm,"")
+  .replace(/^export\s*\{[\s\S]*?\};?\s*/gm,"")
   .replace(/^export\s+/gm,"");
 const source=stripModules(readFileSync(new URL("../core.js",import.meta.url),"utf8"))+"\n"+
   stripModules(readFileSync(new URL("../app.js",import.meta.url),"utf8"));

@@ -1,0 +1,60 @@
+# Auditoria do runtime do WhatsApp — 2026-12-29
+
+## Resumo executivo
+
+O runtime de WhatsApp que está ativo no Supabase não corresponde ao runtime modular mantido no código atual de `main`. A função pública `pizza-flow-whatsapp` está na versão 120 e contém uma implementação legada que espera `telefone` e `mensagem`, enquanto a arquitetura de fila já implantada espera eventos Evolution (`MESSAGES_UPSERT`) e eventos internos de drenagem (`pf.queue.drain`).
+
+A função ativa também não valida o segredo próprio do webhook no código legado. Como `verify_jwt=false`, a autenticação precisa ser implementada pelo próprio handler. O handler modular faz essa validação por comparação segura.
+
+## Evidências verificadas
+
+- Supabase project: `zazwnxzwfnsetkfzbual`.
+- Edge Function `pizza-flow-whatsapp`: ACTIVE, versão 120, atualizada em 2026-12-29 12:17:48 UTC.
+- A versão 120 lê `telefone`, `mensagem`, `pushName` e `idMensagem`; retorna HTTP 400 quando telefone ou mensagem não existem.
+- A versão 120 não contém `pf.queue.drain`, `pf_queue`, `normalizeEvent` nem validação de `WEBHOOK_SECRET`.
+- A função está configurada com `verify_jwt=false`; portanto o segredo próprio é requisito de segurança para o webhook público.
+- Configuração atual do banco: IA habilitada, modo de teste desabilitado, provedor NVIDIA, modelo `nvidia/nemotron-3.5-super-vl-120b-a12b`.
+- Migrations de fila, handoff, scheduler, memória e carrinho estão aplicadas no banco.
+- `private.pf_inbox` contém 28 eventos concluídos, sem itens pendentes ou processamento expirado no momento da consulta. `private.pf_outgoing` contém 50 reservas de saída.
+- O último evento processado pela fila foi registrado em 2026-12-28 23:46 UTC, com `last_webhook_status=live_fallback`. Isso comprova que o fluxo modular funcionou anteriormente; não comprova que continua ativo.
+- Nos logs das últimas 24 horas, a função recebeu 2.739 requisições: 1.778 respostas HTTP 200 e 881 respostas HTTP 400.
+- Logs do runtime legado confirmam falhas de consulta à coluna inexistente `pf_products.prices`, tentativa de acesso REST ao schema `private` e referência a `aplicarRegrasDeOuro` não definida.
+- Cloudflare Pages tem o projeto `forno-gestao`, ligado ao repositório GitHub, com `uses_functions=false`. A lista de Workers consultada não contém um Worker Pizza Flow. Não há evidência de proxy Cloudflare no caminho do webhook; a documentação configura a Evolution diretamente para a URL da Edge Function Supabase.
+- Não foi possível confirmar o webhook atualmente registrado dentro da Evolution API: as credenciais estão protegidas no Vault e a operação de status exige uma sessão administrativa. Não inferir a URL registrada apenas pela documentação.
+
+## Alteração feita na branch de desenvolvimento
+
+Commit: `e3694534ad2c660ed92960c161b6ecde6c9da755`
+
+Arquivo: `supabase/functions/pizza-flow-whatsapp/index.ts`
+
+- Substituída a implementação legada pela estrutura modular já usada em `main`.
+- Restaurada validação do segredo via `Authorization: Bearer` ou `X-PF-Webhook-Secret`.
+- Restaurado tratamento de `MESSAGES_UPSERT`, eventos de saída, deduplicação, fila, drenagem, processamento conversacional, áudio via Groq e envio pela Evolution.
+- Mantida a NVIDIA como único provedor de raciocínio.
+- Nenhum deploy da Edge Function foi feito.
+
+Commit adicional de CI: `c788fc2780d725e44452cac9980f4a21b6120dd2`
+
+- Adicionada etapa de Deno para verificar as Edge Functions Supabase no workflow de validação. A execução dessa nova etapa ainda precisa ser conferida.
+
+## Estado de segurança e publicação
+
+- Nenhuma função de produção foi substituída.
+- Nenhuma migration foi aplicada durante esta auditoria.
+- Nenhuma alteração foi feita na configuração ou no webhook da Evolution.
+- Nenhuma alteração foi publicada na branch `main`.
+- O PR #42 continua aberto em rascunho; não fazer merge enquanto houver divergência de arquitetura e testes pendentes.
+
+## Próximos passos obrigatórios
+
+1. Conferir a nova verificação Deno e corrigir erros de compilação.
+2. Auditar compatibilidade do handler modular com os módulos atuais da branch e com as funções SQL já aplicadas.
+3. Testar eventos sintéticos de entrada, saída, duplicidade, áudio, fila, falha de provedor, confirmação e retomada sem disparar mensagens reais.
+4. Confirmar o webhook registrado na Evolution API usando a operação administrativa somente de leitura.
+5. Preparar homologação isolada e um plano de rollback.
+6. Só depois de homologação e autorização explícita planejar a substituição da função ativa.
+
+## Limitação importante
+
+Os totais de HTTP 200/400 identificam respostas da Edge Function, mas não identificam por si só a origem de cada chamada. Não atribuir automaticamente todos os HTTP 400 à Evolution nem ao scheduler. A configuração atual do webhook precisa ser confirmada pela Evolution API.

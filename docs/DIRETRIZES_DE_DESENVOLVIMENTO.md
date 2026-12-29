@@ -144,11 +144,26 @@ Os três indicadores devem considerar a mesma data e a mesma população de pedi
 Diretrizes funcionais já aprovadas para o atendimento automatizado:
 
 - O atendimento deve ser autônomo e operar sem transferência automática para atendente humano.
-- O provedor de modelo conversacional é NVIDIA. Não fazer failover silencioso para outro fornecedor.
+- O gerenciamento de provedores deve permitir configurar um único motor principal e um único secundário entre NVIDIA, OpenRouter e Kilo AI. NVIDIA permanece como padrão inicial; a escolha pode ser alterada pelo administrador no painel.
+- O failover é sequencial e explícito: o secundário só é tentado quando o principal falha; não executar os dois em paralelo nem permitir roteamento adicional oculto dentro dos gateways.
+- OpenRouter e Kilo podem usar seus roteadores gratuitos (`openrouter/free` e `kilo-auto/free`) somente com filtros de privacidade exigidos (`data_collection: deny`, `zdr: true`, `require_parameters: true`, `allow_fallbacks: false`). Se o gateway não encontrar rota que cumpra os filtros e suporte saída estruturada, falhar fechado e não encaminhar dados pessoais por uma rota menos restrita.
+- Groq permanece restrito à transcrição de áudio; não é um motor de raciocínio conversacional.
 - A IA deve ser o caminho principal de interpretação e decisão, com chamadas sucessivas de ferramentas quando necessário. Regras determinísticas servem como validações, proteção de dados, cálculo e execução segura — não como um chatbot rígido que assume o atendimento quando o modelo falha.
 - Se o provedor estiver indisponível ou o limite de raciocínio for atingido, informar a instabilidade, preservar o carrinho e pedir nova instrução. Nunca afirmar que um pedido foi concluído ou confirmado sem evidência.
 - A memória não deve ser compartilhada entre pedidos diferentes. Usar apenas o contexto da conversa/pedido atual, respeitando as configurações de memória e privacidade.
 - O parâmetro legado `handoff_after`, enquanto existir por compatibilidade, representa o limite para pedir esclarecimento adicional; não autoriza transferência para uma pessoa.
+
+### Provedores de IA — decisão aprovada em 2026-12-29
+
+- Provedores disponíveis: NVIDIA, OpenRouter e Kilo AI.
+- Configuração: exatamente um motor principal e, opcionalmente, um motor secundário diferente.
+- NVIDIA é o padrão inicial; o administrador poderá alterar a ordem pelo painel.
+- Os roteadores gratuitos OpenRouter Free e Kilo Auto Free são opções permitidas apenas quando a própria requisição exigir política de não coleta, retenção zero, suporte a parâmetros estruturados e ausência de fallback oculto.
+- Se não existir rota gratuita compatível com os requisitos de privacidade, a tentativa deve falhar sem relaxar os filtros.
+- A troca de provedor deve preservar o mesmo prompt, histórico do pedido atual, esquema de resposta, limites de autonomia e validações do servidor.
+- A configuração de provedor deve deixar a IA desligada até o administrador testar os motores e reativar o atendimento.
+- A chave API e os modelos devem permanecer no Vault; o painel pode receber somente indicadores de chave configurada e identificadores de modelos, nunca os segredos.
+- Nenhuma alteração em produção está autorizada por esta decisão; migration e código devem ser homologados antes da publicação.
 
 ## 9. Registro de decisões
 

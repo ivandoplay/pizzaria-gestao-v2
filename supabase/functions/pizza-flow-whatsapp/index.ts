@@ -105,7 +105,7 @@ Deno.serve(async req=>{
    const statuses=await drain(cfg);if(statuses.length)await rpc("pf_webhook_observe",{p_status:statuses.at(-1)});
    return json({status:"drained",statuses});
   }
-  const entries=Array.isArray(body.data)?body.data:[body.data];let statuses=[],jids=new Set();
+  const entries=Array.isArray(body.data)?body.data:[body.data];let statuses:string[]=[],jids=new Set<string>();
   for(const data of entries){const own=outbound(body,data);if(own){statuses.push((await queue("outbound",own)).status);continue}
    const ev=normalizeEvent({...body,data});if(!ev||ev.instance!==cfg.EVOLUTION_INSTANCE)continue;
    if(!cfg.settings.enabled){statuses.push("disabled");continue}

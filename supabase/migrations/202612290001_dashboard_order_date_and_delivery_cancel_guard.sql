@@ -27,7 +27,7 @@ declare
   ),'[]'::jsonb),
 $orders$;
 begin
-  p := strpos(d, E'\n  \'shift\',');
+  p := strpos(d, '''shift'',(select jsonb_build_object');
   if p=0 then raise exception 'Could not locate pf_snapshot insertion point'; end if;
   if strpos(d, '''ordersToday''')>0 then raise exception 'ordersToday already exists in pf_snapshot'; end if;
   d := substring(d from 1 for p-1) || orders_sql || substring(d from p);

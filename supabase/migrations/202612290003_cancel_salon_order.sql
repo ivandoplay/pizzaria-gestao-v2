@@ -147,6 +147,21 @@ begin
     '''reason'',case when p_action in (''cancelDelivery'',''reprint'')',
     '''reason'',case when p_action in (''cancelDelivery'',''reprint'',''cancelSalonOrder'')'
   );
+
+  -- The dedicated cancellation functions already write detailed audit events.
+  -- Avoid a second, generic row for the same cancellation.
+  if strpos(d, 'insert into public.pf_audit(actor,action,detail) values(uid,p_action,jsonb_build_object(')=0 then
+    raise exception 'Could not locate generic audit insert';
+  end if;
+  d := replace(
+    d,
+    'insert into public.pf_audit(actor,action,detail) values(uid,p_action,jsonb_build_object(',
+    'if p_action not in (''cancel'',''cancelSalonOrder'') then insert into public.pf_audit(actor,action,detail) values(uid,p_action,jsonb_build_object('
+  );
+  if strpos(d, 'else null end));' || E'\\n return jsonb_build_object')=0 then
+    raise exception 'Could not locate generic audit insert terminator';
+  end if;
+  d := replace(d, 'else null end));' || E'\\n return jsonb_build_object', 'else null end));' || E'\\n end if;' || E'\\n return jsonb_build_object');
   execute d;
 end
 $migration$;

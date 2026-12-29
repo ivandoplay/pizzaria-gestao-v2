@@ -180,7 +180,7 @@ export function render(state, actor, actions = {}) {
               <span class="audit-actor">${esc(operation.actor || "Sistema")}</span>
             </div>
             <div class="audit-body">
-              <strong>${esc(operation.action === "cancel" ? `Item cancelado: ${operation.detail?.name || "—"}` : (operation.action === "pay" ? "Conta recebida" : operation.action === "open" ? "Turno aberto" : operation.action === "close" ? "Turno fechado" : operation.action === "delivery" ? "Novo pedido" : operation.action === "delivered" ? "Entrega confirmada" : operation.action === "dispatch" ? "Entrega despachada" : operation.action === "failed" ? "Entrega com falha" : operation.action === "stock" ? "Estoque movimentado" : operation.action))}</strong>
+              <strong>${esc(["cancel","cancel_item"].includes(operation.action) ? `Item cancelado: ${operation.detail?.name || "—"}` : (["cancelSalonOrder","cancel_salon_order"].includes(operation.action) ? `Comanda cancelada: ${operation.detail?.table || "—"}` : (operation.action === "pay" ? "Conta recebida" : operation.action === "open" ? "Turno aberto" : operation.action === "close" ? "Turno fechado" : operation.action === "delivery" ? "Novo pedido" : operation.action === "delivered" ? "Entrega confirmada" : operation.action === "dispatch" ? "Entrega despachada" : operation.action === "failed" ? "Entrega com falha" : operation.action === "stock" ? "Estoque movimentado" : operation.action)))}</strong>
             </div>
           </article>
         `).join("") : '<div class="empty">Nenhuma operação registrada ainda.</div>'}

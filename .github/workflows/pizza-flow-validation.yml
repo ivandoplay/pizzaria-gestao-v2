@@ -27,6 +27,8 @@ jobs:
           deno-version: v2.x
       - name: Type-check Supabase Edge Functions
         run: deno check --no-lock supabase/functions/pizza-flow-whatsapp/index.ts
+      - name: Test WhatsApp webhook primitives
+        run: deno test --no-lock supabase/functions/_shared/integrations.test.ts
       - name: Run focused unit tests
         run: npm run test:unit
       - name: Build Cloudflare static bundle

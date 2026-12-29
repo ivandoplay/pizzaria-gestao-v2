@@ -108,7 +108,7 @@ function whatsappView(){
    <section class="wa-status-card ${ready?'is-live':''}">
      <div class="wa-status-main">
        <div class="wa-status-overline"><span class="wa-status-dot"></span>${ready?'AUTOMAÇÃO HABILITADA':'AUTOMAÇÃO PAUSADA'} <span class="wa-env">${commercial?'PRODUÇÃO':'HOMOLOGAÇÃO'}</span></div>
-       <div class="wa-status-title-row"><div><h2>${ready?'Automação habilitada':'Automação pausada'}</h2><p>${ready?'A automação está habilitada. A disponibilidade do WhatsApp é acompanhada separadamente.':'Ative a automação quando estiver pronto para atender.'}</p></div>
+       <div class="wa-status-title-row"><div><h2>${ready?'Atendimento automático ligado':'Atendimento automático pausado'}</h2><p>${ready?'A automação está habilitada. A disponibilidade do WhatsApp é acompanhada separadamente.':'Ative a automação quando estiver pronto para atender.'}</p></div>
        <div class="wa-status-actions">
          <button data-action="aiToggle" class="wa-toggle-button ${ready?'is-on':''}">${ready?'Ⅱ Pausar atendimento':'▶ Ativar atendimento'}</button>
          ${cloudMode?'<button data-action="aiMode" class="wa-secondary-button">Ambiente</button>':''}
@@ -125,7 +125,7 @@ function whatsappView(){
  // Métricas rápidas estilo KPI cards
  const kpis = `
  <div class="pf-kpis">
-   <article class="pf-kpi"><span class="pf-kpi-icon">📨</span><div><strong>${recent.length||0}</strong><small>Contatos recentes</small></div></article>
+   <article class="pf-kpi"><span class="pf-kpi-icon">📨</span><div><strong>${recent.length||0}</strong><small>Contatos exibidos</small></div></article>
    <article class="pf-kpi is-warn"><span class="pf-kpi-icon">🙋</span><div><strong>${paused}</strong><small>Precisam de humano</small></div><a data-action="aiTab" data-id="conversas">Ver fila →</a></article>
    <article class="pf-kpi is-ok"><span class="pf-kpi-icon">🤖</span><div><strong>${esc(aiNames[primary]||'—')}</strong><small>Provedor principal</small></div><span class="pf-kpi-dot"></span></article>
  </div>`;
@@ -302,7 +302,7 @@ function whatsappView(){
    <div class="wa-workspace">
      <aside class="wa-sidebar">${tabs}</aside>
      <main class="wa-content">
-       <header class="wa-content-heading"><div><h2>${sectionTitles[aiSection]?.[0]||'WhatsApp e IA'}</h2><p>${sectionTitles[aiSection]?.[1]||''}</p></div><span class="wa-content-live"><i></i>${ready?'Sistema ativo':'Sistema pausado'}</span></header>
+       <header class="wa-content-heading"><div><h2>${sectionTitles[aiSection]?.[0]||'WhatsApp e IA'}</h2><p>${sectionTitles[aiSection]?.[1]||''}</p></div><span class="wa-content-live"><i></i>${ready?'Automação habilitada':'Automação pausada'}</span></header>
        <div class="wa-content-body">${inner}</div>
      </main>
    </div>

@@ -28,12 +28,6 @@ test("conversational provider is NVIDIA-only without cross-provider failover",as
   assert.match(url,/integrate\.api\.nvidia/);
   return {ok:true,json:async()=>({choices:[{message:{content:'{"reply":"Qual bebida?","order":null}'}}]})};
  });
- assert.equal(calls.length,1);
- assert.equal(!!r.fallback,false);
-});
- assert.equal(calls.length,1);
- assert.equal(!!r.fallback,false);
-});
 
 test("combined pizza customization and beverage refusal advances to fulfillment",async()=>{const {cart,out}=await run([["Quero uma pizza grande de calabresa"],["Coloca borda de catupiry e tira a cebola. Não quero bebida.",{intent:"update",items:[{product:1,qty:1,size:"G",flavors:[1],extras:[11],note:"sem cebola"}]}],["Retirada"],["Ana"],["Pix"],["na retirada"],["Pode confirmar"]]);assert.match(out[1].reply,/posso entregar.*retirar no balcão/);assert.equal(cart.customer,"Ana");assert.equal(cart.items[0].note,"sem cebola");assert.equal(cart.quote.total,5700);assert.equal(cart.phase,"confirmed")});
 

@@ -117,10 +117,10 @@ export function cancelItem(state, actor, tableId, itemId, reason = "") {
 export function cancelTableOrder(state, actor, tableId, reason = "") {
   const t = state.tables.find((table) => table.id === tableId);
   if (!t) throw Error("Mesa inválida");
-  const activeItems = t.items.filter((item) => !item.cancelledAt);
-  if (!activeItems.length) throw Error("A comanda não possui itens ativos");
   const reasonText = String(reason || "").trim().slice(0, 400);
   if (!reasonText) throw Error("Informe o motivo do cancelamento");
+  const activeItems = t.items.filter((item) => !item.cancelledAt);
+  if (!activeItems.length) throw Error("A comanda não possui itens ativos");
 
   for (const item of activeItems) {
     const productIds = item.flavors?.length

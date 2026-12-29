@@ -1,0 +1,112 @@
+import { normalizeEvent, sendWhatsAppText } from "./integrations.js";
+
+function assert(condition: unknown, message: string): asserts condition {
+  if (!condition) throw new Error(message);
+}
+
+function inbound(overrides: Record<string, unknown> = {}) {
+  return {
+    event: "MESSAGES_UPSERT",
+    instance: "pizzaflow",
+    data: {
+      key: {
+        remoteJid: "5511999999999@s.whatsapp.net",
+        fromMe: false,
+        id: "MSG-TEST-001",
+      },
+      pushName: "Cliente Teste",
+      message: { conversation: "Quero consultar o cardápio" },
+      ...overrides,
+    },
+  };
+}
+
+Deno.test("normaliza mensagem recebida da Evolution", () => {
+  const event = normalizeEvent(inbound());
+  assert(event, "A mensagem válida deveria ser reconhecida");
+  assert(event.id === "MSG-TEST-001", "ID externo preservado");
+  assert(event.jid === "5511999999999@s.whatsapp.net", "JID normalizado");
+  assert(event.name === "Cliente Teste", "Nome do contato preservado");
+  assert(event.text === "Quero consultar o cardápio", "Texto preservado");
+  assert(event.instance === "pizzaflow", "Instância preservada");
+});
+
+Deno.test("ignora mensagens próprias e grupos", () => {
+  const own = inbound({
+    key: {
+      remoteJid: "5511999999999@s.whatsapp.net",
+      fromMe: true,
+      id: "MSG-OWN-001",
+    },
+  });
+  const group = inbound({
+    key: {
+      remoteJid: "120363000000000000@g.us",
+      fromMe: false,
+      id: "MSG-GROUP-001",
+    },
+  });
+  assert(normalizeEvent(own) === null, "Mensagem enviada pelo próprio número deve ser ignorada");
+  assert(normalizeEvent(group) === null, "Mensagem de grupo deve ser ignorada");
+});
+
+Deno.test("reconhece áudio sem inventar transcrição", () => {
+  const payload = inbound({ message: { audioMessage: { mimetype: "audio/ogg" } } });
+  const event = normalizeEvent(payload);
+  assert(event?.audio === true, "Áudio deve seguir pelo fluxo de transcrição");
+  assert(event.text === "", "Texto não pode ser inventado antes da transcrição");
+});
+
+Deno.test("envio respeita reserva e confirmação da Evolution", async () => {
+  let reserved = false;
+  let acknowledged = false;
+  const result = await sendWhatsAppText(
+    {
+      EVOLUTION_URL: "https://evolution.example.com",
+      EVOLUTION_API_KEY: "test-key",
+      EVOLUTION_INSTANCE: "pizzaflow",
+    },
+    "5511999999999",
+    "Olá! Como posso ajudar?",
+    {
+      before: async () => true,
+      onSending: async () => {
+        reserved = true;
+        return null;
+      },
+      onSent: async () => {
+        acknowledged = true;
+      },
+      fetcher: async () =>
+        new Response(JSON.stringify({ key: { id: "MSG-OUT-001" } }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+    },
+  );
+  assert(result.status === "sent", "Envio deveria ser confirmado");
+  assert(reserved, "A saída precisa ser reservada antes do envio");
+  assert(acknowledged, "A resposta da Evolution precisa ser registrada");
+});
+
+Deno.test("não envia quando a conversa deixa de estar liberada", async () => {
+  let networkCalls = 0;
+  const result = await sendWhatsAppText(
+    {
+      EVOLUTION_URL: "https://evolution.example.com",
+      EVOLUTION_API_KEY: "test-key",
+      EVOLUTION_INSTANCE: "pizzaflow",
+    },
+    "5511999999999",
+    "Mensagem que não deve sair",
+    {
+      before: async () => false,
+      fetcher: async () => {
+        networkCalls++;
+        return new Response("{}", { status: 200 });
+      },
+    },
+  );
+  assert(result.status === "stopped", "Envio deveria ser interrompido");
+  assert(networkCalls === 0, "Nenhuma chamada externa deve ocorrer");
+});

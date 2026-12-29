@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {seed} from "../supabase/functions/_shared/core.js";
-import {cartTurnLegacyForTests as cartTurn} from "../supabase/functions/_shared/cart.js";
+import {cartTurnLegacyForTests as cartTurn,cartTurnAi} from "../supabase/functions/_shared/cart.js";
 const s=seed(),settings={provider:"nvidia",emoji:false},env={NVIDIA_API_KEY:"fake",NVIDIA_MODEL:"nvidia/nemotron-3.5-super-vl-120b-a12b"};
 const fake=order=>async()=>({ok:true,json:async()=>({choices:[{message:{content:JSON.stringify({reply:"OK",order})}}]})});
 test("carrinho persistente, cotação e confirmação idempotente",async()=>{
@@ -13,5 +13,5 @@ test("carrinho persistente, cotação e confirmação idempotente",async()=>{
 test("refrigerantes não incluem água e falha preserva carrinho",async()=>{
  const r=await cartTurn(s,null,"Quais refrigerantes vocês têm?",settings,env);assert.match(r.reply,/Coca-Cola/);assert.doesNotMatch(r.reply,/Água/);
  const initial=await cartTurn(s,null,"Quero uma pizza grande metade calabresa metade portuguesa",settings,env);
- const fail=await cartTurn(s,initial.cart,"mais uma bebida",settings,env,async()=>{throw Error("offline")});assert.deepEqual(fail.cart,initial.cart);assert.equal(fail.fallback,true);
+ const fail=await cartTurnAi(s,initial.cart,"mais uma bebida",settings,env,async()=>{throw Error("offline")});assert.deepEqual(fail.cart,initial.cart);assert.equal(fail.fallback,false);assert.equal(fail.rule,"ai_provider_unavailable");
 });

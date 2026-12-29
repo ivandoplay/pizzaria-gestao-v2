@@ -3,7 +3,7 @@
 // Página de dashboard - Visão geral (Administrador)
 // ============================================================================
 
-import { total } from "../domain/catalog.js";
+import { total } from "../../domain/catalog.js";
 
 const esc = x => String(x ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const br = n => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format((n ?? 0) / 100);

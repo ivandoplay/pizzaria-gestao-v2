@@ -1,6 +1,6 @@
 import {agentPolicy,recentDialogue} from "./conversation.js";
 import {change} from "./core.js";
-export const providers=["nvidia"];
+export const providers=["nvidia","openrouter","kilo"];
 export const groqTranscriptionOnly = true;
 export const methods=["Pix","Dinheiro","Cartão"];
 export function normalizeEvent(body){
@@ -54,7 +54,7 @@ export function parseModelObject(value){
 const BASIC_OUTPUT_SCHEMA={type:"object",properties:{reply:{type:"string"},order:{type:["object","null"],additionalProperties:true}},required:["reply","order"],additionalProperties:true};
 export async function chat(provider,model,key,prompt,fetcher=fetch,policy="",history=[],temperature=0.2,outputSchema=BASIC_OUTPUT_SCHEMA,reasoningEffort="low"){
  const generationTemperature=Number.isFinite(Number(temperature))?Math.max(0,Math.min(1,Number(temperature))):0.2;
- if(provider!=="nvidia"||!model||!key)throw Error("O motor conversacional aceita somente NVIDIA");
+ if(!providers.includes(provider)||!model||!key)throw Error("Provedor de raciocínio indisponível ou não configurado");
  const turns=history.map(({role,text})=>({role:["cliente","customer","user"].includes(String(role||"").toLowerCase())?"user":"assistant",content:text}));
  // A bounded window can start mid-exchange. Start the provider transcript at a customer turn.
  if(turns[0]?.role==="assistant")turns.shift();
@@ -65,9 +65,9 @@ export async function chat(provider,model,key,prompt,fetcher=fetch,policy="",his
   const r=await httpJson("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model.replace(/^models\//,""))+":generateContent",{...(policy?{systemInstruction:{parts:[{text:policy}]}}:{}),contents:turns.map(m=>({role:m.role==="assistant"?"model":"user",parts:[{text:m.content}]})),generationConfig:{responseMimeType:"application/json",temperature:generationTemperature}},{ "x-goog-api-key":key},fetcher);
   text=r.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("");
  }else{
-  const url=provider==="groq"?"https://api.groq.com/openai/v1/chat/completions":"https://integrate.api.nvidia.com/v1/chat/completions";
+  const url=provider==="openrouter"?"https://openrouter.ai/api/v1/chat/completions":provider==="kilo"?"https://ai-gateway.kilo.ai/api/v1/chat/completions":"https://integrate.api.nvidia.com/v1/chat/completions";
   const schema=outputSchema&&typeof outputSchema==="object"?outputSchema:BASIC_OUTPUT_SCHEMA;
-  const r=await httpJson(url,{model,messages:[{role:"system",content:"Responda somente no formato JSON exigido pelo esquema."+(policy?"\n"+policy:"")},...turns],temperature:1,top_p:0.95,max_tokens:2048,stream:false,response_format:{type:"json_schema",json_schema:{name:"pizza_flow_response",strict:false,schema}},...(provider==="nvidia"&&model==="nvidia/nemotron-3.5-super-vl-120b-a12b"?{reasoning_effort:reasoningEffort==="high"?"high":"low"}:{})},{Authorization:"Bearer "+key},fetcher);
+  const privacy=provider==="openrouter"||provider==="kilo"?{provider:{data_collection:"deny",zdr:true,require_parameters:true,allow_fallbacks:false}}:{};\n  const r=await httpJson(url,{model,messages:[{role:"system",content:"Responda somente no formato JSON exigido pelo esquema."+(policy?"\n"+policy:"")},...turns],temperature:1,top_p:0.95,max_tokens:2048,stream:false,response_format:{type:"json_schema",json_schema:{name:"pizza_flow_response",strict:false,schema}},...privacy,...(provider==="nvidia"&&model==="nvidia/nemotron-3.5-super-vl-120b-a12b"?{reasoning_effort:reasoningEffort==="high"?"high":"low"}:{})},{Authorization:"Bearer "+key},fetcher);
   const choice=r.choices?.[0],message=choice?.message;
   if(choice?.finish_reason==="length")throw Error("MODEL_LENGTH");
   if(message?.refusal)throw Error("MODEL_REFUSAL");
@@ -153,18 +153,20 @@ export async function transcribe(event,env,fetcher=fetch){
 export function isOpen(hours,at=new Date()){const d=Object.fromEntries(new Intl.DateTimeFormat("en-US",{timeZone:"America/Sao_Paulo",weekday:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(at).map(x=>[x.type,x.value]));const i=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].indexOf(d.weekday),hh=d.hour+":"+d.minute,t=hours?.[i],p=hours?.[(i+6)%7];return !!((t?.open<t?.close&&hh>=t.open&&hh<t.close)||(t?.open>t?.close&&hh>=t.open)||(p?.open>p?.close&&hh<p.close))}
 export function closedReply(hours){const days=["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"],lines=days.map((d,i)=>hours?.[i]?d+": "+hours[i].open+"–"+hours[i].close:null).filter(Boolean);return "Olá! No momento estamos fechados e não estamos recebendo pedidos."+(lines.length?"\nNossos horários (Brasília):\n"+lines.join("\n"):"\nConsulte nossa equipe para saber os horários.")+"\nEsperamos você no próximo horário de atendimento!"}
 
-export function providerOrder(settings){return ["nvidia"]}
+export function providerOrder(settings){const allowed=["nvidia","openrouter","kilo"];const primary=allowed.includes(settings?.provider)?settings.provider:"nvidia";const secondary=allowed.includes(settings?.fallback)&&settings.fallback!==primary?settings.fallback:null;return secondary?[primary,secondary]:[primary]}
 export async function listModels(provider,key,fetcher=fetch){
  if((!providers.includes(provider) && provider!=="groq")||!key)throw Error("Configure a chave do provedor");
  const result=[];let next="";
  for(let i=0;i<(provider==="gemini"?8:1);i++){
-  const url=provider==="gemini"?"https://generativelanguage.googleapis.com/v1beta/models?pageSize=100"+(next?"&pageToken="+encodeURIComponent(next):""):provider==="groq"?"https://api.groq.com/openai/v1/models":"https://integrate.api.nvidia.com/v1/models";
+  const url=provider==="gemini"?"https://generativelanguage.googleapis.com/v1beta/models?pageSize=100"+(next?"&pageToken="+encodeURIComponent(next):""):provider==="groq"?"https://api.groq.com/openai/v1/models":provider==="openrouter"?"https://openrouter.ai/api/v1/models":provider==="kilo"?"https://ai-gateway.kilo.ai/api/v1/models":"https://integrate.api.nvidia.com/v1/models";
   const r=await fetcher(url,{headers:provider==="gemini"?{"x-goog-api-key":key}:{Authorization:"Bearer "+key},signal:AbortSignal.timeout(12000),redirect:"error"});
   if(!r.ok)throw Object.assign(Error("Catálogo recusado pelo provedor (HTTP "+r.status+")"),{status:r.status});
   const d=await r.json(),items=provider==="gemini"?d.models:d.data;if(!Array.isArray(items))throw Error("Catálogo inválido");
-  for(const m of items){const id=String(provider==="gemini"?m.name||"":m.id||"").replace(/^models\//,"");if(!id||id.length>150||m.active===false)continue;const audio=provider==="groq"&&/whisper|transcrib/i.test(id);if(provider==="gemini"&&!m.supportedGenerationMethods?.includes("generateContent"))continue;result.push({id,label:String(m.displayName||id).slice(0,150),kind:audio?"audio":provider==="gemini"?"chat":"unverified"})}
+  for(const m of items){const id=String(provider==="gemini"?m.name||"":m.id||"").replace(/^models\//,"");if(!id||id.length>150||m.active===false)continue;const audio=provider==="groq"&&/whisper|transcrib/i.test(id);if(provider==="gemini"&&!m.supportedGenerationMethods?.includes("generateContent"))continue;result.push({id,label:String(m.name||m.displayName||id).slice(0,150),kind:audio?"audio":provider==="gemini"?"chat":Array.isArray(m.supported_parameters)&&m.supported_parameters.includes("response_format")?"chat":"unverified"})}
   next=String(d.nextPageToken||"");if(!next||provider!=="gemini")break;
  }
+ if(provider==="openrouter")result.unshift({id:"openrouter/free",label:"OpenRouter Free · roteador gratuito com filtros de privacidade",kind:"chat"});
+ if(provider==="kilo")result.unshift({id:"kilo-auto/free",label:"Kilo Auto Free · exige filtros de privacidade",kind:"chat"});
  return {models:[...new Map(result.map(m=>[m.id,m])).values()].sort((a,b)=>a.id.localeCompare(b.id)),truncated:provider==="gemini"&&!!next};
 }
 

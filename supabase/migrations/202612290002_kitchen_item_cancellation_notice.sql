@@ -16,17 +16,24 @@ declare
 begin
   perform private.require_role('admin','cash','waiter');
 
-  select i.* into item
+  -- Lock order before item, matching whole-tab cancellation and item creation.
+  -- This stable order prevents deadlocks when two cancellation paths race.
+  select i.order_id into order_row.id
     from public.pf_items i
-   where i.id=p_item and i.cancelled_at is null
-   for update;
+   where i.id=p_item and i.cancelled_at is null;
   if not found then raise exception 'Item inválido'; end if;
 
   select o.* into order_row
     from public.pf_orders o
-   where o.id=item.order_id and o.channel='salon' and o.status='open'
+   where o.id=order_row.id and o.channel='salon' and o.status='open'
    for update;
   if not found then raise exception 'Comanda fechada'; end if;
+
+  select i.* into item
+    from public.pf_items i
+   where i.id=p_item and i.order_id=order_row.id and i.cancelled_at is null
+   for update;
+  if not found then raise exception 'Item inválido'; end if;
 
   perform 1
     from public.pf_products

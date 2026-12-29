@@ -21,6 +21,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Supabase Edge Functions
+        run: deno check --no-lock supabase/functions/pizza-flow-whatsapp/index.ts supabase/functions/pizza-flow-admin/index.ts supabase/functions/pizza-flow-eval/index.ts supabase/functions/pizza-flow-simulate/index.ts
       - name: Run focused unit tests
         run: npm run test:unit
       - name: Build Cloudflare static bundle

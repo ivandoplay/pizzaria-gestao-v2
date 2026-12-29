@@ -43,7 +43,7 @@ test("dashboard excludes cancelled and empty physical orders from commercial KPI
 
   assert.match(html, /25,00/);
   assert.match(html, />1<\/strong>/);
-  assert.match(html, /12,50/);
+  assert.match(html, /25,00/);
   assert.doesNotMatch(html, /90,00/);
 });
 

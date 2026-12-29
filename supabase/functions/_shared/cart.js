@@ -2291,8 +2291,14 @@ const input=stored?.catalogPage?{...stored,catalogPage:undefined}:stored;
 }
 
 export async function cartTurnLegacyForTests(state,stored,text,settings,env,fetcher=fetch){
- // Regression tests target the deterministic legacy parser, not the autonomous
- // provider loop. Keep the caller's test_mode and other fixtures intact.
+ // Regression tests target the deterministic parser, not the autonomous
+ // provider loop, but still honor the same memory and recommendation policy.
+ const policy=aiPolicy(settings);
+ if(!policy.memory){
+  settings={...settings,customerMemory:null,syntheticMemory:false};
+  if(stored?.awaiting==="savedAddress")stored={...stored,awaiting:"address",savedAddressDeclined:true};
+ }
+ if(!policy.recommendations&&stored?.dialogue?.lastAct==="recommend")stored={...stored,dialogue:null};
  return cartTurnInternal(state,stored,text,{...settings,agent_ops:false},env,fetcher);
 }
 export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){

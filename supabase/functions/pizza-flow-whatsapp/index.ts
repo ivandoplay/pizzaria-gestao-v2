@@ -2,21 +2,21 @@ import {configuration,serviceEvent,catalog,equalSecret,json,parse,rpc} from "../
 import {seed} from "../_shared/core.js";
 import {cartTurnAi as cartTurn} from "../_shared/cart.js";
 import {normalizeEvent,transcribe,isOpen,closedReply,whatsappText,sendWhatsAppText,wantsMenuImage,sendMenuImage,evolution} from "../_shared/integrations.js";
-const queue=(op,data={})=>rpc("pf_queue",{p_op:op,p_data:data});
-const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const queue=(op:string,data:Record<string,any>={})=>rpc("pf_queue",{p_op:op,p_data:data});
+const sleep=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms));
 import {dialogueOutcome} from "../_shared/conversation.js";
-async function reserve(jid,text){return (await queue("reserve",{jid,text})).id}
-async function sent(reservation,response){if(reservation)await queue("sent",{reservation,id:response?.key?.id||response?.data?.key?.id||""})}
-async function trySendMenuImage(cfg,number,media,jid,before){
+async function reserve(jid:string,text:string){return (await queue("reserve",{jid,text})).id}
+async function sent(reservation:string|null,response:any){if(reservation)await queue("sent",{reservation,id:response?.key?.id||response?.data?.key?.id||""})}
+async function trySendMenuImage(cfg:any,number:string,media:any,jid:string,before:()=>Promise<boolean>){
  try{
   if(!media||!await before())return false;
   const reservation=await reserve(jid,"🍕 Nosso cardápio 🍕");
   const response=await sendMenuImage(cfg,number,media);
   await sent(reservation,response);
   return true;
- }catch(error){console.warn("PF_MENU_MEDIA_FAILURE",String(error?.message||error).slice(0,120));return false}
+ }catch(error){console.warn("PF_MENU_MEDIA_FAILURE",String(error instanceof Error?error.message:error).slice(0,120));return false}
 }
-async function sendAlert(cfg){
+async function sendAlert(cfg:any){
  const a=await queue("alert_claim");if(a.status!=="ready")return;
  try{
   const dest=a.destination,number=dest,body="*Pizza Flow — atendimento humano*\nMotivo: "+a.reason+"\nContato: https://wa.me/"+a.jid.split("@")[0]+"\nConfira a conversa no WhatsApp antes de responder.";
@@ -26,7 +26,7 @@ async function sendAlert(cfg){
   await queue("alert_complete",{id:a.id,result:"sent"});
  }catch{await queue("alert_complete",{id:a.id,result:"uncertain"});console.warn("PF_ALERT_UNCERTAIN")}
 }
-function outbound(body,data){
+function outbound(body:any,data:any){
  const e=String(body.event||"").toLowerCase().replaceAll("_",".");if(!["messages.upsert","send.message"].includes(e)||!data?.key?.fromMe)return null;
  const k=data.key,jid=[k.remoteJid,k.remoteJidAlt].find(v=>/^\d{8,16}@s\.whatsapp\.net$/.test(v||""));
  const id=String(k.id||""),m=data.message||{};if(!jid||!/^[A-Za-z0-9_.:-]{1,160}$/.test(id))return null;
@@ -34,12 +34,12 @@ function outbound(body,data){
  const text=String(m.conversation||m.extendedTextMessage?.text||m.imageMessage?.caption||m.documentMessage?.caption||"[Mídia]").slice(0,4000);
  return {id,jid,text};
 }
-async function drain(cfg,jid){
+async function drain(cfg:any,jid?:string){
  const statuses=[];const started=Date.now();
  for(let i=0;i<3&&Date.now()-started<70000;i++){
   const b=await queue("claim",jid?{jid}:{});if(b.status!=="ready")break;
   const entries=b.entries||[],first=entries[0];let status="uncertain";
-  try{if(!first)throw Error("Lote vazio");const ev={...first,id:b.batch,text:entries.map(x=>x.text).filter(Boolean).join("\n").slice(0,4000),fragmentCount:entries.length};
+  try{if(!first)throw Error("Lote vazio");const ev={...first,id:b.batch,text:entries.map((x:any)=>x.text).filter(Boolean).join("\n").slice(0,4000),fragmentCount:entries.length};
    status=await process(ev,await configuration());
   }catch{console.warn("PF_BATCH_UNCERTAIN")}
   await queue("complete",{batch:b.batch,result:status});statuses.push(status);
@@ -48,12 +48,12 @@ async function drain(cfg,jid){
  try{await sendAlert(await configuration())}catch{console.warn("PF_ALERT_QUEUE")}
  return statuses;
 }
-async function process(ev,cfg){
+async function process(ev:any,cfg:any){
  const init=await serviceEvent("begin",{event:ev.id,jid:ev.jid,name:ev.name,text:ev.audio?"[Áudio]":ev.text});
  if(init.status!=="ready")return init.status;
  const args={id:init.id,event:ev.id};let text=ev.text,reply="",stage="prepare",generationFallback=false,cart=null,handoff="";
  const number=ev.jid.split("@")[0],before=async()=> (await serviceEvent("check",args)).status==="ready";
- const send=async(value)=>{stage="send";const result=await sendWhatsAppText(cfg,number,value,{before,onSending:t=>reserve(ev.jid,t),onSent:sent});return result.status==="sent"};
+ const send=async(value:string)=>{stage="send";const result=await sendWhatsAppText(cfg,number,value,{before,onSending:(t:string)=>reserve(ev.jid,t),onSent:sent});return result.status==="sent"};
  try{
   const closed=!cfg.settings.test_mode&&Object.keys(cfg.settings.hours||{}).length&&!isOpen(cfg.settings.hours);
   {
@@ -61,7 +61,7 @@ async function process(ev,cfg){
    else{
     if(ev.audio){try{text=await transcribe(ev,cfg)}catch{text="";reply="Não consegui compreender esse áudio. Pode escrever sua mensagem?"}}
     if(!reply&&text.trim()){
-     const db=await catalog(),state={...seed(),products:db.products.map(p=>({...p,min:p.min_stock,prices:p.size_prices})),pizzaSizes:db.sizes.map(z=>({...z,maxFlavors:z.max_flavors})),zones:db.zones};
+     const db=await catalog(),state={...seed(),products:db.products.map((p:any)=>({...p,min:p.min_stock,prices:p.size_prices})),pizzaSizes:db.sizes.map((z:any)=>({...z,maxFlavors:z.max_flavors})),zones:db.zones};
      const settings={...cfg.settings,agent_ops:true,storeOpen:!closed,history:init.history||[],customerMemory:init.memory||null,instructions:String(cfg.settings.instructions||"")+(cfg.settings.test_mode?"\nMODO DE HOMOLOGAÇÃO: apenas simule o atendimento. Não confirme compra, pagamento ou entrega.":"\nATENDIMENTO REAL: Pix somente na entrega ou no estabelecimento. Pergunte forma de pagamento somente para entrega. Não solicite chave, comprovante ou pagamento antecipado. Confirmação e registro são exclusivos do servidor.")};
      if(!reply){
       stage="generation";

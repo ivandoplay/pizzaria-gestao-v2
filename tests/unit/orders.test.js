@@ -25,6 +25,33 @@ test("cancel item restores stock", () => {
   assert.equal(s.products[5].stock, 32);
 });
 
+test("cancelling an unsent item does not create a kitchen cancellation ticket", () => {
+  let s = seed();
+  const a = s.users[1];
+  s = change(s, a, "open", { initial: 10000 });
+  s = change(s, a, "add", { table: 1, product: 6, qty: 1 });
+  s = change(s, a, "cancel", { table: 1, item: s.tables[0].items[0].id, reason: "Cliente mudou" });
+  assert.equal(s.jobs.length, 0);
+  assert.equal(s.tables[0].items.length, 0);
+});
+
+test("cancelling an item already sent creates a kitchen cancellation ticket", () => {
+  let s = seed();
+  const a = s.users[1];
+  s = change(s, a, "open", { initial: 10000 });
+  s = change(s, a, "add", { table: 1, product: 6, qty: 2 });
+  s = change(s, a, "send", { table: 1 });
+  const itemId = s.tables[0].items[0].id;
+  s = change(s, a, "cancel", { table: 1, item: itemId, reason: "Cliente desistiu" });
+  const cancellation = s.jobs.find(job => job.title.includes("CANCELAMENTO"));
+  assert.ok(cancellation);
+  assert.equal(cancellation.kind, "kitchen");
+  assert.match(cancellation.lines.join(" "), /CANCELAR PREPARO/);
+  assert.match(cancellation.lines.join(" "), /2x/);
+  assert.match(cancellation.lines.join(" "), /Cliente desistiu/);
+  assert.equal(s.tables[0].items.length, 0);
+});
+
 test("pay order requires all items sent", () => {
   let s = seed();
   const a = s.users[1];

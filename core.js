@@ -115,6 +115,8 @@ export {
   AUDIT_LABELS,
 };
 
+const isSafeIntegerAmount = (n) => Number.isSafeInteger(n) && n >= 0;
+
 export function seed() {
   const products = [
     ["Calabresa", "Pizza", 4000, null, 2200],
@@ -188,7 +190,6 @@ export function change(state, actor, action, p = {}) {
   const require = (x, m) => {
     if (!x) throw Error(m);
   };
-  const money = (n) => Number.isSafeInteger(n) && n >= 0;
   const role = actor.role;
   const allow = (...roles) => require(roles.includes(role), "Acesso não permitido");
   const table = () => {
@@ -216,7 +217,7 @@ export function change(state, actor, action, p = {}) {
         list.length &&
         list.every(
           (x) =>
-            ["Pix", "Dinheiro", "Cartão"].includes(x.method) && money(x.value) && x.value > 0
+            ["Pix", "Dinheiro", "Cartão"].includes(x.method) && isSafeIntegerAmount(x.value) && x.value > 0
         ),
       "Pagamento inválido"
     );
@@ -371,8 +372,8 @@ export function change(state, actor, action, p = {}) {
 function upsertProduct(state, p) {
   requireCategory(p.category);
   if (!p.name) throw Error("Produto inválido");
-  if (!money(p.price) || p.price <= 0) throw Error("Produto inválido");
-  if (!money(p.min)) throw Error("Produto inválido");
+  if (!isSafeIntegerAmount(p.price) || p.price <= 0) throw Error("Produto inválido");
+  if (!isSafeIntegerAmount(p.min)) throw Error("Produto inválido");
   const prices = p.category === "Pizza" ? (p.prices || undefined || {}) : {};
   validatePizzaPrices(prices, state.pizzaSizes);
   const old = state.products.find((x) => x.id === p.id);
@@ -399,7 +400,7 @@ function upsertProduct(state, p) {
     if ((old.stock === null) !== (!p.control)) throw Error("Não altere o tipo de controle de produto existente");
     Object.assign(old, fields);
   } else {
-    state.products.push({ id: id(), ...fields, stock: p.control ? 0 : null });
+    state.products.push({ id: state.next++, ...fields, stock: p.control ? 0 : null });
   }
 }
 
@@ -412,7 +413,7 @@ function applyStockMovement(state, p) {
   if (x.category === "Pizza" && p.price != null) throw Error("Altere preços de pizza por tamanho");
   applyStockDelta(x, p.qty, p.reason);
   if (p.price != null) {
-    if (!money(p.price) || p.price <= 0) throw Error("Preço inválido");
+    if (!isSafeIntegerAmount(p.price) || p.price <= 0) throw Error("Preço inválido");
     x.price = p.price;
   }
 }

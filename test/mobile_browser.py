@@ -28,7 +28,11 @@ def action(page, name, id=None):
 
 def submit(page):
     page.locator('#modal button[type="submit"]').click()
-    expect(page.locator("#modal")).not_to_be_visible()
+    try:
+        expect(page.locator("#modal")).not_to_be_visible()
+    except AssertionError:
+        print("MODAL STILL OPEN:", page.locator("#modal").inner_text())
+        raise
 
 try:
     for _ in range(60):

@@ -19,12 +19,12 @@ const moduleScope={
   cashShiftSummary:cashDomain.shiftSummary,
 };
 const stripModules=source=>source
-  .replace(/^import\\s+[\\s\\S]*?;\\s*/gm,"")
-  .replace(/^export\\s*\\{[\\s\\S]*?\\};?\\s*/gm,"")
-  .replace(/^export\\s+/gm,"");
-const source=stripModules(readFileSync(new URL("../core.js",import.meta.url),"utf8"))+"\\n"+
+  .replace(/^import\s+[\s\S]*?;\s*/gm,"")
+  .replace(/^export\s*\\{[\s\S]*?\\};?\s*/gm,"")
+  .replace(/^export\s+/gm,"");
+const source=stripModules(readFileSync(new URL("../core.js",import.meta.url),"utf8"))+"\n"+
   stripModules(readFileSync(new URL("../app.js",import.meta.url),"utf8"));
-const scopeNames=Object.keys(moduleScope).filter(name=>name!=="default"&&/^[A-Za-z_$][\\w$]*$/.test(name));
+const scopeNames=Object.keys(moduleScope).filter(name=>name!=="default"&&/^[A-Za-z_$][\w$]*$/.test(name));
 
 function fixture({storage=new Map(),sessionStorage=new Map(),location={search:"?demo=1"},cloud={},node=null,document=null,crypto={randomUUID:()=>"test-request"}}={}){
   const root=node||{innerHTML:"",addEventListener(){},querySelector(){return null},classList:{add(){},remove(){}}};

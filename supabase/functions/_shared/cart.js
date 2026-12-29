@@ -2298,7 +2298,9 @@ const input=stored?.catalogPage?{...stored,catalogPage:undefined}:stored;
 }
 
 export async function cartTurnLegacyForTests(state,stored,text,settings,env,fetcher=fetch){
- return cartTurn(state,stored,text,settings,env,fetcher);
+ // Regression tests target the deterministic legacy parser, not the autonomous
+ // provider loop. Keep the caller's test_mode and other fixtures intact.
+ return cartTurnInternal(state,stored,text,{...settings,agent_ops:false,semantic:false},env,fetcher);
 }
 export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
   const policy=aiPolicy(settings);

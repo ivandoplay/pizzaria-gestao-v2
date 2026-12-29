@@ -78,6 +78,16 @@ test("cancelling a full salon tab with no sent items does not print a kitchen no
   assert.equal(s.jobs.length, 0);
 });
 
+test("an empty open salon tab can still be closed and released", () => {
+  const s = seed();
+  s.orders = [{ id: 77, status: "open" }];
+  s.tables[0].orderId = 77;
+  const next = change(s, s.users[2], "cancelSalonOrder", { table: 1, reason: "Cliente desistiu antes de pedir" });
+  assert.equal(next.orders[0].status, "cancelled");
+  assert.equal(next.tables[0].orderId, undefined);
+  assert.equal(next.jobs.length, 0);
+});
+
 test("full salon tab cancellation requires a reason", () => {
   const s = seed();
   assert.throws(

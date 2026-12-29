@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { seed, change } from "../../core.js";
 
 test("add item to table reduces stock", () => {
-  const s = seed();
+  let s = seed();
   const a = s.users[1];
   s = change(s, a, "open", { initial: 10000 });
   s = change(s, a, "add", { table: 1, product: 6, qty: 2 });
@@ -16,7 +16,7 @@ test("add item to table reduces stock", () => {
 });
 
 test("cancel item restores stock", () => {
-  const s = seed();
+  let s = seed();
   const a = s.users[1];
   s = change(s, a, "open", { initial: 10000 });
   s = change(s, a, "add", { table: 1, product: 6, qty: 2 });
@@ -26,7 +26,7 @@ test("cancel item restores stock", () => {
 });
 
 test("pay order requires all items sent", () => {
-  const s = seed();
+  let s = seed();
   const a = s.users[1];
   s = change(s, a, "open", { initial: 10000 });
   s = change(s, a, "add", { table: 1, product: 6, qty: 2 });
@@ -34,7 +34,7 @@ test("pay order requires all items sent", () => {
 });
 
 test("pay order succeeds when all items sent", () => {
-  const s = seed();
+  let s = seed();
   const a = s.users[1];
   s = change(s, a, "open", { initial: 10000 });
   s = change(s, a, "add", { table: 1, product: 6, qty: 2 });
@@ -44,7 +44,7 @@ test("pay order succeeds when all items sent", () => {
 });
 
 test("create order for delivery", () => {
-  const s = seed();
+  let s = seed();
   const a = s.users[1];
   s = change(s, a, "delivery", {
     customer: "Cliente Teste",

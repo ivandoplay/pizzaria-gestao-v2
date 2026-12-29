@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { seed, change } from "../../core.js";
 
 test("create user with valid login", () => {
-  const s = seed();
+  let s = seed();
   const a = s.users[0];
   s = change(s, a, "user", { name: "Novo Usuário", username: "novo.user", role: "waiter" });
   assert.equal(s.users.length, 5);
@@ -19,13 +19,16 @@ test("create user with valid login", () => {
 });
 
 test("reject duplicate login", () => {
-  const s = seed();
+  let s = seed();
   const a = s.users[0];
+  // Primeiro cria um usuário com login "admin"
+  s = change(s, a, "user", { name: "Admin 2", username: "admin", role: "cash" });
+  // Agora tenta criar outro com o mesmo login
   assert.throws(() => change(s, a, "user", { name: "Duplicado", username: "admin", role: "cash" }));
 });
 
 test("toggle user active status", () => {
-  const s = seed();
+  let s = seed();
   const a = s.users[0];
   s = change(s, a, "toggleUser", { id: 2 });
   assert.equal(s.users[1].active, false);
@@ -34,7 +37,7 @@ test("toggle user active status", () => {
 });
 
 test("cannot deactivate admin", () => {
-  const s = seed();
+  let s = seed();
   const a = s.users[0];
   assert.throws(() => change(s, a, "toggleUser", { id: 1 }));
 });

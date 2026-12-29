@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { seed, change } from "../../core.js";
 
 test("create delivery with zone fee", () => {
-  const s = seed();
+  let s = seed();
   const a = s.users[1];
   s = change(s, a, "delivery", {
     customer: "Cliente Teste",
@@ -25,9 +25,10 @@ test("create delivery with zone fee", () => {
 });
 
 test("dispatch assigns driver", () => {
-  const s = seed();
+  let s = seed();
   const a = s.users[1];
   const d = s.users[3];
+  s = change(s, a, "open", { initial: 0 });
   s = change(s, a, "delivery", {
     customer: "Cliente Teste",
     address: "Rua A, 100",
@@ -42,9 +43,10 @@ test("dispatch assigns driver", () => {
 });
 
 test("delivered records payment and change", () => {
-  const s = seed();
+  let s = seed();
   const a = s.users[1];
   const d = s.users[3];
+  s = change(s, a, "open", { initial: 0 });
   s = change(s, a, "delivery", {
     customer: "Cliente Teste",
     address: "Rua A, 100",
@@ -56,5 +58,5 @@ test("delivered records payment and change", () => {
   s = change(s, a, "dispatch", { id, driver: d.id });
   s = change(s, d, "delivered", { id, method: "Dinheiro", received: 2000 });
   assert.equal(s.deliveries[0].status, "delivered");
-  assert.equal(s.deliveries[0].change, 1300); // 2000 - 700
+  assert.equal(s.deliveries[0].change, 800); // 2000 - 1200 (700 produto + 500 taxa)
 });

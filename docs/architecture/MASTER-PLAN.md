@@ -291,10 +291,10 @@ Cada task na FASE 5 depende de T-028 (plano de migração) estar concluído.
 | Fase | Status | Progresso |
 |------|--------|-----------|
 | FASE 1 — Mapeamento completo | DONE | 100% |
-| FASE 2 — Auditoria de responsabilidades | BACKLOG | 0% |
-| FASE 3 — Auditoria dos módulos | BACKLOG | 0% |
-| FASE 4 — Arquitetura-alvo | BACKLOG | 0% |
-| FASE 5 — Execução controlada | BACKLOG | 0% |
+| FASE 2 — Auditoria de responsabilidades | DONE | 100% |
+| FASE 3 — Auditoria dos módulos | DONE | 100% |
+| FASE 4 — Arquitetura-alvo | DONE | 100% |
+| FASE 5 — Execução controlada | IN_PROGRESS | 10% |
 | FASE 6 — Governança e manutenção | BACKLOG | 0% |
 
 ---

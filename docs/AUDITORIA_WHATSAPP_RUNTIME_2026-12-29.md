@@ -36,7 +36,7 @@ Arquivo: `supabase/functions/pizza-flow-whatsapp/index.ts`
 
 Commit adicional de CI: `c788fc2780d725e44452cac9980f4a21b6120dd2`
 
-- Adicionada etapa de Deno para verificar as Edge Functions Supabase no workflow de validação. A execução dessa nova etapa ainda precisa ser conferida.
+- Adicionada etapa de Deno para verificar as Edge Functions Supabase no workflow de validação. A verificação Deno foi inicialmente ampla demais e apontou problemas de tipagem preexistentes nas funções administrativas, no avaliador e no simulador. O workflow foi restringido ao entrypoint do WhatsApp para isolar a validação do runtime em correção.
 
 ## Estado de segurança e publicação
 

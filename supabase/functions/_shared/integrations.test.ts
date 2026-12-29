@@ -1,4 +1,4 @@
-import { chat, listModels, normalizeEvent, providerOrder, sendWhatsAppText } from "./integrations.js";
+import { chat, listModels, normalizeEvent, providerOrder, respond, sendWhatsAppText } from "./integrations.js";
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -107,6 +107,38 @@ Deno.test("prioridade de provedores usa principal e secundário sem duplicar", (
       JSON.stringify(["openrouter"]),
     "Fallback desativado deve usar somente o principal",
   );
+});
+
+Deno.test("fallback tenta NVIDIA primeiro e OpenRouter somente após falha", async () => {
+  const calls: string[] = [];
+  const result = await respond(
+    { products: [], pizzaSizes: [], zones: [] },
+    { draft: null, history: [{ role: "customer", text: "Tudo bem por aí?" }] },
+    { provider: "nvidia", fallback: "openrouter", history: [], creativity: 0.5 },
+    {
+      NVIDIA_MODEL: "nvidia/test-model",
+      NVIDIA_API_KEY: "nvidia-test-key",
+      OPENROUTER_MODEL: "openrouter/free",
+      OPENROUTER_API_KEY: "openrouter-test-key",
+    },
+    async (url) => {
+      const target = String(url);
+      calls.push(target);
+      if (target.includes("integrate.api.nvidia.com")) {
+        return new Response("upstream unavailable", { status: 503 });
+      }
+      return new Response(JSON.stringify({
+        choices: [{
+          finish_reason: "stop",
+          message: { content: JSON.stringify({ reply: "Tudo ótimo por aqui!", order: null }) },
+        }],
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    },
+  );
+  assert(calls.length === 2, "Deve executar exatamente duas tentativas");
+  assert(calls[0].includes("integrate.api.nvidia.com"), "NVIDIA deve ser tentada primeiro");
+  assert(calls[1] === "https://openrouter.ai/api/v1/chat/completions", "OpenRouter deve ser a reserva");
+  assert(result.reply === "Tudo ótimo por aqui!", "A resposta válida da reserva deve ser retornada");
 });
 
 Deno.test("OpenRouter recebe filtros de privacidade no roteador gratuito", async () => {

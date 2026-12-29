@@ -43,7 +43,7 @@ test("pix judge recognizes direct advance refusal, requires an allowed payment a
 });
 
 import {applyOperations} from "../supabase/functions/_shared/agent.js";
-import {cartTurnLegacyForTests as cartTurn} from "../supabase/functions/_shared/cart.js";
+import {cartTurnLegacyForTests as cartTurn,cartTurnInternal as cartTurnModel} from "../supabase/functions/_shared/cart.js";
 import {probe} from "../supabase/functions/_shared/dialogue-eval.js";
 test("planner accepts explicit volume in words and keeps ambiguous drinks unresolved",()=>{
  const cart={items:[]};
@@ -112,7 +112,7 @@ test("cartTurn persists partial-pizza state and asks only about the unresolved p
  const env={NVIDIA_API_KEY:"fake",NVIDIA_MODEL:"fake"};
  const settings={agent_ops:true,provider:"nvidia",model:"fake",history:[],test_mode:true};
  const response=order=>async()=>({ok:true,json:async()=>({choices:[{message:{content:JSON.stringify({reply:order.clarification||"Anotado.",order:{intent:order.pendingPizza?"order_change":"order_change",actions:[...(order.ops?.length?[{name:"cart.add_items",arguments:{items:order.ops.filter(x=>x.op==="add").map(x=>({...x.item,evidence:x.evidence}))}}]:[]),...(order.pendingPizza?[{name:"cart.defer_pizza",arguments:{size:order.pendingPizzaSize,clarification:order.clarification,evidence:original}}]:[])]}})}}]})});
- const first=await cartTurn(state,null,original,settings,env,response({
+ const first=await cartTurnModel(state,null,original,settings,env,response({
   intent:"clarify",pendingPizza:true,pendingPizzaSize:"P",
   clarification:"A pequena aceita apenas um sabor. Qual sabor você deseja manter?",
   ops:[{op:"add",item:{product:1,qty:1,size:"M",flavors:[1,5],extras:[],note:""},evidence:"outra média de calabresa e quatro queijos"}]

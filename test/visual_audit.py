@@ -18,9 +18,19 @@ def action(page,name,id=None):
 def capture(page,label):
     page.wait_for_timeout(130)
     page.evaluate("window.scrollTo(0,0)")
-    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+1"),label+": overflow"
+    overflow=page.evaluate("""() => ({
+      width: innerWidth,
+      scrollWidth: document.documentElement.scrollWidth,
+      offenders: [...document.querySelectorAll('body *')].map(el => {
+        const r=el.getBoundingClientRect();
+        return {tag:el.tagName,id:el.id,cls:String(el.className?.baseVal ?? el.className ?? ''),left:Math.round(r.left),right:Math.round(r.right),width:Math.round(r.width),scrollWidth:el.scrollWidth,clientWidth:el.clientWidth,text:(el.innerText||'').trim().slice(0,90)};
+      }).filter(x => x.right>innerWidth+1 || x.left < -1 || x.scrollWidth>x.clientWidth+1).slice(0,16)
+    })""")
     path=OUT/(label+".png")
     page.screenshot(path=str(path),animations="disabled")
+    if overflow["scrollWidth"]>overflow["width"]+1:
+        print("OVERFLOW",label,overflow)
+        raise AssertionError(label+": overflow")
     return (label,path)
 def sheet(name,images,width,cols):
     thumbs=[]

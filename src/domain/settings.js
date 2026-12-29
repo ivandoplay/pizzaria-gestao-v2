@@ -57,7 +57,7 @@ export function upsertPizzaSize(state, p) {
   else state.pizzaSizes.push(meta);
 }
 
-export function validateAIPolicyInput(p) {
+export function validateAIPolicyInput(p,state) {
   if (!p.version) throw Error("Política inválida ou desatualizada");
   if (p.version !== (state.settings.ai_policy_version || 1)) throw Error("Política inválida ou desatualizada");
   if (!p.value || Object.keys(p.value).length !== 6) throw Error("Política inválida ou desatualizada");
@@ -70,7 +70,7 @@ export function validateAIPolicyInput(p) {
 }
 
 export function setAIPolicy(state, p) {
-  validateAIPolicyInput(p);
+  validateAIPolicyInput(p,state);
   const v = p.value;
   state.settings.ai_policy = structuredClone(v);
   state.settings.ai_policy_version = p.version + 1;

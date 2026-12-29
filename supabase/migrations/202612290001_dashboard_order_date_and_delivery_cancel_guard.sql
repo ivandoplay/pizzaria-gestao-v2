@@ -63,7 +63,7 @@ declare
      and status in ('confirmed','failed')
    for update;
   if not found or nullif(trim(p_payload->>'reason'),'') is null then
-   raise exception 'Pedido presencial não pode ser cancelado; informe motivo';
+   raise exception 'Pedidos de delivery por motoboy não podem ser cancelados';
   end if;
   for item_row in select * from public.pf_items where order_id=o.id and cancelled_at is null loop
    if cardinality(item_row.flavor_ids)>0 then

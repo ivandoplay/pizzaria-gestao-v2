@@ -269,7 +269,7 @@ export function whatsappParts(value){
  return parts;
 }
 function safeIntegrationError(e){const msg=String(e?.message||"");return /^(?:MODEL_(?:LENGTH|EMPTY|JSON|SCHEMA)|Provedor HTTP [1-5][0-9]{2})$/.test(msg)?msg:e?.name==="TimeoutError"||e?.name==="AbortError"?"TIMEOUT":"OTHER"}
-export async function sendWhatsAppText(env,number,value,{before=async()=>true,onSending=async()=>null,onSent=async()=>{},fetcher=fetch}={}){
+export async function sendWhatsAppText(env,number,value,{before=async()=>true,onSending=async(_text)=>null,onSent=async(_reservation,_response)=>{},fetcher=fetch}={}){
  if(!/^\d{8,16}$/.test(number))throw Error("Destinatário inválido");
  const parts=whatsappParts(value);let sent=[];
  for(const text of parts){

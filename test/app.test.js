@@ -23,8 +23,8 @@ const stripModules=source=>source
   .replace(/^export\s*\{[\s\S]*?\};?\s*/gm,"")
   .replace(/^export\s+/gm,"");
 const appSource=readFileSync(new URL("../app.js",import.meta.url),"utf8")
-  .replace(/\\bcents\\b/g,"appCents")
-  .replace(/\\btableOccupied\\b/g,"appTableOccupied");
+  .replace(/\bcents\b/g,"appCents")
+  .replace(/\btableOccupied\b/g,"appTableOccupied");
 const source=stripModules(readFileSync(new URL("../core.js",import.meta.url),"utf8"))+"\n"+
   stripModules(appSource);
 const scopeNames=Object.keys(moduleScope).filter(name=>name!=="default"&&name!=="shiftSummary"&&/^[A-Za-z_$][\w$]*$/.test(name));

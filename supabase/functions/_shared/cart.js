@@ -2164,7 +2164,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   if(!actions.length)return {cart,reply:decision.reply||decision.clarification||"",preserveQuestion:true,rule:"ai_only_response",fallback:false,provider:decision.provider,modelUsed:true};
   const budget=canExecuteActions(totalToolActions,actions.length);
   if(!budget.allowed){
-   return {cart,reply:"",silent:true,handoff:false,rule:"ai_only_action_budget",fallback:false,provider:decision.provider,modelUsed:true};
+   return {cart,reply:"Ainda não consegui concluir com segurança. Pode me confirmar se deseja continuar com o pedido atual?",silent:false,handoff:false,rule:"ai_only_action_budget",fallback:false,provider:decision.provider,modelUsed:true};
   }
   const results=[];
   let changed=false;
@@ -2257,7 +2257,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   // recover from validation errors, perform dependent operations, or finish.
  }
   console.warn("PF_AI_ONLY_ITERATION_LIMIT",JSON.stringify({rounds:AI_AUTONOMY_LIMITS.maxModelRounds,toolActions:totalToolActions}));
-  return {cart,reply:"",silent:true,handoff:false,rule:"ai_only_iteration_limit",fallback:false,provider:lastDecision?.provider||"nvidia",modelUsed:!!lastDecision};
+  return {cart,reply:"Ainda não consegui concluir seu pedido com segurança. Pode me dizer se deseja continuar com os itens atuais?",silent:false,handoff:false,rule:"ai_only_iteration_limit",fallback:false,provider:lastDecision?.provider||"nvidia",modelUsed:!!lastDecision};
 }
 
 export async function cartTurn(state,stored,text,settings,env,fetcher=fetch){

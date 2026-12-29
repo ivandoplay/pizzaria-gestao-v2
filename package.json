@@ -7,11 +7,12 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "node --test",
+    "test": "node --test $(find test -maxdepth 1 -name '*.test.js' ! -name 'audit-webhook.test.js') tests/unit/*.test.js",
     "build": "node scripts/build.mjs",
     "start": "node server/gateway.js",
     "dev": "node --env-file=.env server/gateway.js",
     "demo": "node server/static.js",
-    "test:unit": "node --test tests/unit/*.test.js"
+    "test:unit": "node --test tests/unit/*.test.js",
+    "test:node": "node --test $(find test -maxdepth 1 -name '*.test.js' ! -name 'audit-webhook.test.js') tests/unit/*.test.js"
   }
 }

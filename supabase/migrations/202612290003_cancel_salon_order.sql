@@ -31,7 +31,7 @@ begin
     from public.pf_products p
    where p.id in (
      select unnest(
-       array[i.product_id,i.second_id] || i.flavor_ids || i.extra_ids
+       array[i.product_id,i.second_id] || coalesce(i.flavor_ids,'{}'::bigint[]) || coalesce(i.extra_ids,'{}'::bigint[])
      )
        from public.pf_items i
       where i.order_id=p_order and i.cancelled_at is null
@@ -46,7 +46,7 @@ begin
      for update
   loop
     if cardinality(item_row.flavor_ids)>0 then
-      foreach extra in array item_row.flavor_ids loop
+      foreach extra in array coalesce(item_row.flavor_ids,'{}'::bigint[]) loop
         perform private.stock_delta(extra,item_row.qty,'Cancelamento de comanda');
       end loop;
     else
@@ -57,7 +57,7 @@ begin
         perform private.stock_delta(item_row.second_id,item_row.qty,'Cancelamento de comanda');
       end if;
     end if;
-    foreach extra in array item_row.extra_ids loop
+    foreach extra in array coalesce(item_row.extra_ids,'{}'::bigint[]) loop
       perform private.stock_delta(extra,item_row.qty,'Cancelamento de comanda');
     end loop;
 

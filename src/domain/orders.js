@@ -95,6 +95,21 @@ export function cancelItem(state, actor, tableId, itemId, reason = "") {
   for (const pid of (x.flavors?.length ? x.flavors : [x.product, ...(x.second && x.second !== x.product ? [x.second] : [])]).concat(x.extras || [])) {
     applyStockDelta(state.products.find((p) => p.id === pid), x.qty, "Cancelamento");
   }
+  if (x.sent) {
+    state.jobs.push({
+      id: state.next++,
+      kind: "kitchen",
+      title: "CANCELAMENTO · " + t.name,
+      lines: [
+        "*** CANCELAR PREPARO ***",
+        x.qty + "x " + x.name,
+        "Motivo: " + (reason.trim() || "não informado"),
+        "Cancelado por: " + (actor?.name || "Garçom"),
+      ],
+      status: "pending",
+      at: new Date().toISOString(),
+    });
+  }
   t.items = t.items.filter((y) => y.id !== itemId);
   return { ...x, name: x.name, sent: x.sent };
 }

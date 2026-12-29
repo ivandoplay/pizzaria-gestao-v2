@@ -1,4 +1,5 @@
 """Mobile browser smoke test using the isolated demo; no production writes."""
+# Smoke coverage for the current modular UI and salon cancellation flow.
 import os
 import subprocess
 import time

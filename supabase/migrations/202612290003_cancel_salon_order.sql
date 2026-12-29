@@ -1,7 +1,7 @@
 -- Cancel an entire open salon tab, restore stock and notify kitchen for sent items.
 begin;
 
-create or replace function private.pf_cancel_salon_order(p_order bigint,p_reason text)
+create or replace function private.pf_cancel_salon_order(p_order bigint,p_table bigint,p_reason text)
 returns void
 language plpgsql
 security definer
@@ -20,7 +20,7 @@ begin
 
   select * into order_row
     from public.pf_orders
-   where id=p_order and channel='salon' and status='open'
+   where id=p_order and table_id=p_table and channel='salon' and status='open'
    for update;
   if not found then raise exception 'Comanda não encontrada ou já encerrada'; end if;
 
@@ -97,8 +97,7 @@ begin
 end
 $function$;
 
-revoke all on function private.pf_cancel_salon_order(bigint,text) from public,anon,authenticated;
-grant execute on function private.pf_cancel_salon_order(bigint,text) to authenticated;
+revoke all on function private.pf_cancel_salon_order(bigint,bigint,text) from public,anon,authenticated;
 
 do $migration$
 declare
@@ -106,7 +105,7 @@ declare
   anchor text := ' when ''bill'' then';
   call text := $call$
  when 'cancelSalonOrder' then
-  perform private.pf_cancel_salon_order((p_payload->>'orderId')::bigint,p_payload->>'reason');
+  perform private.pf_cancel_salon_order((p_payload->>'orderId')::bigint,(p_payload->>'table')::bigint,p_payload->>'reason');
 $call$;
 begin
   if strpos(d,anchor)=0 then raise exception 'Could not locate pf_action bill branch'; end if;

@@ -107,6 +107,8 @@ try:
             page.locator('#modal input[name="reason"]').fill("Cliente desistiu do restante")
             check_width(page,"cancel full tab")
             submit(page)
+            expect(page.locator("h1")).to_have_text("Mesas e comandas")
+            action(page,"tableSelect",1)
             expect(page.get_by_text("Nenhum pedido nesta mesa.")).to_be_visible()
             action(page,"newOrder")
             action(page,"addDraft",6)

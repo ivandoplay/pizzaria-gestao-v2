@@ -79,6 +79,7 @@ Não marcar uma aba como pronta apenas por estar visualmente bonita.
 - Datas e períodos devem respeitar o fuso de negócio definido pelo sistema; não depender inadvertidamente do fuso do dispositivo.
 - Ações financeiras e de estoque devem ser idempotentes ou protegidas contra duplicação quando aplicável.
 - Transações que alteram comandas, itens e estoque devem seguir uma ordem consistente de bloqueios: comanda/pedido primeiro, itens em ordem estável e produtos em ordem crescente de ID. Não inverter essa sequência entre cancelamento individual, cancelamento integral e inclusão de itens.
+- Logs nunca devem registrar mensagens completas de clientes, telefones, endereços, dados de pagamento, chaves ou corpos brutos de respostas dos provedores. Preferir IDs técnicos, contagens, status HTTP e códigos de erro sanitizados.
 - Acessibilidade básica: rótulos, foco visível, contraste, semântica e alvos de toque adequados.
 
 ## 8. Visão Geral — requisitos já aprovados

@@ -346,6 +346,8 @@ try:
             action(page,"simSend")
             expect(page.locator("#simLog")).to_contain_text("Perfil fictício: none")
             page.locator('#modal button[data-close]').first.click()
+            action(page,"aiTab","laboratorio")
+            check_width(page,"AI laboratory")
             action(page,"aiEval")
             expect(page.locator("#benchGo")).to_be_enabled()
             check_width(page,"Benchmark controls")

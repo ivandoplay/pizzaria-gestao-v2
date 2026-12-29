@@ -27,7 +27,7 @@ test("same provider is allowed for both roles and credentials remain isolated",a
  const fake=async(url)=>{
   calls++;
   assert.match(url,/integrate\.api\.nvidia\.com/);
-  return {ok:false,status:400,json:async()=>({})};
+  return {ok:false,status:400,text:async()=>"mocked provider error",json:async()=>({})};
  };
  await assert.rejects(
   ()=>evalStep({scenarioId:"checkout",customerProvider:"nvidia",attendantProvider:"nvidia"},cfg,fake),

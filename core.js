@@ -185,6 +185,7 @@ export function seed() {
 
 export function change(state, actor, action, p = {}) {
   const s = migrateCatalog(JSON.parse(JSON.stringify(state)));
+  let auditDetail = p;
   const now = new Date().toISOString();
   const id = () => s.next++;
   const require = (x, m) => {

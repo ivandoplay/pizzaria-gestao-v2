@@ -673,3 +673,29 @@ body.dark .pf-kpi{background:#1e1f26;border-color:#34353f}
 .ai-workspace-content{display:grid;gap:14px;min-width:0}
 .ai-workspace .ai-workspace-tabs{grid-template-columns:repeat(4,minmax(0,1fr));margin:0}
 @media(max-width:700px){.ai-workspace .ai-workspace-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* ===== Dashboard Visão Geral ===== */
+.dashboard-section-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:22px 0 10px}
+.dashboard-section-title h2{font-size:16px;font-weight:700;letter-spacing:-.25px}
+.dashboard-section-title>span{font-size:12px;color:var(--muted)}
+
+.finance-kpis,.operation-kpis,.stock-kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+@media(min-width:701px){.finance-kpis,.operation-kpis,.stock-kpis{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:1101px){.finance-kpis,.operation-kpis,.stock-kpis{grid-template-columns:repeat(4,1fr)}}
+
+.wa-kpi-accent{border-left:3px solid var(--accent)}
+
+.payment-breakdown{display:grid;gap:10px;margin-top:8px}
+.payment-item{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:12px;display:grid;gap:6px}
+.payment-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.payment-label{font-size:13px;font-weight:600}
+.payment-value{font-size:13px;font-weight:800;color:var(--accent)}
+.payment-bar{height:6px;background:var(--soft);border-radius:3px;overflow:hidden}
+.payment-fill{height:100%;background:var(--accent);border-radius:3px;transition:width .3s}
+.payment-pct{font-size:11px;font-weight:700;color:var(--muted);white-space:nowrap}
+
+.audit-timeline{display:grid;gap:8px}
+.audit-event{display:grid;grid-template-columns:60px 1fr;gap:10px;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:10px;align-items:center}
+.audit-time{font-size:11px;color:var(--muted);font-weight:600;white-space:nowrap}
+.audit-actor{font-size:11px;color:var(--mixed-foreground,var(--muted))}
+.audit-body{font-size:13px;color:var(--ink);line-height:1.4}

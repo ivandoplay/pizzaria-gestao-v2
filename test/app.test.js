@@ -39,7 +39,7 @@ function fixture({storage=new Map(),sessionStorage=new Map(),location={search:"?
   const values=[doc,local,session,location,cloud,{},URLSearchParams,crypto,()=>{},()=>0,renderDashboard,...scopeNames.map(name=>moduleScope[name])];
   const marker=source.indexOf('modal.addEventListener?.("cancel"');
   assert.ok(marker>0,"app initialization marker must exist");
-  const code=source.slice(0,marker)+"\\nreturn {view,render,set:(role,nextPage,mode)=>{actor=s.users.find(x=>x.role===role);page=nextPage;tableMode=mode||\"map\";},pages,addDraft,getCart:()=>cart,setStock:(id,n)=>s.products.find(x=>x.id===id).stock=n,periodStart,reportIncludes,setCatalog:x=>catalogTab=x,setSearch:x=>adminSearch=x,prepare:()=>{authenticated=true;connected=true;actor=s.users[2];page='tables';return {s,actor}},startOrder,commit,accept,get:()=>({cart,pendingSalon,tableMode})};";
+  const code=source.slice(0,marker)+"\nreturn {view,render,set:(role,nextPage,mode)=>{actor=s.users.find(x=>x.role===role);page=nextPage;tableMode=mode||\"map\";},pages,addDraft,getCart:()=>cart,setStock:(id,n)=>s.products.find(x=>x.id===id).stock=n,periodStart,reportIncludes,setCatalog:x=>catalogTab=x,setSearch:x=>adminSearch=x,prepare:()=>{authenticated=true;connected=true;actor=s.users[2];page='tables';return {s,actor}},startOrder,commit,accept,get:()=>({cart,pendingSalon,tableMode})};";
   return new Function(...params,code)(...values);
 }
 

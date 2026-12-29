@@ -52,6 +52,40 @@ test("cancelling an item already sent creates a kitchen cancellation ticket", ()
   assert.equal(s.tables[0].items.length, 0);
 });
 
+test("cancelling a full salon tab restores stock and notifies kitchen for sent items", () => {
+  let s = seed();
+  const waiter = s.users[2];
+  s = change(s, waiter, "add", { table: 1, product: 6, qty: 2 });
+  s = change(s, waiter, "send", { table: 1 });
+  s = change(s, waiter, "add", { table: 1, product: 7, qty: 1 });
+  const before = s.products[5].stock;
+  s = change(s, waiter, "cancelSalonOrder", { table: 1, reason: "Cliente desistiu" });
+  assert.equal(s.products[5].stock, before + 2);
+  assert.equal(s.products[6].stock, 24);
+  assert.equal(s.tables[0].items.length, 0);
+  assert.equal(s.jobs.filter(job => job.title.includes("CANCELAMENTO")).length, 1);
+  const cancellation = s.jobs.find(job => job.title.includes("CANCELAMENTO"));
+  assert.match(cancellation.lines.join(" "), /2x Coca-Cola/);
+  assert.match(cancellation.lines.join(" "), /Cliente desistiu/);
+});
+
+test("cancelling a full salon tab with no sent items does not print a kitchen notice", () => {
+  let s = seed();
+  const waiter = s.users[2];
+  s = change(s, waiter, "add", { table: 1, product: 6, qty: 1 });
+  s = change(s, waiter, "cancelSalonOrder", { table: 1, reason: "Pedido duplicado" });
+  assert.equal(s.tables[0].items.length, 0);
+  assert.equal(s.jobs.length, 0);
+});
+
+test("full salon tab cancellation requires a reason", () => {
+  const s = seed();
+  assert.throws(
+    () => change(s, s.users[2], "cancelSalonOrder", { table: 1, reason: "" }),
+    /motivo/i
+  );
+});
+
 test("pay order requires all items sent", () => {
   let s = seed();
   const a = s.users[1];

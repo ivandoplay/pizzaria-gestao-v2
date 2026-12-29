@@ -21,7 +21,8 @@ A função ativa também não valida o segredo próprio do webhook no código le
 - A fila estava sem itens pendentes, sem leases expirados e sem alertas pendentes. O último retorno registrado de `pg_net` para o scheduler foi em 2026-12-28 23:44 UTC, HTTP 200 com `drained/order_confirmed`. Portanto, os POSTs 400 recentes não são explicados pelo último ciclo conhecido do scheduler; a Evolution é a origem mais provável, mas ainda não confirmada.
 - Logs do runtime legado confirmam falhas de consulta à coluna inexistente `pf_products.prices`, tentativa de acesso REST ao schema `private` e referência a `aplicarRegrasDeOuro` não definida.
 - Cloudflare Pages tem o projeto `forno-gestao`, ligado ao repositório GitHub, com `uses_functions=false`. A lista de Workers consultada não contém um Worker Pizza Flow. Não há evidência de proxy Cloudflare no caminho do webhook; a documentação configura a Evolution diretamente para a URL da Edge Function Supabase.
-- Não foi possível confirmar o webhook atualmente registrado dentro da Evolution API: as credenciais estão protegidas no Vault e a operação de status exige uma sessão administrativa. Não inferir a URL registrada apenas pela documentação.
+- O webhook atualmente registrado na Evolution API foi confirmado por uma leitura GET somente de status, feita sem expor credenciais: está habilitado, aponta para `https://zazwnxzwfnsetkfzbual.supabase.co/functions/v1/pizza-flow-whatsapp`, usa os eventos `MESSAGES_UPSERT` e `SEND_MESSAGE`, `byEvents=false`, `base64=false` e o cabeçalho Authorization corresponde ao segredo guardado no Vault.
+- A Evolution é, portanto, a origem configurada para entregar eventos nesse endpoint. O formato de evento que ela envia é incompatível com o parser legado ativo, que exige `telefone` e `mensagem`; isso explica os HTTP 400 observados. O scheduler não explica esses POSTs recentes: a fila estava vazia e o último retorno registrado do `pg_net` foi um drain bem-sucedido em 2026-12-28 23:44 UTC.
 
 ## Alteração feita na branch de desenvolvimento
 
@@ -59,7 +60,7 @@ Commit adicional de CI: `c788fc2780d725e44452cac9980f4a21b6120dd2`
 1. Verificação Deno do endpoint concluída com sucesso; manter essa etapa no CI.
 2. Auditar compatibilidade do handler modular com os módulos atuais da branch e com as funções SQL já aplicadas.
 3. Completar testes sintéticos de duplicidade, falha de provedor, confirmação e retomada sem disparar mensagens reais.
-4. Confirmar o webhook registrado na Evolution API usando a operação administrativa somente de leitura.
+4. Webhook da Evolution confirmado em leitura somente de status; manter sua configuração atual.
 5. Preparar homologação isolada e um plano de rollback.
 6. Só depois de homologação e autorização explícita planejar a substituição da função ativa.
 

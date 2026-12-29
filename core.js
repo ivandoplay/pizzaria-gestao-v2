@@ -269,7 +269,7 @@ export function change(state, actor, action, p = {}) {
       break;
     case "cancelSalonOrder":
       allow("admin", "cash", "waiter");
-      cancelTableOrder(s, actor, p.table, p.reason);
+      auditDetail = { ...p, ...cancelTableOrder(s, actor, p.table, p.reason) };
       break;
     case "bill":
       allow("admin", "cash", "waiter");
@@ -365,7 +365,7 @@ export function change(state, actor, action, p = {}) {
       throw Error("Operação desconhecida");
   }
 
-  pushAudit(s, actor.name, action, ["cancel", "cancelSalonOrder"].includes(action) ? p : undefined);
+  pushAudit(s, actor.name, action, ["cancel", "cancelSalonOrder"].includes(action) ? auditDetail : undefined);
   return s;
 }
 

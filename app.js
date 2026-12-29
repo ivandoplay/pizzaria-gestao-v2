@@ -83,7 +83,16 @@ function currentAiPolicy(){const p=s.settings.ai_policy||{};return {semantic:p.s
 function whatsappView(){
  // usa estado global aiSection (não querystring)
  const tab = (id,label,icon) => `<button data-action="aiTab" data-id="${id}" class="${aiSection===id?'active':''}">${icon}<span>${label}</span></button>`;
- const tabs = `<nav class="ai-workspace-tabs pf-tabs-new">${tab("overview","Visão geral","◉")}${tab("conversas","Conversas","💬")}${tab("galeria","Galeria & Cardápio","🖼️")}${tab("personalidade","Personalidade","✨")}${tab("conexoes","Conexões","🔌")}</nav>`;
+ const tabs = `
+   <nav class="wa-nav" aria-label="Seções de WhatsApp e IA">
+     <span class="wa-nav-caption">ESPAÇO DE TRABALHO</span>
+     ${tab("overview","Visão geral","◉")}
+     ${tab("conversas","Conversas","💬")}
+     ${tab("galeria","Galeria & cardápio","▧")}
+     ${tab("personalidade","Personalidade","✦")}
+     ${tab("conexoes","Conexões","⌁")}
+     <span class="wa-nav-foot">PAINEL DE AUTOMAÇÃO</span>
+   </nav>`;
 
  const ready = aiEnabled;
  const commercial = s.settings.test_mode===false;
@@ -95,28 +104,22 @@ function whatsappView(){
 
  // Hero status - grande e bonito com gradiente pizza
  const statusHero = `
- <div class="pf-hero ${ready?'is-on':''}">
-   <div class="pf-hero-bg"></div>
-   <div class="pf-hero-content">
-     <div class="pf-hero-left">
-       <span class="pf-hero-badge">${ready?'🟢 AO VIVO':'⚪ DESLIGADO'} · ${commercial?'Produção':'Homologação'}</span>
-       <h1>${ready?'Atendimento automático ativo':'Atendimento pausado'}</h1>
-       <p>${ready?'A IA está respondendo no WhatsApp agora. Último evento: '+esc((s.settings.last_webhook_status||'sem evento')):'Novas mensagens ficarão na fila até você ligar a IA.'}</p>
-       <div class="pf-hero-actions">
-         <button data-action="aiToggle" class="pf-btn-hero ${ready?'is-off':''}">${ready?'⏸ Pausar IA':'▶ Ligar IA'}</button>
-         ${cloudMode?`<button data-action="aiMode" class="pf-btn-ghost">Alterar ambiente</button>`:''}
-       </div>
+   <section class="wa-status-card ${ready?'is-live':''}">
+     <div class="wa-status-main">
+       <div class="wa-status-overline"><span class="wa-status-dot"></span>${ready?'ATENDIMENTO EM EXECUÇÃO':'ATENDIMENTO PAUSADO'} <span class="wa-env">${commercial?'PRODUÇÃO':'HOMOLOGAÇÃO'}</span></div>
+       <div class="wa-status-title-row"><div><h2>${ready?'Sua operação está ativa':'Sua operação está em espera'}</h2><p>${ready?'A atendente está pronta para receber e responder mensagens.':'Ative o atendimento automático para começar a responder.'}</p></div>
+       <div class="wa-status-actions">
+         <button data-action="aiToggle" class="wa-toggle-button ${ready?'is-on':''}">${ready?'Ⅱ Pausar atendimento':'▶ Ativar atendimento'}</button>
+         ${cloudMode?'<button data-action="aiMode" class="wa-secondary-button">Ambiente</button>':''}
+       </div></div>
+       <small class="wa-last-event">Último evento: ${esc(s.settings.last_webhook_status||'Nenhum evento registrado')}</small>
      </div>
-     <div class="pf-hero-right">
-       <div class="pf-hero-kpis">
-         <div><strong>${(s.contacts||[]).length}</strong><small>Contatos</small></div>
-         <div><strong>${paused}</strong><small>Em humano</small></div>
-         <div><strong>${esc((aiNames[primary]||'—').split(' ')[0])}</strong><small>Modelo</small></div>
-       </div>
-       <div class="pf-hero-signal ${ready?'is-on':''}"><span></span>${ready?'Respondendo':'Aguardando'}</div>
+     <div class="wa-status-metrics">
+       <div><span>Contatos</span><strong>${(s.contacts||[]).length}</strong></div>
+       <div><span>Atendimento humano</span><strong>${paused}</strong></div>
+       <div><span>Motor principal</span><strong>${esc(aiNames[primary]||'—')}</strong></div>
      </div>
-   </div>
- </div>`;
+   </section>`;
 
  // Métricas rápidas estilo KPI cards
  const kpis = `
@@ -244,12 +247,35 @@ function whatsappView(){
  </section>`;
 
  let inner = "";
- if(aiSection==="overview") inner = kpis + `<div class="pf-two-col"><div>${conversationsTab}</div><div class="pf-stack"><section class="pf-section compact"><header class="pf-section-head"><div><h2>🌟 Mensagem inicial</h2><p>O cliente vê no primeiro “oi”</p></div><button data-action="welcomeEdit" class="pf-btn-small">Editar</button></header><div class="pf-bubble-preview is-hero">${esc(welcomeMsg)}</div></section>${galleryTab.slice(0,galleryTab.indexOf('</section>')+10)}</div></div>` + `<div class="pf-two-col">${personalidadePreview()}${connectionsPreview()}</div>`;
+ const sectionTitles = {
+   overview:["Visão geral","Acompanhe o atendimento, os contatos e a saúde da automação."],
+   conversas:["Central de conversas","Consulte os contatos e controle a automação de cada atendimento."],
+   galeria:["Galeria e cardápio","Organize as imagens que a atendente pode compartilhar."],
+   personalidade:["Personalidade da atendente","Defina o tom, as instruções e o conhecimento da sua atendente."],
+   conexoes:["Conexões e modelos","Gerencie o WhatsApp e os provedores que alimentam a inteligência."]
+ };
+ if(aiSection==="overview") inner = `
+   <div class="wa-overview">
+     <div class="wa-overview-primary">${kpis}${conversationsTab}</div>
+     <aside class="wa-overview-aside">
+       <section class="wa-feature-card wa-message-card">
+         <div class="wa-feature-heading"><div><span class="wa-feature-kicker">PRIMEIRO CONTATO</span><h3>Mensagem de boas-vindas</h3></div><button data-action="welcomeEdit" class="wa-icon-action" aria-label="Editar mensagem">✎</button></div>
+         <div class="pf-bubble-preview is-hero">${esc(welcomeMsg)}</div>
+         <small class="wa-feature-meta">${welcomeMsg.length}/300 caracteres</small>
+       </section>
+       ${connectionsPreview()}
+       ${personalidadePreview()}
+       <section class="wa-feature-card wa-shortcuts">
+         <span class="wa-feature-kicker">FERRAMENTAS</span>
+         <button data-action="aiSimulator">◉ <span><strong>Simular atendimento</strong><small>Teste uma conversa antes de publicar</small></span><b>↗</b></button>
+         <button data-action="aiDiagnostics">⌁ <span><strong>Diagnóstico do sistema</strong><small>Verifique fila, memória e provedores</small></span><b>↗</b></button>
+       </section>
+     </aside>
+   </div>`;
  else if(aiSection==="conversas") inner = conversationsTab;
  else if(aiSection==="galeria") inner = galleryTab;
  else if(aiSection==="personalidade") inner = personalityTab;
  else if(aiSection==="conexoes") inner = connectionsTab;
-
  // helpers preview
  function personalidadePreview(){
    return `<section class="pf-section"><header class="pf-section-head"><div><h2>✨ Personalidade</h2><p>${esc(s.settings.attendant_name||'Atendente')} · ${esc(s.settings.tone||'cordial')}</p></div><button data-action="settings" class="pf-btn-small">Editar</button></header><div class="pf-bubble-preview">${esc(welcomeMsg.slice(0,70))}...</div></section>`;
@@ -259,14 +285,26 @@ function whatsappView(){
  }
 
  return `
- <div class="pf-page">
-   <header class="pf-page-head">
-     <div><h1>WhatsApp e IA</h1><p>Seu atendente virtual — bonito, inteligente e pronto pra vender</p></div>
-     <button data-action="aiSimulator" class="pf-btn-primary">▶ Simular conversa</button>
+ <div class="wa-page">
+   <header class="wa-page-heading">
+     <div class="wa-heading-copy">
+       <div class="wa-breadcrumb">CANAIS <span>/</span> WHATSAPP E IA</div>
+       <h1>WhatsApp <span>&</span> Inteligência artificial</h1>
+       <p>Uma central para acompanhar conversas, automações e inteligência da sua pizzaria.</p>
+     </div>
+     <div class="wa-heading-actions">
+       <button data-action="aiSimulator" class="wa-secondary-button">◉ Simular conversa</button>
+       <button data-action="settings" class="wa-primary-button">⚙ Configurar atendente</button>
+     </div>
    </header>
    ${statusHero}
-   ${tabs}
-   <div class="pf-workspace">${inner}</div>
+   <div class="wa-workspace">
+     <aside class="wa-sidebar">${tabs}</aside>
+     <main class="wa-content">
+       <header class="wa-content-heading"><div><h2>${sectionTitles[aiSection]?.[0]||'WhatsApp e IA'}</h2><p>${sectionTitles[aiSection]?.[1]||''}</p></div><span class="wa-content-live"><i></i>${ready?'Sistema ativo':'Sistema pausado'}</span></header>
+       <div class="wa-content-body">${inner}</div>
+     </main>
+   </div>
  </div>`;
 }
 

@@ -36,13 +36,20 @@ Arquivo: `supabase/functions/pizza-flow-whatsapp/index.ts`
 
 Commit adicional de CI: `c788fc2780d725e44452cac9980f4a21b6120dd2`
 
-- Adicionada etapa de Deno para verificar as Edge Functions Supabase no workflow de validação. A verificação Deno foi inicialmente ampla demais e apontou problemas de tipagem preexistentes nas funções administrativas, no avaliador e no simulador. O workflow foi restringido ao entrypoint do WhatsApp. Após corrigir as tipagens do handler e dos callbacks de envio, o Deno check passou no commit `0a506b0cfb037d7b9f8e3c3da2055a40d78c07a2`. No mesmo commit, Pizza Flow CI e Pizza Flow validation concluíram com sucesso, incluindo testes unitários, suíte completa e build do painel.
+- Adicionada etapa de Deno para verificar as Edge Functions Supabase no workflow de validação. A verificação Deno foi inicialmente ampla demais e apontou problemas de tipagem preexistentes nas funções administrativas, no avaliador e no simulador. O workflow foi restringido ao entrypoint do WhatsApp. Após corrigir as tipagens do handler e dos callbacks de envio, o Deno check passou no commit `0a506b0cfb037d7b9f8e3c3da2055a40d78c07a2`. No commit `71a8ed67e9ad7ad6e346e0cc816886137c599aba`, Deno check, testes Deno do webhook, testes unitários, suíte completa, build do painel, Pizza Flow CI e Pizza Flow validation concluíram com sucesso.
+
+## Testes de integração não destrutivos
+
+- Foram executados testes sintéticos no banco dentro de `BEGIN ... ROLLBACK`: `pf_queue.enqueue` retornou `queued`, `pf_queue.claim` retornou `ready` com o evento sintético, `pf_queue.complete` retornou `ok=true` e `pf_service_event('begin')` retornou `ready` com carrinho vazio.
+- A transação foi revertida; nenhum evento, conversa ou pedido de teste permaneceu no banco.
+- Testes Deno cobrem normalização de mensagens recebidas, descarte de mensagens próprias/grupos, identificação de áudio, reserva/registro de saída e bloqueio de envio quando a conversa não está liberada.
 
 ## Estado de segurança e publicação
 
 - Nenhuma função de produção foi substituída.
 - Nenhuma migration foi aplicada durante esta auditoria.
 - Nenhuma alteração foi feita na configuração ou no webhook da Evolution.
+- A política atual do banco confirma `ai_policy.memory=false`, preservando a decisão de não compartilhar memória entre pedidos.
 - Nenhuma alteração foi publicada na branch `main`.
 - O PR #42 continua aberto em rascunho; não fazer merge enquanto houver divergência de arquitetura e testes pendentes.
 
@@ -50,7 +57,7 @@ Commit adicional de CI: `c788fc2780d725e44452cac9980f4a21b6120dd2`
 
 1. Verificação Deno do endpoint concluída com sucesso; manter essa etapa no CI.
 2. Auditar compatibilidade do handler modular com os módulos atuais da branch e com as funções SQL já aplicadas.
-3. Testar eventos sintéticos de entrada, saída, duplicidade, áudio, fila, falha de provedor, confirmação e retomada sem disparar mensagens reais.
+3. Completar testes sintéticos de duplicidade, falha de provedor, confirmação e retomada sem disparar mensagens reais.
 4. Confirmar o webhook registrado na Evolution API usando a operação administrativa somente de leitura.
 5. Preparar homologação isolada e um plano de rollback.
 6. Só depois de homologação e autorização explícita planejar a substituição da função ativa.

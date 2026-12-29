@@ -1,46 +1,418 @@
-import {defaultSizes,migrateCatalog,total,catalogItem,quote,isValidMoney,isPositiveMoney,cents,findProduct,findActiveProducts,findLowStockProducts,findOutOfStockProducts,getStockStatus,validateProductInput,validatePizzaPrices,validateStockMovement,applyStockDelta,validatePizzaSizeInput,isPizzaCategory,isAdicionalCategory,setPizzaSizesForValidation} from "./src/domain/catalog.js";
-export {defaultSizes,migrateCatalog,total,catalogItem,quote,isValidMoney,isPositiveMoney,cents,findProduct,findActiveProducts,findLowStockProducts,findOutOfStockProducts,getStockStatus,validateProductInput,validatePizzaPrices,validateStockMovement,applyStockDelta,validatePizzaSizeInput,isPizzaCategory,isAdicionalCategory,setPizzaSizesForValidation};
-export function seed(){
- const products=[["Calabresa","Pizza",4000,null,2200],["Margherita","Pizza",5000,null,2500],["Frango com catupiry","Pizza",5200,null,2600],["Portuguesa","Pizza",5600,null,2800],["Quatro queijos","Pizza",5800,null,2900],["Coca-Cola 350 ml","Bebida",800,32,350],["Guaraná 350 ml","Bebida",700,24,300],["Água mineral","Bebida",450,15,120],["Batata frita","Porção",2400,null,1000],["Coca-Cola 2 L","Bebida",1400,18,700],["Borda catupiry","Adicional",900,null,300],["Bacon extra","Adicional",600,null,200]].map(([name,category,price,stock,cost],i)=>({id:i+1,name,category,price,stock,cost,min:5,active:true}));
- return migrateCatalog({version:3,products,tables:Array.from({length:10},(_,i)=>({id:i+1,name:"Mesa "+String(i+1).padStart(2,"0"),items:[]})),users:[{id:1,name:"Admin Demo",role:"admin",active:true},{id:2,name:"Caixa Demo",role:"cash",active:true},{id:3,name:"Garçom Demo",role:"waiter",active:true},{id:4,name:"Entregador Demo",role:"driver",active:true}],sales:[],stockLog:[],audit:[],jobs:[],shifts:[],shift:null,moves:[],deliveries:[],zones:[{name:"Centro",fee:500},{name:"Jardim América",fee:800},{name:"Vila Nova",fee:1000}],conversations:[],settings:{hours:{},provider:"gemini",fallback:"nvidia",audio:"groq",model:"",instructions:"Atenda cordialmente, consulte o cardápio e confirme itens, endereço, taxa e pagamento.",enabled:false},next:100});
+// ============================================================================
+// core.js — Camada de orquestração (delega para src/domain/)
+// Mantido para compatibilidade com server/gateway.js e app.js
+// ============================================================================
+
+import {
+  defaultSizes,
+  migrateCatalog,
+  total,
+  catalogItem,
+  quote,
+  isValidMoney,
+  isPositiveMoney,
+  cents,
+  findProduct,
+  findActiveProducts,
+  findLowStockProducts,
+  findOutOfStockProducts,
+  getStockStatus,
+  validateProductInput,
+  validatePizzaPrices,
+  validateStockMovement,
+  applyStockDelta,
+  validatePizzaSizeInput,
+  isPizzaCategory,
+  isAdicionalCategory,
+  setPizzaSizesForValidation,
+} from "./src/domain/catalog.js";
+
+import {
+  createTable,
+  editTable,
+  deleteTable,
+  tableOccupied,
+  filterTables,
+  totalTableItems,
+} from "./src/domain/tables.js";
+
+import {
+  createOrder,
+  addItemToTable,
+  sendBatch,
+  sendOrder,
+  cancelItem,
+  createBill,
+  payOrder,
+  validatePayments,
+  getOpenOrder,
+} from "./src/domain/orders.js";
+
+import {
+  openShift,
+  cashMove,
+  closeShift,
+  shiftSummary as cashShiftSummary,
+} from "./src/domain/cash.js";
+
+import {
+  createDelivery,
+  dispatchDelivery,
+  deliverDelivery,
+  remitDelivery,
+  failDelivery,
+} from "./src/domain/delivery.js";
+
+import {
+  createUser,
+  editUser,
+  toggleUser,
+  ROLE_LABELS,
+} from "./src/domain/users.js";
+
+import { markPrintJobManual } from "./src/domain/print.js";
+
+import {
+  upsertZone,
+  upsertPizzaSize,
+  setAIPolicy,
+  updateSettings,
+  updateHours,
+} from "./src/domain/settings.js";
+
+import {
+  createConversation,
+  toggleConversationPause,
+} from "./src/domain/conversations.js";
+
+import { pushAudit, getAudit, AUDIT_LABELS } from "./src/domain/audit.js";
+
+export {
+  defaultSizes,
+  migrateCatalog,
+  total,
+  catalogItem,
+  quote,
+  isValidMoney,
+  isPositiveMoney,
+  cents,
+  findProduct,
+  findActiveProducts,
+  findLowStockProducts,
+  findOutOfStockProducts,
+  getStockStatus,
+  validateProductInput,
+  validatePizzaPrices,
+  validateStockMovement,
+  applyStockDelta,
+  validatePizzaSizeInput,
+  isPizzaCategory,
+  isAdicionalCategory,
+  setPizzaSizesForValidation,
+  cashShiftSummary as shiftSummary,
+  ROLE_LABELS,
+  AUDIT_LABELS,
+};
+
+export function seed() {
+  const products = [
+    ["Calabresa", "Pizza", 4000, null, 2200],
+    ["Margherita", "Pizza", 5000, null, 2500],
+    ["Frango com catupiry", "Pizza", 5200, null, 2600],
+    ["Portuguesa", "Pizza", 5600, null, 2800],
+    ["Quatro queijos", "Pizza", 5800, null, 2900],
+    ["Coca-Cola 350 ml", "Bebida", 800, 32, 350],
+    ["Guaraná 350 ml", "Bebida", 700, 24, 300],
+    ["Água mineral", "Bebida", 450, 15, 120],
+    ["Batata frita", "Porção", 2400, null, 1000],
+    ["Coca-Cola 2 L", "Bebida", 1400, 18, 700],
+    ["Borda catupiry", "Adicional", 900, null, 300],
+    ["Bacon extra", "Adicional", 600, null, 200],
+  ].map(([name, category, price, stock, cost], i) => ({
+    id: i + 1,
+    name,
+    category,
+    price,
+    stock,
+    cost,
+    min: 5,
+    active: true,
+  }));
+  return migrateCatalog({
+    version: 3,
+    products,
+    tables: Array.from({ length: 10 }, (_, i) => ({
+      id: i + 1,
+      name: "Mesa " + String(i + 1).padStart(2, "0"),
+      items: [],
+    })),
+    users: [
+      { id: 1, name: "Admin Demo", role: "admin", active: true },
+      { id: 2, name: "Caixa Demo", role: "cash", active: true },
+      { id: 3, name: "Garçom Demo", role: "waiter", active: true },
+      { id: 4, name: "Entregador Demo", role: "driver", active: true },
+    ],
+    sales: [],
+    stockLog: [],
+    audit: [],
+    jobs: [],
+    shifts: [],
+    shift: null,
+    moves: [],
+    deliveries: [],
+    zones: [
+      { name: "Centro", fee: 500 },
+      { name: "Jardim América", fee: 800 },
+      { name: "Vila Nova", fee: 1000 },
+    ],
+    conversations: [],
+    settings: {
+      hours: {},
+      provider: "gemini",
+      fallback: "nvidia",
+      audio: "groq",
+      model: "",
+      instructions:
+        "Atenda cordialmente, consulte o cardápio e confirme itens, endereço, taxa e pagamento.",
+      enabled: false,
+    },
+    next: 100,
+  });
 }
 
-export function change(state,actor,action,p={}){
- const s=migrateCatalog(JSON.parse(JSON.stringify(state))),now=new Date().toISOString(),id=()=>s.next++,require=(x,m)=>{if(!x)throw Error(m)},money=n=>Number.isSafeInteger(n)&&n>=0,role=actor.role,allow=(...roles)=>require(roles.includes(role),"Acesso não permitido"),table=()=>{const t=s.tables.find(t=>t.id===p.table);require(t,"Mesa inválida");return t},product=i=>{const x=s.products.find(x=>x.id===i&&x.active);require(x,"Produto indisponível");return x},stock=(i,n,why)=>{const x=s.products.find(x=>x.id===i);if(x.stock===null)return;require(Number.isSafeInteger(n)&&x.stock+n>=0,"Estoque insuficiente: "+x.name);x.stock+=n;s.stockLog.push({id:id(),product:x.name,qty:n,balance:x.stock,why,at:now,actor:actor.name})},job=(kind,title,lines)=>s.jobs.push({id:id(),kind,title,lines,status:"pending",at:now}),payments=(list,amount)=>{require(Array.isArray(list)&&list.length&&list.every(x=>["Pix","Dinheiro","Cartão"].includes(x.method)&&money(x.value)&&x.value>0),"Pagamento inválido");require(list.reduce((a,x)=>a+x.value,0)===amount,"Pagamentos devem somar o total");return list},finish=(items,amount,ps,channel,ref,driver)=>{require(s.shift,"Abra o caixa antes de receber");s.sales.push({id:id(),shift:s.shift.id,items,amount,payments:payments(ps,amount).map(x=>({...x,actor:actor.id})),channel,ref,driver,at:now});};
- switch(action){
- case "table":{allow("admin","cash","waiter");const name=String(p.name||"").trim();require(name.length>=1&&name.length<=60&&!s.tables.some(t=>t.name.trim().toLowerCase()===name.toLowerCase()),"Nome de mesa inválido ou duplicado");s.tables.push({id:id(),name,items:[]});break;}
- case "tableEdit":{allow("admin","cash","waiter");const t=table(),name=String(p.name||"").trim();require(t.name===p.previousName,"Mesa alterada; atualize a tela");require(name.length>=1&&name.length<=60&&!s.tables.some(x=>x.id!==t.id&&x.name.trim().toLowerCase()===name.toLowerCase()),"Nome de mesa inválido ou duplicado");t.name=name;break;}
- case "tableDelete":{allow("admin","cash","waiter");const t=table();require(t.name===p.previousName,"Mesa alterada; atualize a tela");require(!t.items.length&&!t.orderId,"Não é possível excluir uma mesa com comanda aberta");s.tables=s.tables.filter(x=>x.id!==t.id);break;}
- case "add":{allow("admin","cash","waiter");const t=table(),x=catalogItem(s,p);if(!t.items.length)t.orderName=t.name;for(const pid of (x.flavors.length?x.flavors:[x.product]).concat(x.extras))stock(pid,-x.qty,"Reserva salão");t.items.push({...x,id:id(),sent:false});break;}
- case "sendBatch":{allow("admin","cash","waiter");const t=table();require(Array.isArray(p.items)&&p.items.length>0&&p.items.length<=30,"Carrinho inválido");require(!t.items.some(x=>!x.sent),"Envie ou cancele itens pendentes primeiro");let next=s;for(const spec of p.items){require(Number.isSafeInteger(spec.expectedPrice),"Preço esperado obrigatório");next=change(next,actor,"add",{...spec,table:p.table})}return change(next,actor,"send",{table:p.table});}
- case "send":{allow("admin","cash","waiter");const t=table(),items=t.items.filter(x=>!x.sent);require(items.length,"Nenhum item novo");job("kitchen",t.name,["Atendente: "+actor.name,...items.map(x=>x.qty+"x "+x.name+(x.note?" | "+x.note:""))]);items.forEach(x=>{x.sent=true;x.printStatus="pending"});break;}
- case "cancel":{allow("admin","cash","waiter");const t=table(),x=t.items.find(x=>x.id===p.item);require(x,"Item inválido");for(const pid of (x.flavors?.length?x.flavors:[x.product,...(x.second&&x.second!==x.product?[x.second]:[])]).concat(x.extras||[]))stock(pid,x.qty,"Cancelamento");t.items=t.items.filter(y=>y.id!==x.id);p={...p,name:x.name,sent:x.sent};break;}
- case "bill":{allow("admin","cash","waiter");const t=table();require(t.items.length,"Comanda vazia");job("bill",t.name,[...t.items.map(x=>x.qty+"x "+x.name+" · R$ "+(x.price*x.qty/100).toFixed(2)),"TOTAL R$ "+(total(t.items)/100).toFixed(2)]);break;}
- case "pay":{allow("admin","cash","waiter");const t=table();require(t.items.length&&t.items.every(x=>x.sent),"Envie os itens à cozinha primeiro");const amount=total(t.items);finish(t.items,amount,p.payments,"salão",t.orderName||t.name,null);if(p.print!==false)job("receipt",t.name,["TOTAL R$ "+(amount/100).toFixed(2),...p.payments.map(x=>x.method+" R$ "+(x.value/100).toFixed(2))]);t.items=[];delete t.orderName;break;}
- case "open":allow("admin","cash");require(!s.shift&&money(p.initial),"Turno aberto ou saldo inválido");s.shift={id:id(),initial:p.initial,at:now,actor:actor.name};break;
- case "move":allow("admin","cash");require(s.shift&&money(p.value)&&p.value>0&&["Sangria","Reforço"].includes(p.kind)&&p.reason,"Informe valor e motivo");s.moves.push({...p,id:id(),shift:s.shift.id,at:now,actor:actor.name});break;
- case "close":{allow("admin","cash");require(s.shift&&money(p.counted),"Informe o valor contado");require(!s.deliveries.some(d=>d.status==="out"),"Há entregas em andamento");require(!s.sales.some(x=>x.shift===s.shift.id&&x.driver&&x.payments.some(p=>p.method==="Dinheiro")&&!x.remittedAt),"Há dinheiro de entregadores sem repasse confirmado");let summary=shiftSummary(s);s.shifts.push({...s.shift,...summary,counted:p.counted,difference:p.counted-summary.expected,closed:now});s.shift=null;break;}
- case "pizzaSize":{allow("admin");const code=String(p.code||"").trim().toUpperCase();require(/^[A-Z0-9_-]{1,16}$/.test(code)&&String(p.name||"").trim()&&Number.isInteger(p.maxFlavors)&&p.maxFlavors>=1&&p.maxFlavors<=8,"Tamanho inválido");const z={code,name:p.name,maxFlavors:p.maxFlavors,active:p.active!==false};const old=s.pizzaSizes.find(x=>x.code===code);for(const k of ["slices","diameterCm","servesMin","servesMax"]){if(Object.hasOwn(p,k))z[k]=p[k];}const meta={...old,...z};const bounded=(x,max,integer=true)=>x==null||typeof x==="number"&&Number.isFinite(x)&&x>=1&&x<=max&&(!integer||Number.isInteger(x));require(bounded(meta.slices,64)&&bounded(meta.diameterCm,200,false)&&bounded(meta.servesMin,100)&&bounded(meta.servesMax,100)&&(meta.servesMin==null&&meta.servesMax==null||meta.servesMin!=null&&meta.servesMax!=null&&meta.servesMin<=meta.servesMax),"Características do tamanho inválidas");if(old)Object.assign(old,z);else s.pizzaSizes.push(z);break;}
- case "product":{allow("admin");require(p.name&&["Pizza","Bebida","Porção","Adicional"].includes(p.category)&&money(p.price)&&p.price>0&&money(p.min),"Produto inválido");const old=s.products.find(x=>x.id===p.id),prices=p.category==="Pizza"?(p.prices||old?.prices||{}):{};require(Object.entries(prices).every(([k,v])=>s.pizzaSizes.some(z=>z.code===k)&&Number.isSafeInteger(v)&&v>0&&v<100000000),"Tabela de preços inválida");const fields={name:p.name,category:p.category,price:p.price,prices,min:p.min,active:p.active!==false};if(Object.hasOwn(p,"ingredients")){require(p.ingredients===null||Array.isArray(p.ingredients)&&p.ingredients.length<=40&&p.ingredients.every(i=>typeof i==="string"&&i.trim().length>=1&&i.trim().length<=120),"Ingredientes inválidos");fields.ingredients=p.ingredients?.length?p.ingredients.map(i=>i.trim()):null;}if(old){require((old.stock===null)===(!p.control),"Não altere o tipo de controle de produto existente");Object.assign(old,fields)}else s.products.push({id:id(),...fields,stock:p.control?0:null});break;}
- case "stock":{allow("admin");const x=s.products.find(x=>x.id===p.product);require(x&&x.stock!==null&&Number.isSafeInteger(p.qty)&&p.qty!==0&&p.reason,"Movimentação inválida");require(p.expectedStock===undefined||p.expectedStock===x.stock,"Saldo alterado; atualize antes de ajustar");require(x.category!=="Pizza"||p.price==null,"Altere preços de pizza por tamanho");stock(x.id,p.qty,p.reason);if(p.price!==null){require(money(p.price)&&p.price>0,"Preço inválido");x.price=p.price}break;}
- case "user":{allow("admin");const login=String(p.username??"").trim().toLowerCase();require(p.name&&["admin","cash","waiter","driver"].includes(p.role)&&/^[a-z0-9][a-z0-9._-]{2,31}$/.test(login)&&!login.endsWith(".")&&!login.includes("..")&&!s.users.some(u=>u.login===login),"Usuário inválido ou já cadastrado");s.users.push({id:id(),name:p.name,login,role:p.role,active:true});break;}
- case "userEdit":{allow("admin");const u=s.users.find(x=>x.id===p.id),name=String(p.name||"").trim();require(u&&u.id!==actor.id&&u.role!=="admin"&&u.name===p.previousName&&u.role===p.previousRole,"Acesso protegido ou alterado");require(name.length>0&&name.length<=120&&["cash","waiter","driver","print_agent"].includes(p.role),"Dados inválidos");require(u.role===p.role||(u.role!=="print_agent"&&p.role!=="print_agent"&&!s.deliveries.some(d=>d.driver===u.id&&d.status==="out")),"Perfil protegido ou com entrega em andamento");u.name=name;u.role=p.role;break;}
- case "toggleUser":{allow("admin");const u=s.users.find(x=>x.id===p.id);require(u&&u.id!==actor.id&&u.role!=="admin","Usuário protegido");u.active=!u.active;break;}
- case "zone":{allow("admin");require(p.name&&money(p.fee),"Bairro inválido");const z=s.zones.find(z=>z.name.toLowerCase()===p.name.toLowerCase());if(z)z.fee=p.fee;else s.zones.push({name:p.name,fee:p.fee});break;}
- case "delivery":{allow("admin","cash");let z=s.zones.find(x=>x.name===p.zone);require(z&&typeof p.customer==="string"&&p.customer.trim()&&typeof p.address==="string"&&p.address.trim(),"Informe cliente, endereço e bairro");let specs=p.items||[{product:p.product,qty:p.qty}];require(Array.isArray(specs)&&specs.length>0&&specs.length<=30,"Pedido inválido");let items=[];for(const spec of specs){const x=catalogItem(s,spec);for(const pid of (x.flavors.length?x.flavors:[x.product]).concat(x.extras))stock(pid,-x.qty,"Reserva delivery");items.push({...x,id:id()})}let d={id:id(),customer:p.customer,address:p.address,zone:z.name,fee:z.fee,items,amount:total(items)+z.fee,status:"confirmed",driver:null,requestedMethod:p.method||null,at:now};s.deliveries.push(d);job("kitchen","Delivery #"+d.id,items.map(x=>x.qty+"x "+x.name+(x.note?" | "+x.note:"")));break;}
- case "dispatch":{allow("admin","cash");let d=s.deliveries.find(x=>x.id===p.id),u=s.users.find(x=>x.id===p.driver&&x.active&&x.role==="driver");require(s.shift&&d&&["confirmed","failed"].includes(d.status)&&u,"Entrega ou entregador inválido, ou caixa fechado");d.driver=u.id;d.status="out";break;}
- case "delivered":{allow("driver");let d=s.deliveries.find(x=>x.id===p.id);require(d&&d.status==="out"&&d.driver===actor.id,"Entrega indisponível");require(["Pix","Dinheiro","Cartão"].includes(p.method),"Pagamento inválido");let received=p.method==="Dinheiro"?p.received:d.amount;require(money(received)&&received>=d.amount,"Valor recebido insuficiente");finish(d.items,d.amount,[{method:p.method,value:d.amount}],"delivery","#"+d.id,actor.id);Object.assign(d,{status:"delivered",method:p.method,received,change:received-d.amount,closed:now});break;}
- case "remit":{allow("admin");let sale=s.sales.find(x=>x.id===p.id&&x.driver&&x.shift===s.shift?.id&&x.payments.some(x=>x.method==="Dinheiro")&&!x.remittedAt);require(sale,"Repasse inválido ou já registrado");sale.remittedAt=now;sale.remittedBy=actor.name;break;}
- case "failed":{allow("driver");let d=s.deliveries.find(x=>x.id===p.id);require(d&&d.status==="out"&&d.driver===actor.id&&p.reason,"Informe o motivo");d.status="failed";d.reason=p.reason;break;}
- case "conversation":allow("admin");require(p.customer&&p.message,"Informe cliente e mensagem");s.conversations.push({id:id(),customer:p.customer,message:p.message,paused:false,at:now});break;
- case "pause":{allow("admin");const c=s.conversations.find(x=>x.id===p.id);require(c,"Conversa inválida");c.paused=!c.paused;break;}
- case "hours":allow("admin");s.settings.hours=p.hours;break;
- case "aiPolicy":{allow("admin");const v=p.value;require(p.version===(s.settings.ai_policy_version||1)&&v&&Object.keys(v).length===6&&["semantic","knowledge","recommendations","memory"].every(k=>typeof v[k]==="boolean")&&[1,2,3].includes(v.handoff_after)&&[1,2,3].includes(v.provider_attempts),"Política inválida ou desatualizada");s.settings.ai_policy=structuredClone(v);s.settings.ai_policy_version=p.version+1;break;}
- case "settings":allow("admin");s.settings={...s.settings,...p,enabled:false};break;
- case "print":{allow("admin","cash");let j=s.jobs.find(x=>x.id===p.id);require(j&&j.status==="pending","Impressão indisponível");j.status="manual";break;}
- default:throw Error("Operação desconhecida");
- }
- s.audit.push({id:id(),action,actor:actor.name,at:now,detail:action==="cancel"?p:undefined});return s;
+export function change(state, actor, action, p = {}) {
+  const s = migrateCatalog(JSON.parse(JSON.stringify(state)));
+  const now = new Date().toISOString();
+  const id = () => s.next++;
+  const require = (x, m) => {
+    if (!x) throw Error(m);
+  };
+  const money = (n) => Number.isSafeInteger(n) && n >= 0;
+  const role = actor.role;
+  const allow = (...roles) => require(roles.includes(role), "Acesso não permitido");
+  const table = () => {
+    const t = s.tables.find((t) => t.id === p.table);
+    require(t, "Mesa inválida");
+    return t;
+  };
+  const product = (i) => {
+    const x = s.products.find((x) => x.id === i && x.active);
+    require(x, "Produto indisponível");
+    return x;
+  };
+  const stock = (i, n, why) => {
+    const x = s.products.find((x) => x.id === i);
+    if (x.stock === null) return;
+    require(Number.isSafeInteger(n) && x.stock + n >= 0, "Estoque insuficiente: " + x.name);
+    x.stock += n;
+    s.stockLog.push({ id: id(), product: x.name, qty: n, balance: x.stock, why, at: now, actor: actor.name });
+  };
+  const job = (kind, title, lines) =>
+    s.jobs.push({ id: id(), kind, title, lines, status: "pending", at: now });
+  const payments = (list, amount) => {
+    require(
+      Array.isArray(list) &&
+        list.length &&
+        list.every(
+          (x) =>
+            ["Pix", "Dinheiro", "Cartão"].includes(x.method) && money(x.value) && x.value > 0
+        ),
+      "Pagamento inválido"
+    );
+    require(list.reduce((a, x) => a + x.value, 0) === amount, "Pagamentos devem somar o total");
+    return list;
+  };
+  const finish = (items, amount, ps, channel, ref, driver) => {
+    require(s.shift, "Abra o caixa antes de receber");
+    s.sales.push({
+      id: id(),
+      shift: s.shift.id,
+      items,
+      amount,
+      payments: payments(ps, amount).map((x) => ({ ...x, actor: actor.id })),
+      channel,
+      ref,
+      driver,
+      at: now,
+    });
+  };
+
+  switch (action) {
+    case "table":
+      allow("admin", "cash", "waiter");
+      createTable(s, actor, p.name);
+      break;
+    case "tableEdit":
+      allow("admin", "cash", "waiter");
+      editTable(s, actor, table().id, p.previousName, p.name);
+      break;
+    case "tableDelete":
+      allow("admin", "cash", "waiter");
+      deleteTable(s, actor, table().id, p.previousName);
+      break;
+    case "add":
+      allow("admin", "cash", "waiter");
+      addItemToTable(s, actor, p.table, p);
+      break;
+    case "sendBatch":
+      return sendBatch(s, actor, p.table, p.items);
+    case "send":
+      sendOrder(s, actor, p.table);
+      break;
+    case "cancel":
+      allow("admin", "cash", "waiter");
+      cancelItem(s, actor, p.table, p.item, p.reason);
+      p = { ...p, name: p.name, sent: p.sent };
+      break;
+    case "bill":
+      allow("admin", "cash", "waiter");
+      createBill(s, actor, p.table);
+      break;
+    case "pay":
+      allow("admin", "cash", "waiter");
+      payOrder(s, actor, p.table, p.payments, p.print);
+      break;
+    case "open":
+      allow("admin", "cash");
+      openShift(s, actor, p.initial);
+      break;
+    case "move":
+      allow("admin", "cash");
+      cashMove(s, actor, p.kind, p.value, p.reason);
+      break;
+    case "close":
+      allow("admin", "cash");
+      closeShift(s, actor, p.counted);
+      break;
+    case "pizzaSize":
+      allow("admin");
+      upsertPizzaSize(s, p);
+      break;
+    case "product":
+      allow("admin");
+      upsertProduct(s, p);
+      break;
+    case "stock":
+      allow("admin");
+      applyStockMovement(s, p);
+      break;
+    case "user":
+      allow("admin");
+      createUser(s, actor, p);
+      break;
+    case "userEdit":
+      allow("admin");
+      editUser(s, actor, p);
+      break;
+    case "toggleUser":
+      allow("admin");
+      toggleUser(s, actor, p.id);
+      break;
+    case "zone":
+      allow("admin");
+      upsertZone(s, p);
+      break;
+    case "delivery":
+      return createDelivery(s, actor, p);
+    case "dispatch":
+      allow("admin", "cash");
+      dispatchDelivery(s, actor, p.id, p.driver);
+      break;
+    case "delivered":
+      allow("driver");
+      deliverDelivery(s, actor, p.id, p.method, p.received);
+      break;
+    case "remit":
+      allow("admin");
+      remitDelivery(s, actor, p.id);
+      break;
+    case "failed":
+      allow("driver");
+      failDelivery(s, actor, p.id, p.reason);
+      break;
+    case "conversation":
+      allow("admin");
+      createConversation(s, p.customer, p.message);
+      break;
+    case "pause":
+      allow("admin");
+      toggleConversationPause(s, p.id);
+      break;
+    case "hours":
+      allow("admin");
+      updateHours(s, p);
+      break;
+    case "aiPolicy":
+      allow("admin");
+      setAIPolicy(s, p);
+      break;
+    case "settings":
+      allow("admin");
+      updateSettings(s, p);
+      break;
+    case "print":
+      allow("admin", "cash");
+      markPrintJobManual(s, actor, p.id);
+      break;
+    default:
+      throw Error("Operação desconhecida");
+  }
+
+  pushAudit(s, actor.name, action, action === "cancel" ? p : undefined);
+  return s;
 }
 
-export function shiftSummary(s){let ps=s.sales.filter(x=>x.shift===s.shift?.id).flatMap(x=>x.payments),by=Object.fromEntries(["Pix","Dinheiro","Cartão"].map(m=>[m,ps.filter(p=>p.method===m).reduce((n,p)=>n+p.value,0)]));let moves=s.moves.filter(x=>x.shift===s.shift?.id),reinforce=moves.filter(x=>x.kind==="Reforço").reduce((n,x)=>n+x.value,0),withdraw=moves.filter(x=>x.kind==="Sangria").reduce((n,x)=>n+x.value,0);return {by,reinforce,withdraw,expected:(s.shift?.initial||0)+by.Dinheiro+reinforce-withdraw-s.sales.filter(x=>x.shift===s.shift?.id&&x.driver&&!x.remittedAt).flatMap(x=>x.payments).filter(x=>x.method==="Dinheiro").reduce((n,x)=>n+x.value,0)}}
+function upsertProduct(state, p) {
+  requireCategory(p.category);
+  if (!p.name) throw Error("Produto inválido");
+  if (!money(p.price) || p.price <= 0) throw Error("Produto inválido");
+  if (!money(p.min)) throw Error("Produto inválido");
+  const prices = p.category === "Pizza" ? (p.prices || undefined || {}) : {};
+  validatePizzaPrices(prices, state.pizzaSizes);
+  const old = state.products.find((x) => x.id === p.id);
+  const fields = {
+    name: p.name,
+    category: p.category,
+    price: p.price,
+    prices,
+    min: p.min,
+    active: p.active !== false,
+  };
+  if (Object.hasOwn(p, "ingredients")) {
+    if (
+      p.ingredients !== null &&
+      (!Array.isArray(p.ingredients) ||
+        p.ingredients.length > 40 ||
+        !p.ingredients.every((i) => typeof i === "string" && i.trim().length >= 1 && i.trim().length <= 120))
+    ) {
+      throw Error("Ingredientes inválidos");
+    }
+    fields.ingredients = p.ingredients?.length ? p.ingredients.map((i) => i.trim()) : null;
+  }
+  if (old) {
+    if ((old.stock === null) !== (!p.control)) throw Error("Não altere o tipo de controle de produto existente");
+    Object.assign(old, fields);
+  } else {
+    state.products.push({ id: id(), ...fields, stock: p.control ? 0 : null });
+  }
+}
+
+function applyStockMovement(state, p) {
+  const x = state.products.find((x) => x.id === p.product);
+  if (!x || x.stock === null) throw Error("Movimentação inválida");
+  if (!Number.isSafeInteger(p.qty) || p.qty === 0) throw Error("Movimentação inválida");
+  if (!p.reason) throw Error("Movimentação inválida");
+  if (p.expectedStock !== undefined && p.expectedStock !== x.stock) throw Error("Saldo alterado; atualize antes de ajustar");
+  if (x.category === "Pizza" && p.price != null) throw Error("Altere preços de pizza por tamanho");
+  applyStockDelta(x, p.qty, p.reason);
+  if (p.price != null) {
+    if (!money(p.price) || p.price <= 0) throw Error("Preço inválido");
+    x.price = p.price;
+  }
+}
+
+function requireCategory(category) {
+  if (!["Pizza", "Bebida", "Porção", "Adicional"].includes(category)) throw Error("Produto inválido");
+}
+
+

@@ -675,7 +675,7 @@ function drinkSelection(state,c,t){
  const pending=c.drinkList&&Date.now()-c.drinkList.at<900000?c.drinkList:null;
  const inquiryText=normalizeBR(t.replace(/[?!.,]+$/,"").trim().replace(/^(?:sim|claro|quero sim|pode ser|beleza|ok)[, ]+/,"")).replace(/\s+(?:ai|por favor)$/,"");
  const explicitInquiry=/^(?:(?:quais|que) (?:as )?(?:bebidas|refrigerantes|refris|opcoes de bebidas)(?: (?:voces )?tem| disponiveis)?|(?:(?:voces )?tem|mostra|me mostra) (?:bebidas?|refrigerantes?|refris?))$/.test(inquiryText);
- const contextualInquiry=(c.awaiting==="upsell"||c.awaiting==="drinkChoice"||!!pending)&&/^(?:quais(?: (?:as |sao as )?opcoes)?(?: (?:voces )?tem)?|que(?: (?:as |sao as )?opcoes)?(?: (?:voces )?tem)?|qual(?: (?:as |sao as )?opcoes)?(?: (?:voces )?tem)?|(?:me )?(?:fala|fale|mostra|mostre|diz|diga|manda|mande)(?: (?:quais|o que)(?: (?:voces )?tem)?)?|o que (?:voces )?tem|tem (?:coca|bebida|refrigerante)|quais sao)$/.test(inquiryText);
+ const contextualInquiry=(c.awaiting==="upsell"||c.awaiting==="drinkChoice"||!!pending||c.pendingDrink)&&/^(?:quais(?: (?:as |sao as )?opcoes)?(?: (?:voces )?tem)?|que(?: (?:as |sao as )?opcoes)?(?: (?:voces )?tem)?|qual(?: (?:as |sao as )?opcoes)?(?: (?:voces )?tem)?|(?:me )?(?:fala|fale|mostra|mostre|diz|diga|manda|mande)(?: (?:quais|o que)(?: (?:voces )?tem)?)?|o que (?:voces )?tem|tem (?:coca|bebida|refrigerante)|quais sao)$/.test(inquiryText);
  const exchange=/^(?:agora )?(?:quero |pode )?(?:mudar|trocar|alterar|muda|troca) (?:a |o )?(refri|refrigerante|bebida|coca|guarana)$/.exec(t);
  const targets=c.items.filter(i=>state.products.some(p=>p.id===i.product&&p.category==="Bebida"&&(!exchange||!["coca","guarana"].includes(exchange[1])||norm(p.name).includes(exchange[1]))));
  if(exchange&&targets.length!==1)return {cart:c,reply:targets.length?"Qual bebida deseja trocar? Informe o nome e o volume.":"Não encontrei essa bebida no pedido.",repair:true};
@@ -2291,15 +2291,48 @@ const input=stored?.catalogPage?{...stored,catalogPage:undefined}:stored;
 }
 
 export async function cartTurnLegacyForTests(state,stored,text,settings,env,fetcher=fetch){
- // Regression tests target the deterministic parser, not the autonomous
- // provider loop, but still honor the same memory and recommendation policy.
+ // Deterministic regression path with the same state hygiene and catalog paging
+ // used by the live cart wrapper.
  const policy=aiPolicy(settings);
  if(!policy.memory){
   settings={...settings,customerMemory:null,syntheticMemory:false};
   if(stored?.awaiting==="savedAddress")stored={...stored,awaiting:"address",savedAddressDeclined:true};
  }
  if(!policy.recommendations&&stored?.dialogue?.lastAct==="recommend")stored={...stored,dialogue:null};
- return cartTurnInternal(state,stored,text,{...settings,agent_ops:false},env,fetcher);
+ const nav=norm(text).replace(/[.!?]+$/,"");
+ if(stored?.catalogPage&&/^(?:mais|proxima|proxima pagina|voltar|anterior|pagina anterior)$/.test(nav)){
+  const cart=JSON.parse(JSON.stringify(stored)),page=cart.catalogPage;
+  if(page.signature!==await catalogSignature(state)){
+   delete cart.catalogPage;
+   const refreshed=await cartTurnLegacyForTests(state,cart,"cardapio",settings,env,fetcher);
+   return {...refreshed,reply:"O cardápio foi atualizado. Veja as opções atuais.\\n\\n"+refreshed.reply};
+  }
+  if(!Array.isArray(page.pages)||!page.pages.length||!Number.isInteger(page.index)||page.index<0||page.index>=page.pages.length){
+   delete cart.catalogPage;
+   return {cart,reply:"O cardápio precisa ser consultado novamente.",catalogAnswer:true,preserveQuestion:true};
+  }
+  page.index=Math.max(0,Math.min(page.pages.length-1,page.index+(/^(?:mais|proxima)/.test(nav)?1:-1)));
+  if(cart.phase==="review"){cart.awaiting="";cart.lastQuestion="";cart.optionsContext=null;}
+  return {cart,reply:renderCatalogPage(page),catalogAnswer:true,preserveQuestion:true,rule:"catalog_page"};
+ }
+ const input=stored?.catalogPage?{...stored,catalogPage:undefined}:stored;
+ const result=await cartTurnInternal(state,input,text,{...settings,agent_ops:false},env,fetcher);
+ if(!result.cart||result.silent)return result;
+ if(result.cart.dialogue&&result.rule!=="dialogue_act"&&result.rule!=="dialogue_knowledge"){
+  const dialogue=result.cart.dialogue;
+  dialogue.turnsSinceAction=(Number(dialogue.turnsSinceAction)||0)+1;
+  if(dialogue.turnsSinceAction>3||!Number.isFinite(dialogue.at)||Date.now()-dialogue.at>=900000||result.cart.phase==="confirmed")delete result.cart.dialogue;
+ }
+ if(result.rule!=="catalog_prices"&&result.rule!=="catalog_page"&&result.cart.priceFocus)delete result.cart.priceFocus;
+ if(result.rule!=="catalog_prices"&&result.cart.priceChoices)delete result.cart.priceChoices;
+ const page=catalogPageData(result.reply);
+ if(page){
+  result.cart.catalogPage={...page,signature:await catalogSignature(state)};
+  result.reply=renderCatalogPage(page);
+  result.catalogAnswer=true;
+  result.rule="catalog_page";
+ }
+ return result;
 }
 export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
   const policy=aiPolicy(settings);

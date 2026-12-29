@@ -66,13 +66,13 @@ try:
             for tab in ["dashboard","tables","cash","delivery","print","catalog","stock","users","reports","whatsapp"]:
                 action(page,"nav",tab)
                 screens.append(capture(page,f"{width}-{tab}"))
-            for tab in ["overview","conversas","galeria","personalidade","conexoes"]:
+            for tab in ["overview","conversas","galeria","personalidade","conexoes","laboratorio"]:
                 action(page,"aiTab",tab)
-                expect(page.locator('.ai-workspace-tabs button.active')).to_have_count(1)
-                if tab=="personalidade": expect(page.locator(".pf-memory-row article")).to_have_count(4)
+                expect(page.locator('.wa-tabs button.wa-tab-active')).to_have_count(1)
+                if tab=="personalidade": expect(page.locator(".wa-profile-card")).to_have_count(4)
                 ai.append(capture(page,f"{width}-ai-{tab}"))
             action(page,"theme")
-            for tab in ["overview","conversas","galeria","personalidade","conexoes"]:
+            for tab in ["overview","conversas","galeria","personalidade","conexoes","laboratorio"]:
                 action(page,"aiTab",tab)
                 ai.append(capture(page,f"{width}-ai-dark-{tab}"))
             for tab in ["dashboard","tables","cash","delivery","print","catalog","stock","users","reports","whatsapp"]:

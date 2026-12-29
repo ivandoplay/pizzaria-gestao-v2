@@ -1,0 +1,88 @@
+// ============================================================================
+// tests/unit/catalog.test.js
+// Testes unitários para o domínio de catálogo
+// ============================================================================
+
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  defaultSizes,
+  migrateCatalog,
+  catalogItem,
+  quote,
+  validateProductInput,
+  validateStockMovement,
+  applyStockDelta,
+  findActiveProducts,
+  findLowStockProducts,
+  findOutOfStockProducts,
+} from "../../src/domain/catalog.js";
+
+test("defaultSizes returns 3 sizes", () => {
+  const sizes = defaultSizes();
+  assert.equal(sizes.length, 3);
+  assert.equal(sizes[0].code, "P");
+  assert.equal(sizes[1].code, "M");
+  assert.equal(sizes[2].code, "G");
+});
+
+test("migrateCatalog adds prices to products without prices", () => {
+  const state = {
+    pizzaSizes: defaultSizes(),
+    products: [{ id: 1, name: "Teste", category: "Pizza", price: 1000, stock: 10, min: 5, active: true }],
+  };
+  const migrated = migrateCatalog(state);
+  assert.equal(migrated.products[0].prices.P, 800);
+  assert.equal(migrated.products[0].prices.M, 1000);
+  assert.equal(migrated.products[0].prices.G, 1200);
+});
+
+test("catalogItem validates pizza item", () => {
+  const state = migrateCatalog({
+    products: [
+      { id: 1, name: "Calabresa", category: "Pizza", price: 4000, stock: 10, min: 5, active: true, prices: { P: 3200, M: 4000, G: 4800 } },
+    ],
+    pizzaSizes: defaultSizes(),
+  });
+  const item = catalogItem(state, { product: 1, qty: 1, size: "M", flavors: [1], extras: [], note: "" });
+  assert.equal(item.price, 4000);
+  assert.equal(item.name, "Calabresa · Média");
+});
+
+test("catalogItem rejects invalid quantity", () => {
+  const state = migrateCatalog({
+    products: [{ id: 1, name: "Calabresa", category: "Pizza", price: 4000, stock: 10, min: 5, active: true, prices: { M: 4000 } }],
+    pizzaSizes: defaultSizes(),
+  });
+  assert.throws(() => catalogItem(state, { product: 1, qty: 0, size: "M", flavors: [1], extras: [], note: "" }));
+  assert.throws(() => catalogItem(state, { product: 1, qty: 100, size: "M", flavors: [1], extras: [], note: "" }));
+});
+
+test("validateStockDelta rejects negative balance", () => {
+  const product = { id: 1, name: "Teste", category: "Bebida", price: 1000, stock: 5, min: 5, active: true };
+  assert.throws(() => applyStockDelta(product, -10, "Saída"));
+});
+
+test("findActiveProducts returns only active", () => {
+  const state = {
+    products: [
+      { id: 1, name: "Ativo", category: "Pizza", price: 1000, stock: 10, min: 5, active: true },
+      { id: 2, name: "Inativo", category: "Pizza", price: 1000, stock: 10, min: 5, active: false },
+    ],
+  };
+  const active = findActiveProducts(state);
+  assert.equal(active.length, 1);
+  assert.equal(active[0].name, "Ativo");
+});
+
+test("findLowStockProducts identifies low stock", () => {
+  const state = {
+    products: [
+      { id: 1, name: "Baixo", category: "Bebida", price: 1000, stock: 2, min: 5, active: true },
+      { id: 2, name: "OK", category: "Bebida", price: 1000, stock: 10, min: 5, active: true },
+    ],
+  };
+  const low = findLowStockProducts(state);
+  assert.equal(low.length, 1);
+  assert.equal(low[0].name, "Baixo");
+});

@@ -1,0 +1,40 @@
+// ============================================================================
+// tests/unit/users.test.js
+// Testes unitários para o domínio de usuários
+// ============================================================================
+
+import test from "node:test";
+import assert from "node:assert/strict";
+import { seed, change } from "../../core.js";
+
+test("create user with valid login", () => {
+  const s = seed();
+  const a = s.users[0];
+  s = change(s, a, "user", { name: "Novo Usuário", username: "novo.user", role: "waiter" });
+  assert.equal(s.users.length, 5);
+  assert.equal(s.users[4].name, "Novo Usuário");
+  assert.equal(s.users[4].login, "novo.user");
+  assert.equal(s.users[4].role, "waiter");
+  assert.equal(s.users[4].active, true);
+});
+
+test("reject duplicate login", () => {
+  const s = seed();
+  const a = s.users[0];
+  assert.throws(() => change(s, a, "user", { name: "Duplicado", username: "admin", role: "cash" }));
+});
+
+test("toggle user active status", () => {
+  const s = seed();
+  const a = s.users[0];
+  s = change(s, a, "toggleUser", { id: 2 });
+  assert.equal(s.users[1].active, false);
+  s = change(s, a, "toggleUser", { id: 2 });
+  assert.equal(s.users[1].active, true);
+});
+
+test("cannot deactivate admin", () => {
+  const s = seed();
+  const a = s.users[0];
+  assert.throws(() => change(s, a, "toggleUser", { id: 1 }));
+});

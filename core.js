@@ -363,7 +363,7 @@ export function change(state, actor, action, p = {}) {
       throw Error("Operação desconhecida");
   }
 
-  pushAudit(s, actor.name, action, action === "cancel" ? p : undefined);
+  pushAudit(s, actor.name, action, ["cancel", "cancelSalonOrder"].includes(action) ? p : undefined);
   return s;
 }
 

@@ -87,7 +87,7 @@ Finalidade: ser um resumo geral da pizzaria, combinando visão comercial, financ
 ### Indicadores principais
 
 No topo, apresentar:
-1. **Faturamento do dia:** valor total dos pedidos realizados no dia, conforme a regra de negócio a ser validada com o modelo de dados. O coordenador indicou que os pedidos do dia devem ser pagos; não criar uma categoria de pedidos "a prazo" ou "fiado".
+1. **Faturamento do dia:** valor total dos pedidos realizados (criados) na data atual, independentemente de serem entregues/retirados ou pagos em outra data. A data de realização do pedido define o dia ao qual a venda pertence. Não confundir esse indicador com recebimentos efetivos no caixa.
 2. **Pedidos do dia:** quantidade de pedidos registrados na data atual até o momento, não apenas pedidos abertos.
 3. **Ticket médio:** faturamento do dia dividido pela quantidade de pedidos do dia, com tratamento para zero pedidos.
 
@@ -103,6 +103,12 @@ Os três indicadores devem considerar a mesma data e a mesma população de pedi
   - Financeiro.
 - Alertas de estoque devem permitir acesso à área de estoque quando essa navegação estiver definida.
 
+### Regra de data aprovada pelo coordenador
+
+- **A data do pedido determina o dia do faturamento.** Exemplo: pedido realizado hoje, mas entregue e pago amanhã, entra no faturamento do dia de hoje.
+- A data do recebimento deve continuar sendo registrada separadamente para conciliação e visão de caixa/financeira. Não deslocar o faturamento para o dia do pagamento.
+- O sistema deve preservar, no mínimo, `created_at` (data/hora de criação do pedido) e a data/hora efetiva do recebimento, sem sobrescrever uma pela outra.
+
 ### Regras ainda a confirmar tecnicamente
 
 - Identificar a fonte canônica dos pedidos e o momento em que um pedido é contado.
@@ -113,7 +119,7 @@ Os três indicadores devem considerar a mesma data e a mesma população de pedi
 
 ### Critérios de aceite iniciais
 
-- Os indicadores refletem apenas o dia atual no fuso de negócio.
+- Os indicadores refletem apenas os pedidos criados no dia atual, no fuso de negócio; o dia do pagamento não altera o dia de faturamento.
 - Pedidos do dia são contados uma única vez, sem confundir itens, comandas ou vendas.
 - Faturamento e ticket médio usam a mesma regra de inclusão.
 - Com zero pedidos, ticket médio aparece como R$ 0,00 sem erro.
@@ -130,6 +136,7 @@ Os três indicadores devem considerar a mesma data e a mesma população de pedi
 - Visão Geral é um resumo misto: vendas/faturamento do dia, contexto financeiro, operação e estoque.
 - Atalhos aprovados: Novo pedido/comanda, Pedidos em andamento e Financeiro.
 - Indicadores aprovados: Faturamento do dia, Pedidos do dia até o momento e Ticket médio.
+- Regra financeira aprovada: o faturamento é atribuído à data de realização/criação do pedido, mesmo quando entrega e pagamento ocorrerem em outro dia; recebimentos permanecem registrados separadamente.
 - A IA conversacional atual é considerada boa pelo coordenador; preservar e deixar sua revisão para a última etapa.
 - A decisão de rotas e da arquitetura definitiva será tomada depois do diagnóstico, não antecipadamente.
 

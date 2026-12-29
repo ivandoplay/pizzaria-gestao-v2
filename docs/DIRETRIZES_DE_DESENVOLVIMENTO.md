@@ -113,7 +113,7 @@ Os três indicadores devem considerar a mesma data e a mesma população de pedi
 
 - **Pedidos físicos cancelados deixam de contar**: devem ser excluídos da quantidade de pedidos, do faturamento e do cálculo do ticket médio do dia.
 - **Entregas por motoboy não podem ser canceladas**: a operação e as permissões do sistema devem impedir o cancelamento de pedidos da modalidade `delivery`. Não basta ocultar o botão na interface; a regra também deve ser protegida no backend/banco. Retirada (`pickup`) e consumo no local (`dine_in`) são pedidos presenciais e podem ser cancelados.
-- **Cancelamento de comanda do salão**: o garçom pode cancelar a comanda inteira ou somente um item. O cancelamento exige motivo, preserva o histórico e devolve ao estoque os itens cancelados.
+- **Cancelamento de comanda do salão**: o garçom pode cancelar a comanda inteira ou somente um item. O cancelamento integral exige motivo; no cancelamento individual, o motivo é opcional. Ambos preservam o histórico e devolvem ao estoque os itens cancelados.
 - **Aviso à cozinha**: se um item já foi enviado à cozinha, seu cancelamento individual deve gerar uma ordem de impressão de cancelamento. Ao cancelar a comanda inteira, gerar um único aviso contendo todos os itens já enviados. Itens ainda não enviados não devem gerar aviso de cancelamento.
 - Falha na entrega não deve ser tratada automaticamente como cancelamento. Preservar o pedido e seu histórico, permitindo o fluxo operacional já existente de tratamento/reentrega, sem apagar o registro.
 

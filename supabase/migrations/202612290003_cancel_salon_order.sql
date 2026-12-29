@@ -27,6 +27,13 @@ begin
 
   select t.name into table_name from public.pf_tables t where t.id=order_row.table_id;
 
+  -- Lock active item rows after the parent order, matching item cancellation.
+  perform 1
+    from public.pf_items i
+   where i.order_id=p_order and i.cancelled_at is null
+   order by i.id
+   for update;
+
   -- Lock product rows in stable order before restoring inventory.
   perform 1
     from public.pf_products p

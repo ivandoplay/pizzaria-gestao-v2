@@ -699,3 +699,6 @@ body.dark .pf-kpi{background:#1e1f26;border-color:#34353f}
 .audit-time{font-size:11px;color:var(--muted);font-weight:600;white-space:nowrap}
 .audit-actor{font-size:11px;color:var(--mixed-foreground,var(--muted))}
 .audit-body{font-size:13px;color:var(--ink);line-height:1.4}
+
+/* Dashboard: shortcuts must wrap instead of forcing horizontal scroll on narrow phones. */
+@media(max-width:850px){.dashboard-page .admin-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-page .admin-shortcuts button{white-space:normal;overflow-wrap:anywhere;min-width:0}.dashboard-page .admin-shortcuts button:last-child{grid-column:1/-1}}

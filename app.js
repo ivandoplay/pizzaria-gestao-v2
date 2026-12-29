@@ -301,7 +301,7 @@ root.addEventListener("click",async e=>{const b=e.target.closest("[data-action]"
     check("Oferecer adicionais","upsell",s.settings.upsell!==false)+
     '<p class="hint">Provedor conversacional exclusivo: NVIDIA. Não há failover para outros fornecedores. A chave e o modelo NVIDIA são configurados na área de modelos.</p>'+
     '<label>Instruções avançadas<textarea name="instructions" rows="6" maxlength="4000">'+esc(s.settings.instructions||"")+'</textarea></label>',
-    d=>commit("settings",{provider:"nvidia",fallback:"nvidia",fallback_routes:{nvidia:"nvidia"},model:"",attendant_name:d.attendant_name,tone:d.tone,emoji:!!d.emoji,upsell:!!d.upsell,instructions:d.instructions}),
+    d=>commit("settings",{provider:"nvidia",fallback:"nvidia",fallback_routes:{nvidia:"nvidia"},attendant_name:d.attendant_name,tone:d.tone,emoji:!!d.emoji,upsell:!!d.upsell,instructions:d.instructions}),
     null,"Salvar configuração");
   }
  if(k==="aiSection"){if(["overview","conversas","galeria","personalidade","conexoes","connection","personality","simulator"].includes(v)){aiSection=v;if(v==="connection")aiSection="conexoes";if(v==="personality")aiSection="personalidade";render();topOfPage()}return}

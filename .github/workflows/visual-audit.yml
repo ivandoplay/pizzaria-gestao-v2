@@ -1,7 +1,7 @@
 name: Pizza Flow Visual Audit
 on:
   push:
-    branches: [main, ai-consolidacao-20261226]
+    branches: [main, ai-consolidacao-20261226, feat/ai-autonomous-tool-loop-20261228]
     paths:
       - 'app.js'
       - 'style.css'

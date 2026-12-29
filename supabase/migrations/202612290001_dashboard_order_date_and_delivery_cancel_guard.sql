@@ -31,6 +31,17 @@ begin
   if p=0 then raise exception 'Could not locate pf_snapshot insertion point'; end if;
   if strpos(d, '''ordersToday''')>0 then raise exception 'ordersToday already exists in pf_snapshot'; end if;
   d := substring(d from 1 for p-1) || orders_sql || substring(d from p);
+
+  -- The operational delivery list also needs the fulfillment mode; otherwise
+  -- pickup and dine-in orders are rendered as courier deliveries.
+  if strpos(d, '''id'',o.id,''customer'',o.customer,''address'',o.address')=0 then
+    raise exception 'Could not locate delivery snapshot fields';
+  end if;
+  d := replace(
+    d,
+    '''id'',o.id,''customer'',o.customer,''address'',o.address',
+    '''id'',o.id,''fulfillment'',o.fulfillment,''createdAt'',o.created_at,''customer'',o.customer,''address'',o.address'
+  );
   execute d;
 end
 $migration$;
@@ -40,15 +51,46 @@ declare
   d text := pg_get_functiondef('private.pf_action(text,jsonb,uuid)'::regprocedure);
   first_pos integer;
   next_pos integer;
+  cancel_block text := $cancel$
+ when 'cancelDelivery' then
+  perform private.require_role('admin','cash');
+  -- Only physical orders (pickup/dine-in) may be cancelled. Courier delivery
+  -- must remain active and be handled through dispatch/failure/retry.
+  select * into o from public.pf_orders
+   where id=(p_payload->>'id')::bigint
+     and channel='delivery'
+     and fulfillment in ('pickup','dine_in')
+     and status in ('confirmed','failed')
+   for update;
+  if not found or nullif(trim(p_payload->>'reason'),'') is null then
+   raise exception 'Pedido presencial não pode ser cancelado; informe motivo';
+  end if;
+  for item_row in select * from public.pf_items where order_id=o.id and cancelled_at is null loop
+   if cardinality(item_row.flavor_ids)>0 then
+    foreach extra in array item_row.flavor_ids loop
+     perform private.stock_delta(extra,item_row.qty,'Cancelamento pedido presencial');
+    end loop;
+   else
+    perform private.stock_delta(item_row.product_id,item_row.qty,'Cancelamento pedido presencial');
+    if item_row.second_id is not null and item_row.second_id<>item_row.product_id then
+     perform private.stock_delta(item_row.second_id,item_row.qty,'Cancelamento pedido presencial');
+    end if;
+   end if;
+   foreach extra in array item_row.extra_ids loop
+    perform private.stock_delta(extra,item_row.qty,'Cancelamento pedido presencial');
+   end loop;
+  end loop;
+  update public.pf_items set cancelled_at=now(),cancelled_by=uid,cancel_reason=left(p_payload->>'reason',400)
+   where order_id=o.id and cancelled_at is null;
+  update public.pf_orders set status='cancelled',failure_reason=left(p_payload->>'reason',400) where id=o.id;
+$cancel$;
 begin
   first_pos := strpos(d, ' when ''cancelDelivery'' then');
   next_pos := strpos(d, ' when ''dispatch'' then');
   if first_pos=0 or next_pos=0 or next_pos<=first_pos then
     raise exception 'Could not safely locate cancelDelivery action block';
   end if;
-  d := substring(d from 1 for first_pos-1)
-    || ' when ''cancelDelivery'' then raise exception ''Pedidos de delivery não podem ser cancelados'';'
-    || substring(d from next_pos);
+  d := substring(d from 1 for first_pos-1) || cancel_block || substring(d from next_pos);
   execute d;
 end
 $migration$;

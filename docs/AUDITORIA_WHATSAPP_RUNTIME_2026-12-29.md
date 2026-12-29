@@ -43,7 +43,8 @@ Commit adicional de CI: `c788fc2780d725e44452cac9980f4a21b6120dd2`
 ## Testes de integração não destrutivos
 
 - Foram executados testes sintéticos no banco dentro de `BEGIN ... ROLLBACK`: `pf_queue.enqueue` retornou `queued`, `pf_queue.claim` retornou `ready` com o evento sintético, `pf_queue.complete` retornou `ok=true` e `pf_service_event('begin')` retornou `ready` com carrinho vazio.
-- A transação foi revertida; nenhum evento, conversa ou pedido de teste permaneceu no banco.
+- Teste adicional de idempotência também passou: primeiro enqueue `queued`, repetição `duplicate`, primeiro `pf_service_event('begin')` `ready` e repetição `duplicate`; a conclusão `uncertain` foi aceita pela fila sem replay automático.
+- As transações foram revertidas; nenhum evento, conversa ou pedido de teste permaneceu no banco.
 - Testes Deno cobrem normalização de mensagens recebidas, descarte de mensagens próprias/grupos, identificação de áudio, reserva/registro de saída e bloqueio de envio quando a conversa não está liberada.
 
 ## Estado de segurança e publicação
@@ -59,7 +60,7 @@ Commit adicional de CI: `c788fc2780d725e44452cac9980f4a21b6120dd2`
 
 1. Verificação Deno do endpoint concluída com sucesso; manter essa etapa no CI.
 2. Auditar compatibilidade do handler modular com os módulos atuais da branch e com as funções SQL já aplicadas.
-3. Completar testes sintéticos de duplicidade, falha de provedor, confirmação e retomada sem disparar mensagens reais.
+3. Completar testes sintéticos de falha de provedor, confirmação e retomada sem disparar mensagens reais.
 4. Webhook da Evolution confirmado em leitura somente de status; manter sua configuração atual.
 5. Preparar homologação isolada e um plano de rollback.
 6. Só depois de homologação e autorização explícita planejar a substituição da função ativa.

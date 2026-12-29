@@ -1,0 +1,148 @@
+# MÓDULO: Delivery (T-017)
+
+**Versão:** 1.0  
+**Data:** 29/12/2026  
+**Fase:** FASE 3 — Auditoria dos módulos  
+**Prioridade:** P2
+
+---
+
+## 1. Responsabilidade Real
+
+Gerenciar pedidos de delivery: criação de pedidos de entrega, atribuição de motoristas, rastreamento de status (confirmed, out, delivered, failed), cálculo de taxa de entrega por zona, confirmação de pagamento na entrega, controle de troco.
+
+---
+
+## 2. Arquivos Envolvidos
+
+| Arquivo | Funções/Elementos | Responsabilidade |
+|---------|------------------|-----------------|
+| `core.js` | `change()` cases `delivery` (51), `dispatch` (52), `delivered` (53), `remit` (54), `failed` (56) | Regras de negócio de delivery |
+| `supabase/migrations/202612250001_initial.sql` | Tabelas `pf_orders` (channel='delivery'), `pf_zones` | Esquema de pedidos de delivery e zonas |
+| `app.js` | `view()` case `delivery` (linha 190-191) | Interface de delivery, lista de pedidos, confirmação |
+| `server/integrations.js` | `prepareOrder()` (linha 22) | Preparação de pedido de delivery (duplica core.js) |
+| `supabase/functions/_shared/cart.js` | `quote()` (linha 251), `render()` (linha 259), `missing()` (linha 312) | Cálculo de taxa, resumo do pedido, campos faltantes |
+
+---
+
+## 3. Entradas e Saídas
+
+### Entradas (via `change()` em core.js)
+| Ação | Parâmetros | Papel |
+|------|-----------|-------|
+| `delivery` | customer, address, zone, method, items[] | admin, cash |
+| `dispatch` | id, driver | admin, cash |
+| `delivered` | id, method, received | driver |
+| `remit` | id | admin |
+| `failed` | id, reason | driver |
+
+### Saídas
+- Pedido de delivery em `pf_orders` (channel='delivery')
+- Motorista atribuído
+- Status atualizado (confirmed → out → delivered/failed)
+- Pagamento registrado em `pf_payments`
+- Repasse de dinheiro do motorista
+
+---
+
+## 4. Regras de Negócio
+
+| Regra | Local | Descrição |
+|-------|-------|-----------|
+| Zona deve existir e estar ativa | `core.js:51` | Validação de zona |
+| Cliente e endereço obrigatórios | `core.js:51` | Validação de dados |
+| Forma de pagamento obrigatória | `core.js:51` | Pix, Dinheiro ou Cartão |
+| Máximo 30 itens por pedido | `core.js:51` | Limite de itens |
+| Estoque reservado ao criar delivery | `core.js:51` | Decrementa estoque |
+| Só motorista ativo pode fazer entrega | `core.js:52` | Verifica `role==='driver' && active` |
+| Só pode despachar pedido confirmed ou failed | `core.js:52` | Validação de status |
+| Motorista só pode entregar seu próprio pedido | `core.js:53` | Verifica `d.driver===actor.id` |
+| Pagamento na entrega: valor recebido >= total | `core.js:53` | Validação de recebimento |
+| Troco calculado automaticamente | `core.js:53` | `change = received - amount` |
+| Repasse só para vendas com dinheiro não repassado | `core.js:54` | Verifica `!remittedAt` |
+| Motorista pode marcar como falha com motivo | `core.js:56` | Validação de motivo |
+
+---
+
+## 5. Dependências
+
+| Depende de | Por quê |
+|------------|---------|
+| `core.js catalogItem()` | Valida itens do pedido |
+| `core.js stock()` | Reserva estoque para delivery |
+| `supabase.pf_zones` | Zonas de entrega e taxas |
+| `supabase.pf_orders` | Pedidos de delivery |
+| `supabase.pf_users` | Motoristas (role='driver') |
+
+---
+
+## 6. Persistência
+
+| Camada | Tabela | Operações |
+|--------|--------|-----------|
+| Supabase PostgreSQL | `public.pf_orders` | INSERT, UPDATE (status, driver, method, received, change) |
+| Supabase PostgreSQL | `public.pf_payments` | INSERT (para delivery) |
+| Supabase PostgreSQL | `public.pf_zones` | SELECT (taxa de entrega) |
+| Local (demo) | Memória (state.deliveries) | Apenas em memória |
+
+---
+
+## 7. Segurança
+
+| Aspecto | Implementação |
+|---------|---------------|
+| RLS em pf_orders | driver vê apenas suas entregas (`driver_id=auth.uid()`) |
+| RLS em pf_orders | admin, cash veem todos |
+| Função de dispatch | require_role('admin','cash') |
+| Função de delivered | Apenas driver autenticado |
+| Validação de zona | Deve existir em `pf_zones` |
+
+---
+
+## 8. Testabilidade
+
+| Teste | Arquivo | Cobertura |
+|-------|---------|-----------|
+| `test/core.test.js` | `test/` | Testa `change()` incluindo cases `delivery`, `dispatch`, `delivered`, `remit`, `failed` |
+| GAP: Nenhum teste dedicado apenas para delivery | — | **GAP** |
+| GAP: Nenhum teste de fluxo completo delivery (criar → despachar → entregar → repassar) | — | **GAP** |
+
+---
+
+## 9. Pontos de Acoplamento
+
+| Ponto | Descrição |
+|-------|-----------|
+| `core.js change("delivery")` | Cria delivery e job de cozinha ("kitchen") |
+| `core.js change("delivered")` | Chama `finish()` que cria venda e job de recibo |
+| `core.js change("remit")` | Marca venda como repassada |
+| `app.js view() delivery` | Interface que chama `change()` via `api()`/`commit()` |
+
+---
+
+## 10. Código Morto / Abandonado
+
+Nenhum identificado neste módulo.
+
+---
+
+## 11. Critérios de Conclusão da Auditoria
+
+- [x] Responsabilidade documentada
+- [x] Arquivos envolvidos mapeados
+- [x] Entradas e saídas identificadas
+- [x] Regras de negócio listadas com evidências
+- [x] Dependências registradas
+- [x] Persistência documentada
+- [x] Segurança analisada
+- [x] Testabilidade avaliada (GAPs identificados)
+- [x] Pontos de acoplamento mapeados
+
+---
+
+## 12. Recomendações para FASE 4/5
+
+1. Extrair lógica de delivery de `core.js` para `src/domain/delivery.js`
+2. Criar testes dedicados para delivery (criação, despacho, entrega, falha, repasse)
+3. Criar teste de fluxo completo E2E de delivery
+4. Unificar `server/integrations.js prepareOrder()` com `core.js change("delivery")`

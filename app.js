@@ -129,6 +129,7 @@ function whatsappView(){
   const kpi = (title,value,icon,sub,accent=false)=>`<article class="wa-kpi ${accent?'wa-kpi-accent':''}"><div class="wa-kpi-icon">${icon}</div><div class="wa-kpi-body"><strong class="wa-kpi-value">${value}</strong><span class="wa-kpi-title">${esc(title)}</strong>${sub?'<span class="wa-kpi-sub">· '+esc(sub)+'</span>':""}</div></article>`;
   const kpisBody = `<div class="wa-kpi-grid">${kpi("Contatos",(s.contacts||[]).length,"📨","total")}${kpi("Em atendimento humano",pausedCount,"🙋","fila",pausedCount>0)}${kpi("Conversas recentes",recent.length||0,"💬","últimas")}${kpi("Modelo principal",esc(providerName),"🤖","provedor")}</div>`;
 
+  const section = (title, body, actions="") => `<section class="wa-card"><div class="wa-card-head"><div class="wa-card-title">${esc(title)}</div>${actions}</div><div class="wa-card-body">${body}</div></section>`;
   const pill = (text,kind="")=>`<span class="wa-pill ${kind}">${esc(text)}</span>`;
   const btnSmall=(label,action,id="",cls="",accent=false)=>`<button type="button" class="wa-btn ${accent?'wa-btn-accent':''} ${cls}" data-action="${action}" data-id="${esc(id)}">${esc(label)}</button>`;
 

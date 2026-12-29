@@ -1321,7 +1321,6 @@ const prices=catalogPrices(state,c,text);
   if(c.quoteAsked&&reviewYes(text)&&!c.correction&&!c.needsReview&&!yes(text)){
     c.quoteAsked=false;
     try{const q=quote(state,c);if(!same(q,c.quote)||missing(state,c)){c.quote=q;c.phase="collect";const m=missing(state,c);if(m)return {cart:c,reply:m};c.phase="review";c.awaiting="review";return {cart:c,reply:"Os valores foram atualizados.\n\n"+render(q,c)}}c.phase="review";c.awaiting="review";return {cart:c,reply:render(q,c)}}catch{return {cart:{...c,phase:"collect",quote:null},reply:"Vamos revisar seu pedido antes de confirmar."}}}
-  }
   console.log("PF_RAW_TURN_START",JSON.stringify({text:short.slice(0,80),phase:c?.phase,items:c?.items?.length,awaiting:c?.awaiting}));
  // Keep a pending slot when the customer acknowledges, greets, or asks a generic follow-up.
  const acknowledge=/^(?:si+m+|ok+|ta bom|beleza|certo|isso|pode ser|show)$/.test(short);

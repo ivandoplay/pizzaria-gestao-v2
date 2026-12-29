@@ -215,17 +215,15 @@ export function optionReference(text,options){
 // Text equality is not evidence of failure: legitimate FAQ answers can repeat.
 export function dialogueOutcome(result,previous,settings={}){
  if(!result?.cart||result.silent)return result;
- let cart={...result.cart,choice:null},reply=result.reply||"",handoff=!!result.handoff,handoffReason=handoff?String(result.handoffReason||"Cliente solicitou atendimento humano.").slice(0,300):"";
+ let cart={...result.cart,choice:null},reply=result.reply||"";
  const failed=result.fallback===true;
  const misses=failed?(Number(previous?.misses)||0)+1:0;
  const awaitingReview=cart.phase==="review"&&!!cart.quote&&cart.awaiting==="review";
  cart.misses=misses;cart.lastReply=reply.slice(0,4000);
  if(misses>=aiPolicy(settings).handoff_after&&cart.phase!=="confirmed"){
-  handoff=true;handoffReason=misses+" dificuldade(s) consecutiva(s) de compreensão.";
-  // Escalate with the items preserved, but force a fresh review by the human
-  // operator instead of carrying forward a possibly stale quote.
+  // Preserve the cart and ask for a clearer instruction; never transfer to a human.
   cart={...cart,phase:"collect",quote:null,awaiting:"",needsReview:true};
-  reply="Não consegui entender seu pedido com segurança. Vou interromper o atendimento automático para nossa equipe ajudar.";
+  reply="Ainda não consegui entender seu pedido com segurança. Seu carrinho continua salvo. Pode me dizer novamente o item ou a alteração que deseja?";
  }else if(misses===2&&cart.phase!=="confirmed"){
   reply="Para eu acertar seu pedido, me diga o produto, o tamanho ou volume e o que deseja mudar. Seu carrinho continua salvo.";
   // An interpretation failure must never downgrade review or erase its quote.
@@ -234,7 +232,7 @@ export function dialogueOutcome(result,previous,settings={}){
   // Keep an explicit unresolved repair state until the actual repair clears it.
   if(!previous?.needsReview||cart.needsReview===false)cart.needsReview=false;
  }
- return {...result,cart,reply,handoff,handoffReason};
+ return {...result,cart,reply,handoff:false,handoffReason:""}
 }
 
 

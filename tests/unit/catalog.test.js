@@ -5,6 +5,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
+import {seed,change} from "../../core.js";
 import {
   defaultSizes,
   migrateCatalog,
@@ -17,6 +18,25 @@ import {
   findLowStockProducts,
   findOutOfStockProducts,
 } from "../../src/domain/catalog.js";
+
+test("core creates a stock-controlled catalog product with a generated id",()=>{
+  const state=seed(),admin=state.users.find(user=>user.role==="admin");
+  const next=change(state,admin,"product",{name:"Suco teste",category:"Bebida",price:950,prices:{},ingredients:[],min:5,control:true,active:true});
+  const created=next.products.find(product=>product.name==="Suco teste");
+  assert.ok(created);
+  assert.equal(created.id,state.next);
+  assert.equal(created.price,950);
+  assert.equal(created.stock,0);
+});
+
+test("core stock movement accepts integer-cent price updates",()=>{
+  const state=seed(),admin=state.users.find(user=>user.role==="admin");
+  const product=state.products.find(item=>item.category==="Bebida"&&item.stock!==null);
+  const next=change(state,admin,"stock",{product:product.id,qty:1,reason:"Teste unitário",price:1000,expectedStock:product.stock});
+  const updated=next.products.find(item=>item.id===product.id);
+  assert.equal(updated.stock,product.stock+1);
+  assert.equal(updated.price,1000);
+});
 
 test("defaultSizes returns 3 sizes", () => {
   const sizes = defaultSizes();

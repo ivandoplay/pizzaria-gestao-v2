@@ -17,7 +17,7 @@ declare
       'paidAt',(select min(p.created_at) from public.pf_payments p where p.order_id=o.id),
       'amount',coalesce((select sum(i.price::bigint*i.qty) from public.pf_items i where i.order_id=o.id and i.cancelled_at is null),0)+o.fee,
       'itemCount',coalesce((select sum(i.qty) from public.pf_items i where i.order_id=o.id and i.cancelled_at is null),0),
-      'tableName',coalesce(o.table_name_at_order,t.name)
+      'tableName',t.name
     ) order by o.created_at,o.id)
     from public.pf_orders o
     left join public.pf_tables t on t.id=o.table_id

@@ -94,18 +94,6 @@ begin
          failure_reason=reason_text
    where id=p_order;
 
-  insert into public.pf_audit(actor,action,entity,detail)
-  values(
-    auth.uid(),
-    'cancel_salon_order',
-    p_order,
-    jsonb_build_object(
-      'reason',reason_text,
-      'table',table_name,
-      'itemCount',(select count(*) from public.pf_items where order_id=p_order),
-      'kitchenNotice',jsonb_array_length(kitchen_lines)>0
-    )
-  );
 end
 $function$;
 
@@ -124,6 +112,17 @@ begin
   if strpos(d,anchor)=0 then raise exception 'Could not locate pf_action bill branch'; end if;
   if strpos(d, 'when ''cancelSalonOrder''')>0 then raise exception 'cancelSalonOrder already exists'; end if;
   d := replace(d,anchor,call||anchor);
+
+  -- pf_action already writes one audit row for each successful operation.
+  -- Include the cancellation reason there instead of creating a duplicate.
+  if strpos(d, '''reason'',case when p_action in (''cancelDelivery'',''reprint'')')=0 then
+    raise exception 'Could not locate pf_action audit reason field';
+  end if;
+  d := replace(
+    d,
+    '''reason'',case when p_action in (''cancelDelivery'',''reprint'')',
+    '''reason'',case when p_action in (''cancelDelivery'',''reprint'',''cancelSalonOrder'')'
+  );
   execute d;
 end
 $migration$;

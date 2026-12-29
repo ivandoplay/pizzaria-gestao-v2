@@ -6,6 +6,7 @@ on:
       - 'core.js'
       - 'style.css'
       - 'src/**'
+      - 'server/static.js'
       - 'test/mobile_browser.py'
       - '.github/workflows/mobile-smoke.yml'
   pull_request:

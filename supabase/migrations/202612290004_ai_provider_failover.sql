@@ -49,10 +49,6 @@ begin
   end if;
   d := replace(d, old_text, $new$return jsonb_build_object('state',data,'actor',a,'revision',md5(data::text||provider_status::text||coalesce(models::text,'')),'live',true,'vaultAvailable',r='admin','providers',provider_status,'models',models,'aiEnabled',coalesce((data->'settings'->>'enabled')::boolean,false));$new$);
 
-  old_text := $old$if r='admin' then
- select jsonb_build_object('nvidia',(select d.decrypted_secret from private.pf_secret_links l join vault.decrypted_secrets d on d.id=l.secret_id where l.key='NVIDIA_MODEL'),'openrouter',(select d.decrypted_secret from private.pf_secret_links l join vault.decrypted_secrets d on d.id=l.secret_id where l.key='OPENROUTER_MODEL'),'kilo',(select d.decrypted_secret from private.pf_secret_links l join vault.decrypted_secrets d on d.id=l.secret_id where l.key='KILO_MODEL'),'audio',(select d.decrypted_secret from private.pf_secret_links l join vault.decrypted_secrets d on d.id=l.secret_id where l.key='GROQ_AUDIO_MODEL')) into models;
- else models='{}'::jsonb;end if;
- return jsonb_build_object('state',data;$old$;
   -- Insert the safe model-name projection immediately before the return.
   if position('return jsonb_build_object(''state'',data' in d)=0 then
     raise exception 'Unexpected pf_snapshot return anchor; migration aborted';

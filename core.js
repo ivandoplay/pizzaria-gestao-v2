@@ -256,7 +256,8 @@ export function change(state, actor, action, p = {}) {
       addItemToTable(s, actor, p.table, p);
       break;
     case "sendBatch":
-      return sendBatch(s, actor, p.table, p.items);
+      sendBatch(s, actor, p.table, p.items);
+      break;
     case "send":
       sendOrder(s, actor, p.table);
       break;

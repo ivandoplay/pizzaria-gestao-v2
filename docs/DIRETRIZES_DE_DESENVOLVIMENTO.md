@@ -78,6 +78,7 @@ Não marcar uma aba como pronta apenas por estar visualmente bonita.
 - Valores monetários devem usar centavos inteiros internamente e formatação pt-BR na interface.
 - Datas e períodos devem respeitar o fuso de negócio definido pelo sistema; não depender inadvertidamente do fuso do dispositivo.
 - Ações financeiras e de estoque devem ser idempotentes ou protegidas contra duplicação quando aplicável.
+- Transações que alteram comandas, itens e estoque devem seguir uma ordem consistente de bloqueios: comanda/pedido primeiro, itens em ordem estável e produtos em ordem crescente de ID. Não inverter essa sequência entre cancelamento individual, cancelamento integral e inclusão de itens.
 - Acessibilidade básica: rótulos, foco visível, contraste, semântica e alvos de toque adequados.
 
 ## 8. Visão Geral — requisitos já aprovados

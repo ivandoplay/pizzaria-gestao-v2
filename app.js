@@ -342,35 +342,6 @@ function whatsappView(){
     <div class="ai-workspace-content">${inner}</div>
   </div>`;
 }
-  function connectionsPreview(){
-    const activeCount = Object.values(connections).filter(Boolean).length;
-    return panel(
-      "🔌 Conexões",
-      '<p>'+activeCount+' ativas</p>'+
-      '<div class="row section detail-actions">'+Object.entries(aiNames).map(([k,n])=>`<span class="pill ${connections[k]?"good":"warn"}">${esc(n)}</span>`).join('')+'</div>'+
-      '<div class="row section detail-actions"><button data-action="aiTab" data-id="conexoes" class="btn-small">Ver tudo</button></div>'
-    );
-  }
-
-  let inner = "";
-  if(aiSection==="overview") {
-    inner = kpis + '<div class="grid">'+
-      '<div>'+statusHero+'</div>'+
-      '<div>'+panel("🌟 Mensagem inicial",'<p>'+esc(welcomeMsg)+'</p><div class="row section detail-actions"><button data-action="welcomeEdit" class="btn-small">Editar</button></div>')+'</div>'+
-      '<div class="grid">'+galleryHero+'</div>'+
-      '<div class="grid">'+personalidadePreview()+connectionsPreview()+'</div>';
-  } else if(aiSection==="conversas") inner = conversationsTab;
-  else if(aiSection==="galeria") inner = galleryTab;
-  else if(aiSection==="personalidade") inner = personalityTab;
-  else if(aiSection==="conexoes") inner = connectionsTab;
-
-  return `
-  <div class="ai-workspace">
-    ${pageHead}
-    ${subTabs}
-    <div class="ai-workspace-content">${inner}</div>
-  </div>`;
-}
 
 function auditTimeline(){const labels={table:"Mesa criada",tableEdit:"Mesa editada",tableDelete:"Mesa removida",sendBatch:"Pedido enviado",pay:"Conta recebida",product:"Produto atualizado",stock:"Estoque movimentado",cancel:"Item cancelado",open:"Turno aberto",close:"Turno fechado",user_create:"Acesso criado",userEdit:"Acesso editado",toggleUser:"Acesso atualizado",config_update:"Credenciais atualizadas",ai_toggle:"Atendimento automático atualizado",aiPolicy:"Política da IA atualizada",aiMode:"Ambiente de atendimento alterado",aiEdit:"Alteração revisada com IA",settings:"Atendente configurada",menu_media:"Imagem do cardápio atualizada",delivery:"Pedido delivery",dispatch:"Entrega despachada",delivered:"Entrega confirmada",hours:"Horários atualizados",zone:"Taxa cadastrada",zoneEdit:"Taxa atualizada",reprint:"Reimpressão solicitada",print:"Impressão confirmada",remit:"Repasse confirmado",pizzaSize:"Tamanho atualizado",bill:"Pré-conta emitida",move:"Movimentação de caixa"};
 return s.audit.length?'<div class="audit-timeline">'+s.audit.slice().sort((a,b)=>new Date(b.at)-new Date(a.at)).slice(0,8).map(x=>'<article class="audit-event"><span class="audit-icon">'+actionIcon(x.action==="stock"?"stock":x.action==="pay"||x.action==="open"||x.action==="close"?"cash":"check")+'</span><div class="audit-copy"><strong>'+esc(labels[x.action]||"Operação registrada")+'</strong><small>'+esc(x.actor||"Sistema")+'</small></div><time>'+esc(dt(x.at))+'</time></article>').join("")+'</div>':empty("As operações aparecerão aqui.")}

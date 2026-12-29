@@ -17,17 +17,19 @@ const moduleScope={
   ...catalogDomain,...tableDomain,...orderDomain,...cashDomain,...deliveryDomain,
   ...userDomain,...printDomain,...settingsDomain,...conversationDomain,...auditDomain,
   cashShiftSummary:cashDomain.shiftSummary,
+  domainCents:catalogDomain.cents,
+  domainTableOccupied:tableDomain.tableOccupied,
 };
 const stripModules=source=>source
   .replace(/^import\s+[\s\S]*?;\s*/gm,"")
   .replace(/^export\s*\{[\s\S]*?\};?\s*/gm,"")
   .replace(/^export\s+/gm,"");
-const appSource=readFileSync(new URL("../app.js",import.meta.url),"utf8")
-  .replace(/\bcents\b/g,"appCents")
-  .replace(/\btableOccupied\b/g,"appTableOccupied");
-const source=stripModules(readFileSync(new URL("../core.js",import.meta.url),"utf8"))+"\n"+
-  stripModules(appSource);
-const scopeNames=Object.keys(moduleScope).filter(name=>name!=="default"&&name!=="shiftSummary"&&/^[A-Za-z_$][\w$]*$/.test(name));
+const coreSource=readFileSync(new URL("../core.js",import.meta.url),"utf8")
+  .replace(/\bcents\b/g,"domainCents")
+  .replace(/\btableOccupied\b/g,"domainTableOccupied");
+const appSource=readFileSync(new URL("../app.js",import.meta.url),"utf8");
+const source=stripModules(coreSource)+"\n"+stripModules(appSource);
+const scopeNames=Object.keys(moduleScope).filter(name=>name!=="default"&&name!=="shiftSummary"&&name!=="cents"&&name!=="tableOccupied"&&/^[A-Za-z_$][\w$]*$/.test(name));
 
 function fixture({storage=new Map(),sessionStorage=new Map(),location={search:"?demo=1"},cloud={},node=null,document=null,crypto={randomUUID:()=>"test-request"}}={}){
   const root=node||{innerHTML:"",addEventListener(){},querySelector(){return null},classList:{add(){},remove(){}}};

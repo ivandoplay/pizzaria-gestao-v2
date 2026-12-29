@@ -65,6 +65,31 @@ Commit adicional de CI: `c788fc2780d725e44452cac9980f4a21b6120dd2`
 5. Preparar homologação isolada e um plano de rollback.
 6. Só depois de homologação e autorização explícita planejar a substituição da função ativa.
 
+
+## Evolução da camada de provedores — 2026-12-29
+
+Decisão aprovada pelo coordenador: permitir um motor principal e um motor secundário opcional, selecionáveis no painel entre NVIDIA, OpenRouter e Kilo AI. NVIDIA permanece como padrão inicial. Groq continua restrito à transcrição de áudio.
+
+Implementação preparada na branch de desenvolvimento:
+- UI de configuração de motor principal/secundário na área Conexões.
+- Configuração bloqueada enquanto a IA estiver ligada; após salvar, o administrador precisa testar os provedores e reativar o atendimento.
+- Campos de chaves e modelos OpenRouter/Kilo adicionados à configuração protegida.
+- API administrativa passa a permitir consulta de modelos e teste de conexão para NVIDIA, OpenRouter e Kilo.
+- Snapshot administrativo retorna somente estado de chave configurada e IDs de modelos; não expõe chaves.
+- Migration `202612290004_ai_provider_failover.sql` amplia o Vault, as validações de provedor e os metadados seguros do snapshot.
+- OpenRouter usa `openrouter/free`; Kilo usa `kilo-auto/free`, ambos com `data_collection=deny`, `zdr=true`, `require_parameters=true` e `allow_fallbacks=false`.
+- O failover é sequencial e limitado ao secundário escolhido. Se não houver rota compatível com privacidade e saída estruturada, a tentativa falha sem relaxar os filtros.
+- Adicionado teste de failover NVIDIA → OpenRouter, além dos testes existentes de filtros de privacidade e aliases gratuitos.
+
+## Estado desta alteração
+
+- Alterações somente na branch `feat/ai-autonomous-tool-loop-20261228`.
+- Nenhuma migration aplicada ao Supabase de produção.
+- Nenhuma chave OpenRouter ou Kilo foi cadastrada.
+- Nenhum teste real foi executado contra os gateways; os testes de integração usam respostas simuladas.
+- Aguardando CI da branch e revisão estática da migration antes de considerar a camada pronta para homologação.
+- A função ativa de produção e o webhook Evolution permanecem intocados.
+
 ## Limitação importante
 
 Os totais de HTTP 200/400 identificam respostas da Edge Function, mas não identificam por si só a origem de cada chamada. Não atribuir automaticamente todos os HTTP 400 à Evolution nem ao scheduler. A configuração atual do webhook precisa ser confirmada pela Evolution API.

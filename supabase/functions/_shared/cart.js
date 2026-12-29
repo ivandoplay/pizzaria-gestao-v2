@@ -1540,7 +1540,7 @@ if(c.phase!=="confirmed"&&!c.editPizza&&!c.correction){
     const listed=pending.options.map(o=>drinks.find(p=>p.id===o.id&&p.price===o.price)).filter(Boolean);
     if(listed.length){
       // Resposta numérica (ordinal)
-      const ordinal=/^(?:a |o )?(?:primeir[ao]|segund[ao]|terceir[ao]|quart[ao]|quint[ao]|[1-9]\d?)$/.exec(t);
+      const ordinal=/^(?:a |o )?(primeir[ao]|segund[ao]|terceir[ao]|quart[ao]|quint[ao]|[1-9]\d?)$/.exec(t);
       if(ordinal){
         const k=ordinal[1],index=["primeir","segund","terceir","quart","quint"].findIndex(s=>k.startsWith(s));
         const ref=pending.options[index<0?Number(k)-1:index];

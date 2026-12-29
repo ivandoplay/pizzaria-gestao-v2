@@ -17,7 +17,7 @@ Deno.serve(async req=>{
    const profile=String(b.memoryProfile||"none");
    if(!["none","returning","changed-address","previous-order"].includes(profile))return json({error:"Perfil fictício inválido"},400,true);
    const decisions: {provider:string,accepted:boolean|null,intent:string|null,reason:string|null}[]=[];
-   const settings={...cfg.settings,agent_ops:true,test_mode:true,syntheticMemory:profile!=="none",customerMemory:syntheticCustomer(state,profile),history:(b.history||[]).slice(-12),onDecision:(entry:any)=>{if(decisions.length<6&&["gemini","nvidia","groq"].includes(entry?.provider))decisions.push({provider:entry.provider,accepted:typeof entry.accepted==="boolean"?entry.accepted:null,intent:["update","info","clarify","missing_or_invalid"].includes(entry.intent)?entry.intent:null,reason:typeof entry.reason==="string"?entry.reason.slice(0,100):null});}};
+   const settings={...cfg.settings,agent_ops:true,test_mode:true,syntheticMemory:profile!=="none",customerMemory:syntheticCustomer(state,profile),history:(b.history||[]).slice(-12),onDecision:(entry:any)=>{if(decisions.length<6&&["nvidia","openrouter","kilo"].includes(entry?.provider))decisions.push({provider:entry.provider,accepted:typeof entry.accepted==="boolean"?entry.accepted:null,intent:["update","info","clarify","missing_or_invalid"].includes(entry.intent)?entry.intent:null,reason:typeof entry.reason==="string"?entry.reason.slice(0,100):null});}};
    const started=Date.now();const result=dialogueOutcome(await cartTurn(state,b.cart||null,b.text,settings,cfg),b.cart||null,settings);
    return json({reply:result.reply||"",cart:result.cart,silent:!!result.silent,fallback:!!result.fallback,handoff:!!result.handoff,trace:{policyVersion:cfg.settings.ai_policy_version||1,rule:result.rule||"existing_engine",durationMs:Date.now()-started,decisions}},200,true);
   }
@@ -35,7 +35,7 @@ Deno.serve(async req=>{
   }
   if(b.operation==="list_models"){
    const cfg=await configuration(),p=b.provider;
-   if(!["gemini","groq","nvidia"].includes(p))return json({error:"Provedor inválido"},400,true);
+   if(!["nvidia","openrouter","kilo"].includes(p))return json({error:"Provedor inválido"},400,true);
    try{return json(await listModels(p,typeof b.key==="string"&&b.key.trim()?b.key.trim().slice(0,2048):cfg[p.toUpperCase()+"_API_KEY"]),200,true)}catch{return json({error:"Não foi possível listar modelos. Confira a chave e a disponibilidade da API."},400,true)}
   }
   if(b.operation==="evolution_diagnostic"){
@@ -57,7 +57,7 @@ Deno.serve(async req=>{
     if(!r.ok)return json({ok:false,error:"Evolution recusou o teste"},200,true);
     const result=await r.json();return json({ok:result.instance?.state==="open",state:result.instance?.state||"desconhecido"},200,true);
    }
-   if(!["gemini","nvidia","groq"].includes(provider))return json({error:"Provedor inválido"},400,true);
+   if(!["nvidia","openrouter","kilo"].includes(provider))return json({error:"Provedor inválido"},400,true);
    const model=cfg[provider.toUpperCase()+"_MODEL"]||(provider===cfg.settings.provider?cfg.settings.model:null);
    const result=await chat(provider,model,cfg[provider.toUpperCase()+"_API_KEY"],'Retorne apenas {"reply":"OK","order":null}. Não processe nenhum pedido.');
    return json({ok:!!result.reply},200,true);

@@ -13,19 +13,20 @@ declare
   table_name text;
   extra bigint;
   reason_text text := left(coalesce(p_reason,''),200);
+  order_id bigint;
 begin
   perform private.require_role('admin','cash','waiter');
 
   -- Lock order before item, matching whole-tab cancellation and item creation.
   -- This stable order prevents deadlocks when two cancellation paths race.
-  select i.order_id into order_row.id
+  select i.order_id into order_id
     from public.pf_items i
    where i.id=p_item and i.cancelled_at is null;
   if not found then raise exception 'Item inválido'; end if;
 
   select o.* into order_row
     from public.pf_orders o
-   where o.id=order_row.id and o.channel='salon' and o.status='open'
+   where o.id=order_id and o.channel='salon' and o.status='open'
    for update;
   if not found then raise exception 'Comanda fechada'; end if;
 

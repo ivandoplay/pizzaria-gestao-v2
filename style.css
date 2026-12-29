@@ -603,7 +603,12 @@ body.dark .pf-kpi{background:#1e1f26;border-color:#34353f}
 .wa-conn-actions{flex-shrink:0}
 
 .wa-providers{display:grid;gap:10px;margin-top:4px}
-.wa-section-title{font-size:12px;font-weight:800;letter-spacing:.5px;color:var(--muted);text-transform:uppercase;margin:8px 0 6px}
+.wa-section-title{font-size:12px;font-weight:800;letter-spacing:.5px;color:var(--muted);text-transform:uppercase;margin:8px 0 6px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.wa-routing-card{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px;background:var(--card);border:1px solid var(--border);border-radius:12px;margin:10px 0}
+.wa-routing-card strong{font-size:13px}
+.wa-routing-card p{font-size:12px;margin:4px 0;color:var(--foreground)}
+.wa-routing-card small{display:block;font-size:11px;line-height:1.45;color:var(--muted);max-width:560px}
+@media(max-width:640px){.wa-routing-card{align-items:flex-start;flex-direction:column}.wa-routing-card .wa-btn{width:100%}}
 .wa-provider-card{background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:14px;display:grid;gap:10px;transition:border-color .15s,opacity .15s}
 .wa-provider-card.wa-provider-off{opacity:.65}
 .wa-provider-card.wa-provider-primary{border-color:var(--accent);background:linear-gradient(135deg,#fdf6ec,#fff)}

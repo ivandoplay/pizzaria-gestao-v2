@@ -23,6 +23,11 @@ test("cancel item restores stock", () => {
   assert.equal(s.products[5].stock, 30);
   s = change(s, a, "cancel", { table: 1, item: s.tables[0].items[0].id });
   assert.equal(s.products[5].stock, 32);
+  const audit = s.audit.at(-1);
+  assert.equal(audit.action, "cancel");
+  assert.match(audit.detail.name, /Coca-Cola/);
+  assert.equal(audit.detail.qty, 2);
+  assert.equal(audit.detail.sent, false);
 });
 
 test("cancelling an unsent item does not create a kitchen cancellation ticket", () => {
@@ -50,6 +55,11 @@ test("cancelling an item already sent creates a kitchen cancellation ticket", ()
   assert.match(cancellation.lines.join(" "), /2x/);
   assert.match(cancellation.lines.join(" "), /Cliente desistiu/);
   assert.equal(s.tables[0].items.length, 0);
+  const audit = s.audit.at(-1);
+  assert.equal(audit.action, "cancel");
+  assert.match(audit.detail.name, /Coca-Cola/);
+  assert.equal(audit.detail.qty, 2);
+  assert.equal(audit.detail.sent, true);
 });
 
 test("cancelling a full salon tab restores stock and notifies kitchen for sent items", () => {

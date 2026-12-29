@@ -1,4 +1,4 @@
-import { normalizeEvent, sendWhatsAppText } from "./integrations.js";
+import { chat, listModels, normalizeEvent, providerOrder, sendWhatsAppText } from "./integrations.js";
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -87,6 +87,98 @@ Deno.test("envio respeita reserva e confirmação da Evolution", async () => {
   assert(result.status === "sent", "Envio deveria ser confirmado");
   assert(reserved, "A saída precisa ser reservada antes do envio");
   assert(acknowledged, "A resposta da Evolution precisa ser registrada");
+});
+
+
+
+Deno.test("prioridade de provedores usa principal e secundário sem duplicar", () => {
+  assert(
+    JSON.stringify(providerOrder({ provider: "nvidia", fallback: "openrouter" })) ===
+      JSON.stringify(["nvidia", "openrouter"]),
+    "NVIDIA deve vir antes da OpenRouter",
+  );
+  assert(
+    JSON.stringify(providerOrder({ provider: "kilo", fallback: "kilo" })) ===
+      JSON.stringify(["kilo"]),
+    "O mesmo provedor não pode ser repetido",
+  );
+  assert(
+    JSON.stringify(providerOrder({ provider: "openrouter", fallback: "none" })) ===
+      JSON.stringify(["openrouter"]),
+    "Fallback desativado deve usar somente o principal",
+  );
+});
+
+Deno.test("OpenRouter recebe filtros de privacidade no roteador gratuito", async () => {
+  let requestUrl = "";
+  let requestBody: Record<string, unknown> = {};
+  const result = await chat(
+    "openrouter",
+    "openrouter/free",
+    "test-key",
+    "Retorne apenas {\\"reply\\":\\"OK\\",\\"order\\":null}.",
+    async (url, init) => {
+      requestUrl = String(url);
+      requestBody = JSON.parse(String(init?.body || "{}"));
+      return new Response(JSON.stringify({
+        choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ reply: "OK", order: null }) } }],
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    },
+  );
+  assert(requestUrl === "https://openrouter.ai/api/v1/chat/completions", "Endpoint OpenRouter correto");
+  const privacy = requestBody.provider as Record<string, unknown>;
+  assert(privacy?.data_collection === "deny", "Deve bloquear provedores que coletam dados");
+  assert(privacy?.zdr === true, "Deve exigir retenção zero");
+  assert(privacy?.require_parameters === true, "Deve exigir suporte aos parâmetros estruturados");
+  assert(privacy?.allow_fallbacks === false, "Não deve permitir fallback oculto");
+  assert(result.reply === "OK", "Resposta deve ser interpretada");
+});
+
+Deno.test("Kilo AI recebe filtros de privacidade no Auto Free", async () => {
+  let requestUrl = "";
+  let requestBody: Record<string, unknown> = {};
+  const result = await chat(
+    "kilo",
+    "kilo-auto/free",
+    "test-key",
+    "Retorne apenas {\\"reply\\":\\"OK\\",\\"order\\":null}.",
+    async (url, init) => {
+      requestUrl = String(url);
+      requestBody = JSON.parse(String(init?.body || "{}"));
+      return new Response(JSON.stringify({
+        choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ reply: "OK", order: null }) } }],
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    },
+  );
+  assert(requestUrl === "https://ai-gateway.kilo.ai/api/v1/chat/completions", "Endpoint Kilo correto");
+  const privacy = requestBody.provider as Record<string, unknown>;
+  assert(privacy?.data_collection === "deny", "Deve bloquear provedores que coletam dados");
+  assert(privacy?.zdr === true, "Deve exigir retenção zero");
+  assert(privacy?.require_parameters === true, "Deve exigir suporte aos parâmetros estruturados");
+  assert(privacy?.allow_fallbacks === false, "Não deve permitir fallback oculto");
+  assert(result.reply === "OK", "Resposta deve ser interpretada");
+});
+
+Deno.test("lista modelos OpenRouter e preserva o alias gratuito", async () => {
+  const result = await listModels("openrouter", "test-key", async (url) => {
+    assert(String(url) === "https://openrouter.ai/api/v1/models", "Catálogo OpenRouter correto");
+    return new Response(JSON.stringify({ data: [{ id: "example/model", name: "Example", supported_parameters: ["response_format"] }] }), {
+      status: 200, headers: { "content-type": "application/json" },
+    });
+  });
+  assert(result.models.some((model) => model.id === "openrouter/free"), "Alias OpenRouter Free deve estar disponível");
+  assert(result.models.some((model) => model.id === "example/model"), "Modelos do catálogo devem ser retornados");
+});
+
+Deno.test("lista modelos Kilo e preserva o alias Auto Free", async () => {
+  const result = await listModels("kilo", "test-key", async (url) => {
+    assert(String(url) === "https://ai-gateway.kilo.ai/api/v1/models", "Catálogo Kilo correto");
+    return new Response(JSON.stringify({ data: [{ id: "example/model", name: "Example", supported_parameters: ["response_format"] }] }), {
+      status: 200, headers: { "content-type": "application/json" },
+    });
+  });
+  assert(result.models.some((model) => model.id === "kilo-auto/free"), "Alias Kilo Auto Free deve estar disponível");
+  assert(result.models.some((model) => model.id === "example/model"), "Modelos do catálogo devem ser retornados");
 });
 
 Deno.test("não envia quando a conversa deixa de estar liberada", async () => {

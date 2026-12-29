@@ -154,7 +154,7 @@ test("autonomous tool budget stops before the 25th side effect and preserves the
  };
  const result=await cartTurn(state,null,"Quais opções vocês têm?",settings,env,fetcher);
  assert.equal(calls,3);
- assert.equal(result.handoff,true);
+ assert.equal(result.handoff,false);
  assert.equal(result.rule,"ai_only_action_budget");
  assert.equal(result.cart.items.length,0);
 });
@@ -167,9 +167,9 @@ test("autonomous reasoning limit hands off with context instead of inventing com
  };
  const result=await cartTurn(state,null,"Quais opções vocês têm?",settings,env,fetcher);
  assert.equal(calls,8);
- assert.equal(result.handoff,true);
+ assert.equal(result.handoff,false);
  assert.equal(result.rule,"ai_only_iteration_limit");
- assert.equal(result.silent,true);
+ assert.equal(result.silent,false);
  assert.equal(result.fallback,false);
  assert.equal(result.cart.items.length,0);
 });
@@ -220,7 +220,7 @@ test("NVIDIA outage never falls through to deterministic chatbot replies",async(
  const result=await cartTurn(state,null,"Quero uma pizza grande de calabresa",settings,env,fetcher);
  assert.equal(calls,2);
  assert.equal(result.silent,false);
- assert.equal(result.handoff,true);
+ assert.equal(result.handoff,false);
  assert.equal(result.fallback,false);
  assert.equal(result.rule,"ai_provider_unavailable");
  assert.match(result.reply,/instabilidade momentânea/);

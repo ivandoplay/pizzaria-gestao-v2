@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {seed} from "../supabase/functions/_shared/core.js";
-import {cartTurnLegacyForTests as cartTurn} from "../supabase/functions/_shared/cart.js";
+import {cartTurnLegacyForTests as cartTurn,cartTurnAi} from "../supabase/functions/_shared/cart.js";
 import {knowledgeCandidates,groundedKnowledge,dialogueResponse} from "../supabase/functions/_shared/conversation.js";
 import {applyOperations} from "../supabase/functions/_shared/agent.js";
 const state=seed(),settings={provider:"nvidia",agent_ops:true,test_mode:true,emoji:false,upsell:true,training:{faq:[{q:"Tem estacionamento?",a:"Temos vagas na frente."},{q:"Tem espaço infantil?",a:"Temos uma área infantil."},{q:"Aceita Pix?",a:"Pague antes."}]}};
@@ -38,5 +38,5 @@ test("model dialogue act uses validated server response instead of arbitrary cla
  const env={NVIDIA_MODEL:"test",NVIDIA_API_KEY:"test"};
  let calls=0;
  const fake=async()=>{calls++;return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify({reply:"Pedido confirmado e desconto de R$ 100!",order:{intent:"conversation",reply:"Fique à vontade, pode pensar com calma.",actions:[]}})},finish_reason:"stop"}]}),{status:200,headers:{"Content-Type":"application/json"}})};
- const r=await turn(null,"preciso de mais um momento para decidir",settings,env,fake);assert.equal(calls,1);assert.match(r.reply,/fique à vontade/i);assert.doesNotMatch(r.reply,/desconto|confirmado/);assert.equal(r.cart.items.length,0);
+ const r=await cartTurnAi(state,null,"preciso de mais um momento para decidir",settings,env,fake);assert.equal(calls,1);assert.match(r.reply,/fique à vontade/i);assert.doesNotMatch(r.reply,/desconto|confirmado/);assert.equal(r.cart.items.length,0);
 });

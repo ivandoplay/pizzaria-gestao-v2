@@ -112,7 +112,9 @@ Os três indicadores devem considerar a mesma data e a mesma população de pedi
 ### Regras de inclusão e cancelamento aprovadas
 
 - **Pedidos físicos cancelados deixam de contar**: devem ser excluídos da quantidade de pedidos, do faturamento e do cálculo do ticket médio do dia.
-- **Pedidos de delivery não podem ser cancelados**: a operação e as permissões do sistema devem impedir o cancelamento de pedidos dessa modalidade. Não basta ocultar o botão na interface; a regra também deve ser protegida no backend/banco.
+- **Entregas por motoboy não podem ser canceladas**: a operação e as permissões do sistema devem impedir o cancelamento de pedidos da modalidade `delivery`. Não basta ocultar o botão na interface; a regra também deve ser protegida no backend/banco. Retirada (`pickup`) e consumo no local (`dine_in`) são pedidos presenciais e podem ser cancelados.
+- **Cancelamento de comanda do salão**: o garçom pode cancelar a comanda inteira ou somente um item. O cancelamento exige motivo, preserva o histórico e devolve ao estoque os itens cancelados.
+- **Aviso à cozinha**: se um item já foi enviado à cozinha, seu cancelamento individual deve gerar uma ordem de impressão de cancelamento. Ao cancelar a comanda inteira, gerar um único aviso contendo todos os itens já enviados. Itens ainda não enviados não devem gerar aviso de cancelamento.
 - Falha na entrega não deve ser tratada automaticamente como cancelamento. Preservar o pedido e seu histórico, permitindo o fluxo operacional já existente de tratamento/reentrega, sem apagar o registro.
 
 ### Regras ainda a confirmar tecnicamente
@@ -143,7 +145,7 @@ Os três indicadores devem considerar a mesma data e a mesma população de pedi
 - Atalhos aprovados: Novo pedido/comanda, Pedidos em andamento e Financeiro.
 - Indicadores aprovados: Faturamento do dia, Pedidos do dia até o momento e Ticket médio.
 - Regra financeira aprovada: o faturamento é atribuído à data de realização/criação do pedido, mesmo quando entrega e pagamento ocorrerem em outro dia; recebimentos permanecem registrados separadamente.
-- Regra de cancelamento aprovada: pedidos físicos cancelados deixam de contar em pedidos, faturamento e ticket médio; pedidos de delivery não podem ser cancelados. Falha de entrega não equivale a cancelamento.
+- Regra de cancelamento aprovada: pedidos físicos cancelados deixam de contar em pedidos, faturamento e ticket médio; entregas por motoboy não podem ser canceladas; retirada e consumo local podem ser cancelados. Comandas do salão podem ser canceladas por inteiro ou por item, com aviso automático à cozinha para itens já enviados. Falha de entrega não equivale a cancelamento.
 - A IA conversacional atual é considerada boa pelo coordenador; preservar e deixar sua revisão para a última etapa.
 - A decisão de rotas e da arquitetura definitiva será tomada depois do diagnóstico, não antecipadamente.
 

@@ -82,7 +82,7 @@ const aiRoutes=()=>s.settings.fallback_routes||{gemini:"nvidia",nvidia:"groq",gr
 let aiSection="overview";
 function currentAiPolicy(){const p=s.settings.ai_policy||{};return {semantic:p.semantic!==false,knowledge:p.knowledge!==false,recommendations:p.recommendations!==false,memory:p.memory!==false,handoff_after:[1,2,3].includes(p.handoff_after)?p.handoff_after:3,provider_attempts:[1,2,3].includes(p.provider_attempts)?p.provider_attempts:3}}
 function whatsappView(){
-  const aiTab = (id,label,icon) => btn(label,"aiTab",id,aiSection===id?"ai-tab-active":"")+" "+icon;
+  const aiTab = (id,label,icon) => btn(label,"aiTab",id,aiSection===id?"wa-tab-active":"")+" "+icon;
 
   const ready = aiEnabled;
   const commercial = s.settings.test_mode===false;

@@ -16,6 +16,7 @@ import {render as renderDashboard} from "../src/interface/pages/dashboard.js";
 const moduleScope={
   ...catalogDomain,...tableDomain,...orderDomain,...cashDomain,...deliveryDomain,
   ...userDomain,...printDomain,...settingsDomain,...conversationDomain,...auditDomain,
+  cashShiftSummary:cashDomain.shiftSummary,
 };
 const stripModules=source=>source
   .replace(/^import\\s+[\\s\\S]*?;\\s*/gm,"")

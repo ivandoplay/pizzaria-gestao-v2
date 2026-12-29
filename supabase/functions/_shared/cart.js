@@ -1085,106 +1085,11 @@ function parseCompoundCatalogOrder(state,cart,text){
  return finishSelection(state,next,ack);
 }
 
-async function runAutonomousTurn(state,cart,text,settings,env,fetcher){
-  let decision=null;
-  try{
-    decision=await interpretTurn(state,cart,text,settings,env,fetcher,entry=>{
-      console.log("PF_UNIFIED_TURN_AUDIT",JSON.stringify({provider:entry.provider||"nvidia",intent:entry.intent||"unknown",accepted:entry.accepted===true,actionCount:entry.actionCount||0,reason:entry.reason||null}));
-    });
-  }catch(error){
-    console.warn("PF_AUTONOMOUS_TURN_FAILED",String(error?.message||"unknown").slice(0,180));
-  }
-  if(!decision)return null;
-
-  const partial=decision.dadosParciais||{};
-  for(const key of ["customer","address","zone","method"])if(partial[key])cart[key]=partial[key];
-  const actions=Array.isArray(decision.actions)?decision.actions:[];
-  const confirm=actions.find(action=>action.name==="orders.confirm");
-  const menu=actions.find(action=>action.name==="media.send_menu");
-  const pendingPizza=actions.find(action=>action.name==="cart.defer_pizza");
-
-  if(confirm){
-    if(cart.phase==="review"&&cart.quote&&cart.awaiting==="review"&&reviewYes(text))
-      return {cart:{...cart,phase:"confirmed"},reply:decision.reply||"Perfeito! Pedido confirmado.",rule:"unified_confirmation"};
-    return {cart,reply:decision.clarification||"Só preciso que você confirme o resumo do pedido com um Sim.",preserveQuestion:true,rule:"confirmation_not_authorized"};
-  }
-  if(menu)return {cart,reply:decision.reply||"Vou te mostrar o cardápio.",sendMenuImage:true,preserveQuestion:true,rule:"unified_menu_media"};
-
-  const ops=[];
-  for(const action of actions){
-    const args=action.arguments||{};
-    if(action.name==="cart.add_items")for(const item of args.items||[])ops.push({op:"add",item:{product:typeof item.product==="number"?item.product:state.products.find(p=>norm(p.name)===norm(String(item.product||""))&&available(p))?.id??null,qty:item.qty,size:item.size??null,flavors:(item.flavors||[]).map(value=>typeof value==="number"?value:state.products.find(p=>norm(p.name)===norm(String(value||""))&&available(p))?.id??null),extras:(item.extras||[]).map(value=>typeof value==="number"?value:state.products.find(p=>norm(p.name)===norm(String(value||""))&&available(p))?.id??null),note:item.note||""},evidence:item.evidence});
-    else if(action.name==="cart.update_item"){
-      const fields={...args.fields};
-      if(fields.product!=null&&typeof fields.product!=="number")fields.product=state.products.find(p=>norm(p.name)===norm(String(fields.product))&&available(p))?.id??null;
-      if(Array.isArray(fields.flavors))fields.flavors=fields.flavors.map(value=>typeof value==="number"?value:state.products.find(p=>norm(p.name)===norm(String(value))&&available(p))?.id??null);
-      if(Array.isArray(fields.extras))fields.extras=fields.extras.map(value=>typeof value==="number"?value:state.products.find(p=>norm(p.name)===norm(String(value))&&available(p))?.id??null);
-      ops.push({op:"edit",lineId:args.line_id,fields,evidence:args.evidence});
-    }else if(action.name==="cart.remove_item")ops.push({op:"remove",lineId:args.line_id,evidence:args.evidence});
-    else if(action.name==="checkout.set_details")ops.push({op:"set",fields:args.fields,evidence:args.evidence});
-    else if(action.name==="cart.defer_drink")ops.push({op:"defer_drink",evidence:args.evidence});
-  }
-
-  if(ops.length){
-    const order=applyOperations(state,cart,text,pendingPizza?{intent:"clarify",pendingPizza:true,pendingPizzaSize:pendingPizza.arguments?.size??undefined,clarification:pendingPizza.arguments?.clarification,ops}:{intent:"update",ops});
-    return {cart:order,reply:decision.reply||decision.clarification||"Atualizei seu pedido.",rule:"unified_actions"};
-  }
-  if(pendingPizza)return {cart:{...cart,phase:"collect",quote:null,pendingPizza:true,selectedSize:pendingPizza.arguments?.size||""},reply:pendingPizza.arguments?.clarification||decision.clarification||"Qual tamanho você prefere?",preserveQuestion:true,rule:"unified_partial_pizza"};
-  if(actions.some(action=>action.name==="checkout.request_confirmation"))return finishSelection(state,cart,decision.reply||"Vamos conferir seu pedido.");
-  if(actions.some(action=>action.name==="cart.get_summary")){
-    if(!cart.items.length)return {cart,reply:"Seu carrinho ainda está vazio. O que gostaria de pedir?",preserveQuestion:true,rule:"unified_empty_cart"};
-    try{const q=quote(state,cart);return {cart,reply:cart.phase==="review"&&cart.quote?render(cart.quote,cart):orderPreview(state,cart),preserveQuestion:true,catalogAnswer:true,rule:"unified_cart_summary"}}
-    catch{return {cart,reply:"Há um item que precisa ser revisado antes de calcular o resumo.",preserveQuestion:true,rule:"unified_cart_invalid"}}
-  }
-  if(actions.some(action=>action.name==="store.get_hours"))return {cart,reply:groundedInformation(state,"Quais são os horários de atendimento?",settings)||decision.reply,preserveQuestion:true,catalogAnswer:true,rule:"unified_hours"};
-  if(actions.some(action=>action.name==="delivery.get_coverage")){
-    const args=actions.find(action=>action.name==="delivery.get_coverage").arguments||{};
-    const query=args.neighborhood?"Qual é a taxa de entrega no bairro "+args.neighborhood+"?":"Quais são as áreas e taxas de entrega?";
-    return {cart,reply:groundedInformation(state,query,settings)||decision.reply,preserveQuestion:true,catalogAnswer:true,rule:"unified_delivery"};
-  }
-  if(actions.some(action=>action.name==="catalog.search")){
-    const args=actions.find(action=>action.name==="catalog.search").arguments||{},query=norm(args.query||"");
-    const browsed=catalogBrowse(state,args.query||"");
-    if(browsed)return {cart,reply:browsed,preserveQuestion:true,catalogAnswer:true,rule:"unified_catalog_search"};
-    const matches=state.products.filter(p=>available(p)&&(!args.category||norm(p.category)===norm(args.category))&&(norm(p.name).includes(query)||query.includes(norm(p.name))));
-    if(matches.length){
-      const lines=matches.slice(0,12).map(p=>p.category==="Pizza"?p.name+" — "+state.pizzaSizes.filter(z=>z.active&&p.prices?.[z.code]>0).map(z=>z.name+": "+br(p.prices[z.code])).join(" · "):p.name+" — "+br(p.price));
-      return {cart,reply:lines.join("\n"),preserveQuestion:true,catalogAnswer:true,rule:"unified_catalog_search"};
-    }
-    return {cart,reply:"Não localizei essa opção no cardápio atual. Quer que eu mostre as categorias disponíveis?",preserveQuestion:true,catalogAnswer:true,rule:"unified_catalog_no_match"};
-  }
-  if(actions.some(action=>action.name==="catalog.get_item")){
-    const args=actions.find(action=>action.name==="catalog.get_item").arguments||{},product=state.products.find(item=>item.id===args.product_id&&available(item));
-    if(!product)return {cart,reply:"Esse item não está disponível no cardápio atual.",preserveQuestion:true,rule:"unified_catalog_missing"};
-    const details=product.category==="Pizza"?state.pizzaSizes.filter(z=>z.active&&product.prices?.[z.code]>0).map(z=>z.name+": "+br(product.prices[z.code])).join(" · "):br(product.price);
-    return {cart,reply:product.name+(details?" — "+details:""),preserveQuestion:true,catalogAnswer:true,rule:"unified_catalog_item"};
-  }
-  if(actions.some(action=>action.name==="faq.search")){
-    const query=norm(actions.find(action=>action.name==="faq.search").arguments?.query||"");
-    const candidates=(decision.context?.faqCandidates||[]).filter(item=>norm(item.question).includes(query)||query.includes(norm(item.question)));
-    if(candidates.length===1){const answer=groundedKnowledge(text,settings,candidates[0].id);if(answer)return {cart,reply:answer,preserveQuestion:true,sidePending:true,rule:"unified_faq"};}
-    return {cart,reply:decision.clarification||"Pode me explicar um pouco melhor o que gostaria de saber?",preserveQuestion:true,sidePending:true,rule:"unified_faq_clarify"};
-  }
-  if(["conversation","inquiry","clarify"].includes(decision.intent)){
-    const reply=decision.reply||decision.clarification||"Pode me explicar melhor?";
-    return {cart,reply,preserveQuestion:true,sidePending:true,rule:"unified_dialogue"};
-  }
-  if(["order_change","checkout"].includes(decision.intent)){
-    const hasCatalogTarget=state.products.some(p=>available(p)&&mentioned(p,text,state))||/\b(?:pizza|pizzas|coca|guarana|agua|refrigerante|refri|bebida)\b/.test(normalizeBR(text));
-    return {cart,reply:decision.clarification||(cart.items.length?"Qual item ou informação você deseja alterar?":hasCatalogTarget?"Pode me dizer qual item deseja pedir e os detalhes?":"O que você gostaria de pedir?"),preserveQuestion:true,sidePending:true,fallback:true,rule:"unified_action_clarify"};
-  }
-  return {cart,reply:decision.clarification||decision.reply||"Pode me explicar melhor o que deseja?",preserveQuestion:true,sidePending:true,fallback:true,rule:"unified_unhandled_intent"};
-}
-
 async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  const productId=value=>Number.isSafeInteger(value)?value:state.products.find(p=>norm(p.name)===norm(String(value||""))&&available(p))?.id??null;
  let c=stored&&Array.isArray(stored.items)?{...empty(),...JSON.parse(JSON.stringify(stored))}:empty();
  if(settings.upsell===false)c.offered=true;
  if(!c.mode&&(c.address||c.zone))c.mode="delivery";
- if(settings.agent_ops){
-  const autonomous=await runAutonomousTurn(state,c,text,settings,env,fetcher);
-  return autonomous||{cart:c,reply:"Estou com uma instabilidade momentânea para interpretar seu pedido. Não confirmei nem alterei nada. Pode tentar novamente em instantes?",fallback:true,rule:"ai_only_provider_unavailable"};
- }
  const compound=parseCompoundCatalogOrder(state,c,text);
  if(compound)return {...compound,fallback:false,rule:"deterministic_compound_catalog_order"};
  if(onsite(c)){c.changeFor=null;c.address="";c.zone="";if(c.awaiting==="method"&&!c.method){c.awaiting="";c.lastQuestion="";c.choice=null;}}
@@ -2252,7 +2157,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   });
   if(!decision){
     console.warn("PF_AI_ONLY_UNAVAILABLE",JSON.stringify({round,tools:toolResults.length}));
-    continue;
+    return {cart,reply:"Estou com uma instabilidade momentânea para processar seu pedido. Não confirmei nem alterei nada. Pode tentar novamente em instantes.",silent:false,handoff:false,rule:"ai_provider_unavailable",fallback:false,provider:lastDecision?.provider||"nvidia",modelUsed:!!lastDecision};
   }
   lastDecision=decision;
   const actions=decision.actions||[];
@@ -2352,14 +2257,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   // recover from validation errors, perform dependent operations, or finish.
  }
   console.warn("PF_AI_ONLY_ITERATION_LIMIT",JSON.stringify({rounds:AI_AUTONOMY_LIMITS.maxModelRounds,toolActions:totalToolActions}));
-  // When model is completely unavailable, fall back to deterministic processing
-  try {
-    const detResult = await cartTurnInternal(state, stored, text, settings, env, fetcher);
-    if (detResult && detResult.cart) {
-      return {cart: detResult.cart, reply: detResult.reply || "Estou com instabilidade, mas processei seu pedido da forma possível.", silent: false, handoff: false, rule: "ai_only_model_fallback", fallback: true};
-    }
-  } catch(e) {}
-  return {cart: stored || empty(), reply: "Desculpe, não consegui processar seu pedido. Pode repetir?", silent: false, handoff: false, rule:"ai_only_iteration_limit",fallback:false,provider:lastDecision?.provider||"nvidia",modelUsed:true};
+  return {cart,reply:"",silent:true,handoff:false,rule:"ai_only_iteration_limit",fallback:false,provider:lastDecision?.provider||"nvidia",modelUsed:!!lastDecision};
 }
 
 export async function cartTurn(state,stored,text,settings,env,fetcher=fetch){
@@ -2399,17 +2297,15 @@ export async function cartTurnLegacyForTests(state,stored,text,settings,env,fetc
 }
 export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
   const policy=aiPolicy(settings);
-  const effective={...settings,agent_ops:true};
   if(!policy.memory){
-    effective.customerMemory=null;
-    effective.syntheticMemory=false;
+    settings={...settings,customerMemory:null,syntheticMemory:false};
     if(stored?.awaiting==="savedAddress")stored={...stored,awaiting:"address",savedAddressDeclined:true};
   }
   if(!policy.recommendations&&stored?.dialogue?.lastAct==="recommend")stored={...stored,dialogue:null};
   try{
-    return await rawTurn(state,stored,text,effective,env,fetcher);
+    return await aiOnlyTurn(state,stored,text,{...settings,agent_ops:true},env,fetcher);
   }catch(error){
     console.warn("PF_AI_ONLY_RUNTIME_FAILED",String(error?.message||"unknown").slice(0,180));
-    return {cart:stored||empty(),reply:"Estou com uma instabilidade momentânea e não consegui processar seu pedido. Não confirmei nem alterei nada. Pode tentar novamente em instantes?",fallback:true,rule:"ai_only_failed"};
+    return {cart:stored||empty(),reply:"Estou com uma instabilidade momentânea e não consegui processar seu pedido. Não confirmei nem alterei nada. Pode tentar novamente em instantes.",silent:false,handoff:false,rule:"ai_provider_unavailable",fallback:false,provider:"nvidia",modelUsed:false};
   }
 }

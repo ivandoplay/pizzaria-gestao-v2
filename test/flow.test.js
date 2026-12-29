@@ -31,13 +31,6 @@ test("conversational provider is NVIDIA-only without cross-provider failover",as
  assert.equal(calls.length,1);
  assert.equal(!!r.fallback,false);
 });
- const calls=[];
- const nvidiaOnly={...cfg,provider:"nvidia",fallback:"nvidia",fallback_routes:{nvidia:["nvidia"]}};
- const r=await cartTurnAi(s,null,"Quero uma bebida",nvidiaOnly,{NVIDIA_API_KEY:"fake",NVIDIA_MODEL:"fake"},async(url)=>{
-  calls.push(url);
-  assert.match(url,/integrate\.api\.nvidia/);
-  return {ok:true,json:async()=>({choices:[{message:{content:'{"reply":"Qual bebida?","order":null}'}}]})};
- });
  assert.equal(calls.length,1);
  assert.equal(!!r.fallback,false);
 });

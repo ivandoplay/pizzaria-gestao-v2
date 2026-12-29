@@ -1,30 +1,9 @@
-export const defaultSizes=()=>[{code:"P",name:"Pequena",maxFlavors:1,active:true},{code:"M",name:"Média",maxFlavors:2,active:true},{code:"G",name:"Grande",maxFlavors:3,active:true}];
-// Only to migrate the original sample catalog; sale prices are explicit afterwards.
-export function migrateCatalog(state){if(!Array.isArray(state.pizzaSizes))state.pizzaSizes=defaultSizes();for(const p of state.products)if(!p.prices)p.prices=p.category==="Pizza"?{P:Math.round(p.price*.8),M:p.price,G:Math.round(p.price*1.2)}:{};return state}
+import {defaultSizes,migrateCatalog,total,catalogItem,quote,isValidMoney,isPositiveMoney,cents,findProduct,findActiveProducts,findLowStockProducts,findOutOfStockProducts,getStockStatus,validateProductInput,validatePizzaPrices,validateStockMovement,applyStockDelta,validatePizzaSizeInput,isPizzaCategory,isAdicionalCategory,setPizzaSizesForValidation} from "./src/domain/catalog.js";
+export {defaultSizes,migrateCatalog,total,catalogItem,quote,isValidMoney,isPositiveMoney,cents,findProduct,findActiveProducts,findLowStockProducts,findOutOfStockProducts,getStockStatus,validateProductInput,validatePizzaPrices,validateStockMovement,applyStockDelta,validatePizzaSizeInput,isPizzaCategory,isAdicionalCategory,setPizzaSizesForValidation};
 export function seed(){
  const products=[["Calabresa","Pizza",4000,null,2200],["Margherita","Pizza",5000,null,2500],["Frango com catupiry","Pizza",5200,null,2600],["Portuguesa","Pizza",5600,null,2800],["Quatro queijos","Pizza",5800,null,2900],["Coca-Cola 350 ml","Bebida",800,32,350],["Guaraná 350 ml","Bebida",700,24,300],["Água mineral","Bebida",450,15,120],["Batata frita","Porção",2400,null,1000],["Coca-Cola 2 L","Bebida",1400,18,700],["Borda catupiry","Adicional",900,null,300],["Bacon extra","Adicional",600,null,200]].map(([name,category,price,stock,cost],i)=>({id:i+1,name,category,price,stock,cost,min:5,active:true}));
  return migrateCatalog({version:3,products,tables:Array.from({length:10},(_,i)=>({id:i+1,name:"Mesa "+String(i+1).padStart(2,"0"),items:[]})),users:[{id:1,name:"Admin Demo",role:"admin",active:true},{id:2,name:"Caixa Demo",role:"cash",active:true},{id:3,name:"Garçom Demo",role:"waiter",active:true},{id:4,name:"Entregador Demo",role:"driver",active:true}],sales:[],stockLog:[],audit:[],jobs:[],shifts:[],shift:null,moves:[],deliveries:[],zones:[{name:"Centro",fee:500},{name:"Jardim América",fee:800},{name:"Vila Nova",fee:1000}],conversations:[],settings:{hours:{},provider:"gemini",fallback:"nvidia",audio:"groq",model:"",instructions:"Atenda cordialmente, consulte o cardápio e confirme itens, endereço, taxa e pagamento.",enabled:false},next:100});
 }
-
-export function total(items){return items.reduce((n,x)=>n+x.price*x.qty,0)}
-
-export function catalogItem(state,spec){
- const product=id=>state.products.find(x=>x.id===id&&x.active),x=product(spec.product),qty=Number(spec.qty),note=String(spec.note||"");
- if(!x||x.category==="Adicional"||!Number.isSafeInteger(qty)||qty<1||qty>99||note.length>200)throw Error("Item inválido");
- const extras=spec.extras||[];if(!Array.isArray(extras)||extras.length>1)throw Error("Selecione somente uma borda");
- let price=x.price,name=x.name,flavors=[],size=null;
- if(x.category==="Pizza"){
-  size=state.pizzaSizes.find(z=>z.code===(spec.size||"M")&&z.active);if(!size)throw Error("Tamanho indisponível");
-  flavors=spec.flavors||[x.id,...(spec.second?[spec.second]:[])];
-  if(!Array.isArray(flavors)||flavors.length<1||flavors.length>size.maxFlavors||flavors[0]!==x.id||new Set(flavors).size!==flavors.length)throw Error("Quantidade ou combinação de sabores inválida");
-  const fs=flavors.map(product);if(fs.some(f=>!f||f.category!=="Pizza"||!Number.isSafeInteger(f.prices?.[size.code])||f.prices[size.code]<=0))throw Error("Sabor indisponível neste tamanho");
-  price=Math.round(fs.reduce((sum,f)=>sum+f.prices[size.code],0)/fs.length);name=fs.map(f=>f.name).join(" + ")+" · "+size.name;
-  for(const e of extras){const b=product(e);if(!b||b.category!=="Adicional")throw Error("Borda indisponível");price+=b.price;name+=" · "+b.name}
- }else if(spec.flavors||spec.second||extras.length)throw Error("Sabores e bordas somente para pizzas");
- if(spec.expectedPrice!==undefined&&spec.expectedPrice!==price)throw Error("Preço atualizado; confira novamente o carrinho");
- return {product:x.id,second:flavors[1]||null,flavors,extras:[...extras],size:size?.code||null,qty,note,price,name};
-}
-export function quote(p,q,size,extras=[]){const st=migrateCatalog({products:[p,...(q?[q]:[]),...extras].map(x=>({...x})),pizzaSizes:defaultSizes()});return catalogItem(st,{product:p.id,second:q?.id,size,qty:1,extras:extras.map(x=>x.id)}).price}
 
 export function change(state,actor,action,p={}){
  const s=migrateCatalog(JSON.parse(JSON.stringify(state))),now=new Date().toISOString(),id=()=>s.next++,require=(x,m)=>{if(!x)throw Error(m)},money=n=>Number.isSafeInteger(n)&&n>=0,role=actor.role,allow=(...roles)=>require(roles.includes(role),"Acesso não permitido"),table=()=>{const t=s.tables.find(t=>t.id===p.table);require(t,"Mesa inválida");return t},product=i=>{const x=s.products.find(x=>x.id===i&&x.active);require(x,"Produto indisponível");return x},stock=(i,n,why)=>{const x=s.products.find(x=>x.id===i);if(x.stock===null)return;require(Number.isSafeInteger(n)&&x.stock+n>=0,"Estoque insuficiente: "+x.name);x.stock+=n;s.stockLog.push({id:id(),product:x.name,qty:n,balance:x.stock,why,at:now,actor:actor.name})},job=(kind,title,lines)=>s.jobs.push({id:id(),kind,title,lines,status:"pending",at:now}),payments=(list,amount)=>{require(Array.isArray(list)&&list.length&&list.every(x=>["Pix","Dinheiro","Cartão"].includes(x.method)&&money(x.value)&&x.value>0),"Pagamento inválido");require(list.reduce((a,x)=>a+x.value,0)===amount,"Pagamentos devem somar o total");return list},finish=(items,amount,ps,channel,ref,driver)=>{require(s.shift,"Abra o caixa antes de receber");s.sales.push({id:id(),shift:s.shift.id,items,amount,payments:payments(ps,amount).map(x=>({...x,actor:actor.id})),channel,ref,driver,at:now});};

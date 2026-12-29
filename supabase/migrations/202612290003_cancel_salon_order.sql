@@ -13,6 +13,7 @@ declare
   table_name text;
   reason_text text := left(trim(coalesce(p_reason,'')),400);
   kitchen_lines jsonb := '[]'::jsonb;
+  cancelled_items jsonb := '[]'::jsonb;
   extra bigint;
 begin
   perform private.require_role('admin','cash','waiter');
@@ -61,6 +62,16 @@ begin
       perform private.stock_delta(extra,item_row.qty,'Cancelamento de comanda');
     end loop;
 
+    cancelled_items := cancelled_items || jsonb_build_array(
+      jsonb_build_object(
+        'id',item_row.id,
+        'name',item_row.name,
+        'qty',item_row.qty,
+        'price',item_row.price,
+        'sent',item_row.sent_at is not null
+      )
+    );
+
     if item_row.sent_at is not null then
       kitchen_lines := kitchen_lines || jsonb_build_array(
         item_row.qty||'x '||item_row.name
@@ -93,6 +104,20 @@ begin
      set status='cancelled',
          failure_reason=reason_text
    where id=p_order;
+
+  insert into public.pf_audit(actor,action,entity,detail)
+  values(
+    auth.uid(),
+    'cancel_salon_order',
+    p_order,
+    jsonb_build_object(
+      'reason',reason_text,
+      'table',table_name,
+      'itemCount',jsonb_array_length(cancelled_items),
+      'items',cancelled_items,
+      'kitchenNotice',jsonb_array_length(kitchen_lines)>0
+    )
+  );
 
 end
 $function$;

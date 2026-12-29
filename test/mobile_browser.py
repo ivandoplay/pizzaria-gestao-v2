@@ -250,7 +250,7 @@ try:
                 assert page.locator(".admin-page-toolbar").evaluate("(el)=>Math.abs(el.children[0].getBoundingClientRect().top-el.children[1].getBoundingClientRect().top)<2")
             action(page,"nav","whatsapp")
             check_width(page,"admin WhatsApp")
-            expect(page.locator(".ai-workspace-tabs button")).to_have_count(5)
+            expect(page.locator(".wa-nav button")).to_have_count(5)
             action(page,"aiTab","conexoes")
             check_width(page,"AI WhatsApp connection")
             expect(page.locator(".pf-connect-card")).to_have_count(4)
@@ -276,7 +276,7 @@ try:
             page.locator('#modal button[data-close]').first.click()
 
             action(page,"aiTab","overview")
-            expect(page.locator(".pf-hero h1")).to_be_visible()
+            expect(page.locator(".wa-page-heading h1")).to_be_visible()
             check_width(page,"AI assistant")
             action(page,"nav","cash")
             check_width(page,"admin cash")

@@ -146,7 +146,7 @@ try:
                 assert page.locator(".admin-top").evaluate("(el)=>el.querySelector('.admin-top-meta').getBoundingClientRect().top >= el.querySelector('.admin-brand').getBoundingClientRect().bottom")
             expect(page.locator(".dashboard-toolbar .dashboard-period")).to_be_visible()
             expect(page.locator(".dashboard-tables").first).to_be_visible()
-            expect(page.locator(".admin-kpis .dashboard-metric")).to_have_count(3)
+            expect(page.locator(".admin-kpis:not(.operation-kpis):not(.stock-kpis) .dashboard-metric")).to_have_count(3)
             expect(page.locator(".operation-kpis")).to_have_count(2)
             expect(page.locator(".operation-kpis").nth(0).locator(".dashboard-metric")).to_have_count(3)
             expect(page.locator(".operation-kpis").nth(1).locator(".dashboard-metric")).to_have_count(2)

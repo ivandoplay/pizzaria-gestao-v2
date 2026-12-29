@@ -1,0 +1,10 @@
+{
+  "name": "pizza-flow-motor-ia",
+  "version": "2.0.0",
+  "description": "Motor de IA autônomo para pizzaria - 100% automático, sem handoff humano",
+  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "test": "node test.mjs"
+  }
+}

@@ -76,7 +76,17 @@ begin
     auth.uid(),
     'cancel_item',
     p_item,
-    jsonb_build_object('reason',reason_text,'sent',item.sent_at is not null,'kitchenNotice',item.sent_at is not null)
+    jsonb_build_object(
+      'orderId',order_row.id,
+      'table',table_name,
+      'itemId',item.id,
+      'name',item.name,
+      'qty',item.qty,
+      'price',item.price,
+      'reason',reason_text,
+      'sent',item.sent_at is not null,
+      'kitchenNotice',item.sent_at is not null
+    )
   );
 end
 $function$;

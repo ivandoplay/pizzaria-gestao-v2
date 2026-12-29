@@ -67,6 +67,11 @@ test("cancelling a full salon tab restores stock and notifies kitchen for sent i
   const cancellation = s.jobs.find(job => job.title.includes("CANCELAMENTO"));
   assert.match(cancellation.lines.join(" "), /2x Coca-Cola/);
   assert.match(cancellation.lines.join(" "), /Cliente desistiu/);
+  const audit = s.audit.at(-1);
+  assert.equal(audit.action, "cancelSalonOrder");
+  assert.equal(audit.detail.itemCount, 2);
+  assert.equal(audit.detail.items.length, 2);
+  assert.match(audit.detail.items[0].name, /Coca-Cola/);
 });
 
 test("cancelling a full salon tab with no sent items does not print a kitchen notice", () => {

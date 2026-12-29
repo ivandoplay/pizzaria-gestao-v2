@@ -155,7 +155,7 @@ try:
             expect(page.locator(".dashboard-section-title").first).to_contain_text("Desempenho de hoje")
             if width < 850:
                 assert page.locator(".dashboard-title").evaluate("(el)=>el.getBoundingClientRect().left >= 12")
-            page.locator(".dashboard-tables").click()
+            page.locator(".dashboard-tables").first.click()
             expect(page.locator("h1")).to_have_text("Mesas e comandas")
             action(page,"nav","dashboard")
             if width < 850:

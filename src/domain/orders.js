@@ -114,6 +114,55 @@ export function cancelItem(state, actor, tableId, itemId, reason = "") {
   return { ...x, name: x.name, sent: x.sent };
 }
 
+export function cancelTableOrder(state, actor, tableId, reason = "") {
+  const t = state.tables.find((table) => table.id === tableId);
+  if (!t) throw Error("Mesa inválida");
+  const activeItems = t.items.filter((item) => !item.cancelledAt);
+  if (!activeItems.length) throw Error("A comanda não possui itens ativos");
+  const reasonText = String(reason || "").trim().slice(0, 400);
+  if (!reasonText) throw Error("Informe o motivo do cancelamento");
+
+  for (const item of activeItems) {
+    const productIds = item.flavors?.length
+      ? item.flavors
+      : [item.product, ...(item.second && item.second !== item.product ? [item.second] : [])];
+    for (const id of [...productIds, ...(item.extras || [])]) {
+      const product = state.products.find((entry) => entry.id === id);
+      if (product) applyStockDelta(product, item.qty, "Cancelamento de comanda");
+    }
+  }
+
+  const sentItems = activeItems.filter((item) => item.sent);
+  if (sentItems.length) {
+    state.jobs.push({
+      id: state.next++,
+      kind: "kitchen",
+      title: "CANCELAMENTO · " + t.name,
+      lines: [
+        "*** CANCELAR TODOS OS ITENS ABAIXO ***",
+        "Comanda cancelada integralmente",
+        "Motivo: " + reasonText,
+        "Cancelado por: " + (actor?.name || "Garçom"),
+        ...sentItems.map((item) => item.qty + "x " + item.name),
+      ],
+      status: "pending",
+      at: new Date().toISOString(),
+    });
+  }
+
+  const order = state.orders?.find((entry) => entry.id === t.orderId);
+  if (order && order.status === "open") {
+    order.status = "cancelled";
+    order.failure_reason = reasonText;
+    order.cancelled_by = actor?.id ?? null;
+    order.cancelled_at = new Date().toISOString();
+  }
+  t.items = [];
+  delete t.orderId;
+  delete t.orderName;
+  return { table: t.name, itemCount: activeItems.length, kitchenNotice: sentItems.length > 0, reason: reasonText };
+}
+
 export function createBill(state, actor, tableId) {
   const t = state.tables.find((t) => t.id === tableId);
   if (!t) throw Error("Mesa inválida");

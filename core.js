@@ -42,6 +42,7 @@ import {
   sendBatch,
   sendOrder,
   cancelItem,
+  cancelTableOrder,
   createBill,
   payOrder,
   validatePayments,
@@ -263,6 +264,10 @@ export function change(state, actor, action, p = {}) {
       allow("admin", "cash", "waiter");
       cancelItem(s, actor, p.table, p.item, p.reason);
       p = { ...p, name: p.name, sent: p.sent };
+      break;
+    case "cancelSalonOrder":
+      allow("admin", "cash", "waiter");
+      cancelTableOrder(s, actor, p.table, p.reason);
       break;
     case "bill":
       allow("admin", "cash", "waiter");

@@ -268,7 +268,7 @@ try:
             expect(page.locator(".wa-tabs button")).to_have_count(6)
             action(page,"ai-tab","conexoes")
             check_width(page,"AI WhatsApp connection")
-            expect(page.locator(".wa-connection-card")).to_have_count(1)
+            expect(page.locator(".wa-conn-card")).to_have_count(1)
             expect(page.locator(".wa-provider-card")).to_have_count(3)
             check_width(page,"AI providers")
             action(page,"ai-tab","personalidade")

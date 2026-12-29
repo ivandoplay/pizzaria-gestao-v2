@@ -265,8 +265,7 @@ export function change(state, actor, action, p = {}) {
       break;
     case "cancel":
       allow("admin", "cash", "waiter");
-      cancelItem(s, actor, p.table, p.item, p.reason);
-      p = { ...p, name: p.name, sent: p.sent };
+      auditDetail = { ...p, ...cancelItem(s, actor, p.table, p.item, p.reason) };
       break;
     case "cancelSalonOrder":
       allow("admin", "cash", "waiter");

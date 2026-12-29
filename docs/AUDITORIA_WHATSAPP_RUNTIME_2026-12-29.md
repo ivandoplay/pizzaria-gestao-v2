@@ -36,7 +36,7 @@ Arquivo: `supabase/functions/pizza-flow-whatsapp/index.ts`
 
 Commit adicional de CI: `c788fc2780d725e44452cac9980f4a21b6120dd2`
 
-- Adicionada etapa de Deno para verificar as Edge Functions Supabase no workflow de validação. A verificação Deno foi inicialmente ampla demais e apontou problemas de tipagem preexistentes nas funções administrativas, no avaliador e no simulador. O workflow foi restringido ao entrypoint do WhatsApp para isolar a validação do runtime em correção.
+- Adicionada etapa de Deno para verificar as Edge Functions Supabase no workflow de validação. A verificação Deno foi inicialmente ampla demais e apontou problemas de tipagem preexistentes nas funções administrativas, no avaliador e no simulador. O workflow foi restringido ao entrypoint do WhatsApp. Após corrigir as tipagens do handler e dos callbacks de envio, o Deno check passou no commit `0a506b0cfb037d7b9f8e3c3da2055a40d78c07a2`. No mesmo commit, Pizza Flow CI e Pizza Flow validation concluíram com sucesso, incluindo testes unitários, suíte completa e build do painel.
 
 ## Estado de segurança e publicação
 
@@ -48,7 +48,7 @@ Commit adicional de CI: `c788fc2780d725e44452cac9980f4a21b6120dd2`
 
 ## Próximos passos obrigatórios
 
-1. Conferir a nova verificação Deno e corrigir erros de compilação.
+1. Verificação Deno do endpoint concluída com sucesso; manter essa etapa no CI.
 2. Auditar compatibilidade do handler modular com os módulos atuais da branch e com as funções SQL já aplicadas.
 3. Testar eventos sintéticos de entrada, saída, duplicidade, áudio, fila, falha de provedor, confirmação e retomada sem disparar mensagens reais.
 4. Confirmar o webhook registrado na Evolution API usando a operação administrativa somente de leitura.

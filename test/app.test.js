@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 test("16 telas e perfis renderizam com DOM simulado",()=>{
  const core=readFileSync(new URL("../core.js",import.meta.url),"utf8").replace(/^export /gm,"");
- const app=readFileSync(new URL("../app.js",import.meta.url),"utf8").replace(/^import[^\n]*\n/gm,"");
+ const app=readFileSync(new URL("../app.js",import.meta.url),"utf8").replace(/^import\s+[\s\S]*?;\s*/gm,"");
  let source=core+"\n"+app;const marker=source.indexOf('modal.addEventListener?.("cancel"');assert.ok(marker>0);
  source=source.slice(0,marker)+"\nreturn {view,render,set:(r,p,m)=>{actor=s.users.find(x=>x.role===r);page=p;tableMode=m||\"map\";},pages,addDraft,getCart:()=>cart,setStock:(id,n)=>s.products.find(x=>x.id===id).stock=n,periodStart,reportIncludes,setCatalog:x=>catalogTab=x,setSearch:x=>adminSearch=x};";
  const node={innerHTML:"",addEventListener(){},querySelector(){return null}},doc={getElementById(){return null},querySelector(s){return s.startsWith("meta")?null:node},body:{classList:{toggle(){}}}};

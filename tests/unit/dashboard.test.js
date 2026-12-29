@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { render } from "../../src/interface/pages/dashboard.js";
 
-const today = new Date().toISOString();
+const todayDate = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+const today = `${todayDate}T12:00:00-03:00`;
 
 function dashboard(state) {
   return render({

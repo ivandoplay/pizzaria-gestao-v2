@@ -1256,7 +1256,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  }
  if(c.phase!=="confirmed"&&!c.correction&&!c.needsReview&&!c.infoPending){
   if(!c.editPizza){const portion=portionTurn(state,c,text);if(portion)return portion;}
-  if(settings.agent_ops&&!c.editPizza&&(!c.pendingDrink||c.drinkList)){
+  if(!c.editPizza&&(!c.pendingDrink||c.drinkList)){
    const localText=norm(text).replace(/\bqu+e+ro\b/g,"quero").replace(/[.!]+$/,"").replace(/\s+(?:tbm|tb|tambem)$/,"").replace(/^agora[, ]+/,"").replace(/^(adiciona|coloca|quero|manda) mais /,"$1 ");
    const selection=drinkSelection(state,c,localText);
    if(selection)return selection;

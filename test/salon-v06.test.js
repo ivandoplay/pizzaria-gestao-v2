@@ -20,7 +20,7 @@ test("lote independente, estoque e recebimento pelo garçom",()=>{
  s=change(s,w,"sendBatch",{table:1,items:[item]});
  s=change(s,w,"sendBatch",{table:1,items:[item]});
  assert.equal(s.jobs.length,2);
- assert.equal(s.jobs[1].lines.length,2);
+ assert.equal(s.jobs[1].lines.length,1);
  assert.equal(s.tables[0].items.length,2);
  s=change(s,w,"pay",{table:1,print:false,payments:[{method:"Pix",value:1600}]});
  assert.equal(s.jobs.length,2);

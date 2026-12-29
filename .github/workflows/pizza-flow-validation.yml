@@ -23,7 +23,7 @@ jobs:
           node-version: 22
       - name: Run focused unit tests
         run: npm run test:unit
-      - name: Run full test suite
-        run: npm test
       - name: Build Cloudflare static bundle
         run: npm run build
+      - name: Run full test suite
+        run: npm test

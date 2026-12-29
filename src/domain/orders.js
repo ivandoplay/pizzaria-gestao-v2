@@ -51,6 +51,7 @@ export function addItemToTable(state, actor, tableId, spec) {
     applyStockDelta(state.products.find((p) => p.id === pid), -x.qty, "Reserva salão");
   }
   t.items.push({ ...x, id: state.next++, sent: false });
+  return state;
 }
 
 export function sendBatch(state, actor, tableId, items) {

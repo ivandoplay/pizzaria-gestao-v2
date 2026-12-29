@@ -95,6 +95,7 @@ function whatsappView(){
    </nav>`;
 
  const ready = aiEnabled;
+ const whatsappConnected = !!connections.evolution;
  const commercial = s.settings.test_mode===false;
  const primary = s.settings.provider || "nvidia";
  const all = s.deliveries ? s.deliveries.length : 0;
@@ -106,17 +107,17 @@ function whatsappView(){
  const statusHero = `
    <section class="wa-status-card ${ready?'is-live':''}">
      <div class="wa-status-main">
-       <div class="wa-status-overline"><span class="wa-status-dot"></span>${ready?'ATENDIMENTO EM EXECUÇÃO':'ATENDIMENTO PAUSADO'} <span class="wa-env">${commercial?'PRODUÇÃO':'HOMOLOGAÇÃO'}</span></div>
-       <div class="wa-status-title-row"><div><h2>${ready?'Sua operação está ativa':'Sua operação está em espera'}</h2><p>${ready?'A atendente está pronta para receber e responder mensagens.':'Ative o atendimento automático para começar a responder.'}</p></div>
+       <div class="wa-status-overline"><span class="wa-status-dot"></span>${ready?'AUTOMAÇÃO HABILITADA':'AUTOMAÇÃO PAUSADA'} <span class="wa-env">${commercial?'PRODUÇÃO':'HOMOLOGAÇÃO'}</span></div>
+       <div class="wa-status-title-row"><div><h2>${ready?'Automação habilitada':'Automação pausada'}</h2><p>${ready?'A automação está habilitada. A disponibilidade do WhatsApp é acompanhada separadamente.':'Ative a automação quando estiver pronto para atender.'}</p></div>
        <div class="wa-status-actions">
          <button data-action="aiToggle" class="wa-toggle-button ${ready?'is-on':''}">${ready?'Ⅱ Pausar atendimento':'▶ Ativar atendimento'}</button>
          ${cloudMode?'<button data-action="aiMode" class="wa-secondary-button">Ambiente</button>':''}
        </div></div>
-       <small class="wa-last-event">Último evento: ${esc(s.settings.last_webhook_status||'Nenhum evento registrado')}</small>
+       <small class="wa-last-event">WhatsApp: ${whatsappConnected?'conexão identificada':'conexão não identificada'} · Último evento: ${esc(s.settings.last_webhook_status||'Nenhum evento registrado')}</small>
      </div>
      <div class="wa-status-metrics">
        <div><span>Contatos</span><strong>${(s.contacts||[]).length}</strong></div>
-       <div><span>Atendimento humano</span><strong>${paused}</strong></div>
+       <div><span>Com atendimento humano</span><strong>${paused}</strong></div>
        <div><span>Motor principal</span><strong>${esc(aiNames[primary]||'—')}</strong></div>
      </div>
    </section>`;
@@ -124,7 +125,7 @@ function whatsappView(){
  // Métricas rápidas estilo KPI cards
  const kpis = `
  <div class="pf-kpis">
-   <article class="pf-kpi"><span class="pf-kpi-icon">📨</span><div><strong>${recent.length||0}</strong><small>Conversas recentes</small></div><span class="pf-kpi-trend">hoje</span></article>
+   <article class="pf-kpi"><span class="pf-kpi-icon">📨</span><div><strong>${recent.length||0}</strong><small>Contatos recentes</small></div></article>
    <article class="pf-kpi is-warn"><span class="pf-kpi-icon">🙋</span><div><strong>${paused}</strong><small>Precisam de humano</small></div><a data-action="aiTab" data-id="conversas">Ver fila →</a></article>
    <article class="pf-kpi is-ok"><span class="pf-kpi-icon">🤖</span><div><strong>${esc(aiNames[primary]||'—')}</strong><small>Provedor principal</small></div><span class="pf-kpi-dot"></span></article>
  </div>`;

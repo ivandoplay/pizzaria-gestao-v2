@@ -91,7 +91,7 @@ No topo, apresentar:
 2. **Pedidos do dia:** quantidade de pedidos registrados na data atual até o momento, não apenas pedidos abertos.
 3. **Ticket médio:** faturamento do dia dividido pela quantidade de pedidos do dia, com tratamento para zero pedidos.
 
-Os três indicadores devem considerar a mesma data e a mesma população de pedidos, para evitar números incompatíveis. Atualizar quando novos pedidos forem registrados.
+Os três indicadores devem considerar a mesma data e a mesma população de pedidos, para evitar números incompatíveis. Pedidos físicos cancelados são excluídos tanto da quantidade quanto do faturamento. Pedidos de delivery não podem ser cancelados pelo sistema. Atualizar quando novos pedidos forem registrados.
 
 ### Resumos e atalhos
 
@@ -109,13 +109,19 @@ Os três indicadores devem considerar a mesma data e a mesma população de pedi
 - A data do recebimento deve continuar sendo registrada separadamente para conciliação e visão de caixa/financeira. Não deslocar o faturamento para o dia do pagamento.
 - O sistema deve preservar, no mínimo, `created_at` (data/hora de criação do pedido) e a data/hora efetiva do recebimento, sem sobrescrever uma pela outra.
 
+### Regras de inclusão e cancelamento aprovadas
+
+- **Pedidos físicos cancelados deixam de contar**: devem ser excluídos da quantidade de pedidos, do faturamento e do cálculo do ticket médio do dia.
+- **Pedidos de delivery não podem ser cancelados**: a operação e as permissões do sistema devem impedir o cancelamento de pedidos dessa modalidade. Não basta ocultar o botão na interface; a regra também deve ser protegida no backend/banco.
+- Falha na entrega não deve ser tratada automaticamente como cancelamento. Preservar o pedido e seu histórico, permitindo o fluxo operacional já existente de tratamento/reentrega, sem apagar o registro.
+
 ### Regras ainda a confirmar tecnicamente
 
 - Identificar a fonte canônica dos pedidos e o momento em que um pedido é contado.
 - Confirmar como delivery, retirada e salão são representados e se compartilham o mesmo identificador de pedido.
-- Confirmar o significado de cancelamento, estorno e pedidos não concluídos no cálculo dos indicadores.
+- Confirmar o tratamento de estornos e outras exceções financeiras que não sejam cancelamento.
 - Confirmar fuso horário e virada operacional do dia.
-- Não inferir regras de cancelamento ou estorno sem consultar o coordenador caso alterem os indicadores.
+- Não inferir regras de estorno ou outras exceções financeiras sem consultar o coordenador caso alterem os indicadores.
 
 ### Critérios de aceite iniciais
 
@@ -137,6 +143,7 @@ Os três indicadores devem considerar a mesma data e a mesma população de pedi
 - Atalhos aprovados: Novo pedido/comanda, Pedidos em andamento e Financeiro.
 - Indicadores aprovados: Faturamento do dia, Pedidos do dia até o momento e Ticket médio.
 - Regra financeira aprovada: o faturamento é atribuído à data de realização/criação do pedido, mesmo quando entrega e pagamento ocorrerem em outro dia; recebimentos permanecem registrados separadamente.
+- Regra de cancelamento aprovada: pedidos físicos cancelados deixam de contar em pedidos, faturamento e ticket médio; pedidos de delivery não podem ser cancelados. Falha de entrega não equivale a cancelamento.
 - A IA conversacional atual é considerada boa pelo coordenador; preservar e deixar sua revisão para a última etapa.
 - A decisão de rotas e da arquitetura definitiva será tomada depois do diagnóstico, não antecipadamente.
 

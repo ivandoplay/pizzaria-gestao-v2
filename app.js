@@ -81,193 +81,181 @@ const aiRoutes=()=>s.settings.fallback_routes||{gemini:"nvidia",nvidia:"groq",gr
 let aiSection="overview";
 function currentAiPolicy(){const p=s.settings.ai_policy||{};return {semantic:p.semantic!==false,knowledge:p.knowledge!==false,recommendations:p.recommendations!==false,memory:p.memory!==false,handoff_after:[1,2,3].includes(p.handoff_after)?p.handoff_after:3,provider_attempts:[1,2,3].includes(p.provider_attempts)?p.provider_attempts:3}}
 function whatsappView(){
- // usa estado global aiSection (não querystring)
- const tab = (id,label,icon) => `<button data-action="aiTab" data-id="${id}" class="${aiSection===id?'active':''}">${icon}<span>${label}</span></button>`;
- const tabs = `<nav class="ai-workspace-tabs pf-tabs-new">${tab("overview","Visão geral","◉")}${tab("conversas","Conversas","💬")}${tab("galeria","Galeria & Cardápio","🖼️")}${tab("personalidade","Personalidade","✨")}${tab("conexoes","Conexões","🔌")}</nav>`;
+  // usa estado global aiSection (não querystring)
+  const aiTab = (id,label,icon) => btn(label,"aiTab",id,aiSection===id?"primary":"")+" "+icon;
 
- const ready = aiEnabled;
- const commercial = s.settings.test_mode===false;
- const primary = s.settings.provider || "nvidia";
- const all = s.deliveries ? s.deliveries.length : 0;
- const paused = (s.contacts||[]).filter(c=>c.paused).length;
- const recent = (s.contacts||[]).slice(-6).reverse();
- const knowledge = s.settings.training||{about:"",faq:[]};
+  const ready = aiEnabled;
+  const commercial = s.settings.test_mode===false;
+  const primary = s.settings.provider || "nvidia";
+  const paused = (s.contacts||[]).filter(c=>c.paused).length;
+  const recent = (s.contacts||[]).slice(-6).reverse();
+  const welcomeMsg = s.settings.welcome_message || "Oi! 🍕 Bem-vindo à Pizza Flow! Me conta o que você quer pedir hoje?";
 
- // Hero status - grande e bonito com gradiente pizza
- const statusHero = `
- <div class="pf-hero ${ready?'is-on':''}">
-   <div class="pf-hero-bg"></div>
-   <div class="pf-hero-content">
-     <div class="pf-hero-left">
-       <span class="pf-hero-badge">${ready?'🟢 AO VIVO':'⚪ DESLIGADO'} · ${commercial?'Produção':'Homologação'}</span>
-       <h1>${ready?'Atendimento automático ativo':'Atendimento pausado'}</h1>
-       <p>${ready?'A IA está respondendo no WhatsApp agora. Último evento: '+esc((s.settings.last_webhook_status||'sem evento')):'Novas mensagens ficarão na fila até você ligar a IA.'}</p>
-       <div class="pf-hero-actions">
-         <button data-action="aiToggle" class="pf-btn-hero ${ready?'is-off':''}">${ready?'⏸ Pausar IA':'▶ Ligar IA'}</button>
-         ${cloudMode?`<button data-action="aiMode" class="pf-btn-ghost">Alterar ambiente</button>`:''}
-       </div>
-     </div>
-     <div class="pf-hero-right">
-       <div class="pf-hero-kpis">
-         <div><strong>${(s.contacts||[]).length}</strong><small>Contatos</small></div>
-         <div><strong>${paused}</strong><small>Em humano</small></div>
-         <div><strong>${esc((aiNames[primary]||'—').split(' ')[0])}</strong><small>Modelo</small></div>
-       </div>
-       <div class="pf-hero-signal ${ready?'is-on':''}"><span></span>${ready?'Respondendo':'Aguardando'}</div>
-     </div>
-   </div>
- </div>`;
+  // Sub-abas do WhatsApp/IA
+  const subTabs = `
+  <div class="admin-tabs" role="tablist" aria-label="Abas do WhatsApp e IA">
+    ${aiTab("overview","Visão geral","◉")}
+    ${aiTab("conversas","Conversas","💬")}
+    ${aiTab("galeria","Galeria & Cardápio","🖼️")}
+    ${aiTab("personalidade","Personalidade","✨")}
+    ${aiTab("conexoes","Conexões","🔌")}
+  </div>`;
 
- // Métricas rápidas estilo KPI cards
- const kpis = `
- <div class="pf-kpis">
-   <article class="pf-kpi"><span class="pf-kpi-icon">📨</span><div><strong>${recent.length||0}</strong><small>Conversas recentes</small></div><span class="pf-kpi-trend">hoje</span></article>
-   <article class="pf-kpi is-warn"><span class="pf-kpi-icon">🙋</span><div><strong>${paused}</strong><small>Precisam de humano</small></div><a data-action="aiTab" data-id="conversas">Ver fila →</a></article>
-   <article class="pf-kpi is-ok"><span class="pf-kpi-icon">🤖</span><div><strong>${esc(aiNames[primary]||'—')}</strong><small>Provedor principal</small></div><span class="pf-kpi-dot"></span></article>
- </div>`;
+  // Cabeçalho da página
+  const pageHead = heading("WhatsApp e IA","Seu atendente virtual — bonito, inteligente e pronto pra vender",'',`<div class="dashboard-toolbar"><button data-action="aiSimulator" class="btn-primary send-order-control">▶ Simular conversa</button></div>`);
 
- // Conversas - lista bonita
- const conversationsTab = `
- <section class="pf-section">
-   <header class="pf-section-head">
-     <div><h2>💬 Conversas ao vivo</h2><p>Toque para ver histórico ou pausar a IA desse contato</p></div>
-     <button data-action="aiDiagnostics" class="pf-btn-small">Diagnóstico</button>
-   </header>
-   ${recent.length?`<div class="pf-chat-list">${recent.map(c=>`
-     <article class="pf-chat ${c.paused?'is-paused':''}">
-       <div class="pf-avatar">${esc((c.customer||'C').slice(0,1).toUpperCase())}</div>
-       <div class="pf-chat-main">
-         <strong>${esc(c.customer||'Contato')} ${c.paused?'<span class="pf-tag is-human">humano</span>':''}</strong>
-         <p>${esc((c.message||c.last_message||'Sem mensagem').slice(0,80))}</p>
-         <small>${c.paused?'Pausado • IA não responde':'IA ativa • '+esc(s.settings.attendant_name||'Atendente')}</small>
-       </div>
-       <div class="pf-chat-actions">
-         <button data-action="conversationHistory" data-id="${c.id}" class="pf-btn-small">Histórico</button>
-         <button data-action="pause" data-id="${c.id}" class="${c.paused?'':'pf-btn-ghost'}">${c.paused?'Retomar IA':'Pausar'}</button>
-       </div>
-     </article>`).join('')}</div>`:`<div class="pf-empty"><span>📭</span><strong>Nenhuma conversa ainda</strong><p>Quando alguém mandar mensagem no WhatsApp, aparece aqui.</p></div>`}
- </section>`;
+  // Status da IA (hero) — reutiliza painel padrão
+  const statusHero = panel(
+    ready?"🟢 IA ao vivo":"⚪ IA pausada",
+    '<div class="grid">'+
+    stat("Contatos",(s.contacts||[]).length,"📨")+
+    stat("Em humano",paused,"🙋")+
+    stat("Provedor",esc((aiNames[primary]||"—").split(" ")[0]),"🤖")+
+    stat("Ambiente",commercial?"Produção":"Homologação","🏢")+
+    '</div>'+
+    '<div class="line"><span>Último evento</span><strong>'+esc(s.settings.last_webhook_status||"sem evento")+'</strong></div>'+
+    '<div class="line"><span>Status</span><strong>'+(ready?"A IA está respondendo no WhatsApp agora.":"Novas mensagens ficarão na fila até você ligar a IA.")+'</strong></div>'+
+    '<div class="row section detail-actions">'+
+    btn(ready?"⏸ Pausar IA":"▶ Ligar IA","aiToggle","",ready?"danger":"primary")+
+    (cloudMode?btn("Alterar ambiente","aiMode","","ghost"):"")+
+    '</div>'
+  );
 
- // Galeria - novo componente lindo
- const galleryTab = `
- <section class="pf-section">
-   <header class="pf-section-head">
-     <div><h2>🖼️ Galeria do cardápio</h2><p>Até 8 imagens. A legenda é só pra IA saber qual mandar.</p></div>
-   </header>
-   <div id="pf-gallery-grid" class="pf-gallery-grid">
-     <div class="pf-gallery-loading">Carregando imagens...</div>
-   </div>
-   <div class="pf-hint-box">💡 <strong>Dica:</strong> Use legendas como “pizzas”, “bebidas” ou “promo”. A IA escolhe a imagem certa sozinha.</div>
- </section>
- <section class="pf-section">
-   <header class="pf-section-head"><div><h2>📋 Produtos cadastrados</h2><p>${s.products.length} itens ativos</p></div><button data-action="nav" data-id="catalog" class="pf-btn-small">Abrir cardápio</button></header>
-   <div class="pf-product-chips">${s.products.slice(0,8).map(p=>`<span class="pf-chip">${esc(p.name)} · ${br(p.price)}</span>`).join('')}${s.products.length>8?`<span class="pf-chip is-more">+${s.products.length-8} mais</span>`:''}</div>
- </section>`;
+  // KPIs rápidos (só na visão geral)
+  const kpis = '<div class="grid">'+
+    stat("Conversas recentes",recent.length||0,"📨","hoje")+
+    stat("Precisam de humano",paused,"🙋","fila de atendimento")+
+    stat("Modelo principal",esc(aiNames[primary]||"—"),"🤖","provedor")+
+  '</div>';
 
- // Personalidade - com mensagem inicial
- const welcomeMsg = s.settings.welcome_message || "Oi! 🍕 Bem-vindo à Pizza Flow! Me conta o que você quer pedir hoje?";
- const personalityTab = `
- <section class="pf-section">
-   <header class="pf-section-head"><div><h2>✨ Personalidade da atendente</h2><p>Como ela fala e o que diz ao receber um “oi”</p></div><button data-action="settings" class="pf-btn-primary">Editar tudo</button></header>
-   <div class="pf-persona-grid">
-     <div class="pf-persona-card">
-       <small>Nome</small><strong>${esc(s.settings.attendant_name||'Atendente')}</strong>
-       <span>${esc(s.settings.tone||'cordial')} · ${s.settings.emoji?'com emojis':'sem emojis'} · ${s.settings.upsell!==false?'oferece adicionais':'sem upsell'}</span>
-     </div>
-     <div class="pf-persona-card is-welcome">
-       <small>Mensagem inicial</small>
-       <div class="pf-bubble-preview">${esc(welcomeMsg)}</div>
-       <small class="pf-muted">${welcomeMsg.length}/300 caracteres</small>
-       <button data-action="welcomeEdit" class="pf-btn-small">Alterar mensagem</button>
-     </div>
-   </div>
-   <div class="pf-persona-card is-instructions">
-     <small>Instruções avançadas</small>
-     ${(()=>{
-       const full=s.settings.instructions||'';
-       if(!full) return `<p>— nenhuma instrução extra —</p>`;
-       const isLong=full.length>180;
-       const text=isLong && !personaExpanded ? full.slice(0,180)+'…' : full;
-       return `<p class="pf-instructions-text">${esc(text)}</p>
-         <div class="pf-instructions-foot"><small>${full.length} caracteres</small>${isLong?`<button type="button" data-action="personaToggle" class="pf-link-btn">${personaExpanded?'Ver menos':'Ver mais'}</button>`:''}</div>`;
-     })()}
-   </div>
-   <div class="pf-memory-row">
-     <article><span>24H</span><strong>Conversa</strong><p>Histórico recente</p></article>
-     <article><span>15MIN</span><strong>Carrinho</strong><p>Revisão válida</p></article>
-     <article><span>90 DIAS</span><strong>Recompra</strong><p>Último pedido</p></article>
-     <article><span>SEMPRE</span><strong>Catálogo</strong><p>Preços e taxas</p></article>
-   </div>
-   <div class="pf-actions-row">
-     <button data-action="aiPolicy" class="pf-btn-small">Controles da IA</button>
-     <button data-action="aiTraining" class="pf-btn-small">Base de conhecimento</button>
-     <button data-action="handoffSettings" class="pf-btn-small">Intervenção humana</button>
-   </div>
- </section>`;
+  // Conversas
+  const conversationsTab = panel(
+    "💬 Conversas ao vivo",
+    '<div class="admin-filters"><button data-action="aiDiagnostics" class="btn-small">Diagnóstico</button></div>'+
+    (recent.length?
+      '<div class="admin-cards">'+recent.map(c=>`
+        <article class="admin-record">
+          <div class="row between">
+            <strong>${esc(c.customer||"Contato")}</strong>
+            ${c.paused?pill("Humano","warn"):pill("IA ativa","good")}
+          </div>
+          <p>${esc((c.message||c.last_message||"Sem mensagem").slice(0,80))}</p>
+          <small>${c.paused?"Pausado • IA não responde":"IA ativa • "+esc(s.settings.attendant_name||"Atendente")}</small>
+          <div class="record-actions">
+            <button data-action="conversationHistory" data-id="${c.id}" class="btn-small">Histórico</button>
+            <button data-action="pause" data-id="${c.id}" class="btn-small ${c.paused?"":"ghost"}">${c.paused?"Retomar IA":"Pausar"}</button>
+          </div>
+        </article>
+      `).join('')+'</div>'
+      :empty("Nenhuma conversa ainda. Quando alguém mandar mensagem no WhatsApp, aparece aqui.")
+    )
+  );
 
- // Conexões - cards bonitos
- const connectionsTab = `
- <section class="pf-section">
-   <header class="pf-section-head"><div><h2>🔌 Conexões</h2><p>WhatsApp e cérebro da IA — tudo precisa estar verde</p></div></header>
-   <div class="pf-connect-grid">
-     <article class="pf-connect-card ${connections.evolution?'is-ok':'is-off'}">
-       <div class="pf-connect-icon">📱</div>
-       <div><h3>WhatsApp</h3><p>Evolution API · pizzaflow</p><span class="pf-dot ${connections.evolution?'is-on':''}">${connections.evolution?'Conectado':'Não configurado'}</span></div>
-       <button data-action="evoManage" class="pf-btn-small">${connections.evolution?'Ver status':'Conectar'}</button>
-     </article>
-     ${Object.entries(aiNames).map(([k,name])=>{
-       const isPrimary = primary===k;
-       const ok = !!connections[k];
-       return `<article class="pf-connect-card ${ok?'is-ok':''} ${isPrimary?'is-primary':''}">
-         <div class="pf-connect-icon">${isPrimary?'⭐':'🧠'}</div>
-         <div><h3>${esc(name)} ${isPrimary?'<span class="pf-tag">principal</span>':''}</h3><p>${esc(models[k]||s.settings.model||'—')}</p><span class="pf-dot ${ok?'is-on':''}">${ok?'Chave ok':'Sem chave'}</span></div>
-         <div class="pf-connect-actions"><button data-action="providerModels" data-id="${k}" class="pf-btn-small">Modelo</button><button data-action="providerTest" data-id="${k}" class="pf-btn-ghost">Testar</button></div>
-       </article>`
-     }).join('')}
-   </div>
-   <details class="pf-details"><summary>⚙️ Configuração avançada</summary>
-     <div class="pf-actions-row">
-       <button data-action="evoCredentials" class="pf-btn-small">Servidor e chave</button>
-       <button data-action="evoWebhook" class="pf-btn-small">Webhook</button>
-       <button data-action="evoDiagnostic" class="pf-btn-small">Diagnosticar</button>
-       <button data-action="credentials" class="pf-btn-small">Credenciais protegidas</button>
-     </div>
-   </details>
- </section>
- <section class="pf-section">
-   <header class="pf-section-head"><div><h2>🧪 Laboratório</h2><p>Teste sem criar pedido real</p></div></header>
-   <div class="pf-lab-grid">
-     <article class="pf-lab-card"><span class="pf-lab-icon">💬</span><div><h3>Simulador manual</h3><p>Converse como cliente e veja o carrinho ao vivo</p></div><button data-action="aiSimulator" class="pf-btn-primary">Iniciar</button></article>
-     <article class="pf-lab-card"><span class="pf-lab-icon">⚖️</span><div><h3>Comparar modelos</h3><p>NVIDIA vs Gemini lado a lado</p></div><button data-action="aiEval" class="pf-btn-small">Comparar</button></article>
-     <article class="pf-lab-card"><span class="pf-lab-icon">📊</span><div><h3>Diagnóstico</h3><p>Fila, memória e intervenção</p></div><button data-action="aiDiagnostics" class="pf-btn-small">Consultar</button></article>
-   </div>
- </section>`;
+  // Galeria — parte da galeria (usada na visão geral)
+  const galleryHero = panel(
+    "🖼️ Galeria do cardápio",
+    '<p class="muted admin-intro">Use legendas como “pizzas”, “bebidas” ou “promo”. A IA escolhe a imagem certa sozinha.</p>'+
+    '<div id="pf-gallery-grid" class="admin-cards">'+
+    '<div class="pf-gallery-loading">Carregando imagens...</div>'+
+    '</div>'
+  );
 
- let inner = "";
- if(aiSection==="overview") inner = kpis + `<div class="pf-two-col"><div>${conversationsTab}</div><div class="pf-stack"><section class="pf-section compact"><header class="pf-section-head"><div><h2>🌟 Mensagem inicial</h2><p>O cliente vê no primeiro “oi”</p></div><button data-action="welcomeEdit" class="pf-btn-small">Editar</button></header><div class="pf-bubble-preview is-hero">${esc(welcomeMsg)}</div></section>${galleryTab.slice(0,galleryTab.indexOf('</section>')+10)}</div></div>` + `<div class="pf-two-col">${personalidadePreview()}${connectionsPreview()}</div>`;
- else if(aiSection==="conversas") inner = conversationsTab;
- else if(aiSection==="galeria") inner = galleryTab;
- else if(aiSection==="personalidade") inner = personalityTab;
- else if(aiSection==="conexoes") inner = connectionsTab;
+  // Galeria completa (aba própria)
+  const galleryTab = panel(
+    "🖼️ Galeria do cardápio",
+    '<p class="muted admin-intro">Use legendas como “pizzas”, “bebidas” ou “promo”. A IA escolhe a imagem certa sozinha.</p>'+
+    '<div id="pf-gallery-grid" class="admin-cards">'+
+    '<div class="pf-gallery-loading">Carregando imagens...</div>'+
+    '</div>'+
+    '<section class="panel section"><header class="panel-head"><div><h2>📋 Produtos cadastrados</h2><p>'+s.products.length+' itens ativos</p></div><button data-action="nav" data-id="catalog" class="btn-small">Abrir cardápio</button></header>'+
+    '<div class="admin-cards">'+s.products.slice(0,8).map(p=>`<span class="pill">${esc(p.name)} · ${br(p.price)}</span>`).join('')+(s.products.length>8?`<span class="pill">+${s.products.length-8} mais</span>`:'')+'</div>'+
+    '</section>'
+  );
 
- // helpers preview
- function personalidadePreview(){
-   return `<section class="pf-section"><header class="pf-section-head"><div><h2>✨ Personalidade</h2><p>${esc(s.settings.attendant_name||'Atendente')} · ${esc(s.settings.tone||'cordial')}</p></div><button data-action="settings" class="pf-btn-small">Editar</button></header><div class="pf-bubble-preview">${esc(welcomeMsg.slice(0,70))}...</div></section>`;
- }
- function connectionsPreview(){
-   return `<section class="pf-section"><header class="pf-section-head"><div><h2>🔌 Conexões</h2><p>${Object.values(connections).filter(Boolean).length} ativas</p></div><button data-action="aiTab" data-id="conexoes" class="pf-btn-small">Ver tudo</button></header><div class="pf-connect-mini">${Object.entries(aiNames).map(([k,n])=>`<span class="pf-dot ${connections[k]?'is-on':''}">${esc(n)}</span>`).join('')}</div></section>`;
- }
+  // Personalidade
+  const personalityTab = panel(
+    "✨ Personalidade da atendente",
+    '<div class="admin-cards">'+
+    '<article class="admin-record"><div class="row between"><small>Nome</small></div><h3>'+esc(s.settings.attendant_name||"Atendente")+'</h3><span>'+esc(s.settings.tone||"cordial")+" · "+(s.settings.emoji?"com emojis":"sem emojis")+" · "+(s.settings.upsell!==false?"oferece adicionais":"sem upsell")+'</span></article>'+
+    '<article class="admin-record"><div class="row between"><small>Mensagem inicial</small></div><h3>'+esc(welcomeMsg.slice(0,60))+(welcomeMsg.length>60?"…":"")+'</h3><small>'+welcomeMsg.length+'/300 caracteres</small><div class="record-actions"><button data-action="welcomeEdit" class="btn-small">Alterar mensagem</button></div></article>'+
+    '<article class="admin-record"><div class="row between"><small>Instruções avançadas</small></div><h3>'+(s.settings.instructions?"Definidas":"— nenhuma instrução extra —")+'</h3><small>'+(s.settings.instructions?s.settings.instructions.length+" caracteres":"0")+'</small></article>'+
+    '</div>'+
+    '<div class="pf-memory-row"><article><span>24H</span><strong>Conversa</strong><p>Histórico recente</p></article><article><span>15MIN</span><strong>Carrinho</strong><p>Revisão válida</p></article><article><span>90 DIAS</span><strong>Recompra</strong><p>Último pedido</p></article><article><span>SEMPRE</span><strong>Catálogo</strong><p>Preços e taxas</p></article></div>'+
+    '<div class="row section detail-actions">'+
+    btn("Controles da IA","aiPolicy","","small")+
+    btn("Base de conhecimento","aiTraining","","small")+
+    btn("Intervenção humana","handoffSettings","","small")+
+    '</div>'
+  );
 
- return `
- <div class="pf-page">
-   <header class="pf-page-head">
-     <div><h1>WhatsApp e IA</h1><p>Seu atendente virtual — bonito, inteligente e pronto pra vender</p></div>
-     <button data-action="aiSimulator" class="pf-btn-primary">▶ Simular conversa</button>
-   </header>
-   ${statusHero}
-   ${tabs}
-   <div class="pf-workspace">${inner}</div>
- </div>`;
+  // Conexões
+  const connectionsTab = panel(
+    "🔌 Conexões",
+    '<div class="admin-cards">'+
+    '<article class="admin-record '+ (connections.evolution?"":"warn")+'"><div class="row between"><small>WhatsApp</small>'+pill(connections.evolution?"Conectado":"Não configurado",connections.evolution?"good":"warn")+'</div><h3>Evolution API · pizzaflow</h3><span class="record-meta">'+(connections.evolution?"Chave ok":"Sem chave")+'</span><div class="record-actions"><button data-action="evoManage" class="btn-small">'+(connections.evolution?"Ver status":"Conectar")+'</button></div></article>'+
+    Object.entries(aiNames).map(([k,name])=>{
+      const isPrimary = primary===k;
+      const ok = !!connections[k];
+      return `<article class="admin-record ${ok?"":"warn"} ${isPrimary?"is-primary":""}"><div class="row between"><small>${name}</small>${isPrimary?pill("Principal","good"):""}</div><h3>${esc(models[k]||s.settings.model||"—")}</h3><span class="record-meta">${ok?"Chave ok":"Sem chave"}</span><div class="record-actions"><button data-action="providerModels" data-id="${k}" class="btn-small">Modelo</button><button data-action="providerTest" data-id="${k}" class="btn-small ghost">Testar</button></div></article>`;
+    }).join('')+
+    '</div>'+
+    '<details><summary>⚙️ Configuração avançada</summary>'+
+    '<div class="row section detail-actions">'+
+    btn("Servidor e chave","evoCredentials","","small")+
+    btn("Webhook","evoWebhook","","small")+
+    btn("Diagnosticar","evoDiagnostic","","small")+
+    btn("Credenciais protegidas","credentials","","small")+
+    '</div>'+
+    '</details>'
+  );
+
+  // Laboratório
+  const labTab = panel(
+    "🧪 Laboratório",
+    '<div class="admin-cards">'+
+    '<article class="admin-record"><div class="row between"><small>Simulador manual</small></div><h3>Converse como cliente</h3><p>Veja o carrinho ao vivo enquanto simula uma conversa.</p><div class="record-actions"><button data-action="aiSimulator" class="btn-primary">Iniciar</button></div></article>'+
+    '<article class="admin-record"><div class="row between"><small>Comparar modelos</small></div><h3>NVIDIA vs Gemini</h3><p>Lado a lado para avaliar respostas.</p><div class="record-actions"><button data-action="aiEval" class="btn-small">Comparar</button></div></article>'+
+    '<article class="admin-record"><div class="row between"><small>Diagnóstico</small></div><h3>Fila, memória e intervenção</h3><p>Consulte o estado do atendimento.</p><div class="record-actions"><button data-action="aiDiagnostics" class="btn-small">Consultar</button></div></article>'+
+    '</div>'
+  );
+
+  // Previews para visão geral
+  function personalidadePreview(){
+    return panel(
+      "✨ Personalidade",
+      '<p>'+esc(s.settings.attendant_name||"Atendente")+" · "+esc(s.settings.tone||"cordial")+'</p>'+
+      '<div class="pf-bubble-preview">'+esc(welcomeMsg.slice(0,70))+'...</div>'+
+      '<div class="row section detail-actions"><button data-action="settings" class="btn-small">Editar</button></div>'
+    );
+  }
+  function connectionsPreview(){
+    const activeCount = Object.values(connections).filter(Boolean).length;
+    return panel(
+      "🔌 Conexões",
+      '<p>'+activeCount+' ativas</p>'+
+      '<div class="row section detail-actions">'+Object.entries(aiNames).map(([k,n])=>`<span class="pill ${connections[k]?"good":"warn"}">${esc(n)}</span>`).join('')+'</div>'+
+      '<div class="row section detail-actions"><button data-action="aiTab" data-id="conexoes" class="btn-small">Ver tudo</button></div>'
+    );
+  }
+
+  let inner = "";
+  if(aiSection==="overview") {
+    inner = kpis + '<div class="grid">'+
+      '<div>'+statusHero+'</div>'+
+      '<div>'+panel("🌟 Mensagem inicial",'<p>'+esc(welcomeMsg)+'</p><div class="row section detail-actions"><button data-action="welcomeEdit" class="btn-small">Editar</button></div>')+'</div>'+
+      '<div class="grid">'+galleryHero+'</div>'+
+      '<div class="grid">'+personalidadePreview()+connectionsPreview()+'</div>';
+  } else if(aiSection==="conversas") inner = conversationsTab;
+  else if(aiSection==="galeria") inner = galleryTab;
+  else if(aiSection==="personalidade") inner = personalityTab;
+  else if(aiSection==="conexoes") inner = connectionsTab;
+
+  return `
+  <div class="ai-workspace">
+    ${pageHead}
+    ${subTabs}
+    <div class="ai-workspace-content">${inner}</div>
+  </div>`;
 }
 
 function auditTimeline(){const labels={table:"Mesa criada",tableEdit:"Mesa editada",tableDelete:"Mesa removida",sendBatch:"Pedido enviado",pay:"Conta recebida",product:"Produto atualizado",stock:"Estoque movimentado",cancel:"Item cancelado",open:"Turno aberto",close:"Turno fechado",user_create:"Acesso criado",userEdit:"Acesso editado",toggleUser:"Acesso atualizado",config_update:"Credenciais atualizadas",ai_toggle:"Atendimento automático atualizado",aiPolicy:"Política da IA atualizada",aiMode:"Ambiente de atendimento alterado",aiEdit:"Alteração revisada com IA",settings:"Atendente configurada",menu_media:"Imagem do cardápio atualizada",delivery:"Pedido delivery",dispatch:"Entrega despachada",delivered:"Entrega confirmada",hours:"Horários atualizados",zone:"Taxa cadastrada",zoneEdit:"Taxa atualizada",reprint:"Reimpressão solicitada",print:"Impressão confirmada",remit:"Repasse confirmado",pizzaSize:"Tamanho atualizado",bill:"Pré-conta emitida",move:"Movimentação de caixa"};

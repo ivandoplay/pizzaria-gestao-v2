@@ -1,0 +1,24 @@
+{
+  "telefone": "551199999391",
+  "cliente": {
+    "id": null,
+    "nome": "",
+    "telefone": "551199999391",
+    "endereco": ""
+  },
+  "pedidoAtual": {
+    "itens": [],
+    "sabores": [],
+    "tamanho": null,
+    "borda": null,
+    "bebidas": [],
+    "observacoes": [],
+    "enderecoEntrega": "",
+    "pagamento": "",
+    "fase": "coleta"
+  },
+  "historicoPedidos": [],
+  "historicoConversa": [],
+  "clienteCadastrado": false,
+  "ultimaAtualizacao": "2026-12-29T01:44:41.532Z"
+}

@@ -1,0 +1,65 @@
+{
+  "telefone": "55119999993",
+  "cliente": {
+    "id": null,
+    "nome": "Cliente Teste",
+    "telefone": "55119999993",
+    "endereco": ""
+  },
+  "pedidoAtual": {
+    "itens": [],
+    "sabores": [],
+    "tamanho": null,
+    "borda": null,
+    "bebidas": [],
+    "observacoes": [],
+    "enderecoEntrega": "",
+    "pagamento": "",
+    "fase": "coleta"
+  },
+  "historicoPedidos": [],
+  "historicoConversa": [
+    {
+      "role": "user",
+      "content": "Quero uma pizza grande de calabresa",
+      "timestamp": "2026-12-29T01:46:37.792Z"
+    },
+    {
+      "role": "assistant",
+      "content": "Adicionei Coca-Cola 350ml. Qual o tamanho da pizza que você quer?",
+      "timestamp": "2026-12-29T01:46:37.792Z"
+    },
+    {
+      "role": "user",
+      "content": "Na verdade mudei de ideia, quero marguerita",
+      "timestamp": "2026-12-29T01:46:37.793Z"
+    },
+    {
+      "role": "assistant",
+      "content": "Adicionei Coca-Cola 350ml. Qual o tamanho da pizza que você quer?",
+      "timestamp": "2026-12-29T01:46:37.794Z"
+    },
+    {
+      "role": "user",
+      "content": "Pode fechar",
+      "timestamp": "2026-12-29T01:46:37.797Z"
+    },
+    {
+      "role": "assistant",
+      "content": "Adicionei Coca-Cola 350ml. Qual o tamanho da pizza que você quer?",
+      "timestamp": "2026-12-29T01:46:37.797Z"
+    },
+    {
+      "role": "user",
+      "content": "Sim",
+      "timestamp": "2026-12-29T01:46:37.799Z"
+    },
+    {
+      "role": "assistant",
+      "content": "Adicionei Coca-Cola 350ml. Qual o tamanho da pizza que você quer?",
+      "timestamp": "2026-12-29T01:46:37.799Z"
+    }
+  ],
+  "clienteCadastrado": false,
+  "ultimaAtualizacao": "2026-12-29T01:46:37.799Z"
+}

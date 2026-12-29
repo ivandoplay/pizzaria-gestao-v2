@@ -1,0 +1,55 @@
+{
+  "telefone": "551199999257",
+  "cliente": {
+    "id": null,
+    "nome": "Cliente Teste",
+    "telefone": "551199999257",
+    "endereco": ""
+  },
+  "pedidoAtual": {
+    "itens": [],
+    "sabores": [],
+    "tamanho": null,
+    "borda": null,
+    "bebidas": [],
+    "observacoes": [],
+    "enderecoEntrega": "",
+    "pagamento": "",
+    "fase": "coleta"
+  },
+  "historicoPedidos": [],
+  "historicoConversa": [
+    {
+      "role": "user",
+      "content": "Quero uma pizza grande metade calabresa metade marguerita",
+      "timestamp": "2026-12-29T01:46:37.800Z"
+    },
+    {
+      "role": "assistant",
+      "content": "Adicionei Coca-Cola 350ml. Qual o tamanho da pizza que você quer?",
+      "timestamp": "2026-12-29T01:46:37.800Z"
+    },
+    {
+      "role": "user",
+      "content": "Pode fechar",
+      "timestamp": "2026-12-29T01:46:37.802Z"
+    },
+    {
+      "role": "assistant",
+      "content": "Adicionei Coca-Cola 350ml. Qual o tamanho da pizza que você quer?",
+      "timestamp": "2026-12-29T01:46:37.802Z"
+    },
+    {
+      "role": "user",
+      "content": "Sim",
+      "timestamp": "2026-12-29T01:46:37.803Z"
+    },
+    {
+      "role": "assistant",
+      "content": "Adicionei Coca-Cola 350ml. Qual o tamanho da pizza que você quer?",
+      "timestamp": "2026-12-29T01:46:37.803Z"
+    }
+  ],
+  "clienteCadastrado": false,
+  "ultimaAtualizacao": "2026-12-29T01:46:37.803Z"
+}

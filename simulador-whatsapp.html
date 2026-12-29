@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pizza Flow - Simulador WhatsApp</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #edeff2; height: 100vh; display: flex; flex-direction: column; }
+  #app { display: flex; height: 100%; max-width: 400px; margin: 0 auto; background: white; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+  #sidebar { width: 90px; background: #075e54; color: white; padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  #sidebar h2 { font-size: 14px; font-weight: 600; text-align: center; }
+  #sidebar button { background: #128c7e; color: white; border: none; padding: 8px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; }
+  #sidebar button:hover { background: #0e7d71; }
+  #chat { flex: 1; display: flex; flex-direction: column; background: #efe6dd; background-image: url("https://web.whatsapp.com/img/bg-tile-conversation.png"); background-repeat: repeat; }
+  #header { background: #075e54; color: white; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; }
+  #header .title { font-size: 18px; font-weight: 600; }
+  #header .status { font-size: 12px; opacity: 0.8; margin-top: 4px; display: block; }
+  #messages { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .msg { max-width: 70%; padding: 10px 14px; border-radius: 12px; font-size: 15px; line-height: 1.4; position: relative; }
+  .msg.me { background: #dcf8c6; align-self: flex-end; border-bottom-right-radius: 2px; }
+  .msg.their { background: white; align-self: flex-start; border-bottom-left-radius: 2px; }
+  .msg .audio { margin-top: 6px; background: rgba(0,0,0,0.1); padding: 6px 10px; border-radius: 8px; font-size: 13px; cursor: pointer; }
+  .msg .audio:hover { background: rgba(0,0,0,0.2); }
+  .msg .time { font-size: 11px; opacity: 0.6; margin-top: 4px; display: block; text-align: right; }
+  .msg .fotos { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .msg .fotos img { width: 80px; height: 80px; object-fit: cover; border-radius: 8px; cursor: pointer; border: 2px solid #075e54; }
+  .msg .fotos img:hover { border-color: #128c7e; transform: scale(1.05); }
+  .typing { font-size: 12px; color: #666; font-style: italic; padding: 0 16px; margin-bottom: 4px; }
+  #input-area { background: #edeff2; padding: 10px 16px; display: flex; align-items: center; gap: 10px; border-top: 1px solid #ddd; }
+  #input-area input { flex: 1; padding: 12px 16px; border: 1px solid #ccc; border-radius: 24px; font-size: 15px; outline: none; }
+  #input-area input:focus { border-color: #075e54; }
+  #send-btn, #audio-btn, #foto-btn { background: #075e54; color: white; border: none; width: 44px; height: 44px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+  #foto-input { display: none; }
+  #send-btn:hover, #audio-btn:hover { background: #0e7d71; }
+  #status-bar { background: #f0f0f0; padding: 6px 16px; font-size: 12px; color: #666; border-top: 1px solid #ddd; }
+  #status-bar .badge { display: inline-block; background: #25d366; color: white; padding: 2px 8px; border-radius: 10px; font-size: 11px; margin-right: 8px; }
+  #controls { padding: 12px 16px; background: white; border-top: 1px solid #eee; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .ctrl-btn { background: #f0f0f0; border: 1px solid #ddd; padding: 10px; border-radius: 8px; text-align: center; font-size: 12px; cursor: pointer; }
+  .ctrl-btn:hover { background: #e0e0e0; }
+  .ctrl-btn.primary { background: #075e54; color: white; border-color: #075e54; }
+  .ctrl-btn.primary:hover { background: #0e7d71; }
+  .hidden { display: none !important; }
+  .loader { border: 3px solid #f3f3f3; border-top: 3px solid #075e54; border-radius: 50%; width: 20px; height: 20px; animation: spin 1s linear infinite; display: inline-block; margin-right: 8px; }
+  @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="sidebar">
+    <h2>Pizza Flow</h2>
+    <button id="btn-new">Nova Conversa</button>
+    <button id="btn-status">Status Motor</button>
+  </div>
+  <div id="chat">
+    <div id="header">
+      <div>
+        <div class="title">Pizzaria Flow</div>
+        <div class="status" id="conn-status">Conectado ao motor IA</div>
+      </div>
+    </div>
+    <div id="messages"></div>
+    <div class="typing hidden" id="typing">IA está digitando...</div>
+    <div id="input-area">
+      <button id="foto-btn" title="Enviar foto">📷</button>
+      <input type="file" id="foto-input" accept="image/*" />
+      <button id="audio-btn" title="Enviar áudio">🎤</button>
+      <input id="msg-input" placeholder="Digite sua mensagem..." />
+      <button id="send-btn">➤</button>
+    </div>
+  </div>
+  <div id="status-bar">
+    <span class="badge">● Motor Ativo</span>
+    <span id="stats">Mensagens: 0</span>
+  </div>
+  <div id="controls">
+    <button class="ctrl-btn" id="btn-limpar">Limpar Conversa</button>
+    <button class="ctrl-btn primary" id="btn-testar">Teste Rápido: Pedido</button>
+  </div>
+</div>
+
+<script>
+// Configuração
+const SUPABASE_URL = 'https://zazwnxzwfnsetkfzbual.supabase.co';
+const ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InphendueHp3Zm5zZXRrZnpidWFsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgwMTUwMjMsImV4cCI6MjExMzU5MTAyM30.bmd6Qw4kIwZtrtlg_To1upmet40O3bAyTUK_23FJZLg';
+const FUNCTION_URL = SUPABASE_URL + '/functions/v1/pizza-flow-whatsapp';
+
+// Estado
+let telefone = '5511999990001';
+let mensagens = [];
+let mensagemCount = 0;
+
+// Elementos
+const msgInput = document.getElementById('msg-input');
+const sendBtn = document.getElementById('send-btn');
+const audioBtn = document.getElementById('audio-btn');
+const messagesEl = document.getElementById('messages');
+const typingEl = document.getElementById('typing');
+const connStatus = document.getElementById('conn-status');
+const statsEl = document.getElementById('stats');
+const btnLimpar = document.getElementById('btn-limpar');
+const btnTestar = document.getElementById('btn-testar');
+const btnNew = document.getElementById('btn-new');
+const btnStatus = document.getElementById('btn-status');
+
+// Inicializar
+document.getElementById('btn-new').addEventListener('click', () => {
+  telefone = '551199999' + Math.floor(Math.random() * 10000);
+  mensagens = [];
+  mensagemCount = 0;
+  messagesEl.innerHTML = '';
+  statsEl.textContent = 'Mensagens: 0';
+  addMsg('Sistema', 'Nova conversa iniciada. Telefone: ' + telefone, 'system');
+});
+
+btnLimpar.addEventListener('click', () => {
+  mensagens = [];
+  mensagemCount = 0;
+  messagesEl.innerHTML = '';
+  statsEl.textContent = 'Mensagens: 0';
+});
+
+btnTestar.addEventListener('click', async () => {
+  const teste = 'Quero uma pizza grande de calabresa';
+  msgInput.value = teste;
+  await enviarMensagem();
+});
+
+// Envio de foto
+const fotoInput = document.getElementById('foto-input');
+const fotoBtn = document.getElementById('foto-btn');
+
+fotoBtn.addEventListener('click', () => {
+  fotoInput.click();
+});
+
+fotoInput.addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  
+  mensagemCount++;
+  statsEl.textContent = 'Mensagens: ' + mensagemCount;
+  
+  addMsg('Você', '📷 [Foto enviada]', 'me');
+  mostrarTyping(true);
+  
+  try {
+    // Converte imagem para base64
+    const base64 = await fileToBase64(file);
+    
+    const resposta = await fetch(FUNCTION_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'apikey': ANON_KEY,
+        'Authorization': 'Bearer ' + ANON_KEY
+      },
+      body: JSON.stringify({
+        tipo: 'foto',
+        telefone: telefone,
+        imagem: base64,
+        mensagem: 'O que tem nesta foto?'
+      })
+    });
+    
+    const dados = await resposta.json();
+    mostrarTyping(false);
+    
+    if (dados.sucesso) {
+      addMsg('Pizzaria Flow', dados.resposta, 'their');
+    } else {
+      addMsg('Sistema', 'Erro: ' + (dados.erro || 'desconhecido'), 'system');
+    }
+  } catch (e) {
+    mostrarTyping(false);
+    addMsg('Sistema', 'Erro: ' + e.message, 'system');
+  }
+});
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = (error) => reject(error);
+  });
+}
+
+// Funções
+function addMsg(autor, texto, tipo = 'their', fotos = null) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + tipo;
+  const agora = new Date();
+  const hora = agora.getHours().toString().padStart(2, '0') + ':' + agora.getMinutes().toString().padStart(2, '0');
+  
+  let html = texto;
+  if (tipo === 'their' && texto.startsWith('🎵')) {
+    html = '<div class="audio" onclick="tocarAudio(this)">🎵 ' + texto.replace('🎵 ', '') + '</div>';
+  }
+  
+  // Adicionar fotos se houver
+  if (fotos && fotos.length > 0) {
+    let fotosHtml = '<div class="fotos">';
+    fotos.forEach(fotoUrl => {
+      fotosHtml += '<img src="' + fotoUrl + '" alt="Pizza" onclick="tocarAudio(this)">';
+    });
+    fotosHtml += '</div>';
+    html = html + fotosHtml;
+  }
+  
+  div.innerHTML = html + '<span class="time">' + hora + '</span>';
+  messagesEl.appendChild(div);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+function addSystem(texto) {
+  const div = document.createElement('div');
+  div.className = 'msg system';
+  div.style.textAlign = 'center';
+  div.style.fontSize = '12px';
+  div.style.color = '#666';
+  div.style.margin = '8px 0';
+  div.innerHTML = texto;
+  messagesEl.appendChild(div);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+function mostrarTyping(mostrar) {
+  typingEl.classList.toggle('hidden', !mostrar);
+  if (mostrar) messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+async function enviarMensagem() {
+  const texto = msgInput.value.trim();
+  if (!texto) return;
+  
+  msgInput.value = '';
+  mensagemCount++;
+  statsEl.textContent = 'Mensagens: ' + mensagemCount;
+  
+  addMsg('Você', texto, 'me');
+  mostrarTyping(true);
+  
+  try {
+    const resposta = await fetch(FUNCTION_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'apikey': ANON_KEY,
+        'Authorization': 'Bearer ' + ANON_KEY
+      },
+      body: JSON.stringify({
+        tipo: 'mensagem',
+        telefone: telefone,
+        mensagem: texto,
+        pushName: 'Cliente Teste'
+      })
+    });
+    
+    const dados = await resposta.json();
+    mostrarTyping(false);
+    
+    if (dados.sucesso) {
+      addMsg('Pizzaria Flow', dados.resposta, 'their', dados.fotos);
+    } else {
+      addMsg('Sistema', 'Erro: ' + (dados.erro || 'desconhecido'), 'system');
+    }
+  } catch (e) {
+    mostrarTyping(false);
+    addMsg('Sistema', 'Erro de conexão: ' + e.message, 'system');
+  }
+}
+
+sendBtn.addEventListener('click', enviarMensagem);
+msgInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') enviarMensagem(); });
+
+// Áudio simulado (Web Speech API para síntese de fala)
+audioBtn.addEventListener('click', async () => {
+  const texto = msgInput.value.trim();
+  if (!texto) {
+    alert('Digite algo para enviar como áudio');
+    return;
+  }
+  
+  // Simula envio de áudio (transcrição seria feita pelo WhatsApp)
+  msgInput.value = '';
+  mensagemCount++;
+  statsEl.textContent = 'Mensagens: ' + mensagemCount;
+  
+  addMsg('Você', '🎵 [Áudio]', 'me');
+  mostrarTyping(true);
+  
+  try {
+    const resposta = await fetch(FUNCTION_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'apikey': ANON_KEY,
+        'Authorization': 'Bearer ' + ANON_KEY
+      },
+      body: JSON.stringify({
+        tipo: 'mensagem',
+        telefone: telefone,
+        mensagem: texto,
+        pushName: 'Cliente Teste'
+      })
+    });
+    
+    const dados = await resposta.json();
+    mostrarTyping(false);
+    
+    if (dados.sucesso) {
+      addMsg('Pizzaria Flow', dados.resposta, 'their', dados.fotos);
+      
+      // Tenta falar a resposta se o navegador suportar
+      if ('speechSynthesis' in window) {
+        const utterance = new SpeechSynthesisUtterance(dados.resposta.replace(/\*/g, '').replace(/[🍕🥤💰🚚]/g, ''));
+        utterance.lang = 'pt-BR';
+        utterance.rate = 1.1;
+        window.speechSynthesis.speak(utterance);
+      }
+    } else {
+      addMsg('Sistema', 'Erro: ' + (dados.erro || 'desconhecido'), 'system');
+    }
+  } catch (e) {
+    mostrarTyping(false);
+    addMsg('Sistema', 'Erro de conexão: ' + e.message, 'system');
+  }
+});
+
+function tocarAudio(el) {
+  const texto = el.textContent.replace('🎵 ', '');
+  if ('speechSynthesis' in window) {
+    const utterance = new SpeechSynthesisUtterance(texto);
+    utterance.lang = 'pt-BR';
+    window.speechSynthesis.speak(utterance);
+  }
+}
+
+btnNew.addEventListener('click', () => {
+  mensagens = [];
+  mensagemCount = 0;
+  messagesEl.innerHTML = '';
+  statsEl.textContent = 'Mensagens: 0';
+  addMsg('Sistema', 'Nova conversa iniciada. Telefone: ' + telefone, 'system');
+});
+
+btnStatus.addEventListener('click', () => {
+  alert('Motor IA: Ativo\nFunção: pizza-flow-whatsapp\nProjeto: zazwnxzwfnsetkfzbual\nVersão: 2.0.0\nTelefone atual: ' + telefone);
+});
+
+// Mensagem inicial
+addMsg('Sistema', 'Simulador WhatsApp iniciado. Telefone: ' + telefone, 'system');
+addMsg('Pizzaria Flow', 'Olá! Seja bem-vindo à Pizzaria Flow 🍕. O que você gostaria de pedir hoje?', 'their');
+</script>
+</body>
+</html>

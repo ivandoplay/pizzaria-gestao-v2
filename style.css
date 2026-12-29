@@ -476,3 +476,23 @@ body.dark .pf-kpi{background:#1e1f26;border-color:#34353f}
   .pf-kpis{gap:14px}
   .pf-two-col{gap:20px}
 }
+
+/* WhatsApp/IA workspace — classes utilitárias consistentes com o resto do sistema */
+.btn-small{padding:6px 10px;font-size:13px;border-radius:8px}
+.btn-primary{background:var(--accent);color:#fff;border-color:transparent}
+.btn-primary:hover{background:#c4431e}
+.btn-ghost{background:transparent;border:1px solid var(--border);color:var(--ink)}
+.btn-ghost:hover{background:var(--soft);border-color:var(--accent)}
+.danger{color:var(--red)}
+.ghost{background:transparent;border:1px solid transparent;color:var(--muted)}
+.ghost:hover{background:var(--soft);border-color:var(--accent)}
+.is-primary{border-color:var(--accent);background:var(--soft);color:var(--accent)}
+.pill.warn{background:color-mix(in srgb,var(--red) 12%,transparent);color:var(--red);border-color:var(--red)}
+.pill.good{background:color-mix(in srgb,var(--green) 12%,transparent);color:var(--green);border-color:var(--green)}
+.pf-gallery-loading{display:flex;flex-direction:column;align-items:center;gap:8px;padding:24px;color:var(--muted);font-size:13px}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.panel-head>div{min-width:0}
+.ai-workspace{display:grid;gap:14px;min-width:0}
+.ai-workspace-content{display:grid;gap:14px;min-width:0}
+.ai-workspace .ai-workspace-tabs{grid-template-columns:repeat(4,minmax(0,1fr));margin:0}
+@media(max-width:700px){.ai-workspace .ai-workspace-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}

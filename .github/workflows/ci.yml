@@ -12,13 +12,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check app.js && node --check core.js && node --check cloud.js && node --check server/gateway.js && node --check server/static.js
+      - run: node --check app.js && node --check core.js && node --check cloud.js && find src -name '*.js' -print0 | xargs -0 -n1 node --check && node --check server/gateway.js && node --check server/static.js
       - run: npm test
       - run: npm run build
       - run: python3 -m py_compile print-agent/agent.py print-agent/setup.py
       - run: |
           test -f dist/index.html
           test -f dist/cloud.js
+          test -f dist/src/interface/pages/dashboard.js
+          test -f dist/src/domain/catalog.js
           test ! -d dist/supabase
           test ! -d dist/server
           test ! -d dist/print-agent

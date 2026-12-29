@@ -82,7 +82,7 @@ let aiSection="overview";
 function currentAiPolicy(){const p=s.settings.ai_policy||{};return {semantic:p.semantic!==false,knowledge:p.knowledge!==false,recommendations:p.recommendations!==false,memory:p.memory!==false,handoff_after:[1,2,3].includes(p.handoff_after)?p.handoff_after:3,provider_attempts:[1,2,3].includes(p.provider_attempts)?p.provider_attempts:3}}
 function whatsappView(){
  // usa estado global aiSection (não querystring)
- const tab = (id,label,icon) => `<button data-action="aiTab" data-id="${id}" class="${aiSection===id?'active':''}">${icon}<span>${label}</span></button>`;
+ const tab = (id,label,icon) => `<button data-action="aiTab" data-id="${id}" class="${aiSection===id?'active':''}"><span class="wa-nav-icon">${icon}</span><span>${label}</span></button>`;
  const tabs = `
    <nav class="wa-nav" aria-label="Seções de WhatsApp e IA">
      <span class="wa-nav-caption">ESPAÇO DE TRABALHO</span>

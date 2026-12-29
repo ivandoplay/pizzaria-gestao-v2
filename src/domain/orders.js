@@ -135,6 +135,7 @@ export function cancelTableOrder(state, actor, tableId, reason = "") {
   }
 
   const sentItems = activeItems.filter((item) => item.sent);
+  const itemHistory = activeItems.map((item) => ({ id: item.id, name: item.name, qty: item.qty, price: item.price, sent: !!item.sent, note: item.note || "" }));
   if (sentItems.length) {
     state.jobs.push({
       id: state.next++,
@@ -161,7 +162,7 @@ export function cancelTableOrder(state, actor, tableId, reason = "") {
   t.items = [];
   delete t.orderId;
   delete t.orderName;
-  return { table: t.name, itemCount: activeItems.length, kitchenNotice: sentItems.length > 0, reason: reasonText };
+  return { table: t.name, orderId: order?.id ?? t.orderId ?? null, itemCount: activeItems.length, items: itemHistory, kitchenNotice: sentItems.length > 0, reason: reasonText };
 }
 
 export function createBill(state, actor, tableId) {

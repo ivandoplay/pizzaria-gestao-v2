@@ -137,6 +137,17 @@ Os três indicadores devem considerar a mesma data e a mesma população de pedi
 - A tela funciona em celular e desktop, inclusive com nomes e valores longos.
 - Não quebrar a navegação, login, permissões ou outras páginas.
 
+## Atendimento WhatsApp e IA
+
+Diretrizes funcionais já aprovadas para o atendimento automatizado:
+
+- O atendimento deve ser autônomo e operar sem transferência automática para atendente humano.
+- O provedor de modelo conversacional é NVIDIA. Não fazer failover silencioso para outro fornecedor.
+- A IA deve ser o caminho principal de interpretação e decisão, com chamadas sucessivas de ferramentas quando necessário. Regras determinísticas servem como validações, proteção de dados, cálculo e execução segura — não como um chatbot rígido que assume o atendimento quando o modelo falha.
+- Se o provedor estiver indisponível ou o limite de raciocínio for atingido, informar a instabilidade, preservar o carrinho e pedir nova instrução. Nunca afirmar que um pedido foi concluído ou confirmado sem evidência.
+- A memória não deve ser compartilhada entre pedidos diferentes. Usar apenas o contexto da conversa/pedido atual, respeitando as configurações de memória e privacidade.
+- O parâmetro legado `handoff_after`, enquanto existir por compatibilidade, representa o limite para pedir esclarecimento adicional; não autoriza transferência para uma pessoa.
+
 ## 9. Registro de decisões
 
 - A evolução começa pelo diagnóstico geral e pela definição funcional de cada aba.

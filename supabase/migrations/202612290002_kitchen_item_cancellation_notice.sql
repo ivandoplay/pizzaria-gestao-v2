@@ -30,12 +30,12 @@ begin
 
   perform 1
     from public.pf_products
-   where id=any(array[item.product_id,item.second_id]||item.extra_ids)
+   where id=any(array[item.product_id,item.second_id]||coalesce(item.extra_ids,'{}'::bigint[]))
    order by id
    for update;
 
   if cardinality(item.flavor_ids)>0 then
-    foreach extra in array item.flavor_ids loop
+    foreach extra in array coalesce(item.flavor_ids,'{}'::bigint[]) loop
       perform private.stock_delta(extra,item.qty,'Cancelamento');
     end loop;
   else
@@ -44,7 +44,7 @@ begin
       perform private.stock_delta(item.second_id,item.qty,'Cancelamento');
     end if;
   end if;
-  foreach extra in array item.extra_ids loop
+  foreach extra in array coalesce(item.extra_ids,'{}'::bigint[]) loop
     perform private.stock_delta(extra,item.qty,'Cancelamento');
   end loop;
 

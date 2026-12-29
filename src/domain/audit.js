@@ -6,7 +6,7 @@
 
 export function pushAudit(state, actorName, action, detail) {
   const id = state.next++;
-  state.audit.push({ id, action, actor: actorName, at: new Date().toISOString(), detail: action === "cancel" ? detail : undefined });
+  state.audit.push({ id, action, actor: actorName, at: new Date().toISOString(), detail: ["cancel","cancelSalonOrder"].includes(action) ? detail : undefined });
   return id;
 }
 
@@ -23,6 +23,7 @@ export const AUDIT_LABELS = {
   product: "Produto atualizado",
   stock: "Estoque movimentado",
   cancel: "Item cancelado",
+  cancelSalonOrder: "Comanda cancelada",
   open: "Turno aberto",
   close: "Turno fechado",
   user_create: "Acesso criado",

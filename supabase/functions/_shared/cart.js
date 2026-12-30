@@ -2316,7 +2316,7 @@ export async function cartTurnLegacyForTests(state,stored,text,settings,env,fetc
   return {cart,reply:renderCatalogPage(page),catalogAnswer:true,preserveQuestion:true,rule:"catalog_page"};
  }
  const input=stored?.catalogPage?{...stored,catalogPage:undefined}:stored;
- const result=await cartTurnInternal(state,input,text,{...settings,agent_ops:false},env,fetcher);
+ const result=await rawTurn(state,input,text,{...settings,agent_ops:false},env,fetcher);
  if(!result.cart||result.silent)return result;
  if(result.cart.dialogue&&result.rule!=="dialogue_act"&&result.rule!=="dialogue_knowledge"){
   const dialogue=result.cart.dialogue;

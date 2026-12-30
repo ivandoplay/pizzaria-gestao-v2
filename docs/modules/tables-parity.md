@@ -66,4 +66,4 @@
 
 - [ ] Repetir a verificação visual do fluxo de mesas no head atual após a correção de encaminhamento das opções `ui` ao renderer; o teste automatizado e o build passaram, mas a inspeção visual registrada é anterior.
 
-- CI no head `acd62803ab0a238529701f8329234714cff26756`: 61 testes focados e 477 testes completos passaram, sem falhas; build e validação também passaram.
+- CI no head `acd62803ab0a238529701f8329234714cff26756`: 64 testes unitários e 480 testes completos passaram, sem falhas; build e validação também passaram.

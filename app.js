@@ -20,7 +20,7 @@ const pages={admin:Object.keys(nav),cash:["tables","cash","delivery","print"],wa
 const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const br=n=>new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format((n||0)/100);
 const dt=t=>new Date(t).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"});
-const reportSales=()=>s.sales.filter(x=>reportIncludes(x.at));
+const reportSales=()=>s.sales.filter(x=>reportIncludes(x.at,reportPeriod));
 const periodSelect=()=>'<label class="period-select">Período<select id="reportPeriod">'+options([["today","Hoje"],["7","Últimos 7 dias"],["30","Últimos 30 dias"],["all","Todo o histórico"]],reportPeriod)+'</select></label>';
 const searchText=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
 const matches=(...values)=>!adminSearch||values.some(v=>searchText(v).includes(searchText(adminSearch)));

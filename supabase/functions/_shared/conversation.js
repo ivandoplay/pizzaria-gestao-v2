@@ -113,7 +113,7 @@ function knowledgeAllowed(q,a){
 }
 export function aiPolicy(settings={}){
  const p=settings.ai_policy||{};
- return {semantic:p.semantic!==false,knowledge:p.knowledge!==false,recommendations:p.recommendations!==false,memory:p.memory!==false,handoff_after:[1,2,3].includes(p.handoff_after)?p.handoff_after:3,provider_attempts:[1,2,3].includes(p.provider_attempts)?p.provider_attempts:3};
+ return {semantic:p.semantic!==false,knowledge:p.knowledge!==false,recommendations:p.recommendations!==false,memory:p.memory!==false,provider_attempts:[1,2,3].includes(p.provider_attempts)?p.provider_attempts:3};
 }
 export function knowledgeCandidates(text,settings){
  if(!aiPolicy(settings).knowledge)return [];

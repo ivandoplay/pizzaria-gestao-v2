@@ -245,3 +245,14 @@ Uma caixa marcada como `[x]` significa que o comportamento foi encontrado no có
 - CI e validação concluídos com sucesso no head `ee46a895fb860d3922c54b693f90b2abfbfe54c3`: 61 testes focados + 472 testes completos, sem falhas; sintaxe, build, TypeScript das Edge Functions, testes do webhook, isolamento do preview e bundle estático também passaram.
 - Auditoria visual e navegador mobile passaram no commit `76b9a5edbbbb7f1538f6d0203c4b17c23d993b95`; o head atual posterior alterou apenas um teste, sem modificar a interface.
 - Permanecem fora do escopo autorizado: merge para `main`, publicação do frontend Cloudflare, publicação da Edge Function WhatsApp e testes reais com impressora física/contas Auth isoladas.
+
+
+## 16. Diagnóstico do webhook e correção preparada — 2026-12-30
+
+- Os logs do gateway Supabase da função `pizza-flow-whatsapp` versão 120 registraram 990 respostas HTTP 400 associadas a `request.sb.apikey.authorization.error=invalid` entre 2026-12-29 16:06 UTC e 2026-12-30 16:04 UTC. Houve também 1.091 respostas HTTP 200 em janela anterior; isso não comprova entrega de mensagens ao cliente.
+- A inspeção do código ativo confirmou que a versão 120 ainda usa o handler legado e não valida o segredo próprio do webhook. Não substituir essa função por um código que apenas aceite a chave pública Supabase: isso deixaria o endpoint sem autenticação de origem.
+- A branch prepara a correção coordenada: Evolution envia a chave pública Supabase em `apikey` e o segredo exclusivo em `x-pf-webhook-secret`; a nova Edge Function valida o segredo antes de processar eventos. O segredo não é enviado em `Authorization`, evitando que o gateway o interprete como chave Supabase.
+- A configuração Evolution lê o webhook existente, preserva destinos externos e só altera a instância exclusiva do Pizza Flow; depois confirma os headers persistidos. O segredo service_role nunca é enviado à Evolution.
+- Testes automatizados passaram após a alteração: 61 testes focados e 472 testes completos, sem falhas; validação de tipos Deno, webhook, build e preview também passaram no head `87822178224de384b28013329434a965a5dba40f3`.
+- Cloudflare Pages criou preview bem-sucedido para esse head (`2558ea35`); o deployment canônico de produção continua apontando para `main` (`4cb6d679698f3b3c0add8a65394ca6a40c222d56`).
+- Nenhuma Edge Function foi publicada e nenhum webhook da Evolution foi reconfigurado. A correção exige uma janela coordenada de release e autorização explícita antes de alterar o tráfego real.

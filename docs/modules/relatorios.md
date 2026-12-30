@@ -24,7 +24,7 @@ Apresentar uma visão financeira e operacional do período selecionado. O módul
 - Totais por Pix, dinheiro e cartão.
 - Vendas atribuídas a cada entregador, com distribuição por forma de pagamento.
 - Repasses em dinheiro pendentes do turno aberto.
-- Cancelamentos registrados no período, com responsável, data e motivo.
+- Cancelamentos de item, comanda inteira e delivery registrados no período, com responsável, data e motivo.
 
 ## Exportação
 
@@ -39,7 +39,7 @@ Nesta etapa:
 - O renderizador foi ampliado para reproduzir os dados e ações do runtime.
 - A rota de Relatórios foi integrada ao router modular.
 - O seletor de período continua ligado ao estado global e à exportação.
-- Os dados dinâmicos são escapados.
+- Os dados dinâmicos são escapados. O relatório inclui cancelamentos de item, comanda inteira e delivery, não apenas cancelamentos de item.
 - A confirmação de repasse preserva o evento `data-action="remit"`.
 - A exportação CSV preserva o evento `data-action="export"`.
 - A lógica de período respeita o fuso de São Paulo e não mistura vendas fora da janela selecionada.

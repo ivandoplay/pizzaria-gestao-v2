@@ -5,7 +5,7 @@
 
 ## Estado atual
 
-- O renderizador modular `src/interface/pages/users.js` está integrado à rota de Usuários em `app.js`.
+- O renderizador modular `src/interface/pages/users.js` está integrado à rota de Usuários em `app.js` e sinaliza no cartão do entregador a quantidade de entregas `out`/`failed` pendentes.
 - A tela apresenta indicadores de ativos, inativos e administradores, busca por nome/login/perfil e filtro por papel.
 - O administrador pode criar acesso, editar nome/perfil e ativar/desativar usuários não administradores.
 - A criação cloud usa o endpoint autenticado `pizza-flow-admin/create_user`, que cria a conta no Supabase Auth e vincula o perfil. Senha inicial mínima: 12 caracteres.

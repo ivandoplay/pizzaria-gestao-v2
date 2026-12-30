@@ -153,11 +153,13 @@ Deno.test("OpenRouter recebe filtros de privacidade no roteador gratuito", async
       requestUrl = String(url);
       requestBody = JSON.parse(String(init?.body || "{}"));
       return new Response(JSON.stringify({
+        model: "resolved/free-model",
         choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ reply: "OK", order: null }) } }],
       }), { status: 200, headers: { "content-type": "application/json" } });
     },
   );
   assert(requestUrl === "https://openrouter.ai/api/v1/chat/completions", "Endpoint OpenRouter correto");
+  assert(result.resolvedModel === "resolved/free-model", "Deve registrar o modelo concreto escolhido pelo roteador");
   const privacy = requestBody.provider as Record<string, unknown>;
   assert(privacy?.data_collection === "deny", "Deve bloquear provedores que coletam dados");
   assert(privacy?.zdr === true, "Deve exigir retenção zero");

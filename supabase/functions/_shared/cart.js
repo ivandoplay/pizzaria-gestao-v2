@@ -2007,7 +2007,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  if(settings.upsell===false)cart.offered=true;
  if(!cart.mode&&(cart.address||cart.zone))cart.mode="delivery";
  const privacy=privacyOptionsFor(env,text,settings.history||[],cart);
- if(privacy.sensitive&&!canProviderProcessPersonalData(settings.provider||"nvidia",privacy.flags)){
+ if(privacy.sensitive&&!providerOrder(settings).some(provider=>canProviderProcessPersonalData(provider,privacy.flags))){
   let local=null;
   try{
    const blockedFetcher=async()=>{throw Error("PRIVACY_ROUTE_BLOCKED")};

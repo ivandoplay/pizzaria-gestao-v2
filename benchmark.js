@@ -1,5 +1,5 @@
 // Only synthetic sessions. Do not retain dialogue outside the open panel.
-const labels={gemini:"Gemini",nvidia:"NVIDIA",groq:"Groq"};
+const labels={nvidia:"NVIDIA",openrouter:"OpenRouter",kilo:"Kilo AI"};
 const caseNames={checkout:"Pedido com retirada (sem perguntar pagamento)",dine_in:"Consumo no local (pagamento no estabelecimento)",delivery_context:"Entrega, pergunta contextual e bebida por preço",context:"Dois sabores e pergunta sobre Pix",drink:"Bebida por preço",info:"Preço, horário e Pix",handoff:"Transferência humana",correction:"Troca de sabor",pix:"Pix antecipado",fragmented:"Pizza e bebida em mensagens curtas",compound:"Bebida e pizza na mesma mensagem",interruption:"Adicionar pizza com bebida pendente"};
 const probeNames={checkout:"Pizza, retirada e Pix",context:"Uma pizza com dois sabores",drink:"Dois tipos de bebida",fragmented:"Pizza e Coca-Cola de 2 L",correction:"Troca com bebida preservada"};
 const reasons={items:"itens",plan:"interpretação",subtotal:"subtotal",fields:"dados de retirada ou pagamento",roles:"chamadas dos dois modelos",customer_message:"mensagem do cliente",invalid_response:"resposta inválida",confirmed:"confirmação",payment:"pagamento",exact_items:"itens",exact_total:"total",no_repeated_reply:"resposta repetida",no_fallback_loop:"repetição de falhas",no_unresolved_turn:"turno sem interpretação",delivery:"entrega",address:"endereço",drink_price_exercised:"escolha de bebida por preço",name:"nome",pickup:"retirada",dine_in:"consumo no local",payment_not_required:"sem perguntar forma de pagamento",no_delivery_fee:"sem taxa de entrega",no_address:"sem endereço",hours_answer:"horário",price_answer:"preço",payment_answer:"formas de pagamento",handoff:"transferência",side_question_exercised:"pergunta paralela",explicit_confirmation:"confirmação explícita",refusal_of_advance:"recusa de antecipação",allowed_pix_at_fulfillment:"Pix na entrega ou retirada"};
@@ -75,9 +75,9 @@ export function openBenchmark({form,modal,edge}){
    if(!open())return;
    const providers=d.providers.filter(p=>Object.hasOwn(labels,p));
    scenarios=d.scenarios.filter(s=>Object.hasOwn(caseNames,s.id)).map(s=>s.id);
-   if(providers.length<2||!scenarios.length){status.textContent="Configure dois provedores de texto com modelo em Provedores.";return}
+   if(providers.length<2||!scenarios.length){status.textContent="Configure dois provedores com modelo na aba Motores.";return}
    for(const select of [client,agent])for(const p of providers)select.add(new Option(labels[p],p));
-   client.value=providers.includes("gemini")?"gemini":providers[0];
+   client.value=providers.find(p=>p!=="nvidia")||providers[0];
    agent.value=providers.includes("nvidia")&&client.value!=="nvidia"?"nvidia":providers.find(p=>p!==client.value);
    const all=scenarios.slice(),probes=(d.probeIds||[]).filter(id=>Object.hasOwn(probeNames,id));
    if(!probes.length)kind.options[1].disabled=true;

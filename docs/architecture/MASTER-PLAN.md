@@ -333,7 +333,7 @@ Cada task na FASE 5 depende de T-028 (plano de migração) estar concluído.
 2. Auditar os módulos por domínio, identificando quais arquivos em `src/` já estão integrados e quais ainda são apenas módulos preparados.
 3. Validar a arquitetura-alvo e fechar o plano de migração/rollback antes de ampliar a extração do monólito.
 4. Migrar uma página por vez, com critérios de aceite, testes de domínio, regressão e validação mobile.
-5. Manter o PR #42 em draft até resolver conflitos, revisar migrations e concluir homologação.
+5. PR #42 encerrado sem merge em 30/12/2026. Antes de nova integração, reconciliar a branch divergente, revisar migrations e concluir homologação.
 3. Iniciar FASE 2 — Auditoria de responsabilidades (T-008 a T-013)
 
 ---

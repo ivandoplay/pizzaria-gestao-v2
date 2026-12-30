@@ -25,7 +25,7 @@ const norm=x=>clean(x).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCa
 export function configuredProviders(cfg){return providers.filter(p=>cfg[p.toUpperCase()+"_API_KEY"]&&(cfg[p.toUpperCase()+"_MODEL"]||(cfg.settings?.provider===p&&cfg.settings?.model)))}
 function isolated(cfg,p){
   if(!configuredProviders(cfg).includes(p))throw Error("Provedor não configurado");
-  const prefix=p.toUpperCase(),model=cfg[prefix+"_MODEL"]||cfg.settings?.model;
+  const prefix=p.toUpperCase(),model=cfg[prefix+"_MODEL"]||(p==="nvidia"?cfg.settings?.model:null);
   const key=cfg[prefix+"_API_KEY"]||(typeof Deno!=="undefined"&&Deno.env.get(prefix+"_API_KEY"))||undefined;
   return {model,key,env:{[prefix+"_MODEL"]:model,[prefix+"_API_KEY"]:key}};
 }

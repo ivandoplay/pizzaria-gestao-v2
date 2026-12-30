@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cancelItem, cancelTableOrder } from "../src/domain/orders.js";
+import { addItemToTable, cancelItem, cancelTableOrder } from "../src/domain/orders.js";
 
 const fixture = () => ({
   tables: [{
@@ -42,4 +42,10 @@ test("permite cancelar item adicionado pelo salão sem afetar item WhatsApp", ()
   const cancelled = cancelItem(state, { id: 2, name: "Garçom" }, 1, 902, "cliente desistiu");
   assert.equal(cancelled.id, 902);
   assert.deepEqual(state.tables[0].items.map((item) => item.id), [901]);
+});
+
+test("itens criados pelo garçom recebem origem salão", () => {
+  const state = fixture();
+  addItemToTable(state, { id: 2, name: "Garçom" }, 1, { product: 6, qty: 1 });
+  assert.equal(state.tables[0].items.at(-1).source, "salon");
 });

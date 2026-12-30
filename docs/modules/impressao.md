@@ -1,156 +1,86 @@
-# MÓDULO: Impressão (T-019)
+# Módulo: Impressão
 
-**Versão:** 1.0  
-**Data:** 29/12/2026  
-**Fase:** FASE 3 — Auditoria dos módulos  
-**Prioridade:** P2
+**Branch de auditoria:** `feat/ai-autonomous-tool-loop-20261228`  
+**Escopo:** fila compartilhada, renderização administrativa, RPCs Supabase, agente USB e modo laboratório.
 
----
+## 1. Responsabilidade
 
-## 1. Responsabilidade Real
+Gerenciar trabalhos de impressão gerados por comandas, pré-contas, recibos e pedidos de delivery. O painel acompanha o estado de cada trabalho; o agente USB reivindica trabalhos pendentes e envia o conteúdo ao spooler do Windows.
 
-Gerenciar a fila de impressão de comandas, pré-contas e recibos via impressora USB. Inclui claim de jobs por agente de impressão, confirmação de impressão (spooled/uncertain), reimpressão e gerenciamento de jobs incertos.
+A confirmação `spooled` significa que o Windows aceitou o trabalho no spooler. Não é uma confirmação de que o papel saiu fisicamente da impressora.
 
----
+## 2. Arquivos e responsabilidades
 
-## 2. Arquivos Envolvidos
+| Arquivo | Responsabilidade |
+|---|---|
+| `app.js` | Roteamento, prévia, impressão manual e solicitação de segunda via |
+| `src/interface/pages/print.js` | Renderização da fila, busca, filtros, estados e ações |
+| `src/domain/print.js` | Regra local para confirmar um job pendente como manual |
+| `core.js` | Compatibilidade e geração de jobs no modo demo/laboratório |
+| `supabase/migrations/202612250001_initial.sql` | Tabela, claim e ack iniciais |
+| `supabase/migrations/202612250002_cloud_actions.sql` | RPCs protegidas e ação de confirmação manual |
+| `supabase/migrations/202612260020_whatsapp_commercial_cart.sql` | Ação de segunda via e snapshot atualizado |
+| `server/gateway.js` | Claim/ack do agente no laboratório |
+| `print-agent/agent.py` | Agente USB Windows, autenticação e envio ESC/POS |
 
-| Arquivo | Funções/Elementos | Responsabilidade |
-|---------|------------------|-----------------|
-| `core.js` | `change()` cases `print` (61), `bill` (39 - cria job de recibo), `send` (37 - cria job de cozinha), `pay` (40 - cria job de recibo) | Criação de jobs de impressão |
-| `supabase/migrations/202612250001_initial.sql` | Tabela `pf_print_jobs` | Esquema da fila de impressão |
-| `supabase/migrations/202612250001_initial.sql` | Funções `pf_print_claim()`, `pf_print_ack()` | RPCs de claim e ack |
-| `app.js` | `view()` case `print` (linha 193) | Interface da fila de impressão |
-| `server/gateway.js` | `/agent/claim` (linha 136), `/agent/ack` (linha 137) | Endpoints para agente USB |
-| `print-agent/agent.py` | - | Agente USB Python para impressão |
-| `print-agent/setup.py` | - | Instalação do agente |
-| `print-agent/requirements.txt` | - | Dependências Python |
-| `print-agent/install.ps1` | - | Script de instalação Windows |
+## 3. Estados e transições
 
----
+| Estado | Significado | Ação no painel |
+|---|---|---|
+| `pending` | Aguardando agente | Visualizar; no modo manual, confirmar impressão |
+| `claimed` | Reivindicado pelo agente | Visualizar; aguardar resultado |
+| `spooled` | Aceito pelo spooler Windows | Visualizar; segunda via na nuvem |
+| `uncertain` | Resultado físico incerto ou agente expirado | Conferir papel; segunda via na nuvem |
+| `manual` | Operador confirmou manualmente | Visualizar; segunda via na nuvem |
 
-## 3. Entradas e Saídas
+Um job reivindicado há mais de cinco minutos sem confirmação passa para `uncertain`. Ele não volta automaticamente para `pending`, evitando uma reimpressão duplicada sem conferência.
 
-### Entradas (via `change()` em core.js)
-| Ação | Parâmetros | Papel | Job criado |
-|------|-----------|-------|------------|
-| `send` | table | admin, cash, waiter | `kitchen` |
-| `bill` | — | admin, cash, waiter | `bill` |
-| `pay` | payments[], table | admin, cash | `receipt` |
-| `print` | id | admin, cash | Marca como manual |
+A segunda via cria um novo job, preserva o original e acrescenta o motivo informado pelo operador. Só é aceita para jobs `uncertain`, `spooled` ou `manual`; jobs pendentes ou ainda reivindicados não podem ser duplicados.
 
-### Entradas (Agente USB)
-| Endpoint | Parâmetros | Papel |
-|----------|-----------|-------|
-| `/agent/claim` | — | print_agent (via token) |
-| `/agent/ack` | id, ok, detail | print_agent (via token) |
+## 4. Segurança e permissões
 
-### Saídas
-- Jobs de impressão em `pf_print_jobs` (status: pending, claimed, spooled, uncertain, manual)
-- Cozinha recebe comandas (kind='kitchen')
-- Cliente recebe pré-conta (kind='bill')
-- Caixa recebe recibo (kind='receipt')
+- O painel de fila é disponibilizado a `admin` e `cash`.
+- O agente usa um perfil Supabase dedicado com papel `print_agent`; esse perfil não recebe snapshot operacional nem acesso às telas administrativas.
+- `pf_print_claim()` e `pf_print_ack()` exigem papel `print_agent`.
+- O ack só altera um job reivindicado pelo próprio agente e ainda no estado `claimed`.
+- O agente não usa `service_role`; autentica com credenciais próprias e chave publicável.
+- No modo laboratório, os endpoints `/agent/claim` e `/agent/ack` exigem `PF_PRINT_TOKEN`.
+- Conteúdo dinâmico da fila é escapado antes de entrar no HTML.
 
----
+## 5. Contrato do snapshot
 
-## 4. Regras de Negócio
+O snapshot administrativo expõe cada job com `id`, `title`, `kind`, `lines`, `status`, `at` e `detail`. O timestamp público é `at` (derivado de `created_at` no banco); o renderizador aceita também `created_at` para compatibilidade.
 
-| Regra | Local | Descrição |
-|-------|-------|-----------|
-| Só print_agent pode claim jobs | Migration, `pf_print_claim()` | `require_role('print_agent')` |
-| Jobs não claimados em 5 min viram uncertain | Migration, `pf_print_claim()` | `claimed_at < now() - interval '5 minutes'` |
-| Skip locked para evitar duplicação | Migration, `pf_print_claim()` | `FOR UPDATE SKIP LOCKED` |
-| Só o agente que claimou pode ack | Migration, `pf_print_ack()` | `claimed_by=auth.uid()` |
-| Ack com ok=true → spooled, ok=false → uncertain | Migration, `pf_print_ack()` | Status final do job |
-| Só pode imprimir se job estiver pending | `core.js:61` | Verifica `j.status==='pending'` |
-| Marcar como manual (sem agente USB) | `core.js:61` | `j.status='manual'` |
+## 6. Auditoria da interface modular
 
----
+O renderizador anterior era incompleto: mostrava somente cartões simples, não tinha busca/filtro, interpolava dados sem escaping e esperava `created_at`, embora o snapshot entregue `at`. Também não preservava as ações de visualizar e solicitar segunda via.
 
-## 5. Dependências
+Correções desta etapa:
 
-| Depende de | Por quê |
-|------------|---------|
-| `core.js change("send")` | Cria job de cozinha ao enviar pedido |
-| `core.js change("bill")` | Cria job de pré-conta |
-| `core.js change("pay")` | Cria job de recibo |
-| `supabase.pf_print_jobs` | Persistência da fila |
-| `supabase.pf_profiles` | Agentes de impressão (role='print_agent') |
-| Evolution API (não usado diretamente) | Não integrado |
+- Renderizador modular integrado à rota de Impressão.
+- Busca por título, ID e tipo, sem diferenciar acentos.
+- Filtro para todos os cinco estados conhecidos.
+- Ação de visualizar preservada para cada job.
+- Segunda via exibida somente no ambiente cloud e para estados permitidos pelo backend.
+- Timestamp lido de `at`, com fallback para `created_at`.
+- Escaping de ID, título, tipo e estado; data inválida tem fallback legível.
+- Filtros e busca continuam usando os listeners globais já existentes em `app.js`.
 
----
+## 7. Lacunas e limites ainda existentes
 
-## 6. Persistência
+- O agente reporta sucesso do spooler, não sensor físico de papel nem confirmação de impressão concluída.
+- Não existe reimpressão automática de jobs incertos — comportamento intencional para evitar duplicidade.
+- A auditoria de instalação física, driver, corte de papel e codificação ESC/POS depende de uma impressora Windows real; não é coberta por CI.
+- O domínio local cobre apenas a confirmação manual; claim/ack e segunda via são responsabilidades do gateway/RPC cloud.
 
-| Camada | Tabela | Operações |
-|--------|--------|-----------|
-| Supabase PostgreSQL | `public.pf_print_jobs` | INSERT, UPDATE (status, claimed_by, claimed_at, completed_at, detail), SELECT |
-| Local (gateway) | Memória (state.jobs) | Apenas em memória (modo laboratório) |
-| Agente USB | Arquivo local (não especificado) | Impressão física via USB |
+## 8. Critérios de aceite
 
----
+- [x] Fila apresenta os estados pending, claimed, spooled, uncertain e manual.
+- [x] Busca e filtro são preservados na rota modular.
+- [x] Prévia continua usando o handler central existente.
+- [x] Segunda via continua usando o handler central e respeita os estados permitidos.
+- [x] Dados dinâmicos são escapados.
+- [x] Timestamp corresponde ao contrato real do snapshot.
+- [ ] Homologação física com impressora USB Windows.
+- [ ] Regressão completa de salão, delivery, caixa e agente após a integração.
 
-## 7. Segurança
-
-| Aspecto | Implementação |
-|---------|---------------|
-| RLS em pf_print_jobs | admin, cash, print_agent |
-| Função `pf_print_claim` | require_role('print_agent') |
-| Função `pf_print_ack` | require_role('print_agent') |
-| Endpoint `/agent/claim` | Valida `PF_PRINT_TOKEN` |
-| Endpoint `/agent/ack` | Valida `PF_PRINT_TOKEN` |
-
----
-
-## 8. Testabilidade
-
-| Teste | Arquivo | Cobertura |
-|-------|---------|-----------|
-| `test/core.test.js` | `test/` | Testa `change()` incluindo case `print` |
-| GAP: Nenhum teste dedicado para fila de impressão | — | **GAP** |
-| GAP: Nenhum teste de claim/ack do agente USB | — | **GAP** |
-| GAP: Nenhum teste de jobs incertos (uncertain) | — | **GAP** |
-
----
-
-## 9. Pontos de Acoplamento
-
-| Ponto | Descrição |
-|-------|-----------|
-| `core.js change("send")` | Cria print job tipo 'kitchen' com linhas do pedido |
-| `core.js change("bill")` | Cria print job tipo 'bill' com total |
-| `core.js change("pay")` | Cria print job tipo 'receipt' com pagamento |
-| `server/gateway.js /agent/claim` | Agente USB reivindica job pendente |
-| `server/gateway.js /agent/ack` | Agente USB confirma impressão |
-
----
-
-## 10. Código Morto / Abandonado
-
-| Arquivo | Motivo |
-|---------|--------|
-| `print-agent/` | Agente USB separado, não integrado ao fluxo principal de impressão da web |
-| `simulador-whatsapp.html` | Não relacionado à impressão, mas é um simulador autônomo |
-
----
-
-## 11. Critérios de Conclusão da Auditoria
-
-- [x] Responsabilidade documentada
-- [x] Arquivos envolvidos mapeados
-- [x] Entradas e saídas identificadas
-- [x] Regras de negócio listadas com evidências
-- [x] Dependências registradas
-- [x] Persistência documentada
-- [x] Segurança analisada
-- [x] Testabilidade avaliada (GAPs identificados)
-- [x] Pontos de acoplamento mapeados
-
----
-
-## 12. Recomendações para FASE 4/5
-
-1. Extrair lógica de impressão de `core.js` para `src/domain/print.js`
-2. Criar testes dedicados para fila de impressão (claim, ack, uncertain, reimpressão)
-3. Criar teste de edge case: job não claimado em 5 min vira uncertain
-4. Integrar agente USB com interface web (atualmente separados)

@@ -94,7 +94,7 @@ Nenhum módulo pode substituir a tela atual enquanto não preservar as ações e
 ### Semântica preservada
 - O contador e o filtro de estoque baixo seguem a regra atual do runtime: produto ativo com saldo menor ou igual ao mínimo, incluindo saldo zero. O contador de esgotados permanece separado; por isso um produto zerado pode compor ambos os indicadores.
 - O filtro **Esgotados** reproduz a semântica do runtime atual: saldo zero aparece mesmo se o produto estiver inativo; o cartão continua identificando o produto como Inativo. O filtro **Inativos** continua mostrando todos os inativos, independentemente do saldo.
-- Preços permanecem em centavos no estado e são formatados em reais somente na interface.
+- Preços permanecem em centavos no estado e são formatados em reais somente na interface.\n- O domínio normaliza código e nome dos tamanhos de pizza antes de persistir, removendo espaços nas extremidades.
 - Nenhuma regra de domínio ou persistência foi duplicada nos renderizadores.
 
 ### Testes adicionados

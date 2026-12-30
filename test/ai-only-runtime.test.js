@@ -116,6 +116,17 @@ test("NVIDIA may select catalog products by their exact names",async()=>{
  assert.equal(result.cart.items[0].flavors[0],1);
 });
 
+test("explicit confirmation is accepted only on a later turn after review was already shown",async()=>{
+ const state=seed();let calls=0;
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],phase:"review",quote:{total:4800,lines:[]},awaiting:"review",mode:"pickup",customer:"Ivan"};
+ const result=await cartTurn(state,stored,"Pode sim",settings,env,async()=>{calls++;throw Error("confirmation should be deterministic")});
+ assert.equal(calls,0);
+ assert.equal(result.cart.phase,"confirmed");
+ assert.equal(result.cart.awaiting,"");
+ assert.equal(result.rule,"deterministic_review_confirmation");
+ assert.match(result.reply,/simulação já foi confirmada/i);
+});
+
 test("NVIDIA may request confirmation only after the server builds a complete review",async()=>{
  const state=seed();let calls=0;
  const fetcher=async()=>{
@@ -127,14 +138,14 @@ test("NVIDIA may request confirmation only after the server builds a complete re
   if(calls===2)return response(turn("checkout","Ana, confira seu pedido: pizza grande de calabresa, entrega no Centro e pagamento via Pix.",[{name:"checkout.request_confirmation",arguments:{}}]));
   return response(turn("conversation","Perfeito, Ana! Seu pedido está pronto para conferência. Posso confirmar?"));
  };
- const result=await cartTurn(state,null,"Quero uma pizza grande de calabresa, entrega na Rua das Flores 25, Centro. Meu nome é Ana e vou pagar no Pix.",settings,env,fetcher);
- assert.equal(calls,3);
+ const result=await cartTurn(state,null,"Quero uma pizza grande de calabresa, entrega na Rua das Flores 25, Centro. Meu nome é Ana e vou pagar no Pix. Pode sim.",settings,env,fetcher);
+ assert.equal(calls,2);
  assert.equal(result.cart.items.length,1);
  assert.equal(result.cart.customer,"Ana");
  assert.equal(result.cart.phase,"review");
  assert.equal(result.cart.awaiting,"review");
  assert.ok(result.cart.quote);
- assert.match(result.reply,/pronto para conferência/i);
+ assert.match(result.reply,/Confira seu pedido/i);
 });
 
 test("autonomous loop suppresses a repeated completed tool action and uses its prior result",async()=>{

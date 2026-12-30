@@ -13,7 +13,7 @@ const fixture = () => ({
     ],
   }],
   orders: [{ id: 90, status: "open" }],
-  products: [{ id: 6, name: "Refrigerante", stock: 10 }],
+  products: [{ id: 6, name: "Refrigerante", category: "Bebida", price: 800, active: true, stock: 10 }],
   jobs: [],
   next: 100,
 });

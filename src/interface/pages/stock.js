@@ -46,11 +46,14 @@ export function render(state, actor, actions = {}, ui = {}) {
   const history = (Array.isArray(state.stockLog) ? state.stockLog : []).slice(-30).reverse();
 
   return `
-    <section class="dashboard-head">
+    <section class="dashboard-head admin-page-head">
       <div class="dashboard-title">
         <div class="dashboard-eyebrow">CONTROLE DE ESTOQUE</div>
         <h1>Estoque</h1>
         <p>Acompanhe saldos, entradas, saídas e ajustes.</p>
+      </div>
+      <div class="dashboard-toolbar admin-page-toolbar">
+        ${button("Novo produto", "product")}
       </div>
     </section>
     <div class="admin-kpis grid">
@@ -97,6 +100,5 @@ export function render(state, actor, actions = {}, ui = {}) {
         `).join("") : '<p class="hint">Nenhuma movimentação registrada.</p>'}
       </div>
     </section>
-    <div class="section">${button("Novo produto com controle de estoque", "product")}</div>
   `;
 }

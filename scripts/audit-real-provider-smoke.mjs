@@ -24,7 +24,8 @@ if(missing.length){
  const cfg={
   settings:{provider:"nvidia",model:process.env.NVIDIA_MODEL},
   NVIDIA_API_KEY:process.env.NVIDIA_API_KEY,
-  NVIDIA_MODEL:process.env.NVIDIA_MODEL
+  NVIDIA_MODEL:process.env.NVIDIA_MODEL,
+  PF_SYNTHETIC_TEST_DATA:"true"
  };
  const allowed=new Set(["integrate.api.nvidia.com"]);
  const fetcher=async(url,opts)=>{

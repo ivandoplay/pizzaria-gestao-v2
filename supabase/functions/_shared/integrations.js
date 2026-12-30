@@ -87,7 +87,8 @@ export function parseModelObject(value){
 const BASIC_OUTPUT_SCHEMA={type:"object",properties:{reply:{type:"string"},order:{type:["object","null"],additionalProperties:true}},required:["reply","order"],additionalProperties:true};
 export async function chat(provider,model,key,prompt,fetcher=fetch,policy="",history=[],temperature=0.2,outputSchema=BASIC_OUTPUT_SCHEMA,reasoningEffort="low",privacyOptions={}){
  const generationTemperature=Number.isFinite(Number(temperature))?Math.max(0,Math.min(1,Number(temperature))):0.2;
- if(!providers.includes(provider)||!model||!key)throw Error("Provedor de raciocínio indisponível ou não configurado");\n if(privacyOptions.sensitive===true&&!canProviderProcessPersonalData(provider,privacyOptions.flags||{}))throw Error("PRIVACY_ROUTE_BLOCKED");
+ if(!providers.includes(provider)||!model||!key)throw Error("Provedor de raciocínio indisponível ou não configurado");
+ if(privacyOptions.sensitive===true&&!canProviderProcessPersonalData(provider,privacyOptions.flags||{}))throw Error("PRIVACY_ROUTE_BLOCKED");
  const turns=history.map(({role,text})=>({role:["cliente","customer","user"].includes(String(role||"").toLowerCase())?"user":"assistant",content:text}));
  // A bounded window can start mid-exchange. Start the provider transcript at a customer turn.
  if(turns[0]?.role==="assistant")turns.shift();

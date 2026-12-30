@@ -187,7 +187,7 @@ O renderizador `src/interface/pages/delivery.js` foi ampliado para cobrir:
 ## Estado e correções adicionais — 30/12/2026
 
 - O renderizador `src/interface/pages/delivery.js` está integrado à rota de Delivery. A criação do pedido continua usando o fluxo/handler central do aplicativo; a extração não substituiu o carrinho.
-- Pedidos confirmados e falhados de modalidade entrega agora exibem a ação de cancelamento no cloud, alinhada ao backend `cancelDelivery`, que aceita esses estados e exige motivo. Pedidos em entrega ou já cancelados não recebem essa ação.
+- A ação `cancelDelivery` no cloud aparece somente para retirada (`pickup`) e consumo local (`dine_in`) em estados `confirmed`/`failed`, conforme a migration `202612290001_dashboard_order_date_and_delivery_cancel_guard.sql`. Entrega por motoboy não pode ser cancelada: deve seguir despacho, falha e nova tentativa. A interface foi corrigida para não oferecer uma ação que o banco rejeitaria.
 - Retirada/consumo local com estado `failed` não exibe mais a ação de recebimento, pois o backend `pickupPay` aceita somente `confirmed`.
 - Em modo gateway ativo, o botão informa `Novo pedido`; somente o modo demo exibe `Pedido demo`.
 - A rota passa o estado `live` ao renderizador, além de `cloudMode`.
@@ -195,6 +195,6 @@ O renderizador `src/interface/pages/delivery.js` foi ampliado para cobrir:
 - A homologação de cancelamento real ainda depende de ambiente isolado e de conferir o impacto operacional da devolução de estoque; não foi aplicada nenhuma migration nem alterada a produção.
 
 
-### Decisão operacional pendente — cancelamento de delivery
+### Decisão operacional pendente — cancelamento de entrega por motoboy
 
-O backend atual estorna o estoque e registra o cancelamento, mas não gera um aviso de cancelamento na fila da cozinha. A interface da branch passou a expor o cancelamento para delivery confirmado/falhado, porém essa ampliação **não está liberada para produção** até o gerente decidir se o cancelamento também deve gerar um ticket/aviso para a cozinha quando o preparo já tiver sido enviado. Não publicar nem promover essa alteração antes dessa decisão e da implementação/homologação correspondente.
+A regra atual do banco proíbe cancelar pedidos de entrega por motoboy (`fulfillment='delivery'`). Eles seguem o fluxo de despacho, falha e nova tentativa. A regra para retirada e consumo local permanece cancelável nos estados `confirmed`/`failed`. Se a pizzaria quiser permitir cancelar uma entrega por motoboy depois que o pedido já foi enviado à cozinha, isso exige decisão explícita do gerente, fluxo de aviso à cozinha e alteração coordenada no banco e na interface. Não ampliar a regra sem essa aprovação.

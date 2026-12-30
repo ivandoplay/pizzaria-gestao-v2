@@ -11,6 +11,8 @@ const state = {
     { id: 16, customer: "Fábio", address: "", zone: "", amount: 2500, status: "delivered", method: "Cartão", fulfillment: "dine_in", items: [{ qty: 1, name: "Pizza" }] },
     { id: 13, customer: "Davi", address: "", zone: "", amount: 1800, status: "failed", reason: "Cliente ausente", fulfillment: "dine_in", items: [{ qty: 1, name: "Porção" }] },
     { id: 14, customer: "Eva", address: "Rua C", zone: "Centro", amount: 2000, status: "cancelled", fulfillment: "delivery", items: [] },
+    { id: 17, customer: "Gabi", amount: 2500, status: "confirmed", fulfillment: "dine_in", source: "whatsapp", items: [{ qty: 1, name: "Pizza" }] },
+    { id: 18, customer: "Hugo", address: "Rua D", zone: "Centro", amount: 3000, status: "confirmed", fulfillment: "delivery", source: "whatsapp", items: [{ qty: 1, name: "Pizza" }] },
   ],
   zones: [{ name: "Centro", fee: 500 }, { name: "Vila Nova", fee: 800 }],
   users: [{ id: 4, name: "Entregador", role: "driver", active: true }],
@@ -105,6 +107,8 @@ test("cancelamento no cloud aparece somente para retirada e consumo local", () =
   assert.match(html, /data-action="cancelDelivery" data-id="13"/);
   assert.doesNotMatch(html, /data-action="cancelDelivery" data-id="11"/);
   assert.doesNotMatch(html, /data-action="cancelDelivery" data-id="14"/);
+  assert.doesNotMatch(html, /data-action="cancelDelivery" data-id="17"/);
+  assert.doesNotMatch(html, /data-action="cancelDelivery" data-id="18"/);
 });
 
 test("retirada com status failed não oferece recebimento incompatível com o backend", () => {

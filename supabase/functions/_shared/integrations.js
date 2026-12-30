@@ -31,7 +31,8 @@ export function privacyOptionsFor(env,text,history=[],existing={}){
 export function canProviderProcessPersonalData(provider,flags={}){
   // NVIDIA's public API Catalog trial endpoint and Kilo Auto Free do not provide
   // an adequate guarantee for customer PII. OpenRouter requires account-level ZDR-only.
-  if(flags.PF_SYNTHETIC_TEST_DATA===true)return true;\n  return provider==="openrouter"&&flags.OPENROUTER_ZDR_ONLY===true;
+  if(flags.PF_SYNTHETIC_TEST_DATA===true)return true;
+  return provider==="openrouter"&&flags.OPENROUTER_ZDR_ONLY===true;
 }
 export const groqTranscriptionOnly = true;
 export const methods=["Pix","Dinheiro","Cartão"];

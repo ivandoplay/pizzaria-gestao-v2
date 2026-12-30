@@ -65,3 +65,44 @@ O bloco `adminCatalog(isStock)` em `app.js` concentra a tela de Cardápio e a te
 ## Regra de aceite
 
 Nenhum módulo pode substituir a tela atual enquanto não preservar as ações e informações usadas na operação diária. A existência de `render()` e a importação estática não comprovam paridade.
+
+
+## Implementação da paridade — atualização
+
+**Estado:** renderizadores extraídos ampliados; ainda não integrados ao router.
+
+### Cardápio — implementado no módulo extraído
+- Filtros por Todos, Pizza, Bebida, Porção, Bordas e Tamanhos.
+- Busca por nome/categoria.
+- Produtos ativos e inativos permanecem visíveis na administração, com status explícito.
+- Preços por tamanho são apresentados para pizzas, incluindo tamanhos inativos cadastrados.
+- Tela de tamanhos mostra limite de sabores e características conhecidas, com ação de edição.
+- Ações de cadastro/edição de produto e tamanho preservadas por identificadores de ação.
+- Conteúdo dinâmico escapado antes da renderização.
+- Estados vazios para categorias sem resultados e ausência de tamanhos.
+
+### Estoque — implementado no módulo extraído
+- Contadores de produtos controlados, estoque baixo e esgotados.
+- Filtros Todos, Estoque baixo, Esgotados e Inativos.
+- Busca por nome/categoria.
+- Produtos inativos continuam visíveis no filtro correspondente.
+- Histórico limitado às 30 movimentações mais recentes, em ordem decrescente, com motivo, data, responsável, quantidade e saldo.
+- Ações de movimentação e edição de produto preservadas.
+- Conteúdo dinâmico escapado antes da renderização.
+- Produtos sem controle de estoque não aparecem na lista de saldos.
+
+### Semântica preservada
+- O contador e o filtro de estoque baixo seguem a regra atual do runtime: produto ativo com saldo menor ou igual ao mínimo, incluindo saldo zero. O contador de esgotados permanece separado; por isso um produto zerado pode compor ambos os indicadores.
+- Preços permanecem em centavos no estado e são formatados em reais somente na interface.
+- Nenhuma regra de domínio ou persistência foi duplicada nos renderizadores.
+
+### Testes adicionados
+- `test/catalog-page.test.js`: categorias, busca, preços por tamanho, tamanhos ativos/inativos, produtos inativos, escaping e ação de edição.
+- `test/stock-page.test.js`: contadores, filtros, busca, histórico em ordem, escaping e ações de movimentação/edição.
+
+### Pendências antes da integração
+1. Executar CI completo e corrigir eventuais regressões.
+2. Definir o contrato de estado do router para `filter` e `search`, inclusive eventos de input/select sem perda de foco.
+3. Confirmar no runtime que `data-action` e `data-field` encaminham para os handlers já existentes, sem criar handlers paralelos.
+4. Validar desktop/mobile e os fluxos reais de cadastro, edição, preço por tamanho e movimentação.
+5. Somente então considerar a integração; até lá, o runtime legado continua sendo a tela operacional.

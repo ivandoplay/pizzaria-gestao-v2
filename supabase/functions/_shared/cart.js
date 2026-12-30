@@ -2212,7 +2212,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
     const applied=applyOperations(state,cart,text,{intent:"update",ops});
     cart={...cart,...applied,quote:null,phase:"collect",awaiting:"",lastQuestion:"",misses:0};
     if(startsNewOrder)delete cart.orderId;
-    result={...result,applied:{items:cart.items.length,customer:!!cart.customer,address:!!cart.address,zone:cart.zone||null,mode:cart.mode||null,method:cart.method||null}};
+    result={...result,applied:{items:cart.items.length,hasCustomer:!!cart.customer,hasAddress:!!cart.address,hasZone:!!cart.zone,mode:cart.mode||null,method:cart.method||null}};
     changed=true;
    }else if(action.name==="cart.defer_pizza"){
     const startsNewOrder=cart.phase==="confirmed";

@@ -45,7 +45,7 @@
 - `test/app.test.js`: integração da rota modular, preservação de busca/filtro e aviso de bloqueio.
 - `test/core.test.js`: bloqueio para `out` e `failed`, bloqueio de mudança de papel com entrega `failed` e liberação após conclusão.
 - Migration de proteção transacional aplicada no projeto principal; teste funcional executado dentro de transação com `ROLLBACK`, cobrindo bloqueio de desativação com `out`, bloqueio de mudança de papel com `failed` e rejeição de atribuição a perfil inativo. Nenhum dado sintético permaneceu no banco.
-- CI concluído com sucesso no head `ee46a895fb860d3922c54b693f90b2abfbfe54c3`: 61 testes focados e 472 testes completos passaram, sem falhas. Build, validação da Edge Function e isolamento do preview também passaram. A interface agora informa e bloqueia mudança de perfil enquanto houver entregas `out`/`failed`.
+- CI concluído com sucesso no head `d2af049d5b069a3b14a82b9ad44877be85abe2df`: 61 testes focados e 476 testes completos passaram, sem falhas. Build, validação das Edge Functions e isolamento do preview também passaram. A interface informa e bloqueia mudança de perfil enquanto houver entregas `out`/`failed`.
 
 ## Critérios de aceite
 
@@ -57,4 +57,5 @@
 - [x] Dados dinâmicos são escapados.
 - [x] Domínio e interface bloqueiam desativação com entrega `out` ou `failed`; triggers do banco aplicados e validados em transação revertida.
 - [x] Aviso acessível explica o bloqueio e identifica entregas pendentes.
+- [ ] Repetir auditoria visual/mobile após a inclusão do aviso de bloqueio no formulário de edição.
 - [ ] Regressão real com contas Auth de cada papel em ambiente isolado; depende de contas de teste e credenciais específicas, não disponíveis nesta homologação.

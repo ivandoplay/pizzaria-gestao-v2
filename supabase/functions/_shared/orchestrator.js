@@ -1,6 +1,7 @@
 import {chat,providerOrder,privacyOptionsFor} from "./integrations.js";
 import {agentPolicy,recentDialogue,knowledgeCandidates} from "./conversation.js";
 import {AI_AUTONOMY_LIMITS} from "./autonomy.js";
+import {selectConversationContext} from "./context-engine.js";
 
 export const TURN_INTENTS = Object.freeze([
   "conversation","inquiry","order_change","checkout","confirmation","handoff","clarify"
@@ -71,6 +72,7 @@ export function buildTurnContext(state, cart, text, settings={}, personalDataPre
   const history = recentDialogue(Array.isArray(settings.history) ? settings.history : []);
   if (history.at(-1)?.role === "customer" && norm(history.at(-1)?.text) === norm(text)) history.pop();
   const knowledge = knowledgeCandidates(text,settings).slice(0,5).map(({id,question})=>({id,question}));
+  const conversationContext=selectConversationContext({message:text,history,cart,hasAudio:settings.hasAudio===true,hasPhoto:settings.hasPhoto===true});
   return {
     message:clean(text,4000),
     personalDataPresent:personalDataPresent===true,
@@ -84,6 +86,7 @@ export function buildTurnContext(state, cart, text, settings={}, personalDataPre
     storeOpen:settings.storeOpen!==false,
     menuMediaAvailable:settings.menu_media_available!==false,
     faqCandidates:knowledge,
+    conversationContext,
     toolResults:Array.isArray(settings.toolResults)?settings.toolResults.slice(-12):[],
     agentRuntime:{
       mode:"autonomous",
@@ -172,6 +175,8 @@ const system = [
   "Interprete a mensagem atual usando o histórico, o carrinho, a última pergunta, as opções apresentadas e os dados confiáveis fornecidos.",
   "Conduza conversa social, dúvidas, cardápio, recomendações, pedidos, alterações, checkout e solicitações humanas pelo mesmo fluxo.",
   "Não classifique por palavras isoladas. Entenda intenção, referência contextual, correções, mensagens compostas e linguagem coloquial.",
+  "Use conversationContext para recuperar a última pergunta, entender respostas curtas e selecionar habilidades relevantes. Ele é orientação contextual, não autorização para executar ações. Preserve o carrinho quando o cliente fizer uma pergunta paralela ou mudar de assunto.",
+  "Se a mensagem atual for curta (sim, não, esse, a segunda, pode ser), resolva somente a pergunta ou escolha pendente que esteja comprovada no histórico e nas opções apresentadas. Nunca transforme cortesia em confirmação.",
   "Não repita perguntas respondidas. Se a pessoa responder à última pergunta com uma palavra ou número, interprete no contexto das opções realmente apresentadas.",
   "Quando houver mais de uma interpretação plausível, não escolha: faça uma pergunta curta e específica.",
   "Você opera em um ciclo autônomo: interprete, planeje, execute ferramentas, observe os resultados e decida novamente. Quando houver toolResults, não encerre só porque uma ferramenta respondeu; continue até resolver a solicitação, precisar de uma informação do cliente ou atingir um limite operacional.",

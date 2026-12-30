@@ -26,7 +26,8 @@ export function selectConversationContext({message="",history=[],cart={},hasAudi
  const current=clean(message,1200),t=norm(current),phase=clean(cart?.phase,30)||"collect",awaiting=clean(cart?.awaiting,40);
  const safeHistory=Array.isArray(history)?history.slice(-20).filter(x=>x&&typeof x.text==="string"&&["cliente","atendente","customer","assistant"].includes(x.role)).map(x=>({role:["atendente","assistant"].includes(x.role)?"assistant":"customer",text:clean(x.text,700)})):[];
  const lastAssistant=[...safeHistory].reverse().find(x=>x.role==="assistant"&&x.text.trim())?.text||"";
- const lastAssistantQuestion=lastAssistant.includes("?")?lastAssistant.slice(-500):clean(cart?.lastQuestion,500);
+ const questionFromHistory=[...safeHistory].reverse().find(x=>x.role==="assistant"&&/[?？]/.test(x.text))?.text||"";
+ const lastAssistantQuestion=clean(cart?.lastQuestion,500)||questionFromHistory.slice(-500);
  const lastCustomer=[...safeHistory].reverse().find(x=>x.role==="customer")?.text||"";
  const shortReply=current.length<=64&&(SHORT_ACK.test(current)||SHORT_REFERENCE.test(current)||words(current).length<=5)&&!current.includes("?");
  const question= current.includes("?")||/^(?:qual|quais|quanto|quantos|quantas|como|onde|quando|tem|voces|vocês|aceita|aceitam|entrega|abre|fecha)\b/.test(t);
@@ -34,10 +35,10 @@ export function selectConversationContext({message="",history=[],cart={},hasAudi
  if(shortReply&&(awaiting||lastAssistantQuestion))intent="short_contextual_reply";
  else if(includesAny(t,["quanto custa","quanto fica","quanto sai","preco","valor"]))intent="price_inquiry";
  else if(includesAny(t,["pix","cartao","dinheiro","pagamento","troco","pagar"]))intent="payment_inquiry";
- else if(includesAny(t,["entrega","delivery","bairro","endereco","rua","taxa","frete","retirada","buscar","retirar","no local"]))intent="fulfillment_inquiry";
- else if(includesAny(t,["horario","abre","fecha","aberto","fechado","funcionamento"]))intent="hours_inquiry";
  else if(includesAny(t,["recomenda","sugere","indica","qual voce acha","primeira vez","me ajuda a escolher"]))intent="recommendation";
  else if(includesAny(t,["adiciona","adicionar","coloca","troca","trocar","substitui","remover","retira","muda","alterar","corrige","corrigir"]))intent="order_change";
+ else if(includesAny(t,["entrega","delivery","bairro","endereco","rua","taxa","frete","retirada","buscar","retirar","no local"]))intent="fulfillment_inquiry";
+ else if(includesAny(t,["horario","abre","fecha","aberto","fechado","funcionamento"]))intent="hours_inquiry";
  else if(includesAny(t,["cardapio","sabores","opcoes","tem pizza","quais pizzas"]))intent="menu_inquiry";
  else if(question)intent="inquiry";
  const context={phase,awaiting:awaiting||null,hasActiveCart:Array.isArray(cart?.items)&&cart.items.length>0||!!cart?.pendingPizza||!!cart?.pendingDrink,hasQuote:!!cart?.quote,shortReply,question,hasAudio:hasAudio===true,hasPhoto:hasPhoto===true,lastAssistantQuestion:lastAssistantQuestion||null,lastCustomerTurn:clean(lastCustomer,300)||null,pendingOptions:Array.isArray(cart?.optionsContext?.options)?cart.optionsContext.options.slice(0,12):[]};

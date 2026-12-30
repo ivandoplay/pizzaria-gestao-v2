@@ -78,3 +78,16 @@ test("a short sentence is not automatically treated as an acknowledgment",()=>{
  assert.equal(result.conversationState.shortReply,false);
  assert.notEqual(result.intent,"short_contextual_reply");
 });
+
+test("price objections are handled consultatively without pressure",()=>{
+ const result=selectConversationContext({message:"Achei um pouco caro"});
+ assert.equal(result.intent,"objection");
+ assert.ok(result.selectedSkills.some(x=>x.id==="context_objection"));
+});
+
+test("social messages do not restart the ordering flow",()=>{
+ const result=selectConversationContext({message:"Valeu!",cart:{phase:"collect",items:[{product:1}],awaiting:"name"}});
+ assert.equal(result.intent,"social");
+ assert.ok(result.selectedSkills.some(x=>x.id==="context_social"));
+ assert.ok(result.selectedSkills.some(x=>x.id==="context_cart_continuity"));
+});

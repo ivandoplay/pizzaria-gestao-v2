@@ -23,7 +23,7 @@ begin
   d := pg_get_functiondef('private.pf_add_catalog_item(bigint,jsonb,boolean)'::regprocedure);
   needle := 'insert into public.pf_items(order_id,product_id,second_id,extra_ids,flavor_ids,pizza_size,name,price,qty,note,sent_at)';
   if strpos(d,needle)=0 then raise exception 'Could not locate pf_add_catalog_item insert'; end if;
-  d := replace(d,needle,needle||',source');
+  d := replace(d,'note,sent_at)','note,sent_at,source)');
   needle := 'case when p_sent then now() end) returning id into result;';
   replacement := 'case when p_sent then now() end,case when p_sent and exists(select 1 from public.pf_orders where id=p_order and source=''whatsapp'') then ''whatsapp'' else ''salon'' end) returning id into result;';
   if strpos(d,needle)=0 then raise exception 'Could not locate pf_add_catalog_item values'; end if;
@@ -56,7 +56,6 @@ declare
   addition text := $actions$
  when 'attachWhatsAppOrder' then
   perform private.require_role('admin','cash','waiter');
-  select * into sh from public.pf_shifts where closed_at is null;
   perform 1 from public.pf_tables where id=(p_payload->>'table')::bigint and active for update;
   if not found then raise exception 'Mesa inválida'; end if;
   if exists(select 1 from public.pf_orders where table_id=(p_payload->>'table')::bigint and channel='salon' and status='open') then

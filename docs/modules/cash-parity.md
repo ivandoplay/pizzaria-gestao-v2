@@ -1,0 +1,45 @@
+# Auditoria do módulo — Caixa
+
+**Branch:** `feat/ai-autonomous-tool-loop-20261228`  
+**Escopo:** abertura/fechamento de turno, recebimentos, sangrias, reforços, repasse de entregadores e conferência.
+
+## Comportamento confirmado
+
+- A abertura registra saldo inicial em centavos e operador.
+- Sangria e reforço exigem turno aberto, valor positivo e motivo.
+- Recebimentos são agrupados por forma de pagamento (Pix, Dinheiro e Cartão).
+- O saldo esperado em dinheiro considera saldo inicial, recebimentos em dinheiro, reforços e sangrias.
+- Dinheiro recebido por entregador fica fora do dinheiro esperado no caixa até o repasse ser confirmado.
+- O fechamento exige valor contado válido, bloqueia entregas ainda em rota e bloqueia dinheiro de entregador sem repasse.
+- Turnos encerrados preservam valor contado, esperado e diferença.
+- A interface exibe resumo do turno atual e histórico em ordem decrescente.
+
+## Paridade técnica observada
+
+- `src/domain/cash.js` contém as regras locais.
+- `src/interface/pages/cash.js` renderiza o resumo e ações.
+- `private.pf_open_shift`, `private.pf_cash_move` e `private.pf_close_shift` são as operações cloud.
+- O backend SQL também bloqueia fechamento com entrega em rota e com recebimento em dinheiro de entregador sem repasse.
+- A regra de centavos inteiros é mantida no domínio e nas operações persistentes.
+
+## Cobertura
+
+- `test/cash-page.test.js`: formatação, indicadores, histórico e ações.
+- `tests/unit/cash.test.js`: abertura, fechamento, sangria, reforço, bloqueio com entrega em rota, repasse de dinheiro do entregador e validação de movimentos.
+- Os testes adicionados precisam ser confirmados no CI do head atual.
+
+## Pendências de validação
+
+1. Executar fluxo cloud com turno real de teste em ambiente isolado: abrir, registrar recebimentos, sangria/reforço, receber delivery em dinheiro, repassar e fechar.
+2. Verificar concorrência entre fechamento do turno e recebimento/repasse.
+3. Confirmar que relatórios e dashboard usam a mesma fonte e não duplicam pagamentos.
+4. Validar a tela em desktop e mobile no head atual.
+
+## Critérios de aceite
+
+- [x] Valores monetários são tratados em centavos.
+- [x] Fechamento não permite entrega em rota.
+- [x] Fechamento não permite dinheiro de entregador sem repasse.
+- [x] Movimentos exigem valor positivo, tipo permitido e motivo.
+- [ ] Fluxo cloud ponta a ponta validado em banco isolado.
+- [ ] Regressão visual/browser no head atual.

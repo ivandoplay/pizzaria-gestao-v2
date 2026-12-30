@@ -1540,7 +1540,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  const zoneMatch=state.zones.find(z=>norm(z.name)===short.replace(/^(?:bairro|no bairro|fica no bairro|e no bairro|é no bairro)\s+/,"")||norm(raw).includes(norm(z.name)));
  const streetMatch=/(?:rua|r\.|avenida|av\.|travessa|alameda|estrada|rodovia|praça|praca)\s+[^,.;!?]+/i.exec(raw);
  const street=!!streetMatch;
- const methodMatch=/\b(?:vou pagar|pago|pagarei|pagamento|prefiro|aceito)\s+(?:no|na|com)?\s*(pix|dinheiro|cart[aã]o)\b/i.exec(raw);
+ const methodMatch=/\b(?:vou pagar|pago|pagarei|pagamento|prefiro|aceito)\s+(?:no|na|com)?\s*(pix|dinheiro|cart[aã]o)\b/i.exec(raw)||(!/\b(?:não|nao|sem)\b.{0,20}\b(?:pix|dinheiro|cart[aã]o)\b/i.test(raw)?/\b(pix|dinheiro|cart[aã]o)\b/i.exec(raw):null);
  const cash=/^(?:(?:troco )?(?:para|pra) )?(?:r\$\s*)?(\d{1,6})(?:[,.](\d{1,2}))?(?:\s*reais)?$/i.exec(raw);
  if(c.phase!=="confirmed"&&!answer){
   const fields={};

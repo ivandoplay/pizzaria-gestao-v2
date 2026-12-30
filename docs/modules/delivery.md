@@ -206,3 +206,12 @@ O renderizador `src/interface/pages/delivery.js` foi ampliado para cobrir:
 ### Decisão operacional pendente — cancelamento de entrega por motoboy
 
 A regra atual do banco proíbe cancelar pedidos de entrega por motoboy (`fulfillment='delivery'`). Eles seguem o fluxo de despacho, falha e nova tentativa. A regra para retirada e consumo local permanece cancelável nos estados `confirmed`/`failed`. Se a pizzaria quiser permitir cancelar uma entrega por motoboy depois que o pedido já foi enviado à cozinha, isso exige decisão explícita do gerente, fluxo de aviso à cozinha e alteração coordenada no banco e na interface. Não ampliar a regra sem essa aprovação.
+
+
+### Regra de origem do pedido — WhatsApp
+
+- Pedidos com `source='whatsapp'` não podem ser cancelados pela operação de Delivery, inclusive quando a modalidade for retirada ou consumo local. O fluxo conversacional possui confirmações antes de registrar o pedido.
+- A interface não apresenta `cancelDelivery` para pedidos WhatsApp.
+- A função `private.pf_action` também filtra `source <> 'whatsapp'`, protegendo a regra no backend; ocultar o botão não é a única barreira.
+- Pedidos de entrega por motoboy (`fulfillment='delivery'`) continuam sem cancelamento, independentemente da origem.
+- A alteração está apenas na branch de desenvolvimento; migration não aplicada em produção.

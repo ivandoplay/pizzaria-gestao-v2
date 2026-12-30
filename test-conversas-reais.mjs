@@ -3,9 +3,24 @@
  * Simula múltiplos cenários de conversa com o motor de IA via Edge Function
  */
 
-const SUPABASE_URL = 'https://zazwnxzwfnsetkfzbual.supabase.co';
-const ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InphendueHp3Zm5zZXRrZnpidWFsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgwMTUwMjMsImV4cCI6MjExMzU5MTAyM30.bmd6Qw4kIwZtrtlg_To1upmet40O3bAyTUK_23FJZLg';
-const FUNCTION_URL = SUPABASE_URL + '/functions/v1/pizza-flow-whatsapp';
+// Este teste legado faz chamadas remotas e pode criar pedidos/conversas.
+ // Nunca apontar para produção. Configure apenas um projeto isolado de homologação.
+const SUPABASE_URL = process.env.PIZZA_FLOW_TEST_URL;
+const ANON_KEY = process.env.PIZZA_FLOW_TEST_ANON_KEY;
+const ALLOW_REMOTE_TESTS = process.env.PIZZA_FLOW_ALLOW_REMOTE_TESTS === 'true';
+
+if (!SUPABASE_URL || !ANON_KEY || !ALLOW_REMOTE_TESTS) {
+  throw new Error('Teste remoto bloqueado. Configure PIZZA_FLOW_TEST_URL, PIZZA_FLOW_TEST_ANON_KEY e PIZZA_FLOW_ALLOW_REMOTE_TESTS=true em homologação.');
+}
+
+const parsedUrl = new URL(SUPABASE_URL);
+if (!['https:', 'http:'].includes(parsedUrl.protocol)) {
+  throw new Error('PIZZA_FLOW_TEST_URL precisa usar HTTP ou HTTPS.');
+}
+if (parsedUrl.hostname === 'zazwnxzwfnsetkfzbual.supabase.co') {
+  throw new Error('Execução bloqueada: este é o projeto Supabase de produção.');
+}
+const FUNCTION_URL = new URL('/functions/v1/pizza-flow-whatsapp', parsedUrl).toString();
 
 async function sendMessage(telefone, mensagem, tipo = 'mensagem', pushName = 'Cliente Teste') {
   const res = await fetch(FUNCTION_URL, {

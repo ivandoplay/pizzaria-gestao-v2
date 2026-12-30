@@ -47,4 +47,4 @@
 - [x] Modalidade aparece no ticket da cozinha.
 - [ ] Teste físico em Windows/impressora USB.
 - [ ] Recuperação de lease e falhas reais validada.
-- [ ] Regressão visual/browser no head atual.
+- [x] Auditoria visual de todas as abas em light/dark e múltiplas larguras passou no commit `76b9a5edbbbb7f1538f6d0203c4b17c23d993b95`; não houve mudança posterior na UI deste módulo.

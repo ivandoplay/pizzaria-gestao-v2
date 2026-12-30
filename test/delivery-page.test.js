@@ -97,3 +97,27 @@ test("busca ignora diferenças de acentuação e caixa", () => {
   assert.match(html, /Fábio/);
   assert.doesNotMatch(html, /Ana/);
 });
+
+test("delivery permite cancelar pedidos confirmados de entrega, retirada e local no cloud", () => {
+  const html = compact(render(state, { role: "admin" }, {}, { cloudMode: true }));
+  assert.match(html, /data-action="cancelDelivery" data-id="10"/);
+  assert.match(html, /data-action="cancelDelivery" data-id="12"/);
+  assert.doesNotMatch(html, /data-action="cancelDelivery" data-id="11"/);
+  assert.doesNotMatch(html, /data-action="cancelDelivery" data-id="14"/);
+});
+
+test("retirada com status failed não oferece recebimento incompatível com o backend", () => {
+  const failedPickup = {
+    deliveries: [{ id: 91, customer: "Cliente", amount: 2000, status: "failed", fulfillment: "pickup", items: [] }],
+    zones: [],
+  };
+  const html = render(failedPickup, { role: "admin" }, {}, { cloudMode: true });
+  assert.doesNotMatch(html, /data-action="pickupPay" data-id="91"/);
+  assert.match(html, /data-action="cancelDelivery" data-id="91"/);
+});
+
+test("gateway ativo mostra novo pedido, não pedido demo", () => {
+  const html = render(state, { role: "admin" }, {}, { live: true, cloudMode: false });
+  assert.match(html, /\+ Novo pedido/);
+  assert.doesNotMatch(html, /Pedido demo/);
+});

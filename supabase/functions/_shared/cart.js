@@ -1894,7 +1894,7 @@ async function cartTurnInternal(state,stored,text,settings,env,fetcher=fetch){
  const pair=/^(.+?)[.!]\s*((?:(?:voc[eê]s?|a pizzaria)\s+)?aceita(?:m)?\s+(?:pix|cart[aã]o|dinheiro)\??)$/i.exec(source);
  if(!side&&pair&&/^(?:quero|gostaria|vou querer|me v[eê]|adiciona)\b/i.test(pair[1])){const factual=groundedInformation(state,pair[2],settings);if(factual){source=pair[1];side=factual;}}
  let result=await rawTurn(state,stored&&Array.isArray(stored.items)?identifyLines(stored):stored,source,settings,env,fetcher);
- if(beverageSide&&result.cart&&!result.fallback&&!result.repair&&!result.handoff&&result.cart.phase!=="confirmed"&&result.cart.items.length){const ack=(result.reply||"").replace(/\n\nGostaria de acrescentar alguma bebida\?$/,"");const selection=drinkSelection(state,result.cart,"quais bebidas tem");if(selection){selection.cart.offered=true;result={...selection,reply:ack+"\n\n"+selection.reply};}}
+ if(beverageSide&&result.cart&&!result.fallback&&!result.repair&&result.cart.phase!=="confirmed"&&result.cart.items.length){const ack=(result.reply||"").replace(/\n\nGostaria de acrescentar alguma bebida\?$/,"");const selection=drinkSelection(state,result.cart,"quais bebidas tem");if(selection){selection.cart.offered=true;result={...selection,reply:ack+"\n\n"+selection.reply};}}
  if(side&&!result.silent)result.reply=side+"\n\n"+(result.reply||"");
  if(result.cart)result.cart=identifyLines(result.cart);
 
@@ -2020,7 +2020,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   if(!actions.length)return {cart,reply:decision.reply||decision.clarification||"",preserveQuestion:true,rule:"ai_only_response",fallback:false,provider:decision.provider,modelUsed:true};
   const budget=canExecuteActions(totalToolActions,actions.length);
   if(!budget.allowed){
-   return {cart,reply:"Ainda não consegui concluir com segurança. Pode me confirmar se deseja continuar com o pedido atual?",silent:false,handoff:false,rule:"ai_only_action_budget",fallback:false,provider:decision.provider,modelUsed:true};
+   return {cart,reply:"Ainda não consegui concluir com segurança. Pode me confirmar se deseja continuar com o pedido atual?",silent:false,rule:"ai_only_action_budget",fallback:false,provider:decision.provider,modelUsed:true};
   }
   const results=[];
   let changed=false;
@@ -2111,7 +2111,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   // recover from validation errors, perform dependent operations, or finish.
  }
   console.warn("PF_AI_ONLY_ITERATION_LIMIT",JSON.stringify({rounds:AI_AUTONOMY_LIMITS.maxModelRounds,toolActions:totalToolActions}));
-  return {cart,reply:"Ainda não consegui concluir seu pedido com segurança. Pode me dizer se deseja continuar com os itens atuais?",silent:false,handoff:false,rule:"ai_only_iteration_limit",fallback:false,provider:lastDecision?.provider||"nvidia",modelUsed:!!lastDecision};
+  return {cart,reply:"Ainda não consegui concluir seu pedido com segurança. Pode me dizer se deseja continuar com os itens atuais?",silent:false,rule:"ai_only_iteration_limit",fallback:false,provider:lastDecision?.provider||"nvidia",modelUsed:!!lastDecision};
 }
 
 export async function cartTurn(state,stored,text,settings,env,fetcher=fetch){
@@ -2151,5 +2151,10 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
  const policy=aiPolicy(settings);
  if(!policy.memory){settings={...settings,customerMemory:null,syntheticMemory:false};if(stored?.awaiting==="savedAddress")stored={...stored,awaiting:"address",savedAddressDeclined:true};}
  if(!policy.recommendations&&stored?.dialogue?.lastAct==="recommend")stored={...stored,dialogue:null};
- return aiOnlyTurn(state,stored,text,settings,env,fetcher);
+ try{
+  return await aiOnlyTurn(state,stored,text,{...settings,agent_ops:true},env,fetcher);
+ }catch(error){
+  console.warn("PF_AI_ONLY_RUNTIME_FAILED",String(error?.message||"unknown").slice(0,180));
+  return {cart:stored||empty(),reply:"Tive uma instabilidade momentânea ao processar sua mensagem. Seu pedido continua salvo. Pode me mandar novamente o que deseja?",silent:false,rule:"ai_provider_unavailable",fallback:true,provider:"nvidia",modelUsed:false};
+ }
 }

@@ -22,6 +22,8 @@ test("create delivery with zone fee", () => {
   assert.equal(s.deliveries[0].zone, "Centro");
   assert.equal(s.deliveries[0].fee, 500);
   assert.equal(s.deliveries[0].status, "confirmed");
+  assert.equal(s.jobs.at(-1).lines[0], "ENTREGA");
+  assert.match(s.jobs.at(-1).lines[1], /2x/);
 });
 
 test("dispatch assigns driver", () => {

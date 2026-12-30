@@ -33,7 +33,7 @@ test("customer PII is routed only to verified OpenRouter ZDR-only; NVIDIA and Ki
  assert.equal(canProviderProcessPersonalData("kilo",{OPENROUTER_ZDR_ONLY:true}),false);
  assert.equal(canProviderProcessPersonalData("openrouter",{}),false);
  assert.equal(canProviderProcessPersonalData("openrouter",{OPENROUTER_ZDR_ONLY:true}),true);
- assert.deepEqual(privacyOptionsFor({OPENROUTER_ZDR_ONLY:"true"},"Meu nome é Ivan").flags,{OPENROUTER_ZDR_ONLY:true,GROQ_ZDR_ONLY:false});
+ assert.deepEqual(privacyOptionsFor({OPENROUTER_ZDR_ONLY:"true"},"Meu nome é Ivan").flags,{OPENROUTER_ZDR_ONLY:true,GROQ_ZDR_ONLY:false,PF_SYNTHETIC_TEST_DATA:true});
 });
 test("chat fails closed before network when personal data would reach an unapproved free provider",async()=>{
  for(const provider of ["nvidia","kilo"])await assert.rejects(()=>chat(provider,"model","key","prompt",async()=>{throw Error("network must not be called")},"",[],0.2,undefined,"low",{sensitive:true,flags:{}}),/PRIVACY_ROUTE_BLOCKED/);

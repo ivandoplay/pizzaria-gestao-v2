@@ -12,6 +12,7 @@ import * as settingsDomain from "../src/domain/settings.js";
 import * as conversationDomain from "../src/domain/conversations.js";
 import * as auditDomain from "../src/domain/audit.js";
 import {render as renderDashboard} from "../src/interface/pages/dashboard.js";
+import {render as renderDelivery} from "../src/interface/pages/delivery.js";
 
 const moduleScope={
   ...catalogDomain,...tableDomain,...orderDomain,...cashDomain,...deliveryDomain,
@@ -19,6 +20,7 @@ const moduleScope={
   cashShiftSummary:cashDomain.shiftSummary,
   domainCents:catalogDomain.cents,
   domainTableOccupied:tableDomain.tableOccupied,
+  renderDelivery,
 };
 const stripModules=source=>source
   .replace(/^import\s+[\s\S]*?;\s*/gm,"")

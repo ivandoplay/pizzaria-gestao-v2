@@ -38,7 +38,7 @@ begin
 
   perform 1
     from public.pf_products
-   where id=any(array[item.product_id,item.second_id]||coalesce(item.extra_ids,'{}'::bigint[]))
+   where id=any(array[item.product_id,item.second_id]||coalesce(item.flavor_ids,'{}'::bigint[])||coalesce(item.extra_ids,'{}'::bigint[]))
    order by id
    for update;
 

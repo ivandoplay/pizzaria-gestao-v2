@@ -16,7 +16,7 @@ const dateTime = (value) => {
   const date = new Date(value);
   return Number.isNaN(date.getTime())
     ? "Data indisponível"
-    : date.toLocaleString("pt-BR");
+    : date.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
 };
 
 const escapeHtml = (value) =>
@@ -33,6 +33,13 @@ export function render(state, actor, actions = {}) {
   const history = [...(state.shifts || [])].reverse();
 
   return `
+    <section class="dashboard-head ${actor?.role === "admin" ? "admin-page-head" : ""}">
+      <div class="dashboard-title">
+        <div class="dashboard-eyebrow">FINANCEIRO</div>
+        <h1>Caixa</h1>
+        <p>Abertura, recebimentos e conferência do turno.</p>
+      </div>
+    </section>
     <section class="cash-hero">
       <div class="row between">
         <small>DINHEIRO EM CAIXA</small>
@@ -73,7 +80,7 @@ export function render(state, actor, actions = {}) {
         <p class="hint">*Exclui dinheiro ainda em posse dos entregadores. O administrador confirma o repasse antes de fechar o turno.</p>
         <div class="row">
           ${state.shift
-            ? '<button type="button" data-action="move" data-kind="Sangria">Sangria</button><button type="button" data-action="move" data-kind="Reforço">Reforço</button><button type="button" data-action="close" class="primary">Fechar turno</button>'
+            ? '<button type="button" data-action="move" data-id="Sangria">Sangria</button><button type="button" data-action="move" data-id="Reforço">Reforço</button><button type="button" data-action="close" class="primary">Fechar turno</button>'
             : '<button type="button" data-action="open" class="primary">Abrir turno</button>'}
         </div>
       </div>

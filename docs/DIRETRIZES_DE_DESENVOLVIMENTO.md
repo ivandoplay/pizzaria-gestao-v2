@@ -275,7 +275,7 @@ Uma caixa marcada como `[x]` significa que o comportamento foi encontrado no có
 - Os testes usam `PF_SYNTHETIC_TEST_DATA` somente em fixtures sintéticas; a configuração de produção não inclui esse sinal.
 - CI concluído no head `1ce06feea70e6b8ef04b32c737266238cf5ab676`: 64 testes unitários + 480 testes completos, todos aprovados; build, type-check Deno, testes do webhook, Python do print-agent e isolamento do preview também passaram. O teste adicional `safeCartContext` verifica que nome, endereço e bairro persistidos não entram no prompt legado.
 - A auditoria visual/mobile anterior foi executada no commit `76b9a5edbbbb7f1538f6d0203c4b17c23d993b95`. Como a tela de usuários recebeu depois um aviso visual de bloqueio por entregas pendentes, essa tela ainda precisa de uma verificação visual específica no head atual.
-- Branch `feat/ai-autonomous-tool-loop-20261228` continua divergente de `main`: 752 commits à frente, 4 atrás, merge-base `a33aea781fc538fb5d06c77f8237d007aedef63b`. PR #42 permanece fechado sem merge.
+- Branch `feat/ai-autonomous-tool-loop-20261228` continua divergente de `main`: 763 commits à frente, 4 atrás, merge-base `a33aea781fc538fb5d06c77f8237d007aedef63b`. PR #42 permanece fechado sem merge.
 - Nenhum merge, deploy Cloudflare, deploy de Edge Function ou reconfiguração de Evolution foi feito nesta etapa. A função WhatsApp de produção continua na versão 120.
 ## 19. Relatórios — consolidação e CSV — 2026-12-30
 

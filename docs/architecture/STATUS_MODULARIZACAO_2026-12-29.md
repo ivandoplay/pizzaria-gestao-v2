@@ -94,3 +94,14 @@ No head de código validado em 30/12/2026 (`ed16e5cc0ed5a0c5704f9d566fe04835751b
 - A workflow `Pizza Flow Visual Audit` (run 414) concluiu com sucesso. Foram capturadas 33 telas por viewport em 320×568, 390×844, 768×1024 e 1280×800: sem overflow horizontal e sem erros JavaScript não tratados.
 - A workflow `Pizza Flow Mobile Browser` (run 646) foi iniciada para validar os fluxos de salão e administração em seis viewports móveis/tablet e quatro viewports administrativos. No momento do registro, ainda estava em execução; não marcar mobile como aprovado até a conclusão.
 - Os gatilhos da auditoria visual foram ampliados para incluir `src/**` e `tests/unit/**`; os gatilhos do smoke mobile passaram a incluir `tests/unit/**`, evitando que mudanças modulares relevantes deixem de disparar essas verificações.
+
+
+## Regra de modalidade refinada — 30/12/2026
+
+- O gerente esclareceu a diferença operacional entre delivery, retirada e consumo no local: somente entrega residencial cobra taxa de entrega; retirada e consumo no salão não cobram essa taxa.
+- A apresentação também depende da modalidade: embalagem de transporte para delivery/retirada e recipiente de serviço no salão para consumo local (ex.: batata frita).
+- A associação de pedido WhatsApp a mesa foi restringida na migration `202612300002_restrict_whatsapp_table_attachment_to_local_fulfillment.sql`: somente `pickup` e `dine_in` são elegíveis. Pedido `delivery` não pode ser convertido silenciosamente em comanda de mesa.
+- Teste de contrato da migration adicionado em `test/orders-origin.test.js`.
+- CI após essa alteração: 451 testes Node aprovados, 0 falhas; Pizza Flow validation também passou em type-check Deno, testes do webhook, build e isolamento do preview.
+- A auditoria visual da branch passou nas quatro resoluções (33 capturas por resolução). O workflow mobile browser permanece em execução no job de instalação do Chromium; a etapa de teste mobile ainda não começou e não pode ser declarada aprovada.
+- Ainda não há configuração explícita no cadastro de produto para instruções de apresentação/preparo por modalidade. Essa é uma pendência real: não se deve assumir automaticamente embalagem ou recipiente sem regra cadastrada por produto.

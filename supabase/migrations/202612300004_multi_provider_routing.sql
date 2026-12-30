@@ -1,5 +1,5 @@
 begin;
-create function private.pf_config_set(p_values jsonb) returns void language plpgsql security definer set search_path='' as $body$
+create or replace function private.pf_config_set(p_values jsonb) returns void language plpgsql security definer set search_path='' as $body$
 declare kv record; v_id uuid;
 begin
  perform private.require_role('admin');
@@ -16,7 +16,7 @@ begin
  end loop;
  insert into public.pf_audit(actor,action) values(auth.uid(),'config_update');
 end $body$;
-create function private.pf_snapshot() returns jsonb language plpgsql stable security definer set search_path='' as $body$
+create or replace function private.pf_snapshot() returns jsonb language plpgsql stable security definer set search_path='' as $body$
 declare r public.pf_role; uid uuid; a jsonb; data jsonb; settings jsonb; provider_status jsonb; models jsonb;
 begin
  uid=auth.uid();r=private.role_of();

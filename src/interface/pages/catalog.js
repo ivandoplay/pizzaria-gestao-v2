@@ -18,10 +18,12 @@ const categories = [["all", "Todos"], ["Pizza", "Pizzas"], ["Bebida", "Bebidas"]
 const button = (label, action, id = "", active = false) =>
   `<button type="button" data-action="${action}" data-id="${esc(id)}"${active ? ' class="primary"' : ""}>${esc(label)}</button>`;
 
+const normalize = (value) => String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").trim();
 const matches = (product, query) => {
-  const needle = String(query || "").trim().toLocaleLowerCase("pt-BR");
-  return !needle || [product.name, labels[product.category] || product.category]
-    .some((value) => String(value || "").toLocaleLowerCase("pt-BR").includes(needle));
+  const needle = normalize(query);
+  const category = product.category === "Adicional" ? "Borda recheada" : product.category;
+  return !needle || [product.name, labels[product.category] || product.category, category]
+    .some((value) => normalize(value).includes(needle));
 };
 
 function renderSizes(state) {

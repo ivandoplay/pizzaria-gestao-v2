@@ -54,3 +54,24 @@ A migração deve aguardar:
 ## Regra de aceite
 
 A migração só pode ser considerada concluída quando a versão modular passar pelos mesmos cenários da tela atual, inclusive os caminhos de falha e operação incerta. A simples presença do arquivo ou a renderização do mapa não é aceite suficiente.
+
+
+## Evolução do módulo (29/12/2026)
+
+Foi ampliado o módulo de interface sem conectá-lo ainda ao router:
+
+- O mapa agora aplica o filtro recebido (Todas/Ocupadas/Livres), em vez de sempre listar todas.
+- Inclui contagens, total por mesa, estado vazio e ação de nova mesa.
+- Implementado detalhe da comanda com totais, itens, observações e status de impressão.
+- Preservadas as ações existentes por `data-action`: voltar, gerenciar mesa, novo pedido, enviar pendentes, pré-conta, receber/dividir, cancelar item e cancelar comanda.
+- Textos dinâmicos são escapados antes de entrar no HTML.
+- Mesa removida ou não encontrada apresenta estado recuperável, sem quebrar a tela.
+- Criados testes para filtros, contagens, totais, escaping, ações e status de impressão.
+
+### Limite ainda aberto
+
+O fluxo de criação/edição do pedido (modo de carrinho) continua no runtime principal, pois depende de estado e garantias fora da página: `cart`, `cartOrderId`, `batchUncertain`, `pendingSalon`, confirmação de operação incerta, edição de itens e envio em lote. Não criar uma segunda implementação desse fluxo dentro da página.
+
+### Próximo critério antes de integrar
+
+O router precisa fornecer explicitamente `mode`, `filter` e `tableId` à página, além de preservar o ciclo de vida do carrinho e os listeners de ações. A integração só deve ocorrer depois de testes de regressão cobrirem os modos mapa, detalhe e carrinho, inclusive falhas de rede/operação incerta.

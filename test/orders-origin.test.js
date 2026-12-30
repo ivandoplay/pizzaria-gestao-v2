@@ -60,3 +60,14 @@ test("somente retirada e consumo local podem ser vinculados a uma mesa", () => {
   assert.match(migration, /and fulfillment in \(''pickup'',''dine_in''\)/);
   assert.doesNotMatch(migration, /replacement text := 'and fulfillment in \(''delivery''/);
 });
+
+
+test("tickets de cozinha identificam explicitamente a modalidade do pedido", () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const migration = readFileSync(resolve(here, "../supabase/migrations/202612300003_kitchen_ticket_fulfillment_label.sql"), "utf8");
+  assert.match(migration, /CONSUMO NO LOCAL/);
+  assert.match(migration, /RETIRADA · BALCÃO/);
+  assert.match(migration, /ENTREGA · Endereço:/);
+  assert.match(migration, /private\.pf_send_order/);
+  assert.match(migration, /private\.pf_service_event\(text,jsonb\)/);
+});

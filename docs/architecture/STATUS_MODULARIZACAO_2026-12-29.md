@@ -82,7 +82,7 @@ No head de código validado em 30/12/2026 (`ed16e5cc0ed5a0c5704f9d566fe04835751b
 ## Continuidade após o encerramento do PR — 30/12/2026
 
 - O PR #42 está fechado e não foi integrado. O fechamento não significa que a homologação ou a publicação estejam concluídas.
-- Comparação consultada entre `main` e `feat/ai-autonomous-tool-loop-20261228`: branch divergente, 527 commits à frente e 4 atrás. Não executar merge automático; reconciliar e revisar o histórico antes de propor integração.
+- Comparação consultada entre `main` e `feat/ai-autonomous-tool-loop-20261228`: branch divergente, 547 commits à frente e 4 atrás (consulta mais recente de 30/12/2026). Não executar merge automático; reconciliar e revisar o histórico antes de propor integração.
 - Os workflows `Pizza Flow CI` (run 1886) e `Pizza Flow validation` (run 697), no commit de código `8e753a9e763d7519011ea4a42f8bba525cba3c40`, concluíram com sucesso. Eles validaram sintaxe, testes, build, type-check Deno, testes do webhook e isolamento do preview.
 - Após essa validação, o commit `9d052d7e33b55e625a3498752b63cb700e7e9ac6` acrescentou cinco testes de unidade da Visão Geral (limite do dia de São Paulo, alertas de estoque, divisão de recebimentos, valores em aberto e restrição por perfil). Os workflows 1891 (`Pizza Flow CI`) e 702 (`Pizza Flow validation`), executados na sequência de commits da branch, concluíram com sucesso. O log da suíte completa registrou 450 testes aprovados, 0 falhas; type-check Deno, testes do webhook, isolamento do preview e build também passaram.
 - A auditoria visual passou; a execução anterior do navegador móvel não foi confirmada como concluída. A homologação real NVIDIA/OpenRouter/Kilo também permanece pendente.

@@ -30,7 +30,7 @@ A modularização está em andamento e agora já possui nove páginas integradas
 - `src/application/cart.js` contém parte da lógica de aplicação; o carrinho de salão/delivery e seus estados de interação ainda dependem de `app.js`.
 - A função de renderização de Impressão foi corrigida para usar o timestamp `at` do snapshot, escapar dados e preservar visualizar/segunda via.
 - Relatórios foram extraídos com paridade dos indicadores e ações existentes; o histórico agora inclui cancelamento de item, comanda inteira e delivery.
-- O renderizador de Delivery já está ativo na rota, mas a extração ainda não cobre o fluxo completo de criação/carrinho; a política de aviso à cozinha em cancelamento de delivery aguarda decisão do gerente.
+- O renderizador de Delivery já está ativo na rota, mas a extração ainda não cobre o fluxo completo de criação/carrinho. A interface agora respeita a regra do banco: cancelamento só para retirada/consumo local; entrega por motoboy não pode ser cancelada e segue despacho/falha/nova tentativa.
 - O renderizador de Caixa já está ativo; as ações de sangria/reforço usam `data-id`, conforme o contrato do listener global.
 - Os módulos de Mesas, Caixa, Cardápio e Estoque já estão integrados em rotas modulares; o modo de pedido/carrinho de Mesas e parte da criação de Delivery continuam no runtime central.
 

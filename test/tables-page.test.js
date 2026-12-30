@@ -71,6 +71,8 @@ test("itens WhatsApp ficam protegidos e não oferecem cancelamento individual ou
       id: 7,
       name: "Mesa 07",
       orderId: 70,
+      source: "whatsapp",
+      originalFulfillment: "delivery",
       items: [
         { id: 701, name: "Pizza WhatsApp", qty: 1, price: 5000, sent: true, source: "whatsapp" },
         { id: 702, name: "Refrigerante do salão", qty: 1, price: 800, sent: true, source: "salon" },

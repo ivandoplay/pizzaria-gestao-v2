@@ -95,7 +95,9 @@ function renderRecord(delivery, actor, cloudMode) {
         ? button(fulfillment === "dine_in" ? "Receber no local" : "Receber retirada", "pickupPay", delivery.id, "primary small")
         : ""
       : button("Despachar", "dispatch", delivery.id, "small");
-    if (cloudMode) {
+    // The database only permits cancellation for pickup and dine-in orders.
+    // Courier deliveries must follow dispatch/failure/retry instead.
+    if (cloudMode && ["pickup", "dine_in"].includes(fulfillment)) {
       actions += button("Cancelar", "cancelDelivery", delivery.id, "danger small");
     }
   }

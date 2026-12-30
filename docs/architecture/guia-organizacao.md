@@ -115,8 +115,8 @@ test("nome do teste", () => {
 
 | Regra | Descrição |
 |-------|-----------|
-| Branch deve ser `feat/ai-autonomous-tool-loop-20261228` | Nunca fazer merge direto em `main` |
-| Não tocar no PR #42 | Conforme acordo inicial |
+| Branch de desenvolvimento | Trabalhar em `feat/ai-autonomous-tool-loop-20261228`; manter PR #42 em draft até auditoria e validação completas |
+| Não promover sem autorização | Não fazer merge, publicar nem aplicar migrations de produção sem validação e autorização explícita |
 | Testes devem passar | `npm test` deve passar com 100% |
 | Sintaxe válida | `node --check` em todos os arquivos .js |
 | Documentação atualizada | Atualizar docs/ se houver mudança de arquitetura |

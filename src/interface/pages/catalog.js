@@ -57,11 +57,14 @@ export function render(state, actor, actions = {}, ui = {}) {
   const sizeView = tab === "sizes";
 
   return `
-    <section class="dashboard-head">
+    <section class="dashboard-head admin-page-head">
       <div class="dashboard-title">
         <div class="dashboard-eyebrow">CARDÁPIO</div>
         <h1>Produtos</h1>
         <p>Gerencie produtos, categorias e preços por tamanho.</p>
+      </div>
+      <div class="dashboard-toolbar admin-page-toolbar">
+        ${sizeView ? button("Novo tamanho", "pizzaSize") : button("Novo produto", "product")}
       </div>
     </section>
     <div class="admin-tabs">${tabs}</div>
@@ -95,6 +98,5 @@ export function render(state, actor, actions = {}, ui = {}) {
       </section>
     `}
     
-    <div class="section">${sizeView ? button("Novo tamanho", "pizzaSize") : button("Novo produto", "product")}</div>
   `;
 }

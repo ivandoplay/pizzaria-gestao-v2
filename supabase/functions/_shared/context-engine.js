@@ -1,6 +1,5 @@
 const norm=value=>String(value??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9\s?]/g," ").replace(/\s+/g," ").trim();
 const clean=(value,max=400)=>String(value??"").replace(/[\u0000-\u001f\u007f]/g," ").replace(/\s+/g," ").trim().slice(0,max);
-const words=value=>norm(value).split(" ").filter(Boolean);
 const includesAny=(text,items)=>items.some(item=>text.includes(norm(item)));
 
 const SHORT_ACK=/^(?:sim|nao|não|pode(?: ser| sim| confirmar)?|ok|okay|beleza|claro|isso|esse mesmo|essa mesma|o segundo|a segunda|primeiro|primeira|ultimo|ultima|uhum|aham|bora|confirmo|confirmar|perfeito|certo|certinho|exato|isso ai|isso mesmo)[.! ]*$/i;
@@ -25,11 +24,12 @@ const SKILLS=[
 export function selectConversationContext({message="",history=[],cart={},hasAudio=false,hasPhoto=false}={}){
  const current=clean(message,1200),t=norm(current),phase=clean(cart?.phase,30)||"collect",awaiting=clean(cart?.awaiting,40);
  const safeHistory=Array.isArray(history)?history.slice(-20).filter(x=>x&&typeof x.text==="string"&&["cliente","atendente","customer","assistant"].includes(x.role)).map(x=>({role:["atendente","assistant"].includes(x.role)?"assistant":"customer",text:clean(x.text,700)})):[];
- const lastAssistant=[...safeHistory].reverse().find(x=>x.role==="assistant"&&x.text.trim())?.text||"";
  const questionFromHistory=[...safeHistory].reverse().find(x=>x.role==="assistant"&&/[?？]/.test(x.text))?.text||"";
- const lastAssistantQuestion=clean(cart?.lastQuestion,500)||questionFromHistory.slice(-500);
+ const questionCandidate=clean(cart?.lastQuestion,500)||questionFromHistory.slice(-500);
+ const unsafeQuestion=/\\b(?:cliente\\s*:|nome completo|meu nome|me chamo|endereco|rua|avenida|travessa|cep|cpf|telefone|celular|bairro)\\b/i.test(questionCandidate)||/(?:\\+?55\\s*)?\\(?\\d{2}\\)?[\\s-]*9?\\d{4}[\\s-]*\\d{4}\\b|\\b\\d{5}-?\\d{3}\\b|\\b\\d{8,16}\\b/i.test(questionCandidate);
+ const lastAssistantQuestion=unsafeQuestion?"":questionCandidate;
  const lastCustomer=[...safeHistory].reverse().find(x=>x.role==="customer")?.text||"";
- const shortReply=current.length<=64&&(SHORT_ACK.test(current)||SHORT_REFERENCE.test(current)||words(current).length<=5)&&!current.includes("?");
+ const shortReply=current.length<=64&&(SHORT_ACK.test(current)||SHORT_REFERENCE.test(current))&&!current.includes("?");
  const question= current.includes("?")||/^(?:qual|quais|quanto|quantos|quantas|como|onde|quando|tem|voces|vocês|aceita|aceitam|entrega|abre|fecha)\b/.test(t);
  let intent="conversation";
  if(shortReply&&(awaiting||lastAssistantQuestion))intent="short_contextual_reply";

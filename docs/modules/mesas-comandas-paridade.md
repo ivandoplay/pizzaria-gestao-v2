@@ -84,3 +84,8 @@ A validação de nomes já removia espaços nas extremidades para comparar dupli
 ## Validação automatizada
 
 No head anterior à correção adicional do domínio, a suíte completa passou com **372 testes e zero falhas**, incluindo os novos testes de renderização de Mesas e comandas e Caixa. A validação, build e regressões também passaram. O smoke real NVIDIA foi **ignorado por ausência de credencial** — o status geral verde não representa uma chamada real ao provedor. A auditoria visual e o navegador móvel ainda estavam em execução naquele checkpoint. A nova correção do domínio e seu teste aguardam a rodada seguinte de CI.
+
+
+### Ajuste da fixture de teste
+
+A primeira execução da nova bateria do domínio revelou uma expectativa incorreta no próprio teste: ele exigia que a edição rejeitasse manter o nome da mesa atual, embora a regra de domínio corretamente exclua a própria mesa da verificação de duplicidade. Corrigi a fixture para tentar renomear uma mesa com o nome de uma segunda mesa existente. A lógica de produção não foi alterada por essa falha. A nova execução de CI é necessária para confirmar o ajuste.

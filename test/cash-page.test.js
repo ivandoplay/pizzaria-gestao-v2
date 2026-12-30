@@ -48,3 +48,12 @@ test("caixa informa quando ainda não existe histórico", () => {
   const html = compact(render({ ...state, shifts: [] }, { role: "cash" }));
   assert.match(html, /Nenhum turno encerrado/);
 });
+
+
+test("caixa envia tipo de sangria e reforço pelo identificador lido pelo handler", () => {
+  const html = compact(render(state, { role: "cash" }));
+  assert.match(html, /data-action="move" data-id="Sangria"/);
+  assert.match(html, /data-action="move" data-id="Reforço"/);
+  assert.doesNotMatch(html, /data-kind=/);
+  assert.match(html, /data-action="close"/);
+});

@@ -11,7 +11,11 @@ const state = {
     { id: 11, at: "2026-12-30T13:00:00Z", amount: 7000, channel: "delivery", driver: "d1", shift: 8, payments: [{ method: "Dinheiro", value: 7000 }], ref: "#11", remittedAt: null },
     { id: 12, at: "2026-12-20T13:00:00Z", amount: 3000, channel: "delivery", driver: "d1", shift: 7, payments: [{ method: "Cartão", value: 3000 }], ref: "#12", remittedAt: null },
   ],
-  audit: [{ action: "cancel", at: "2026-12-30T14:00:00Z", actor: "Ana", detail: { name: "Calabresa", reason: "Cliente desistiu" } }],
+  audit: [
+    { action: "cancel", at: "2026-12-30T14:00:00Z", actor: "Ana", detail: { name: "Calabresa", reason: "Cliente desistiu" } },
+    { action: "cancel_salon_order", at: "2026-12-30T14:10:00Z", actor: "Ana", detail: { table: "Mesa 02", itemCount: 3, reason: "Comanda duplicada" } },
+    { action: "cancelDelivery", at: "2026-12-30T14:20:00Z", actor: "Caixa", detail: { reason: "Endereço inválido" } },
+  ],
 };
 
 test("reports calcula totais, ticket médio, canais e pagamentos do período", () => {
@@ -52,4 +56,13 @@ test("reports apresenta estado vazio e mantém controle de período e exportaç�
   assert.match(html, /id="reportPeriod"/);
   assert.match(html, /data-action="export"/);
   assert.match(html, /Nenhum cancelamento/);
+});
+
+test("reports inclui cancelamento de item, comanda inteira e delivery", () => {
+  const html = render(state, { role: "admin" }, {}, { period: "today", now });
+  assert.match(html, /Calabresa/);
+  assert.match(html, /Comanda Mesa 02/);
+  assert.match(html, /3 item\(ns\)/);
+  assert.match(html, /Pedido delivery/);
+  assert.match(html, /Endereço inválido/);
 });

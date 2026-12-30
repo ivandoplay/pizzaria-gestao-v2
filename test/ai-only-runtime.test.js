@@ -35,6 +35,20 @@ test("NVIDIA controls a catalog action and receives its result before replying",
  assert.equal(result.reply,"Anotei sua pizza grande de calabresa!");
 });
 
+test("autonomous loop repairs a failed catalog action using the next tool result",async()=>{
+ const state=seed();let calls=0;let repairPrompt="";
+ const fetcher=async(url,init)=>{
+  calls++;const body=JSON.parse(init.body);
+  if(calls===1)return response(turn("order_change","",[{name:"cart.add_items",arguments:{items:[{product:999,qty:1,size:"G",flavors:[999],extras:[],note:"",evidence:"pizza grande de calabresa"}]}}]));
+  if(calls===2){repairPrompt=body.messages.map(x=>x.content||"").join("\n");return response(turn("order_change","",[{name:"cart.add_items",arguments:{items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"",evidence:"pizza grande de calabresa"}]}}]));}
+  return response(turn("conversation","Anotei sua pizza grande de calabresa. Você prefere entrega ou retirada?"));
+ };
+ const result=await cartTurn(state,null,"Quero uma pizza grande de calabresa",settings,env,fetcher);
+ assert.equal(calls,3);
+ assert.match(repairPrompt,/toolResults|TOOL_NOT_IMPLEMENTED|PRODUCT/i);
+ assert.equal(result.cart.items.length,1);
+ assert.equal(result.cart.items[0].product,1);
+});
 test("NVIDIA self-corrects a rejected confirmation decision after a cart tool result",async()=>{
  const state=seed();let calls=0;let correctionPrompt="";
  const fetcher=async(url,init)=>{

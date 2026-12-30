@@ -32,6 +32,13 @@ export function render(state, actor, actions = {}, ui = {}) {
   const active = users.filter((user) => user.active).length;
   const inactive = users.length - active;
   const admins = users.filter((user) => user.role === "admin" && user.active).length;
+  const pendingByDriver = new Map();
+  for (const delivery of state.deliveries || []) {
+    if (["out", "failed"].includes(delivery.status) && delivery.driver != null) {
+      const key = String(delivery.driver);
+      pendingByDriver.set(key, (pendingByDriver.get(key) || 0) + 1);
+    }
+  }
   const canCreate = actor?.role === "admin";
 
   return `
@@ -70,6 +77,7 @@ export function render(state, actor, actions = {}, ui = {}) {
               <span class="pill ${user.active ? "good" : "warn"}">${user.active ? "Ativo" : "Inativo"}</span>
             </div>
             <h3>${esc(user.name)}</h3>
+            ${user.role === "driver" && pendingByDriver.get(String(user.id)) ? `<small class="hint" role="status">${pendingByDriver.get(String(user.id))} entrega(s) pendente(s) — desativação bloqueada</small>` : ""}
             ${user.login ? `<small class="account-login">Usuário: ${esc(user.login)}</small>` : ""}
             <div class="row">
               ${user.role !== "admin"

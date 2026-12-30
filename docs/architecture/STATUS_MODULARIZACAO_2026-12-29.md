@@ -1,47 +1,64 @@
-# Estado técnico da modularização — auditoria de 29/12/2026
+# Estado técnico da modularização — auditoria de 30/12/2026
 
 ## Resumo
 
-A branch contém a primeira extração de regras de domínio e páginas para `src/`, além de documentação arquitetural e testes automatizados. A modularização, porém, ainda é parcial: o aplicativo principal continua concentrando a maior parte da interface em `app.js`.
+A modularização está em andamento e agora já possui cinco páginas integradas ao router principal: Visão Geral, Delivery, Usuários, Impressão e Relatórios. A migração continua gradual; as páginas ainda não integradas permanecem no runtime legado para evitar perda de comportamento.
 
-## Evidências verificadas
+`app.js` continua concentrando roteamento, handlers de interação, modais, carrinho e parte relevante da lógica de interface. A extração de páginas não significa que o monólito foi eliminado.
 
-- `app.js` possui aproximadamente 130 KB e importa somente `src/interface/pages/dashboard.js` entre os módulos de página.
-- `src/interface/pages/` contém os dez módulos de página: dashboard, mesas, caixa, catálogo, estoque, delivery, usuários, impressão, relatórios e WhatsApp.
-- Os outros nove módulos de página existem, mas ainda não são importados pelo router principal. Não devem ser considerados integrados apenas por existirem.
-- Foram encontrados caminhos de importação incorretos em `tables.js`, `cash.js` e `users.js`: usavam `../domain/` quando a localização exige `../../domain/`. Os quatro caminhos incorretos encontrados em `tables.js`, `cash.js`, `users.js` e `reports.js` foram corrigidos.
-- Foi criado `test/page-modules.test.js`, que importa estaticamente os dez módulos e verifica se cada um exporta `render()`. Esse teste faz a resolução real dos imports e evita que caminhos quebrados passem despercebidos por uma simples verificação de sintaxe. A primeira execução encontrou o caminho incorreto de `reports.js`; após a correção, a suíte passou.
-- `core.js` já importa módulos de domínio e atua como camada de compatibilidade/orquestração; isso não comprova que toda a lógica duplicada do gateway e das Edge Functions tenha sido eliminada.
-- `src/application/` contém `cart.js`; checkout, WhatsApp e IA ainda não foram extraídos para módulos próprios.
-- A suíte mobile do commit anterior concluiu com sucesso, incluindo a navegação da área WhatsApp redesenhada.
-- A suíte completa após as correções concluiu com sucesso: 364 testes aprovados, 0 falhas. Os workflows de validação e build também passaram.
-- A auditoria visual passou em 320×568, 390×844, 768×1024 e 1280×800: 33 capturas por resolução, sem overflow horizontal ou erros JavaScript não tratados.
-- O teste de navegador móvel concluiu com sucesso no commit de código `d5209fa8`; uma repetição foi iniciada após atualizações exclusivamente documentais.
-- O job de smoke real NVIDIA foi ignorado porque a credencial não estava disponível no ambiente CI; portanto, não há confirmação de chamada real aos provedores NVIDIA, OpenRouter ou Kilo.
+## Páginas e integração
 
-## Estado por camada
-
-| Camada | Estado observado | Próximo trabalho |
+| Página | Estado | Observações |
 |---|---|---|
-| Domínio | Módulos extraídos para catálogo, pedidos, caixa, delivery, mesas, usuários, impressão, configurações, conversas e auditoria | Conferir paridade com `core.js`, gateway e Edge Functions |
-| Aplicação | Carrinho conversacional extraído | Definir e extrair casos de uso sem duplicar a lógica do runtime WhatsApp |
-| Interface | Dez módulos de página existem; dashboard é o único importado pelo `app.js` | Migrar uma página por vez, preservar ações e contratos, testar regressões |
-| Infraestrutura | Integrações ainda distribuídas entre `cloud.js`, `server/` e Supabase | Mapear contratos e consolidar adaptadores gradualmente |
-| Testes | Suíte Node, Deno, build e teste mobile no CI | Adicionar testes de renderização e contratos para cada página/domínio |
+| Visão Geral | Integrada | Renderizador modular ativo |
+| Delivery | Integrada parcialmente | Lista e ações usam módulo; criação/carrinho e parte do fluxo permanecem no app |
+| Usuários | Integrada | Busca, filtro, cadastro, edição, ativação e proteção de entregador |
+| Impressão | Integrada | Busca, filtros, estados, prévia e segunda via; agente físico continua separado |
+| Relatórios | Integrada | Período, indicadores, pagamentos, entregadores, repasses, cancelamentos e exportação |
+| Mesas e comandas | Não integrada | Fluxo de carrinho, envio, pré-conta, recebimento e cancelamento ainda exige paridade completa |
+| Caixa | Não integrada | Preservar abertura, movimentações, fechamento e conciliação |
+| Cardápio | Não integrado | Módulo extraído ainda precisa paridade com tamanhos, busca, preços e ações |
+| Estoque | Não integrado | Módulo extraído ainda precisa paridade com filtros, histórico e movimentações |
+| WhatsApp e IA | Não integrado | Deixar por último; decisões de comportamento e autonomia do agente devem ser feitas com o gerente |
 
-## Plano imediato
+## Evidências técnicas
 
-1. Aguardar CI do commit que adiciona o teste de importação das páginas.
-2. Se aprovado, criar testes de renderização por página com fixtures sintéticas e ações mockadas.
-3. Integrar uma página por vez ao router principal. Não trocar todas de uma vez.
-4. Antes de cada migração, comparar a implementação antiga com a nova: permissões, filtros, ações, estados vazios, erros, responsividade e integrações.
-5. Mapear e testar duplicações entre `src/domain/`, `core.js`, `server/gateway.js` e `supabase/functions/_shared/` antes de remover qualquer implementação.
-6. Revisar a documentação arquitetural para refletir apenas o que está realmente integrado.
+- `src/interface/pages/` contém dez módulos de página.
+- `app.js` importa atualmente os renderizadores de dashboard, delivery, users, print e reports.
+- As ações continuam delegadas aos handlers globais do app. Os módulos de página não devem criar mutações paralelas.
+- `src/domain/` contém regras extraídas para catálogo, pedidos, caixa, delivery, mesas, usuários, impressão, configurações, conversas e auditoria.
+- `src/application/cart.js` contém parte da lógica de aplicação; o carrinho de salão/delivery e seus estados de interação ainda dependem de `app.js`.
+- A função de renderização de Impressão foi corrigida para usar o timestamp `at` do snapshot, escapar dados e preservar visualizar/segunda via.
+- Relatórios foram extraídos com paridade dos indicadores e ações existentes; o histórico agora inclui cancelamento de item, comanda inteira e delivery.
+- O renderizador de Delivery já está ativo na rota, mas a extração ainda não cobre o fluxo completo de criação/carrinho.
+- Os módulos de Mesas, Caixa, Cardápio e Estoque não devem ser integrados antes de paridade funcional e regressão.
+
+## Validação atual
+
+No head `87a3210f2c8b6a177e817dcff405436fcbb3c3aa`:
+
+- 424 testes Node aprovados, 0 falhas.
+- Type-check da Edge Function WhatsApp aprovado.
+- Testes Deno dos primitives do webhook aprovados.
+- Build e validação de isolamento do preview Cloudflare aprovados.
+- Regressões de contexto/model coverage aprovadas.
+- Auditoria visual e navegador mobile ainda estavam em execução na última consulta.
+- Smoke real NVIDIA não deve ser considerado aprovado sem credencial `NVIDIA_API_KEY` e execução efetiva do step.
+
+## Próximos passos
+
+1. Concluir e registrar os resultados da auditoria visual e do navegador mobile no head atual.
+2. Finalizar a paridade de Delivery, incluindo criação/carrinho e todos os estados de fulfillment, sem duplicar handlers.
+3. Auditar Mesas e comandas e Caixa em conjunto, porque compartilham fluxos de pedido, recebimento e impressão.
+4. Completar Cardápio e Estoque e integrar cada página somente após testes de paridade.
+5. Manter WhatsApp e IA por último; decisões sobre autonomia, fallback, privacidade e intervenção devem ser validadas com o gerente.
+6. Revisar o PR #42 inteiro antes de retirar o estado draft; não fazer merge ou deploy sem autorização.
 
 ## Segurança e produção
 
-- Esta etapa altera somente a branch de desenvolvimento.
-- Nenhuma migration foi aplicada em produção.
-- Nenhuma Edge Function foi publicada.
-- Evolution API permanece sem alterações.
-- Não houve merge ou deploy.
+- Alterações desta etapa estão na branch `feat/ai-autonomous-tool-loop-20261228`.
+- PR #42 permanece draft e sem merge.
+- Nenhuma migration nova foi aplicada em produção.
+- Nenhuma Edge Function nova foi publicada.
+- A configuração da Evolution não foi alterada.
+- A troca da função ativa, migrations em produção e merge exigem autorização explícita do gerente.

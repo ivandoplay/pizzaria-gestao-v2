@@ -121,7 +121,7 @@ O fluxo de pedido permanece acoplado ao `app.js` por decisão de segurança e pa
 - A migration foi executada em transação de teste contra o schema Supabase conectado e revertida com ROLLBACK.
 - Asserções confirmaram que as novas ações SQL, proteção de cancelamento, origem dos itens e campos do snapshot são gerados corretamente.
 - Foi verificado que a coluna de origem não permaneceu no banco após o rollback.
-- A migration ainda não foi aplicada em produção. Na validação mais recente, 452 testes Node passaram sem falhas; type-check Deno, testes do webhook, build e isolamento do preview também passaram. A validação SQL funcional anterior cobriu associação, idempotência, origem, cancelamentos, snapshot e taxa de entrega em transação revertida. A nova migration de rótulos do ticket ainda aguarda validação SQL funcional.
+- A migration ainda não foi aplicada em produção. Na validação mais recente, 453 testes Node passaram sem falhas; type-check Deno, testes do webhook, build e isolamento do preview também passaram. A validação SQL funcional anterior cobriu associação, idempotência, origem, cancelamentos, snapshot e taxa de entrega em transação revertida. A sequência completa de migrations foi validada em transação SQL revertida, incluindo rótulos e avisos de cancelamento.
 
 - Regra atualizada pelo gerente: pedidos originalmente de delivery residencial não podem ser associados a mesas. A regra anterior de conversão e exclusão da taxa do total da mesa foi substituída pela restrição local-only da migration `202612300002_restrict_whatsapp_table_attachment_to_local_fulfillment.sql`.
 

@@ -13,6 +13,7 @@ import * as conversationDomain from "../src/domain/conversations.js";
 import * as auditDomain from "../src/domain/audit.js";
 import {render as renderDashboard} from "../src/interface/pages/dashboard.js";
 import {render as renderDelivery} from "../src/interface/pages/delivery.js";
+import {render as renderUsers} from "../src/interface/pages/users.js";
 
 const moduleScope={
   ...catalogDomain,...tableDomain,...orderDomain,...cashDomain,...deliveryDomain,
@@ -21,6 +22,7 @@ const moduleScope={
   domainCents:catalogDomain.cents,
   domainTableOccupied:tableDomain.tableOccupied,
   renderDelivery,
+  renderUsers,
 };
 const stripModules=source=>source
   .replace(/^import\s+[\s\S]*?;\s*/gm,"")
@@ -107,4 +109,22 @@ test("carrinho e identificador de envio sobrevivem à perda de conexão e recarg
   await second.commit(second.get().pendingSalon.action,second.get().pendingSalon.payload);
   assert.equal(second.get().cart.length,0);assert.equal(second.get().pendingSalon,null);
   assert.equal(calls[0].requestId,calls[1].requestId);
+});
+
+test("rota de Usuários usa o renderizador modular e preserva busca/filtro", () => {
+  const app = fixture();
+  app.set("admin", "users");
+  const html = app.view();
+  assert.match(html, /Equipe e acessos/);
+  assert.match(html, /id="adminSearch"/);
+  assert.match(html, /id="userFilter"/);
+  assert.match(html, /data-action="toggleUser"/);
+});
+
+test("desativação de entregador com entregas em andamento exibe aviso explícito", () => {
+  const source = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+  assert.match(source, /Desativação bloqueada/);
+  assert.match(source, /Este entregador ainda tem entregas em andamento/);
+  assert.match(source, /Nenhuma alteração foi feita no acesso/);
+  assert.match(source, /x\.status==="out"/);
 });

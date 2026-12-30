@@ -13,7 +13,7 @@ const state = {
   ],
   audit: [
     { action: "cancel", at: "2026-12-30T14:00:00Z", actor: "Ana", detail: { name: "Calabresa", reason: "Cliente desistiu" } },
-    { action: "cancel_salon_order", at: "2026-12-30T14:10:00Z", actor: "Ana", detail: { table: "Mesa 02", itemCount: 3, reason: "Comanda duplicada" } },
+    { action: "cancelSalonOrder", at: "2026-12-30T14:10:00Z", actor: "Ana", detail: { table: "Mesa 02", itemCount: 3, reason: "Comanda duplicada" } },
     { action: "cancelDelivery", at: "2026-12-30T14:20:00Z", actor: "Caixa", detail: { reason: "Endereço inválido" } },
   ],
 };

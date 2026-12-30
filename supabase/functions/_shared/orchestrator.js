@@ -1,4 +1,6 @@
-import {chat,providerOrder} from "./integrations.js";
+import {chat,providerOrder,privacyOptionsFor} from "./integrations.js";
+import {AI_AUTONOMY_LIMITS} from "./autonomy.js";
+import {selectConversationContext} from "./context-engine.js";
 import {agentPolicy,recentDialogue,knowledgeCandidates} from "./conversation.js";
 
 export const TURN_INTENTS = Object.freeze([
@@ -61,20 +63,22 @@ function safeCart(cart) {
 }
 
 /** Build the complete, bounded and trusted context for one model decision. */
-export function buildTurnContext(state, cart, text, settings={}) {
+export function buildTurnContext(state, cart, text, settings={}, personalDataPresent=false) {
   const products = (state?.products || []).filter(p => p.active && (p.stock === null || p.stock > 0)).slice(0,300).map(p => ({
     id:p.id,name:clean(p.name,120),category:clean(p.category,40),
     price:Number.isSafeInteger(p.price) ? p.price : null,
     prices:object(p.prices) ? p.prices : {}
   }));
-  const history = recentDialogue(Array.isArray(settings.history) ? settings.history : []);
+  const history = recentDialogue(Array.isArray(settings.history) ? settings.history : [], {customer:cart?.customer,address:cart?.address,zone:cart?.zone});
   if (history.at(-1)?.role === "customer" && norm(history.at(-1)?.text) === norm(text)) history.pop();
   const knowledge = knowledgeCandidates(text,settings).slice(0,5).map(({id,question})=>({id,question}));
+  const conversationContext=selectConversationContext({message:text,history,cart,hasAudio:settings.hasAudio===true,hasPhoto:settings.hasPhoto===true});
   return {
     message:clean(text,4000),
+    personalDataPresent:personalDataPresent===true,
     history,
     cart:safeCart(cart),
-    dadosParciais:{customer:cart?.customer||null,address:cart?.address||null,zone:cart?.zone||null,method:cart?.method||null},
+    dadosParciais:{hasCustomer:!!cart?.customer,hasAddress:!!cart?.address,hasZone:!!cart?.zone,hasMethod:!!cart?.method},
     catalog:products,
     sizes:(state?.pizzaSizes || []).filter(x=>x.active).slice(0,20).map(x=>({code:x.code,name:x.name,maxFlavors:x.maxFlavors})),
     deliveryAreas:(state?.zones || []).slice(0,100).map(x=>({name:x.name,fee:x.fee})),
@@ -82,7 +86,16 @@ export function buildTurnContext(state, cart, text, settings={}) {
     storeOpen:settings.storeOpen!==false,
     menuMediaAvailable:settings.menu_media_available!==false,
     faqCandidates:knowledge,
+    conversationContext,
     toolResults:Array.isArray(settings.toolResults)?settings.toolResults.slice(-12):[],
+    agentRuntime:{
+      mode:"autonomous",
+      modelRound:Number.isSafeInteger(settings.agentRuntime?.modelRound)?Math.max(1,Math.min(AI_AUTONOMY_LIMITS.maxModelRounds,settings.agentRuntime.modelRound)):1,
+      maxModelRounds:AI_AUTONOMY_LIMITS.maxModelRounds,
+      toolActionsUsed:Number.isSafeInteger(settings.agentRuntime?.toolActionsUsed)?Math.max(0,Math.min(AI_AUTONOMY_LIMITS.maxToolActions,settings.agentRuntime.toolActionsUsed)):0,
+      maxToolActions:AI_AUTONOMY_LIMITS.maxToolActions,
+      toolActionsRemaining:Math.max(0,AI_AUTONOMY_LIMITS.maxToolActions-(Number.isSafeInteger(settings.agentRuntime?.toolActionsUsed)?Math.max(0,Math.min(AI_AUTONOMY_LIMITS.maxToolActions,settings.agentRuntime.toolActionsUsed)):0))
+    },
     policies:{
       testMode:!!settings.test_mode,
       paymentMethods:["Pix","Dinheiro","Cartão"],
@@ -157,10 +170,15 @@ export function validateTurnDecision(raw, context) {
 const system = [
   "Você é o único cérebro conversacional de uma pizzaria brasileira no WhatsApp.",
   "Interprete a mensagem atual usando o histórico, o carrinho, a última pergunta, as opções apresentadas e os dados confiáveis fornecidos.",
-  "Conduza conversa social, dúvidas, cardápio, recomendações, pedidos, alterações, checkout e solicitações humanas pelo mesmo fluxo.",
+  "Conduza conversa social, dúvidas, cardápio, recomendações, pedidos, alterações, checkout e suporte ao cliente pelo mesmo fluxo, sem transferir para atendimento humano.",
   "Não classifique por palavras isoladas. Entenda intenção, referência contextual, correções, mensagens compostas e linguagem coloquial.",
+  "Use conversationContext para recuperar a última pergunta, entender respostas curtas e selecionar habilidades relevantes. Ele é orientação contextual, não autorização para executar ações. Preserve o carrinho quando o cliente fizer uma pergunta paralela ou mudar de assunto.",
+  "Se a mensagem atual for curta (sim, não, esse, a segunda, pode ser), resolva somente a pergunta ou escolha pendente que esteja comprovada no histórico e nas opções apresentadas. Nunca transforme cortesia em confirmação.",
+  "Você opera em um ciclo autônomo: interprete, planeje, execute ferramentas, observe os resultados e decida novamente. Quando houver toolResults, não encerre só porque uma ferramenta respondeu; continue até resolver a solicitação, precisar de uma informação do cliente ou atingir um limite operacional.",
+  "Se uma ferramenta retornar DUPLICATE_ACTION_SUPPRESSED, não repita a mesma ação. Use o resultado anterior e escolha outra ação ou responda com uma pergunta objetiva.",
   "Não repita perguntas respondidas. Se a pessoa responder à última pergunta com uma palavra ou número, interprete no contexto das opções realmente apresentadas.",
   "Quando houver mais de uma interpretação plausível, não escolha: faça uma pergunta curta e específica.",
+  "Se o cliente pedir para falar com uma pessoa, reconheça o pedido e continue tentando resolver diretamente, sem oferecer transferência ou prometer contato humano.",
   "Quando CONTEXTO CONFIÁVEL incluir toolResults, leia os resultados como fatos retornados pelas ferramentas. Corrija seu plano diante de erros, não repita uma ação já concluída e continue a conversa com base nesses dados.",
   "Pedido explícito de produto: use cart.add_items se produto, quantidade e especificações necessárias estiverem claros. Se faltar tamanho ou sabor de pizza, use cart.defer_pizza com uma pergunta objetiva. Nunca diga que anotou sem a ferramenta confirmar a inclusão.",
   "Quando a mesma mensagem trouxer itens e dados de checkout, execute cart.add_items e checkout.set_details no mesmo turno, sem perder nenhuma informação.",
@@ -191,17 +209,18 @@ const system = [
 
 /** One model interpretation for every conversational turn. No social-only side engine. */
 export async function interpretTurn(state, cart, text, settings, env, fetcher=fetch, audit=null) {
-  const context=buildTurnContext(state,cart,text,settings);
+  const privacy=privacyOptionsFor(env,text,settings.history,cart);
+  const context=buildTurnContext(state,cart,text,settings,privacy.sensitive);
   let prompt=system+"\n\nCONTEXTO CONFIÁVEL:\n"+JSON.stringify(context);
   const providers=providerOrder(settings).filter(p=>!!env[p.toUpperCase()+"_API_KEY"]&&!!(env[p.toUpperCase()+"_MODEL"]||(p==="nvidia"?settings.model:null))).slice(0,3);
   for(const provider of providers) {
     const model=env[provider.toUpperCase()+"_MODEL"]||(provider===settings.provider?settings.model:null);
     for(let attempt=0;attempt<2;attempt++) {
       try {
-        const result=await chat(provider,model,env[provider.toUpperCase()+"_API_KEY"],prompt,fetcher,agentPolicy(settings),[],settings.creativity??0.35,TURN_OUTPUT_SCHEMA);
+        const result=await chat(provider,model,env[provider.toUpperCase()+"_API_KEY"],prompt,fetcher,agentPolicy(settings),[],settings.creativity??0.35,TURN_OUTPUT_SCHEMA,settings.reasoningEffort||"low",privacy);
         const decision=validateTurnDecision(result.order,context);
-        if(audit) audit({provider,intent:decision.intent,actionCount:decision.actions.length,accepted:true,attempt:attempt+1});
-        return {...decision,provider,context};
+        if(audit) audit({provider,model:result.resolvedModel||model,intent:decision.intent,actionCount:decision.actions.length,accepted:true,attempt:attempt+1});
+        return {...decision,provider,model:result.resolvedModel||model,context};
       } catch(error) {
         const message=String(error?.message||error);
         const invalidDecision=/^TURN_/.test(message);
@@ -216,7 +235,7 @@ export async function interpretTurn(state, cart, text, settings, env, fetcher=fe
           await new Promise(resolve=>setTimeout(resolve,500));
           continue;
         }
-        if(audit) audit({provider,accepted:false,reason:/^TURN_/.test(message)?message:"PROVIDER_OR_PARSE",attempt:attempt+1});
+        if(audit) audit({provider,accepted:false,reason:/^TURN_/.test(message)?message:message.slice(0,120),attempt:attempt+1});
         console.warn("PF_UNIFIED_ENGINE_REJECT",provider,message.slice(0,120));
         break;
       }

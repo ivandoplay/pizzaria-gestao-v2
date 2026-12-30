@@ -95,5 +95,6 @@ export function render(state, actor, actions = {}, ui = {}) {
       </section>
     `}
     
+    <div class="section">${sizeView ? button("Novo tamanho", "pizzaSize") : button("Novo produto", "product")}</div>
   `;
 }

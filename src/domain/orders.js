@@ -93,6 +93,7 @@ export function cancelItem(state, actor, tableId, itemId, reason = "") {
   if (!t) throw Error("Mesa inválida");
   const x = t.items.find((x) => x.id === itemId);
   if (!x) throw Error("Item inválido");
+  if (x.source === "whatsapp") throw Error("Itens de pedidos confirmados pelo WhatsApp não podem ser cancelados");
   for (const pid of (x.flavors?.length ? x.flavors : [x.product, ...(x.second && x.second !== x.product ? [x.second] : [])]).concat(x.extras || [])) {
     applyStockDelta(state.products.find((p) => p.id === pid), x.qty, "Cancelamento");
   }
@@ -121,6 +122,7 @@ export function cancelTableOrder(state, actor, tableId, reason = "") {
   const reasonText = String(reason || "").trim().slice(0, 400);
   if (!reasonText) throw Error("Informe o motivo do cancelamento");
   const activeItems = t.items.filter((item) => !item.cancelledAt);
+  if (activeItems.some((item) => item.source === "whatsapp")) throw Error("A comanda contém itens de pedido confirmado pelo WhatsApp. Cancele apenas itens adicionados pelo salão ou mantenha a comanda");
   const order = state.orders?.find((entry) => entry.id === t.orderId);
   if (!activeItems.length && !order) throw Error("A comanda não possui itens ativos");
 

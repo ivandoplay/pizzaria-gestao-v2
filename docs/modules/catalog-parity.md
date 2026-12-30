@@ -49,3 +49,10 @@
 - [x] Histórico de itens mantém nome/preço gravados.
 - [ ] Fluxos cloud de CRUD validados com conta Auth dedicada; não criar banco/branch adicional para este teste.
 - [x] Auditoria visual de todas as abas em light/dark e múltiplas larguras passou no commit `76b9a5edbbbb7f1538f6d0203c4b17c23d993b95`; não houve mudança posterior na UI deste módulo.
+
+
+## Validação SQL adicional — 2026-12-30
+
+- A RPC administrativa de catálogo foi exercitada em transação revertida: criação de produto sintético e edição de nome, preço e status ativo/inativo.
+- O teste foi revertido; nenhum produto sintético permaneceu no catálogo.
+- O teste cloud ponta a ponta com sessão Auth dedicada continua pendente.

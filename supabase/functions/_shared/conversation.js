@@ -1,37 +1,30 @@
 // Adapted from Ienvia's separation of pending dialogue, grounded answers and message presentation.
 const norm=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();
 const clean=(v,n)=>String(v??"").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g,"").trim().slice(0,n);
-export function recentDialogue(history){
- let source=Array.isArray(history)?history.slice(-30):[];
- // A completed order is a hard context boundary. The database keeps a bounded
- // audit trail across orders, but a new order must not inherit the previous
- // customer's product choices or conversational references.
- const completedAt=source.findLastIndex(h=>h?.role==="assistant"&&typeof h.text==="string"&&/\b(?:pedido(?:\s+#?\d+)?\s+confirmado|pedido\s+foi\s+enviado\s+para\s+a?\s*fila da cozinha|simulacao\s+ja\s+foi\s+confirmada|pedido(?:\s+#?\d+)?\s+ja\s+esta\s+confirmado)\b/.test(norm(h.text)));
- if(completedAt>=0)source=source.slice(completedAt+1);
+export function recentDialogue(history=[]){
+ const entries=Array.isArray(history)?history:[];
  const out=[];
- for(const h of source){
-  if(!h||!["customer","assistant","human"].includes(h.role)||typeof h.text!=="string")continue;
-  // Do not duplicate personal delivery details in model history. Current cart is authoritative.
-  // Preserve the actionable question even when a preceding line has personal data.
-  let text=clean(h.text,2000).split(/\r?\n/).map(line=>{
-   const t=norm(line);
-   return /\b(?:rua|avenida|travessa|alameda|estrada|rodovia|endereco|cep|bairro|apartamento|apto|casa)\b/.test(t)||/^(?:cliente\s*:|meu nome (?:e|é|:)|me chamo\b|nome\s*:|sou (?:o|a)\b)/.test(t)||/(?:\+?55\s*)?\(?\d{2}\)?[\s-]*9?\d{4}[\s-]*\d{4}\b|\b\d{3}[.\s]?\d{3}[.\s]?\d{3}[-\s]?\d{2}\b|\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b|\b\d{5}-?\d{3}\b|\b\d{8,16}\b/i.test(line)
-    ?"[Dado de identificação ou entrega omitido.]"+(h.role==="customer"?[...t.matchAll(/\b(?:sem|retirar|tirar|nao colocar)\s+(?:cebola|azeitona|tomate|oregano|alho|pimentao|bacon|milho|ervilha|pimenta|queijo|presunto|catupiry|borda|molho)\b/g)].map(m=>" "+m[0]).join(""):"") : line;
-  }).join("\n").slice(-1000).trim();
-  if(!text)continue;
-  const role=h.role==="customer"?"cliente":"atendente";
-  if(out.at(-1)?.role===role){if(out.at(-1).text!==text)out.at(-1).text=(out.at(-1).text+"\n"+text).slice(-1000).trim();}
-  else out.push({role,text});
+ let awaitingPersonal=false;
+ for(const h of entries.slice(-24)){
+  const role=h?.role==="assistant"||h?.role==="atendente"?"assistant":"customer";
+  const line=String(h?.text||"").trim();
+  if(!line)continue;
+  if(role==="assistant"){
+   awaitingPersonal=/\b(?:nome|endereco|endereço|telefone|celular|cpf|cep|bairro)\b/i.test(line);
+   out.push({role,text:line.slice(0,500)});
+   continue;
+  }
+  const t=norm(line);
+  const sensitive=awaitingPersonal&&line.length>1||
+   /\b(?:rua|avenida|travessa|alameda|estrada|rodovia|endereco|cep|bairro|apartamento|apto|casa)\b/.test(t)||
+   /^(?:cliente\s*:|meu nome (?:e|é|:)|me chamo\b|nome\s*:|sou (?:o|a)\b)/.test(t)||
+   /(?:\+?55\s*)?\(?\d{2}\)?[\s-]*9?\d{4}[\s-]*\d{4}\b|\b\d{3}[.\s]?\d{3}[.\s]?\d{3}[-\s]?\d{2}\b|\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b|\b\d{5}-?\d{3}\b|\b\d{8,16}\b/i.test(line);
+  awaitingPersonal=false;
+  out.push({role,text:sensitive?"[dado pessoal omitido]":line.slice(0,500)});
  }
- // Keep the newest contiguous portion, without cutting an utterance in half.
- const recent=out.slice(-20);
- let characters=0;
- for(let i=recent.length-1;i>=0;i--){
-  characters+=recent[i].text.length;
-  if(characters>8000)return recent.slice(i+1);
- }
- return recent;
+ return out.slice(-16);
 }
+
 export function courtesy(text,cart){
  // Courtesy must never be mistaken for confirmation, nor consume an unanswered question.
  if(cart?.phase!=="confirmed")return false;

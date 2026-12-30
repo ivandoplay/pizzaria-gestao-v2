@@ -1,4 +1,7 @@
 import test from "node:test";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
 import assert from "node:assert/strict";
 import { addItemToTable, cancelItem, cancelTableOrder } from "../src/domain/orders.js";
 
@@ -48,4 +51,12 @@ test("itens criados pelo garçom recebem origem salão", () => {
   const state = fixture();
   addItemToTable(state, { id: 2, name: "Garçom" }, 1, { product: 6, qty: 1 });
   assert.equal(state.tables[0].items.at(-1).source, "salon");
+});
+
+
+test("somente retirada e consumo local podem ser vinculados a uma mesa", () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const migration = readFileSync(resolve(here, "../supabase/migrations/202612300002_restrict_whatsapp_table_attachment_to_local_fulfillment.sql"), "utf8");
+  assert.match(migration, /and fulfillment in \(''pickup'',''dine_in''\)/);
+  assert.doesNotMatch(migration, /replacement text := 'and fulfillment in \(''delivery''/);
 });

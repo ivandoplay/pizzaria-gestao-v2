@@ -3,7 +3,7 @@
 // Página de usuários e acessos
 // ============================================================================
 
-import { ROLE_LABELS } from "../domain/users.js";
+import { ROLE_LABELS } from "../../domain/users.js";
 
 export function render(state, actor, actions) {
   const users = state.users || [];

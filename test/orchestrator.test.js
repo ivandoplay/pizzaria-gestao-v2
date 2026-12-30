@@ -44,6 +44,10 @@ test("confirmation requires a server action and handoff is not an available inte
  assert.throws(()=>validateTurnDecision({intent:"handoff",reply:"",actions:[]},context),/TURN_SCHEMA_INTENT/);
 });
 
+test("empty model responses are rejected before reaching the customer",()=>{
+ const context=buildTurnContext(state,null,"Oi",settings);
+ assert.throws(()=>validateTurnDecision({intent:"conversation",reply:"",actions:[],clarification:null,dadosParciais:null},context),/TURN_REPLY_EMPTY/);
+});
 test("the public action vocabulary is explicit and unique",()=>{
  assert.equal(new Set(TURN_ACTIONS).size,TURN_ACTIONS.length);
  assert.ok(TURN_ACTIONS.includes("media.send_menu"));

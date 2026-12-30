@@ -74,6 +74,6 @@ No head de código `ee8b54e60f3817c1cec57aee5d7a6d386fa52333`:
 - Cancelamento individual de item WhatsApp e cancelamento integral da comanda com itens WhatsApp ativos são bloqueados no domínio e no banco.
 - O pf_action recebe os casos attachWhatsAppOrder e cancelSalonOrder; o snapshot retorna origem da comanda e dos itens.
 - A migration passou por execução transacional de validação com rollback no schema Supabase conectado. Nenhuma alteração persistiu no banco.
-- A interface e os testes foram adicionados à branch feature. CI Node e homologação completa ainda precisam confirmar o comportamento antes de qualquer deploy.
+- A interface e os testes estão na branch feature. CI atual passou: 445 testes Node, 0 falhas; type-check Deno, testes do webhook, build e isolamento do preview aprovados. Teste SQL funcional transacional passou para associação, retry idempotente, origem dos itens, bloqueios de cancelamento, snapshot e cálculo sem taxa de entrega. Auditoria visual/mobile do head atual ainda pendente; migration e deploy continuam fora de produção.
 
 - Pedidos originalmente de delivery vinculados à mesa passam a ser contabilizados como consumo no local; a modalidade original fica preservada no snapshot para rastreabilidade. A taxa de entrega não entra no total da comanda de salão.

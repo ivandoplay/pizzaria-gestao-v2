@@ -59,7 +59,7 @@ const matches = (delivery, query) => {
 
 function renderRecord(delivery, actor, cloudMode) {
   const fulfillment = delivery.fulfillment || "delivery";
-  const status = statusLabels[delivery.status] || delivery.status || "Indefinido";
+  const status = delivery.status === "delivered" && fulfillmentLabel(delivery) === "Retirada no balcão"\n    ? "Retirado"\n    : delivery.status === "delivered" && fulfillmentLabel(delivery) === "Consumo no local"\n      ? "Pago no local"\n      : statusLabels[delivery.status] || delivery.status || "Indefinido";
   const destination = fulfillment === "dine_in"
     ? "Consumo no local"
     : fulfillment === "pickup"

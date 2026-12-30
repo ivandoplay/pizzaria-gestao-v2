@@ -93,7 +93,7 @@ Não alterar esse comportamento sem confirmação do coordenador. A decisão pre
 
 ## Gate de privacidade de IA implementado — 2026-12-30
 
-- O contexto enviado aos modelos não inclui mais os valores armazenados de nome, endereço ou bairro do cliente: carrinho e planner enviam apenas indicadores `hasCustomer`, `hasAddress` e `hasZone`. O contexto legado do rascunho também envia apenas indicadores e itens.
+- O contexto enviado aos modelos não inclui mais os valores armazenados de nome, endereço ou bairro do cliente: carrinho e planner enviam apenas indicadores `hasCustomer`, `hasAddress` e `hasZone`. O contexto legado do rascunho também envia apenas indicadores e itens. O helper `safeCartContext` tem teste de regressão que comprova a ausência desses valores no payload.
 - O histórico recente mantém a fronteira de pedido concluído e redige identificadores/contatos/endereço, incluindo respostas curtas dadas após uma pergunta explícita de identificação. Observações de item com conteúdo pessoal/sensível também acionam o bloqueio.
 - A detecção determinística examina a mensagem atual, respostas a perguntas explícitas de identidade e observações enviadas ao modelo. Abrange padrões comuns de nome, endereço, telefone brasileiro, CPF/CNPJ, e-mail, CEP e termos de saúde/alergia.
 - NVIDIA (endpoint público atual) e Kilo Auto Free não recebem mensagens identificadas como pessoais. Os parâmetros específicos de privacidade do OpenRouter não são enviados ao Kilo, para não sugerir uma garantia que o gateway não oferece.
@@ -103,5 +103,5 @@ Não alterar esse comportamento sem confirmação do coordenador. A decisão pre
 - `PF_SYNTHETIC_TEST_DATA` existe somente como autorização explícita para fixtures sintéticas dos testes; não é incluído pela configuração de produção da Edge Function.
 - Limite importante: a detecção por padrões é uma camada determinística de redução de risco, não um classificador DLP completo. Não afirmar que reconhece toda forma possível de dado pessoal. A proteção adicional é não incluir dados persistidos desnecessários no prompt e exigir rota ZDR-only para conteúdo reconhecido como pessoal.
 - Testes de privacidade cobrem detecção, bloqueio pré-rede para NVIDIA/Kilo, OpenRouter sem ZDR-only e bloqueio de transcrição Groq sem ZDR.
-- CI no head `d2af049d5b069a3b14a82b9ad44877be85abe2df`: 61 testes focados e 476 testes completos passaram, sem falhas; type-check Deno, webhook, build estático e isolamento do preview também passaram.
+- CI no head `acd62803ab0a238529701f8329234714cff26756`: 61 testes focados e 477 testes completos passaram, sem falhas; type-check Deno, webhook, build estático e isolamento do preview também passaram.
 - Nenhuma Edge Function foi publicada. `pizza-flow-whatsapp` em produção permanece na versão 120; nenhuma configuração Evolution foi alterada.

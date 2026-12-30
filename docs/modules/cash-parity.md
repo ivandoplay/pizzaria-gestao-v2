@@ -26,7 +26,7 @@
 
 - `test/cash-page.test.js`: formatação, indicadores, histórico e ações.
 - `tests/unit/cash.test.js`: abertura, fechamento, sangria, reforço, bloqueio com entrega em rota, repasse de dinheiro do entregador e validação de movimentos.
-- CI concluído com sucesso no head `ee46a895fb860d3922c54b693f90b2abfbfe54c3`: 61 testes focados e 472 testes completos passaram, sem falhas; build também passou.
+- CI concluído com sucesso no head `d2af049d5b069a3b14a82b9ad44877be85abe2df`: 61 testes focados e 476 testes completos passaram, sem falhas; build e validação também passaram.
 
 ## Pendências de validação
 

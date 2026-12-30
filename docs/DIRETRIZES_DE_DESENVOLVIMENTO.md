@@ -194,3 +194,29 @@ Diretrizes funcionais já aprovadas para o atendimento automatizado:
 - Marcar itens não decididos como pendentes; nunca preencher lacunas com suposições.
 - Se uma decisão nova contradizer uma antiga, atualizar a regra antiga e registrar a mudança.
 - Consultar este documento no início de cada nova etapa de desenvolvimento.
+
+
+## 10. Auditorias por módulo
+
+As especificações de paridade e critérios de aceite ficam nos seguintes documentos:
+
+- `docs/modules/users-parity.md`: equipe e entregadores.
+- `docs/modules/tables-parity.md`: mesas, comandas e vínculo WhatsApp → mesa.
+- `docs/modules/cash-parity.md`: caixa e repasses.
+- `docs/modules/catalog-parity.md`: cardápio, preços e tamanhos.
+- `docs/modules/stock-parity.md`: estoque e movimentações.
+- `docs/modules/delivery-parity.md`: entrega, retirada e consumo local.
+- `docs/modules/print-parity.md`: fila e agente de impressão.
+- `docs/modules/reports-parity.md`: relatórios e datas financeiras.
+- `docs/modules/whatsapp-parity.md`: webhook, IA, provedores e decisões pendentes.
+
+Uma caixa marcada como `[x]` significa que o comportamento foi encontrado no código ou coberto por evidência já disponível; não significa automaticamente que a migration foi aplicada em produção ou que o fluxo físico/cloud ponta a ponta foi homologado. Itens `[ ]` permanecem pendentes até validação correspondente.
+
+## 11. Limites de publicação e homologação
+
+- Alterações de código continuam somente na branch de desenvolvimento aprovada até revisão e autorização de integração.
+- Migrations novas devem ser validadas em banco isolado; não executar em produção por conveniência ou para desbloquear testes.
+- A criação de uma branch de banco Supabase pode gerar cobrança por hora. Obter aprovação explícita do coordenador para o custo antes de criá-la.
+- A Edge Function `pizza-flow-whatsapp` ativa em produção não deve ser substituída sem autorização específica.
+- Não abrir, reabrir ou integrar PR automaticamente. Confirmar estado da branch, divergência e resultados de CI antes de propor integração.
+- Se CI não iniciar para o head atual, não apresentar resultados de um commit anterior como validação do atual. Registrar a limitação e executar testes locais/isolados quando disponíveis.

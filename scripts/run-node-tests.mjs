@@ -22,6 +22,6 @@ if (!files.length) {
   process.exit(1);
 }
 
-const result = spawnSync(process.execPath, ["--test", ...files], {stdio:"inherit"});
+const result = spawnSync(process.execPath, ["--import", "./test/setup.js", "--test", ...files], {stdio:"inherit"});
 if (result.error) throw result.error;
 process.exit(result.status ?? 1);

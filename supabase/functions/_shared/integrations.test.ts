@@ -161,7 +161,11 @@ Deno.test("OpenRouter recebe filtros de privacidade no roteador gratuito", async
   );
   assert(requestUrl === "https://openrouter.ai/api/v1/chat/completions", "Endpoint OpenRouter correto");
   assert(result.resolvedModel === "resolved/free-model", "Deve registrar o modelo concreto escolhido pelo roteador");
-  assert(requestBody.provider === undefined, "Não deve sugerir que o gateway Kilo garante ZDR via parâmetros OpenRouter");
+  const privacy = requestBody.provider as Record<string, unknown>;
+  assert(privacy?.data_collection === "deny", "OpenRouter deve bloquear provedores que coletam dados");
+  assert(privacy?.zdr === true, "OpenRouter deve exigir ZDR");
+  assert(privacy?.require_parameters === true, "OpenRouter deve exigir suporte aos parâmetros estruturados");
+  assert(privacy?.allow_fallbacks === false, "OpenRouter não deve permitir fallback oculto");
   assert(result.reply === "OK", "Resposta deve ser interpretada");
 });
 
@@ -182,11 +186,7 @@ Deno.test("Kilo Auto Free não recebe parâmetros de privacidade específicos do
     },
   );
   assert(requestUrl === "https://ai-gateway.kilo.ai/api/v1/chat/completions", "Endpoint Kilo correto");
-  const privacy = requestBody.provider as Record<string, unknown>;
-  assert(privacy?.data_collection === "deny", "Deve bloquear provedores que coletam dados");
-  assert(privacy?.zdr === true, "Deve exigir retenção zero");
-  assert(privacy?.require_parameters === true, "Deve exigir suporte aos parâmetros estruturados");
-  assert(privacy?.allow_fallbacks === false, "Não deve permitir fallback oculto");
+  assert(requestBody.provider === undefined, "Não deve sugerir que o gateway Kilo garante ZDR via parâmetros OpenRouter");
   assert(result.reply === "OK", "Resposta deve ser interpretada");
 });
 

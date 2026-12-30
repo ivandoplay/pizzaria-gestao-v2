@@ -89,3 +89,17 @@ No head anterior à correção adicional do domínio, a suíte completa passou c
 ### Ajuste da fixture de teste
 
 A primeira execução da nova bateria do domínio revelou uma expectativa incorreta no próprio teste: ele exigia que a edição rejeitasse manter o nome da mesa atual, embora a regra de domínio corretamente exclua a própria mesa da verificação de duplicidade. Corrigi a fixture para tentar renomear uma mesa com o nome de uma segunda mesa existente. A lógica de produção não foi alterada por essa falha. A nova execução de CI é necessária para confirmar o ajuste.
+
+
+## Integração gradual ao router — 30/12/2026
+
+- O renderizador modular foi integrado aos modos **mapa** e **detalhe** da rota de Mesas.
+- O modo `order` continua encaminhado para `orderView()` no runtime principal, preservando carrinho, edição de itens, envio em lote, estado de envio incerto e recuperação após perda de conexão.
+- A interface modular mantém os mesmos `data-action` já atendidos pelos handlers globais.
+- O mapa preserva filtros e contagens, e o detalhe preserva pré-conta, recebimento/divisão, envio de pendentes, cancelamento individual e cancelamento integral.
+- A integração não duplica lógica de mutação nem altera regras de banco.
+- Teste de rota verifica os modos mapa/detalhe modulares e o carrinho legado.
+
+### Pendência
+
+O fluxo de pedido permanece acoplado ao `app.js` por decisão de segurança e paridade. A próxima extração deve tratar o carrinho como componente de aplicação compartilhado, não como uma segunda implementação dentro da página.

@@ -15,7 +15,8 @@ const state = {
 test("order builder mostra pizza e produtos elegíveis sem listar adicionais isolados", () => {
   const html = renderOrderBuilder(state, null, "delivery", [], "Todos", "");
   assert.match(html, /Montar pizza/);
-  assert.match(html, /Calabresa/);
+  assert.doesNotMatch(html, /Calabresa/);
+  assert.match(html, /data-action="startPizza"/);
   assert.match(html, /Coca-Cola/);
   assert.match(html, /Batata/);
   assert.doesNotMatch(html, />Borda</);

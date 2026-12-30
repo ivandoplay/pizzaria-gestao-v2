@@ -1,7 +1,7 @@
 # Auditoria de paridade — Cardápio e estoque
 
 **Data:** 29/12/2026  
-**Estado:** diagnóstico inicial; módulos extraídos não estão prontos para substituir o runtime atual.
+**Estado:** paridade dos renderizadores ampliada; integração com o router continua pendente.
 
 ## Runtime atual
 
@@ -108,3 +108,33 @@ Nenhum módulo pode substituir a tela atual enquanto não preservar as ações e
 3. Confirmar no runtime que `data-action` e `data-field` encaminham para os handlers já existentes, sem criar handlers paralelos.
 4. Validar desktop/mobile e os fluxos reais de cadastro, edição, preço por tamanho e movimentação.
 5. Somente então considerar a integração; até lá, o runtime legado continua sendo a tela operacional.
+
+## Contrato de integração com o router — pendente
+
+A integração deve reutilizar o estado e os handlers existentes em `app.js`, sem criar uma segunda camada de mutação.
+
+### Estado da interface
+- Cardápio: `ui.filter = catalogTab` e `ui.search = adminSearch`.
+- Estoque: `ui.filter = stockFilter` e `ui.search = adminSearch`.
+- A busca administrativa permanece compartilhada, conforme o runtime atual; não criar estados paralelos sem decisão explícita.
+
+### Ações existentes que os renderizadores emitem
+- Cardápio: `catalogTab`, `product` e `pizzaSize`.
+- Estoque: `stock` e `product`.
+- Os identificadores enviados em `data-id` devem continuar chegando aos handlers atuais sem conversão ambígua.
+
+### Campos e eventos
+- `catalogSearch` e `stockSearch` atualizam o estado de busca compartilhado.
+- `stockFilter` atualiza o filtro de estoque no evento `change`.
+- O router deve aceitar os campos `data-field` dos módulos ou adaptá-los explicitamente; não presumir que os listeners atuais por `id` já os reconhecem.
+- Ao re-renderizar durante a busca, preservar foco, posição do cursor e rolagem, como o runtime atual já faz para a busca administrativa.
+- Trocar a categoria do Cardápio deve manter a regra atual de limpar a busca.
+
+### Critérios para liberar a integração
+1. Ligar cada módulo ao router sem alterar a tela operacional até o fim da validação.
+2. Cobrir por teste os mapeamentos de estado, campos, eventos e ações.
+3. Confirmar permissões administrativas no runtime e no backend.
+4. Validar cadastro/edição de produto, tamanhos, preços por tamanho e movimentações de estoque em modo de demonstração.
+5. Fazer regressão de mesas, pedidos, carrinho, caixa e delivery.
+6. Validar desktop e mobile no build integrado.
+7. Só então substituir o renderizador legado; manter plano de rollback simples.

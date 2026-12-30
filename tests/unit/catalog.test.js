@@ -39,7 +39,7 @@ test("core stock movement accepts integer-cent price updates",()=>{
   assert.equal(updated.price,1000);
 });
 
-test("validatePizzaSizeInput normalizes code and trims the size name", () => {\n  const size = validatePizzaSizeInput({ code: " m ", name: "  Média família  ", maxFlavors: 3, active: true });\n  assert.equal(size.code, "M");\n  assert.equal(size.name, "Média família");\n});\n\ntest("validatePizzaSizeInput normalizes code and trims the size name", () => {
+test("validatePizzaSizeInput normalizes code and trims the size name", () => {
   const size = validatePizzaSizeInput({ code: " m ", name: "  Média família  ", maxFlavors: 3, active: true });
   assert.equal(size.code, "M");
   assert.equal(size.name, "Média família");

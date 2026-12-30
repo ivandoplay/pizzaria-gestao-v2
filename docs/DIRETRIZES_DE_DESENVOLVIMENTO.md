@@ -309,3 +309,14 @@ Uma caixa marcada como `[x]` significa que o comportamento foi encontrado no có
 - WhatsApp ainda exige smoke test real dos provedores sem PII e decisão do coordenador sobre manter ou remover handoff humano. A diretriz anterior de autonomia 100% conflita com a opção atual de atendimento humano; não alterar sem decisão.
 - Não provisionar projeto/branch/compute Supabase adicional. O projeto principal segue com 56 migrations.
 
+
+
+## 21. Publicação controlada do webhook e Edge Functions — 2026-12-30
+
+- Antes da publicação, a IA estava habilitada em `private.pf_config`; foi desativada e a leitura posterior confirmou `enabled=false`, mantendo `test_mode=false`.
+- A instância Evolution `pizzaflow` foi atualizada e relida. A configuração verificada usa URL da Edge Function correta, eventos `MESSAGES_UPSERT` e `SEND_MESSAGE`, chave pública Supabase em `apikey` e segredo próprio em `x-pf-webhook-secret`; não existe `Authorization` customizado.
+- Publicadas `pizza-flow-whatsapp` v121 e `pizza-flow-admin` v39 no projeto principal. Ambas ACTIVE, mantendo a política anterior `verify_jwt=false` com autenticação específica no handler.
+- Smoke test sintético da função WhatsApp respondeu HTTP 200/`disabled`; nenhum evento sintético persistiu e nenhum pedido real foi criado. Logs confirmaram execução da v121 sem erro de autenticação da API key.
+- CI no commit `55ecad19cb9946c16c6eb5b15fcbd1fff44dadd2`: Pizza Flow CI e Pizza Flow validation passaram, incluindo type-check Deno, testes webhook, testes completos e build estático.
+- A IA permanece desligada até teste controlado com provedor e conversa real autorizada. Não declarar WhatsApp homologado apenas pelo smoke test.
+- O frontend Cloudflare não foi publicado. Nenhum merge foi feito. Branch feature continua divergente de `main` (773 commits à frente, 4 atrás); não integrar sem auditoria e autorização específica.

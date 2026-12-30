@@ -113,3 +113,12 @@ Não alterar esse comportamento sem confirmação do coordenador. A decisão pre
 - O teste de regressão do webhook foi atualizado para enviar `apikey` pública e `x-pf-webhook-secret` separados.
 - A configuração Evolution preparada na branch já grava esses dois headers e verifica que não exista `Authorization` customizado.
 - Alteração feita somente na branch de desenvolvimento. Nenhuma Edge Function foi publicada e nenhuma configuração Evolution foi alterada.
+
+
+## Reauditoria dos registros de produção — 2026-12-30 18:40 UTC
+
+- A consulta de `function_edge_logs` identificou 940 rejeições HTTP 400 em 24 horas para `pizza-flow-whatsapp` versão 120, todas com `request.sb.apikey.authorization.error=invalid`, um único IP de origem e user-agent `axios/1.13.2`.
+- O cabeçalho de autorização recebido apresenta o mesmo prefixo em todas as rejeições; isso é consistente com a hipótese já documentada de que o segredo próprio do webhook está sendo enviado em `Authorization` e interpretado pelo gateway como chave Supabase inválida. O valor integral da credencial não é registrado nem reproduzido.
+- As últimas mensagens de runtime da versão 120 ainda registram os erros antigos de coluna `pf_products.prices` inexistente e `aplicarRegrasDeOuro` indefinida. Esses erros foram vistos pela última vez em 2026-12-29 21:42 UTC; as rejeições atuais ocorrem antes de o handler executar.
+- A correção preparada na branch separa `apikey` pública e `x-pf-webhook-secret`, e o handler agora aceita somente o cabeçalho dedicado. Ela exige publicação coordenada de `pizza-flow-whatsapp` e `pizza-flow-admin`, seguida de configuração verificada na instância Evolution exclusiva.
+- Bloqueio operacional: não publicar nem alterar a configuração Evolution sem autorização explícita. A versão ativa permanece 120; não há evidência de que a correção tenha chegado à produção.

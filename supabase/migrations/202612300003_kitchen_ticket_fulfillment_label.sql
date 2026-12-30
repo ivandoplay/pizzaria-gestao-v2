@@ -84,4 +84,38 @@ begin
 end
 $$;
 
+-- Kitchen cancellation notices must carry the salon modality as well.
+do $
+declare
+  definition text;
+  needle text;
+  replacement text;
+begin
+  definition := pg_get_functiondef('private.pf_cancel_item(bigint,text)'::regprocedure);
+  if position('CONSUMO NO LOCAL' in definition)>0 then
+    raise exception 'Salon item cancellation ticket modality already exists; review migration';
+  end if;
+  needle := 'declare item public.pf_items%rowtype; o bigint; extra bigint;';
+  if position(needle in definition)=0 then
+    raise exception 'Could not locate pf_cancel_item declarations';
+  end if;
+  definition := replace(definition,needle,needle||' table_name text;');
+  needle := ' update public.pf_items set cancelled_at=now(),cancelled_by=auth.uid(),cancel_reason=coalesce(p_reason,'''') where id=p_item;';
+  if position(needle in definition)=0 then
+    raise exception 'Could not locate pf_cancel_item update';
+  end if;
+  replacement := ' if item.sent_at is not null then select t.name into table_name from public.pf_orders o2 join public.pf_tables t on t.id=o2.table_id where o2.id=o; insert into public.pf_print_jobs(order_id,kind,title,lines) values(o,''kitchen'',''CANCELAMENTO · ''||coalesce(table_name,''Mesa''),jsonb_build_array(''CONSUMO NO LOCAL'',''*** CANCELAR PREPARO ***'',item.qty||''x ''||item.name,''Motivo: ''||coalesce(nullif(trim(p_reason),''''),''não informado''),''Cancelado por: ''||coalesce((select p.name from public.pf_profiles p where p.id=auth.uid()),''Garçom''))); end if;'||needle;
+  definition := replace(definition,needle,replacement);
+  execute definition;
+
+  definition := pg_get_functiondef('private.pf_cancel_salon_order(bigint,bigint,text)'::regprocedure);
+  needle := '''*** CANCELAR TODOS OS ITENS ABAIXO ***''';
+  if position(needle in definition)=0 then
+    raise exception 'Could not locate full salon cancellation ticket';
+  end if;
+  definition := replace(definition,needle,'''CONSUMO NO LOCAL'',''*** CANCELAR TODOS OS ITENS ABAIXO ***''');
+  execute definition;
+end
+$;
+
 commit;

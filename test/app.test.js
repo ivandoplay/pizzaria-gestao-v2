@@ -18,6 +18,8 @@ import {render as renderPrint} from "../src/interface/pages/print.js";
 import {render as renderReports} from "../src/interface/pages/reports.js";
 import {render as renderTables} from "../src/interface/pages/tables.js";
 import {render as renderCash} from "../src/interface/pages/cash.js";
+import {render as renderCatalog} from "../src/interface/pages/catalog.js";
+import {render as renderStock} from "../src/interface/pages/stock.js";
 
 const moduleScope={
   ...catalogDomain,...tableDomain,...orderDomain,...cashDomain,...deliveryDomain,
@@ -31,6 +33,8 @@ const moduleScope={
   renderReports,
   renderTables,
   renderCash,
+  renderCatalog,
+  renderStock,
 };
 const stripModules=source=>source
   .replace(/^import\s+[\s\S]*?;\s*/gm,"")
@@ -179,4 +183,15 @@ test("rota de Caixa usa renderizador modular e mantém ações de abertura, movi
   assert.match(html, /DINHEIRO EM CAIXA/);
   assert.match(html, /Caixa/);
   assert.match(html, /data-action="open"/);
+});
+
+
+test("rotas de Cardápio e Estoque usam renderizadores modulares e preservam filtros", () => {
+  const app = fixture();
+  app.set("admin", "catalog");
+  assert.match(app.view(), /Cardápio|Produtos/);
+  assert.match(app.view(), /id="adminSearch"/);
+  app.set("admin", "stock");
+  assert.match(app.view(), /Estoque/);
+  assert.match(app.view(), /id="stockFilter"/);
 });

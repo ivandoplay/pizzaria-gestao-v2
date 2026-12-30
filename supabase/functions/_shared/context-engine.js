@@ -1,5 +1,5 @@
-const norm=value=>String(value??"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z0-9\\s?]/g," ").replace(/\\s+/g," ").trim();
-const clean=(value,max=400)=>String(value??"").replace(/[\\u0000-\\u001f\\u007f]/g," ").replace(/\\s+/g," ").trim().slice(0,max);
+const norm=value=>String(value??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9\s?]/g," ").replace(/\s+/g," ").trim();
+const clean=(value,max=400)=>String(value??"").replace(/[\u0000-\u001f\u007f]/g," ").replace(/\s+/g," ").trim().slice(0,max);
 const words=value=>norm(value).split(" ").filter(Boolean);
 const includesAny=(text,items)=>items.some(item=>text.includes(norm(item)));
 
@@ -29,7 +29,7 @@ export function selectConversationContext({message="",history=[],cart={},hasAudi
  const lastAssistantQuestion=lastAssistant.includes("?")?lastAssistant.slice(-500):clean(cart?.lastQuestion,500);
  const lastCustomer=[...safeHistory].reverse().find(x=>x.role==="customer")?.text||"";
  const shortReply=current.length<=64&&(SHORT_ACK.test(current)||SHORT_REFERENCE.test(current)||words(current).length<=5)&&!current.includes("?");
- const question= current.includes("?")||/^(?:qual|quais|quanto|quantos|quantas|como|onde|quando|tem|voces|vocês|aceita|aceitam|entrega|abre|fecha)\\b/.test(t);
+ const question= current.includes("?")||/^(?:qual|quais|quanto|quantos|quantas|como|onde|quando|tem|voces|vocês|aceita|aceitam|entrega|abre|fecha)\b/.test(t);
  let intent="conversation";
  if(shortReply&&(awaiting||lastAssistantQuestion))intent="short_contextual_reply";
  else if(includesAny(t,["quanto custa","quanto fica","quanto sai","preco","valor"]))intent="price_inquiry";

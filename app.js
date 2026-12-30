@@ -7,6 +7,8 @@ import { render as renderPrint } from "./src/interface/pages/print.js";
 import { render as renderReports } from "./src/interface/pages/reports.js";
 import { render as renderTables } from "./src/interface/pages/tables.js";
 import { render as renderCash } from "./src/interface/pages/cash.js";
+import { render as renderCatalog } from "./src/interface/pages/catalog.js";
+import { render as renderStock } from "./src/interface/pages/stock.js";
 const root=document.querySelector("#root"),modal=document.querySelector("#modal"),toast=document.querySelector("#toast");
 const key="pizza-flow-demo-v3";let s;try{s=JSON.parse(localStorage.getItem(key))||seed();if(s.version!==3)s=seed();s=migrateCatalog(s)}catch{s=seed()}
 let actor=s.users[0],page="dashboard",table=1,filter="Todos",theme=localStorage.getItem("pf-theme")||"light",timer;let live=false,revision=0,connections={},aiEnabled=false,busy=false,connected=true,vaultAvailable=false,models={};const expectsGateway=!!document.querySelector('meta[name="pf-runtime"]');const previewDemo=document.querySelector('meta[name="pf-preview"]')?.content==="true";const cloudMode=!expectsGateway&&!previewDemo&&new URLSearchParams(location.search).get("demo")!=="1";let authenticated=false,reportPeriod="today",productSearch="";const pendingRequests=new Map();let tableMode="map",cart=[],cartOrderId=null,orderChannel="salon",batchUncertain=false,deliveryData=null;let pendingSalon=null,restoredActor=null,refreshingState=false,mutationEpoch=0,tableFilter='all';let adminSearch="",catalogTab="all",stockFilter="all",userFilter="all",deliveryFilter="all",printFilter="all";let personaExpanded=false;
@@ -238,7 +240,8 @@ function view(){
   return renderTables(s,actor,{}, {mode:tableMode,filter:tableFilter,tableId:table});
  }
   if(page==="cash")return renderCash(s,actor);
- if(page==="catalog"||page==="stock")return adminCatalog(page==="stock");
+ if(page==="catalog")return renderCatalog(s,actor,{}, {filter:catalogTab,search:adminSearch});
+ if(page==="stock")return renderStock(s,actor,{}, {filter:stockFilter,search:adminSearch});
  if(page==="users")return renderUsers(s,actor,{}, {filter:userFilter,search:adminSearch});if(page==="delivery"&&tableMode==="order"&&orderChannel==="delivery")return orderView(t);
   if(page==="delivery")return renderDelivery(s,actor,{}, {filter:deliveryFilter,search:adminSearch,cloudMode,live});
  if(page==="whatsapp")return whatsappView();

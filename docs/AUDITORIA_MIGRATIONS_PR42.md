@@ -51,3 +51,16 @@ Resultado: sem erro SQL. Isso comprova compatibilidade sintática e de precondi�
 - O teste `ROLLBACK` não cria registros persistentes nem marca migrations como aplicadas.
 - Não foram alteradas configurações da Evolution API.
 - Não foi feito deploy, merge ou promoção da branch.
+
+## Configuração atual dos provedores no banco consultado
+
+Leitura somente dos nomes de chaves (sem ler valores secretos) em 30/12/2026:
+
+- Motor configurado: NVIDIA.
+- Fallback configurado: NVIDIA também; como principal e secundário são iguais, o código novo não trata isso como um segundo motor.
+- IA no banco: habilitada; modo de produção.
+- Chaves/modelos cadastrados: NVIDIA e Groq (Groq permanece apenas para transcrição de áudio).
+- Não existem nomes de chaves OpenRouter ou Kilo cadastrados no Vault consultado.
+- A migration `004` ainda não foi aplicada, portanto o banco ativo ainda não aceita cadastrar OpenRouter/Kilo pela RPC atual.
+
+O smoke test real de NVIDIA do GitHub Actions foi **pulado** porque o secret `NVIDIA_API_KEY` não estava disponível no workflow. Assim, não houve consumo de créditos de modelo nessa rodada. Nenhum teste real OpenRouter/Kilo foi executado.

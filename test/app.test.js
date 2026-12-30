@@ -14,6 +14,7 @@ import * as auditDomain from "../src/domain/audit.js";
 import {render as renderDashboard} from "../src/interface/pages/dashboard.js";
 import {render as renderDelivery} from "../src/interface/pages/delivery.js";
 import {render as renderUsers} from "../src/interface/pages/users.js";
+import {render as renderPrint} from "../src/interface/pages/print.js";
 
 const moduleScope={
   ...catalogDomain,...tableDomain,...orderDomain,...cashDomain,...deliveryDomain,
@@ -23,6 +24,7 @@ const moduleScope={
   domainTableOccupied:tableDomain.tableOccupied,
   renderDelivery,
   renderUsers,
+  renderPrint,
 };
 const stripModules=source=>source
   .replace(/^import\s+[\s\S]*?;\s*/gm,"")
@@ -128,4 +130,15 @@ test("desativação de entregador com entregas em andamento exibe aviso explíci
   assert.match(source, /Nenhuma alteração foi feita no acesso/);
   assert.match(source, /A desativação foi bloqueada porque existe uma entrega em andamento/);
   assert.match(source, /x\.status==="out"/);
+});
+
+
+test("rota de Impressão usa o renderizador modular e mantém filtros e ações", () => {
+  const app = fixture();
+  app.set("admin", "print");
+  const html = app.view();
+  assert.match(html, /Fila de impressão/);
+  assert.match(html, /id="adminSearch"/);
+  assert.match(html, /id="printFilter"/);
+  assert.match(html, /data-action="print"/);
 });

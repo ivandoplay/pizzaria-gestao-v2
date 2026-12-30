@@ -222,7 +222,7 @@ function view(){
   if(page==="dashboard")return renderDashboard(s, actor, {});
  if(page==="tables"){
   if(tableMode==="order")return orderView(t);
-  return renderTables(s,actor,{}, {mode:tableMode,filter:tableFilter,tableId:table});
+  return renderTables(s,actor,{}, {mode:tableMode,filter:tableFilter,tableId:table,allowWhatsAppAttachment:cloudMode});
  }
   if(page==="cash")return renderCash(s,actor);
  if(page==="catalog")return renderCatalog(s,actor,{}, {filter:catalogTab,search:adminSearch});

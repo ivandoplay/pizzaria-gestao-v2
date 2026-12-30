@@ -3,23 +3,23 @@ import {change} from "./core.js";
 export const providers=["nvidia","openrouter","kilo"];
 
 const personalDataPatterns=[
-  /\\b(?:meu nome|me chamo|nome completo|nome\\s*:)/i,
-  /(?:\\+?55\\s*)?\\(?\\d{2}\\)?[\\s.-]*9?\\d{4}[\\s.-]*\\d{4}\\b/,
-  /\\b\\d{3}[.\\s]?\\d{3}[.\\s]?\\d{3}[-\\s]?\\d{2}\\b/,
-  /\\b\\d{2}[.\\s]?\\d{3}[.\\s]?\\d{3}[\\/\\s]?\\d{4}[-\\s]?\\d{2}\\b/,
-  /\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b/i,
-  /\\b\\d{5}-?\\d{3}\\b/,
-  /\\b(?:rua|avenida|av\\.?|travessa|alameda|estrada|rodovia|praca|praça|bairro|endereco|endereço|cep|apartamento|apto|casa|numero|número|n[º°])\\b/i
+  /\b(?:meu nome|me chamo|nome completo|nome\s*:|sou o|sou a|moro em|moro no|resido em|alergia|alergico|alérgico|doenca|doença|medicacao|medicação|remedio|remédio)/i,
+  /(?:\+?55\s*)?\(?\d{2}\)?[\s.-]*9?\d{4}[\s.-]*\d{4}\b/,
+  /\b\d{3}[.\s]?\d{3}[.\s]?\d{3}[-\s]?\d{2}\b/,
+  /\b\d{2}[.\s]?\d{3}[.\s]?\d{3}[\/\s]?\d{4}[-\s]?\d{2}\b/,
+  /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i,
+  /\b\d{5}-?\d{3}\b/,
+  /\b(?:rua|avenida|av\.?|travessa|alameda|estrada|rodovia|praca|praça|bairro|endereco|endereço|cep|apartamento|apto|casa|numero|número|n[º°])\b/i
 ];
 const truthy=value=>value===true||value==="true";
 export function containsPersonalData(value,history=[],existing={}){
-  if(existing?.customer||existing?.address||existing?.items?.some(item=>/\\b(?:alergia|alergico|alérgico|doenca|doença|medicacao|medicação|remedio|remédio)\\b/i.test(String(item?.note||""))))return true;
+  if(existing?.customer||existing?.address||existing?.items?.some(item=>/\b(?:alergia|alergico|alérgico|doenca|doença|medicacao|medicação|remedio|remédio)\b/i.test(String(item?.note||""))))return true;
   const current=String(value??"");
   const entries=Array.isArray(history)?history:[];
   const customerHistory=entries.filter(x=>["customer","cliente","user"].includes(String(x?.role||"").toLowerCase())).map(x=>String(x?.text||""));
   const previousQuestion=[...entries].reverse().find(x=>["assistant","atendente","human"].includes(String(x?.role||"").toLowerCase()));
-  const awaitingPersonal=!!previousQuestion&&/\\b(?:nome|endereco|endereço|telefone|celular|cpf|cep|bairro)\\b/i.test(String(previousQuestion.text||""))&&current.trim().length>1;
-  const combined=[current,...customerHistory].join("\\n");
+  const awaitingPersonal=!!previousQuestion&&/\b(?:nome|endereco|endereço|telefone|celular|cpf|cep|bairro)\b/i.test(String(previousQuestion.text||""))&&current.trim().length>1;
+  const combined=[current,...customerHistory].join("\n");
   return awaitingPersonal||personalDataPatterns.some(pattern=>pattern.test(combined));
 }
 export function providerPrivacyFlags(env={}){

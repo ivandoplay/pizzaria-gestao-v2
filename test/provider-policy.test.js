@@ -23,8 +23,9 @@ test("PII is detected from checkout messages, previous identity prompts and stor
  assert.equal(containsPersonalData("123.456.789-09"),true);
  assert.equal(containsPersonalData("64000-000"),true);
  assert.equal(containsPersonalData("Ivan Silva",[{role:"assistant",text:"Qual é seu nome completo?"}]),true);
- assert.equal(containsPersonalData("Centro",[],{customer:"Ivan"}),true);
- assert.equal(containsPersonalData("Quero mais uma pizza",[],{zone:"Centro"}),true);
+ assert.equal(containsPersonalData("Centro",[{role:"assistant",text:"Qual é seu bairro?"}]),true);
+ assert.equal(containsPersonalData("Quero uma pizza G",[{role:"assistant",text:"Qual é seu nome?"}]),false);
+ assert.equal(containsPersonalData("Quero mais uma pizza",[],{customer:"Ivan",address:"Rua Exemplo 10",zone:"Centro"}),false);
  assert.equal(containsPersonalData("Quero mais uma pizza",[],{items:[{note:"sou alérgico a camarão"}]}),true);
  assert.equal(containsPersonalData("Quero uma pizza calabresa M"),false);
 });

@@ -207,7 +207,7 @@ const system = [
 export async function interpretTurn(state, cart, text, settings, env, fetcher=fetch, audit=null) {
   const context=buildTurnContext(state,cart,text,settings);
   let prompt=system+"\n\nCONTEXTO CONFIÁVEL:\n"+JSON.stringify(context);
-  const providers=providerOrder(settings).filter(p=>!!env[p.toUpperCase()+"_API_KEY"]&&!!(env[p.toUpperCase()+"_MODEL"]||(p==="nvidia"?settings.model:null))).slice(0,3);
+  const providers=providerOrder(settings).filter(p=>!!env[p.toUpperCase()+"_API_KEY"]&&!!(env[p.toUpperCase()+"_MODEL"]||(p==="nvidia"?settings.model:null))).slice(0,2);
   for(const provider of providers) {
     const model=env[provider.toUpperCase()+"_MODEL"]||(provider===settings.provider?settings.model:null);
     for(let attempt=0;attempt<2;attempt++) {

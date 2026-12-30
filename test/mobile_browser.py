@@ -298,7 +298,7 @@ try:
             page.locator('#modal button[data-close]').first.click()
 
             action(page,"aiTab","overview")
-            expect(page.locator(".wa-hero .wa-hero-title")).to_be_visible()
+            expect(page.locator(".wa-status-title-row h2")).to_be_visible()
             check_width(page,"AI assistant")
             action(page,"nav","cash")
             check_width(page,"admin cash")

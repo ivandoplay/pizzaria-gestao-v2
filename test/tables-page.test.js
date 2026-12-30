@@ -64,3 +64,22 @@ test("detalhe de mesa inexistente não quebra a renderização", () => {
   assert.match(html, /Mesa indisponível/);
   assert.match(html, /backTables/);
 });
+
+test("itens WhatsApp ficam protegidos e não oferecem cancelamento individual ou integral", () => {
+  const protectedState = {
+    tables: [{
+      id: 7,
+      name: "Mesa 07",
+      orderId: 70,
+      items: [
+        { id: 701, name: "Pizza WhatsApp", qty: 1, price: 5000, sent: true, source: "whatsapp" },
+        { id: 702, name: "Refrigerante do salão", qty: 1, price: 800, sent: true, source: "salon" },
+      ],
+    }],
+  };
+  const html = compact(render(protectedState, admin, {}, { mode: "detail", tableId: 7 }));
+  assert.match(html, /Pedido WhatsApp · protegido/);
+  assert.match(html, /data-id="702"/);
+  assert.doesNotMatch(html, /data-id="701"/);
+  assert.doesNotMatch(html, /data-action="cancelSalonOrder"/);
+});

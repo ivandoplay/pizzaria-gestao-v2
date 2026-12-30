@@ -1548,7 +1548,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
   if(streetMatch) {let addressText=streetMatch[0].trim();if(zoneMatch){const at=addressText.toLowerCase().lastIndexOf(zoneMatch.name.toLowerCase());if(at>=0&&at+zoneMatch.name.length===addressText.length)addressText=addressText.slice(0,at).trim();}fields.address=addressText;fields.mode="delivery";}
   if(zoneMatch) {fields.zone=zoneMatch.name;if(!fields.mode)fields.mode="delivery";}
   if(methodMatch)fields.method=({pix:"Pix",dinheiro:"Dinheiro",cartao:"Cartão"})[norm(methodMatch[1])];
-  if(Object.keys(fields).length){c={...c,...fields};const hasExplicitItem=/\\b(?:pizza|coca(?:-cola)?|guarana|guaraná|refrigerante|batata frita|bebida)\\b/i.test(raw)&&/\\b(?:quero|queria|gostaria|adiciona|adicione|coloca|coloque|inclui|inclua|mais uma|mais um)\\b/i.test(raw);if(!hasExplicitItem)answer={order:{intent:"update",...fields}};}
+  if(Object.keys(fields).length){c={...c,...fields};const hasExplicitItem=/\b(?:pizza|coca(?:-cola)?|guarana|guaraná|refrigerante|batata frita|bebida)\b/i.test(raw)&&/\b(?:quero|queria|gostaria|adiciona|adicione|coloca|coloque|inclui|inclua|mais uma|mais um)\b/i.test(raw);if(!hasExplicitItem)answer={order:{intent:"update",...fields}};}
  }
  if(!answer&&c.phase!=="confirmed"){
  if(nameValue&&!fulfillmentChoice(short)&&!/\b(?:pagar|pago|pix|cartao|retirada|entrega|dinheiro|pizza|resumo|pode ser)\b/.test(norm(nameValue))&&!zoneMatch&&!state.products.some(p=>norm(p.name)===short)&&/^[\p{L}][\p{L} '-]{1,79}$/u.test(nameValue.trim()))answer={order:{intent:"update",customer:nameValue.trim()}};

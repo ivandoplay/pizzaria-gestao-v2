@@ -81,7 +81,7 @@ const aiNames={nvidia:"NVIDIA",openrouter:"OpenRouter",kilo:"Kilo AI"};
 const aiProviders=["nvidia","openrouter","kilo"];
 const aiRoutes=()=>({primary:s.settings.provider||"nvidia",secondary:s.settings.fallback||"none"});
 let aiSection="overview";
-function currentAiPolicy(){const p=s.settings.ai_policy||{};return {semantic:p.semantic!==false,knowledge:p.knowledge!==false,recommendations:p.recommendations!==false,memory:p.memory!==false,handoff_after:[1,2,3].includes(p.handoff_after)?p.handoff_after:3,provider_attempts:[1,2,3].includes(p.provider_attempts)?p.provider_attempts:3}}
+function currentAiPolicy(){const p=s.settings.ai_policy||{};return {semantic:p.semantic!==false,knowledge:p.knowledge!==false,recommendations:p.recommendations!==false,memory:p.memory===true,handoff_after:[1,2,3].includes(p.handoff_after)?p.handoff_after:3,provider_attempts:[1,2,3].includes(p.provider_attempts)?p.provider_attempts:3}}
 function whatsappView(){
   const aiTab = (id,label,icon) => btn(label,"aiTab",id,aiSection===id?"wa-tab-active":"")+" "+icon;
 

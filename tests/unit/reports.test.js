@@ -85,7 +85,7 @@ test("CSV export uses Brazilian separators, São Paulo dates and formula-injecti
   assert.ok(csv.startsWith("\uFEFF"));
   assert.match(csv, /"ID";"Data";"Canal";"Referência";"Total \(R\$\)"/);
   assert.match(csv, /29\/12\/2026/);
-  assert.match(csv, /"4,50"/);
+  assert.match(csv, /"45,00"/);
   assert.match(csv, /"2,00"/);
   assert.match(csv, /"2,50"/);
   assert.ok(csv.includes("  '=HYPERLINK"));

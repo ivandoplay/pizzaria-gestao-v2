@@ -18,7 +18,8 @@ export function containsPersonalData(value,history=[],existing={}){
   const previousQuestion=[...entries].reverse().find(x=>["assistant","atendente","human"].includes(String(x?.role||"").toLowerCase()));
   const likelyIdentityAnswer=current.trim().length>1&&current.trim().length<=120&&!/[?]/.test(current)&&!/\b(?:quero|queria|gostaria|pizza|calabresa|portuguesa|margherita|coca|guarana|bebida|cardapio|preco|entrega|retirada|pix|cartao|dinheiro|confirmar|adicionar|adiciona|remover|trocar|alterar)\b/i.test(current);
   const awaitingPersonal=!!previousQuestion&&/\b(?:qual (?:(?:e|é) )?(?:o )?seu (?:nome|endereco|endereço|telefone|celular|bairro)|seu nome completo|seu endereco|seu endereço|seu telefone|seu celular|seu cpf|seu cep|me informe (?:seu )?(?:nome|endereco|telefone|bairro)|me diga (?:seu )?(?:nome|endereco|telefone|bairro))\b/i.test(String(previousQuestion.text||""))&&likelyIdentityAnswer;
-  const knownValues=[existing?.customer,existing?.address,existing?.zone].map(value=>String(value||"").trim()).filter(value=>value.length>=3);\n  const noteSensitive=existing?.items?.some(item=>{const note=String(item?.note||"");return personalDataPatterns.some(pattern=>pattern.test(note))||knownValues.some(value=>note.toLowerCase().includes(value.toLowerCase()));});
+  const knownValues=[existing?.customer,existing?.address,existing?.zone].map(value=>String(value||"").trim()).filter(value=>value.length>=3);
+  const noteSensitive=existing?.items?.some(item=>{const note=String(item?.note||"");return personalDataPatterns.some(pattern=>pattern.test(note))||knownValues.some(value=>note.toLowerCase().includes(value.toLowerCase()));});
   return awaitingPersonal||noteSensitive||personalDataPatterns.some(pattern=>pattern.test(current));
 }
 export function providerPrivacyFlags(env={}){

@@ -37,8 +37,9 @@ export function resumoCarrinho(draft){
   return linhas+"\nTotal acumulado: R$ "+(total/100).toFixed(2);
 }
 export function context(state,conversation){return {catalog:state.products.filter(x=>x.active&&(x.stock===null||x.stock>0)).map(({id,name,category,price,prices,stock})=>({id,name,category,priceCents:category==="Pizza"?undefined:price,pricesBySize:category==="Pizza"?prices:undefined,availableUnits:stock})),sizes:state.pizzaSizes.filter(z=>z.active),zones:state.zones,history:conversation.history.slice(-16).map(h=>h.role==="assistant"?{...h,text:stripTestPrefix(h.text)}:h),draft:conversation.draft?.payload||null,resumoCarrinho:conversation.draft?resumoCarrinho(conversation.draft):"Carrinho vazio.",totalCarrinho:conversation.draft?conversation.draft.itens.reduce((s,it)=>s+(it.qty*(it.preco||0)),0):0}}
-export async function httpJson(url,body,headers={},fetcher=fetch){
-  const res=await fetcher(url,{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(body),signal:AbortSignal.timeout(90000),redirect:"error"});
+export async function httpJson(url,body,headers={},fetcher=fetch,timeoutMs=90000){
+  const timeout=Number.isFinite(timeoutMs)?Math.max(1000,Math.min(120000,timeoutMs)):90000;
+  const res=await fetcher(url,{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(body),signal:AbortSignal.timeout(timeout),redirect:"error"});
   if(!res.ok)throw Error("Provedor HTTP "+res.status);
   return res.json();
 }
@@ -68,7 +69,7 @@ export async function chat(provider,model,key,prompt,fetcher=fetch,policy="",his
   const url=provider==="openrouter"?"https://openrouter.ai/api/v1/chat/completions":provider==="kilo"?"https://ai-gateway.kilo.ai/api/v1/chat/completions":"https://integrate.api.nvidia.com/v1/chat/completions";
   const schema=outputSchema&&typeof outputSchema==="object"?outputSchema:BASIC_OUTPUT_SCHEMA;
   const privacy=provider==="openrouter"||provider==="kilo"?{provider:{data_collection:"deny",zdr:true,require_parameters:true,allow_fallbacks:false}}:{};
-  const r=await httpJson(url,{model,messages:[{role:"system",content:"Responda somente no formato JSON exigido pelo esquema."+(policy?"\n"+policy:"")},...turns],temperature:1,top_p:0.95,max_tokens:2048,stream:false,response_format:{type:"json_schema",json_schema:{name:"pizza_flow_response",strict:false,schema}},...privacy,...(provider==="nvidia"&&model==="nvidia/nemotron-3.5-super-vl-120b-a12b"?{reasoning_effort:reasoningEffort==="high"?"high":"low"}:{})},{Authorization:"Bearer "+key},fetcher);
+  const r=await httpJson(url,{model,messages:[{role:"system",content:"Responda somente no formato JSON exigido pelo esquema."+(policy?"\n"+policy:"")},...turns],temperature:1,top_p:0.95,max_tokens:2048,stream:false,response_format:{type:"json_schema",json_schema:{name:"pizza_flow_response",strict:false,schema}},...privacy,...(provider==="nvidia"&&model==="nvidia/nemotron-3.5-super-vl-120b-a12b"?{reasoning_effort:reasoningEffort==="high"?"high":"low"}:{})},{Authorization:"Bearer "+key},fetcher,provider==="nvidia"?45000:35000);
   resolvedModel=typeof r.model==="string"&&r.model.trim()?r.model:model;
   const choice=r.choices?.[0],message=choice?.message;
   if(choice?.finish_reason==="length")throw Error("MODEL_LENGTH");

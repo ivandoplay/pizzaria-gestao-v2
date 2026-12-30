@@ -34,7 +34,13 @@ test("Kilo e OpenRouter usam endpoints próprios e contrato JSON comum",async()=
     });
     assert.equal(result.reply,"OK");
     assert.equal(body.model,"test/model");
-    assert.equal(body.response_format.type,"json_schema");
+    if(provider==="kilo"){
+      assert.equal(body.response_format,undefined);
+      assert.match(body.messages[0].content,/Contrato JSON obrigatório/);
+    }else{
+      assert.equal(body.response_format.type,"json_schema");
+    }
+    assert.equal(body.temperature,0.2);
   }
 });
 

@@ -24,7 +24,7 @@ export async function createUser(actor,data){
  try{await insert("pf_audit",{actor:actor.id,action:"user_create",detail:{profile:user.id,role}})}catch{/* account is valid; do not retry creation */}
  return {id:user.id,name,role,login:email.endsWith("@"+LOGIN_DOMAIN)?email.split("@")[0]:email};
 }
-export async function configuration(){const cfg=await rpc("pf_service_config");return {...cfg,SUPABASE_ANON_KEY:ANON}}
+export async function configuration(){const cfg=await rpc("pf_service_config");return {...cfg,SUPABASE_ANON_KEY:ANON,OPENROUTER_ZDR_ONLY:Deno.env.get("OPENROUTER_ZDR_ONLY")==="true",GROQ_ZDR_ONLY:Deno.env.get("GROQ_ZDR_ONLY")==="true"}}
 export async function serviceEvent(operation,data){return rpc("pf_service_event",{p_operation:operation,p_data:data})}
 export async function catalog(){const [products,zones,sizes]=await Promise.all([select("pf_products","select=id,name,category,price,size_prices,ingredients,stock,min_stock,active&active=eq.true&order=id"),select("pf_zones","select=name,fee&active=eq.true&order=name"),select("pf_pizza_sizes","select=code,name,max_flavors,slices,diameter_cm,serves_min,serves_max,active&active=eq.true&order=max_flavors,code")]);return {products,zones,sizes}}
 export async function equalSecret(a,b){if(typeof a!=="string"||typeof b!=="string"||b.length<32||a.length>2048)return false;const enc=new TextEncoder();const x=new Uint8Array(await crypto.subtle.digest("SHA-256",enc.encode(a))),y=new Uint8Array(await crypto.subtle.digest("SHA-256",enc.encode(b)));let diff=0;for(let i=0;i<x.length;i++)diff|=x[i]^y[i];return diff===0}

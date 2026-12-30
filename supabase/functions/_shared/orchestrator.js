@@ -2,14 +2,14 @@ import {chat,providerOrder} from "./integrations.js";
 import {agentPolicy,recentDialogue,knowledgeCandidates} from "./conversation.js";
 
 export const TURN_INTENTS = Object.freeze([
-  "conversation","inquiry","order_change","checkout","confirmation","handoff","clarify"
+  "conversation","inquiry","order_change","checkout","confirmation","clarify"
 ]);
 
 export const TURN_ACTIONS = Object.freeze([
   "catalog.search","catalog.get_item","store.get_hours","delivery.get_coverage",
   "faq.search","cart.add_items","cart.defer_drink","cart.defer_pizza","cart.update_item","cart.remove_item",
   "cart.get_summary","checkout.set_details","checkout.request_confirmation",
-  "orders.confirm","human.request","media.send_menu"
+  "orders.confirm","media.send_menu"
 ]);
 const TURN_OUTPUT_SCHEMA={
  type:"object",
@@ -88,7 +88,7 @@ export function buildTurnContext(state, cart, text, settings={}) {
       paymentMethods:["Pix","Dinheiro","Cartão"],
       paymentTiming:"Pix, dinheiro ou cartão somente na entrega ou no estabelecimento; nunca antecipado.",
       explicitConfirmationRequired:true,
-      humanHandoffAvailable:true
+      humanHandoffAvailable:false
     }
   };
 }
@@ -111,7 +111,6 @@ function validAction(action) {
     case "checkout.set_details": return object(a.fields) && Object.keys(a.fields).length>0 && typeof a.evidence==="string";
     case "checkout.request_confirmation": return true;
     case "orders.confirm": return true;
-    case "human.request": return typeof a.reason==="string" && a.reason.length>0 && a.reason.length<=300;
     case "media.send_menu": return true;
     default: return false;
   }
@@ -131,13 +130,11 @@ export function validateTurnDecision(raw, context) {
   } : null;
   if(actions.length>12 || actions.some(action=>!validAction(action))) throw Error("TURN_SCHEMA_ACTION");
   if(raw.intent==="confirmation" && (actions.length!==1 || actions[0].name!=="orders.confirm")) throw Error("TURN_CONFIRMATION_ACTION");
-  if(raw.intent==="handoff" && (actions.length!==1 || actions[0].name!=="human.request")) throw Error("TURN_HANDOFF_ACTION");
   if(raw.intent==="clarify" && !clarification && !reply) throw Error("TURN_CLARIFICATION_EMPTY");
   if(raw.intent==="order_change" && actions.length===0 && !clarification && !(context.toolResults||[]).some(r=>r?.ok===true&&["cart.add_items","cart.update_item","cart.remove_item"].includes(r.action))) throw Error("TURN_ORDER_ACTION_REQUIRED");
 
   if(["conversation","inquiry"].includes(raw.intent) && actions.some(a=>["cart.add_items","cart.defer_drink","cart.defer_pizza","cart.update_item","cart.remove_item","checkout.set_details","orders.confirm"].includes(a.name))) throw Error("TURN_INTENT_ACTION_MISMATCH");
   if(actions.some(a=>a.name==="orders.confirm") && raw.intent!=="confirmation") throw Error("TURN_CONFIRMATION_INTENT_MISMATCH");
-  if(actions.some(a=>a.name==="human.request") && raw.intent!=="handoff") throw Error("TURN_HANDOFF_INTENT_MISMATCH");
   // Evidence must be copied from the current customer turn, never inferred from history.
   for(const action of actions) {
     const evidence=action.arguments.evidence;
@@ -169,9 +166,9 @@ const system = [
   "Quando a mesma mensagem trouxer itens e dados de checkout, execute cart.add_items e checkout.set_details no mesmo turno, sem perder nenhuma informação.",
   "Dúvidas sobre preço, produto, horário, entrega ou política exigem a ferramenta correspondente. Use os resultados retornados, não estime nem invente.",
   "Alterações e remoções exigem line_id de uma linha existente no carrinho. Se houver mais de um alvo possível, pergunte qual linha antes de executar.",
-  "Após receber resultado de ferramenta, continue como atendente: explique o que aconteceu e faça a próxima pergunta útil. Não repita uma ferramenta concluída, a menos que o cliente tenha pedido uma nova consulta.",
+  "O atendimento é integralmente automatizado: nunca solicite, ofereça ou tente transferir para uma pessoa. Se o cliente pedir um atendente, continue ajudando diretamente. Se uma ferramenta falhar, preserve o carrinho, tente uma alternativa segura e explique com naturalidade o que ainda precisa ser confirmado.",
   "Use ações somente quando necessárias. Pode propor várias ações independentes no mesmo turno, preservando a ordem e todos os detalhes explicitamente informados.",
-  "CONTRATO EXATO DAS AÇÕES (arguments sempre é um objeto): catalog.search={query,category?}; catalog.get_item={product_id}; store.get_hours={}; delivery.get_coverage={neighborhood?}; faq.search={query}; cart.add_items={items:[{product,qty,size,flavors,extras,note,evidence}]}; cart.defer_drink={evidence}; cart.defer_pizza={evidence,size,clarification}; cart.update_item={line_id,fields,evidence}; cart.remove_item={line_id,evidence}; cart.get_summary={}; checkout.set_details={fields,evidence}; checkout.request_confirmation={}; orders.confirm={}; human.request={reason}; media.send_menu={}. Não invente nomes de ações, não use singular em cart.add_items e não coloque os campos diretamente fora de arguments.",
+  "CONTRATO EXATO DAS AÇÕES (arguments sempre é um objeto): catalog.search={query,category?}; catalog.get_item={product_id}; store.get_hours={}; delivery.get_coverage={neighborhood?}; faq.search={query}; cart.add_items={items:[{product,qty,size,flavors,extras,note,evidence}]}; cart.defer_drink={evidence}; cart.defer_pizza={evidence,size,clarification}; cart.update_item={line_id,fields,evidence}; cart.remove_item={line_id,evidence}; cart.get_summary={}; checkout.set_details={fields,evidence}; checkout.request_confirmation={}; orders.confirm={}; media.send_menu={}. Não invente nomes de ações, não use singular em cart.add_items e não coloque os campos diretamente fora de arguments.",
   "Em cart.add_items, cada item precisa de product e qty inteiros, size como código ou null, flavors e extras como arrays de IDs, note como texto e evidence como trecho literal da mensagem atual. Para bebida, use size:null, flavors:[], extras:[].",
   "Em checkout.set_details, fields aceita somente customer, address, zone, mode, method e changeFor. mode deve ser delivery, pickup ou dine_in; method deve ser Pix, Dinheiro ou Cartão. Não inclua forma de pagamento quando a modalidade for retirada ou consumo local.",
   "Quando o cliente responder afirmativamente à pergunta explícita de confirmação e o carrinho estiver em revisão, use intent confirmation e exatamente uma ação orders.confirm com arguments vazio. Quando ainda estiver faltando qualquer dado ou o resumo não tiver sido apresentado, não confirme; use checkout.request_confirmation apenas depois de preparar um resumo completo.",

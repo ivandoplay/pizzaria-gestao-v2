@@ -54,7 +54,7 @@ Commit adicional de CI: `c788fc2780d725e44452cac9980f4a21b6120dd2`
 - Nenhuma alteração foi feita na configuração ou no webhook da Evolution.
 - A política atual do banco confirma `ai_policy.memory=false`, preservando a decisão de não compartilhar memória entre pedidos.
 - Nenhuma alteração foi publicada na branch `main`.
-- O PR #42 continua aberto em rascunho; não fazer merge enquanto houver divergência de arquitetura e testes pendentes.
+- Atualização de 30/12/2026: o PR #42 foi fechado sem merge; a branch foi preservada. A divergência com `main` continua exigindo reconciliação antes de qualquer nova proposta de integração.
 
 ## Próximos passos obrigatórios
 

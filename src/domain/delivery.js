@@ -52,7 +52,7 @@ export function createDelivery(state, actor, payload) {
     id: jobId,
     kind: "kitchen",
     title: "Delivery #" + d.id,
-    lines: items.map((x) => x.qty + "x " + x.name + (x.note ? " | " + x.note : "")),
+    lines: ["ENTREGA", ...items.map((x) => x.qty + "x " + x.name + (x.note ? " | " + x.note : ""))],
     status: "pending",
     at: new Date().toISOString(),
   });

@@ -38,8 +38,8 @@ A modularização está em andamento e agora já possui nove páginas integradas
 
 - CI mais recente após a implementação dos rótulos de modalidade nos tickets: **452 testes Node aprovados, 0 falhas** (Pizza Flow CI, run 1904).
 - Pizza Flow validation (run 715) também concluiu com sucesso: type-check das Edge Functions, testes Deno do webhook, build e isolamento do preview.
-- Auditoria visual: aprovada em 320×568, 390×844, 768×1024 e 1280×800, sem overflow horizontal ou erros JS não tratados.
-- Smoke mobile browser: aprovado no run 643 para o head de interface `ed16e5cc0ed5a0c5704f9d566fe04835751b4a44`; não houve alterações posteriores em `app.js` ou `src/**`.
+- Auditoria visual: run 416 aprovado em 320×568, 390×844, 768×1024 e 1280×800; 33 capturas por viewport, sem overflow horizontal ou erros JS não tratados.
+- Smoke mobile browser: run 648 aprovado após as alterações do ticket; fluxo de navegador móvel concluído sem falhas.
 - A sequência `202612290003` + `202612300001` + `202612300002` + `202612300003` foi executada em uma única transação de validação no projeto Supabase conectado e revertida com `ROLLBACK`. A transação confirmou a proteção de origem, a associação WhatsApp, a restrição local-only e os rótulos `CONSUMO NO LOCAL`, `RETIRADA · BALCÃO`, `ENTREGA · Endereço:` e `ENTREGA` para delivery manual. Nenhuma alteração persistiu.
 - Durante essa validação, a migration `202612300001` foi ajustada: a proteção de item WhatsApp agora localiza o ponto de inserção sem depender de espaçamento exato na definição SQL existente. A cadeia completa foi reexecutada com sucesso após a correção.
 - Nenhuma migration nova foi aplicada em produção. A impressão física ainda depende de homologação com impressora USB Windows.

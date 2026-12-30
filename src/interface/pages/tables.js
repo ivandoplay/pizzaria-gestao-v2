@@ -12,6 +12,12 @@ const money = (cents = 0) =>
     currency: "BRL",
   });
 
+const fulfillmentLabel = (value) => ({
+  delivery: "Entrega",
+  pickup: "Retirada no balcão",
+  dine_in: "Consumo no local",
+})[value] || "Modalidade não informada";
+
 const escapeHtml = (value) =>
   String(value ?? "").replace(/[&<>"']/g, (char) => ({
     "&": "&amp;",
@@ -97,7 +103,7 @@ function renderDetail(state, table, actor) {
       <div class="dashboard-title">
         <div class="dashboard-eyebrow">SALÃO · COMANDA</div>
         <h1>${escapeHtml(table.name)}</h1>
-        <p>Comanda atual da mesa.${table.source === "whatsapp" ? " · Pedido WhatsApp #" + escapeHtml(table.orderId) + " integrado" : ""}</p>
+        <p>Comanda atual da mesa.${table.source === "whatsapp" ? " · Pedido WhatsApp #" + escapeHtml(table.orderId) + " integrado" + (table.originalFulfillment ? " · modalidade original: " + escapeHtml(fulfillmentLabel(table.originalFulfillment)) : "") : ""}</p>
       </div>
     </section>
     <div class="row section order-toolbar table-tools">

@@ -43,7 +43,7 @@ pizzaria-gestao-v2/
 │   ├── infrastructure/      # Adaptação para tecnologias externas
 │   │   ├── supabase/        # Cliente Supabase (RPCs, Edge Functions)
 │   │   ├── evolution/       # Cliente Evolution API
-│   │   ├── providers/       # Clientes NVIDIA, Gemini, Groq
+│   │   ├── providers/       # Adaptadores NVIDIA, OpenRouter e Kilo; Groq apenas para transcrição
 │   │   └── storage/         # Estado local (arquivo JSON, localStorage)
 │   ├── interface/           # Camada de apresentação (frontend)
 │   │   ├── app.js           # Router principal, inicialização, estado global

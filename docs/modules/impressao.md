@@ -91,5 +91,5 @@ Correções desta etapa:
 - A taxa de entrega só se aplica a entrega residencial; retirada e consumo no local não recebem taxa de entrega.
 - Critério de aceite: o ticket deve mostrar a modalidade correta em todos os caminhos de criação de pedido, inclusive pedido WhatsApp e pedido associado a mesa, preservando a modalidade original quando relevante.
 - Implementação na branch: migration `202612300003_kitchen_ticket_fulfillment_label.sql` atualiza tickets de novos itens do salão (`CONSUMO NO LOCAL`), pedidos WhatsApp (`ENTREGA` / `RETIRADA`) e pedidos de delivery criados manualmente pelo painel (`ENTREGA`). Avisos de cancelamento de item e comanda do salão também identificam `CONSUMO NO LOCAL`. O modo de demonstração prefixa tickets de delivery e salão com a modalidade correspondente.
-- Teste de contrato da migration adicionado em `test/orders-origin.test.js`; CI mais recente passou com 452 testes e zero falhas.
+- Teste de contrato da migration adicionado em `test/orders-origin.test.js`; CI mais recente passou com 453 testes e zero falhas.
 - Ainda pendente: validar a migration SQL funcionalmente em ambiente de homologação/transação revertida e conferir a saída em impressora física. Não aplicada em produção.

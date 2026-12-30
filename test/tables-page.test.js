@@ -83,3 +83,21 @@ test("itens WhatsApp ficam protegidos e não oferecem cancelamento individual ou
   assert.doesNotMatch(html, /data-id="701"/);
   assert.doesNotMatch(html, /data-action="cancelSalonOrder"/);
 });
+
+test("mesa livre oferece vínculo por código e mesa ocupada não oferece vínculo duplicado", () => {
+  const freeHtml = compact(render({
+    tables: [{ id: 11, name: "Mesa 11", items: [] }],
+  }, admin, {}, { mode: "detail", tableId: 11 }));
+  assert.match(freeHtml, /Vincular pedido WhatsApp/);
+  assert.match(freeHtml, /data-action="attachWhatsAppOrder"/);
+
+  const occupiedHtml = compact(render({
+    tables: [{
+      id: 12,
+      name: "Mesa 12",
+      orderId: 120,
+      items: [{ id: 1201, name: "Pizza", qty: 1, price: 4000, sent: true }],
+    }],
+  }, admin, {}, { mode: "detail", tableId: 12 }));
+  assert.doesNotMatch(occupiedHtml, /data-action="attachWhatsAppOrder"/);
+});

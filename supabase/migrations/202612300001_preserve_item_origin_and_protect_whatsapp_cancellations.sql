@@ -48,6 +48,13 @@ begin
   needle := '''channel'',case when o.channel=''salon'' then ''salão'' else ''delivery'' end,''ref''';
   if strpos(d,needle)=0 then raise exception 'Could not locate sales snapshot fields'; end if;
   d := replace(d,needle,'''channel'',case when o.channel=''salon'' then ''salão'' else ''delivery'' end,''source'',o.source,''ref''');
+  -- An attached order is accounted as salon consumption; its former delivery fee
+  -- must not inflate the table bill or today's salon order amount.
+  d := replace(d,'),0)+o.fee', '),0)+case when o.channel=''delivery'' then o.fee else 0 end');
+  needle := '''id'',o.id,''channel'',o.channel,''fulfillment''';
+  if strpos(d,needle)>0 then
+    d := replace(d,needle,'''id'',o.id,''channel'',o.channel,''source'',o.source,''fulfillment''');
+  end if;
   execute d;
 end
 $migration$;

@@ -145,7 +145,7 @@ test("NVIDIA may request confirmation only after the server builds a complete re
  assert.equal(result.cart.phase,"review");
  assert.equal(result.cart.awaiting,"review");
  assert.ok(result.cart.quote);
- assert.match(result.reply,/Confira seu pedido/i);
+ assert.match(result.reply,/Resumo do pedido/i);
 });
 
 test("autonomous loop suppresses a repeated completed tool action and uses its prior result",async()=>{

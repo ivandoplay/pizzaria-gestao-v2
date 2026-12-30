@@ -77,3 +77,16 @@ Não alterar esse comportamento sem confirmação do coordenador. A decisão pre
 - A configuração de Evolution é por instância e usa headers customizados suportados pela API; o código lê a configuração existente, só altera a instância exclusiva Pizza Flow e confirma o resultado após salvar.
 - Teste automatizado atualizado para exigir ambos os cabeçalhos e rejeitar uma configuração com Authorization customizado.
 - Ainda depende de publicar a Edge Function e aplicar a configuração na Evolution após homologação; nenhuma dessas ações foi executada nesta etapa.
+
+
+## Runbook de release do webhook corrigido
+
+1. Confirmar que a IA está desativada (`settings.enabled=false`) e que existe backup operacional da configuração atual da Evolution.
+2. Publicar, somente após aprovação explícita, `pizza-flow-whatsapp` e `pizza-flow-admin` da mesma revisão. A primeira valida `x-pf-webhook-secret`; a segunda configura e verifica os headers da Evolution.
+3. Confirmar que `SUPABASE_ANON_KEY` está disponível no ambiente da Edge Function. A chave pública segue no header `apikey`; `SUPABASE_SERVICE_ROLE_KEY` nunca é enviado à Evolution.
+4. Pela operação administrativa autenticada, configurar o webhook da instância exclusiva `pizzaflow`. A rotina deve ler antes, preservar destino externo, salvar `apikey` + `x-pf-webhook-secret` e reler para confirmar `verified=true`.
+5. Com `test_mode=true` e um número de teste autorizado, enviar uma mensagem sintética, verificar HTTP 200, deduplicação, fila, resposta e ausência de pedido real/ impressão.
+6. Conferir os logs do gateway: desaparecimento de `apikey.authorization.error=invalid`, ausência de 401/400 do webhook e processamento concluído no inbox.
+7. Somente após homologação e autorização, sair do modo de teste e habilitar o atendimento real.
+
+**Não executar a sequência em produção sem autorização específica.** A mudança é coordenada porque a versão antiga não valida o segredo próprio e a nova depende dos dois headers corretos.

@@ -321,6 +321,7 @@ export function change(state, actor, action, p = {}) {
       upsertZone(s, p);
       break;
     case "delivery":
+      allow("admin", "cash");
       return createDelivery(s, actor, p);
     case "dispatch":
       allow("admin", "cash");

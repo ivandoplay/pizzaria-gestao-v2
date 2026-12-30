@@ -102,6 +102,7 @@ test("cancelamento no cloud aparece somente para retirada e consumo local", () =
   const html = compact(render(state, { role: "admin" }, {}, { cloudMode: true }));
   assert.doesNotMatch(html, /data-action="cancelDelivery" data-id="10"/);
   assert.match(html, /data-action="cancelDelivery" data-id="12"/);
+  assert.match(html, /data-action="cancelDelivery" data-id="13"/);
   assert.doesNotMatch(html, /data-action="cancelDelivery" data-id="11"/);
   assert.doesNotMatch(html, /data-action="cancelDelivery" data-id="14"/);
 });

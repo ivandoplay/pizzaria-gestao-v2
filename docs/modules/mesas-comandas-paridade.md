@@ -124,3 +124,5 @@ O fluxo de pedido permanece acoplado ao `app.js` por decisão de segurança e pa
 - A migration ainda não foi aplicada em produção; testes automatizados Node/CI e homologação funcional continuam pendentes.
 
 - Ao converter um pedido de delivery para consumo em mesa, a taxa de entrega deixa de compor o total da comanda; a taxa continua no registro original, mas a contabilização da mesa considera apenas os itens.
+
+- A validação SQL foi repetida com as migrations anteriores de cancelamento e aviso à cozinha aplicadas em sequência, seguida da nova migration, dentro de uma única transação revertida. Isso confirmou a compatibilidade com as funções dedicadas já existentes.

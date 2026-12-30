@@ -37,7 +37,7 @@ export function render(state, actor, actions = {}, ui = {}) {
   const visible = controlled.filter((product) => {
     const statusMatches = filter === "all"
       || (filter === "low" && product.active && product.stock <= product.min)
-      || (filter === "zero" && product.active && product.stock === 0)
+      || (filter === "zero" && product.stock === 0)
       || (filter === "inactive" && !product.active);
     return statusMatches && matches(product, query);
   });

@@ -11,9 +11,7 @@ const fake=order=>async(url,init)=>{
  if(Array.isArray(order.items)&&order.items.length)actions.push({name:"cart.add_items",arguments:{items:order.items.map(item=>({...item,size:item.size??null,flavors:item.flavors||[],extras:item.extras||[],note:item.note||"",evidence}))}});
  const fields=Object.fromEntries(["customer","address","zone","mode","method","changeFor"].filter(key=>order[key]!=null).map(key=>[key,order[key]]));
  if(order.address&&!fields.mode)fields.mode="delivery";
- if(fields.zone)actions.push({name:"delivery.get_coverage",arguments:{neighborhood:fields.zone}});
  if(Object.keys(fields).length)actions.push({name:"checkout.set_details",arguments:{fields,evidence}});
- if(actions.length)actions.push({name:"cart.get_summary",arguments:{}});
  const ready=!!fields.customer&&!!fields.method&&(fields.mode==="pickup"||fields.mode==="dine_in"||!!fields.address);
  if(ready)actions.push({name:"checkout.request_confirmation",arguments:{}});
  const decision={intent:actions.length?"order_change":"conversation",reply:"OK",actions,clarification:null,dadosParciais:null};

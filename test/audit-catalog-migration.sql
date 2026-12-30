@@ -25,8 +25,17 @@ begin
  end if;
  if position('servesMin' in pg_get_functiondef('private.pf_snapshot()'::regprocedure))=0 then raise exception 'Snapshot missing metadata';end if;
  if position('ingredients' in pg_get_functiondef('private.pf_action(text,jsonb,uuid)'::regprocedure))=0 then raise exception 'Action missing metadata';end if;
+ if position('KILO_API_KEY' in pg_get_functiondef('private.pf_config_set(jsonb)'::regprocedure))=0
+    or position('OPENROUTER_API_KEY' in pg_get_functiondef('private.pf_config_set(jsonb)'::regprocedure))=0
+    or position('KILO_MODEL' in pg_get_functiondef('private.pf_config_set(jsonb)'::regprocedure))=0
+    or position('OPENROUTER_MODEL' in pg_get_functiondef('private.pf_config_set(jsonb)'::regprocedure))=0 then raise exception 'Secure provider key allowlist missing';end if;
+ if position('kilo' in pg_get_functiondef('private.pf_snapshot()'::regprocedure))=0
+    or position('openrouter' in pg_get_functiondef('private.pf_snapshot()'::regprocedure))=0 then raise exception 'Provider status snapshot missing';end if;
+ if position('kilo' in pg_get_functiondef('private.pf_action(text,jsonb,uuid)'::regprocedure))=0
+    or position('openrouter' in pg_get_functiondef('private.pf_action(text,jsonb,uuid)'::regprocedure))=0 then raise exception 'Provider routing validation missing';end if;
+ raise notice 'PF_MULTI_PROVIDER_MIGRATION_PASSED';
  raise notice 'PF_CATALOG_DB_CHECKS_PASSED';
-end $$;
+end $;
 
 -- Exercise actual RPCs as synthetic authenticated admins and ordinary staff.
 insert into auth.users(id,aud,role,email) values

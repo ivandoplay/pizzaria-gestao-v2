@@ -21,7 +21,7 @@ test("a side price question keeps an active cart intact",()=>{
 test("checkout context and unresolved slot are carried without exposing personal values",()=>{
  const result=selectConversationContext({message:"Centro",history:[{role:"atendente",text:"Qual é o seu bairro?"}],cart:{phase:"collect",awaiting:"zone",zone:"Centro",customer:"Ivan",address:"Rua particular 123",items:[]}});
  assert.equal(result.conversationState.awaiting,"zone");
- assert.equal(result.conversationState.lastAssistantQuestion,"Qual é o seu bairro?");
+ assert.equal(result.conversationState.lastAssistantQuestion,null);
  assert.ok(result.selectedSkills.some(x=>x.id==="context_checkout"));
  assert.doesNotMatch(JSON.stringify(result),/Rua particular 123|Ivan/);
 });
@@ -56,4 +56,25 @@ test("a correction is recognized without clearing existing cart context",()=>{
  assert.equal(result.conversationState.hasActiveCart,true);
  assert.ok(result.selectedSkills.some(x=>x.id==="context_order_change"));
  assert.ok(result.selectedSkills.some(x=>x.id==="context_correction"));
+});
+
+test("a short contextual affirmative is recognized but remains guidance, not authorization",()=>{
+ const result=selectConversationContext({message:"Pode sim",history:[{role:"atendente",text:"Posso confirmar o resumo do pedido?"}],cart:{phase:"review",awaiting:"review",quote:{total:4800},items:[{product:1}]}});
+ assert.equal(result.intent,"short_contextual_reply");
+ assert.equal(result.conversationState.shortReply,true);
+ assert.ok(result.selectedSkills.some(x=>x.id==="context_short_reply"));
+});
+
+test("sensitive data inside a stored last question is never copied into model context",()=>{
+ const result=selectConversationContext({message:"Quero conferir um detalhe",cart:{phase:"collect",awaiting:"upsell",items:[{product:1}],lastQuestion:"Cliente: Pessoa Fictícia Identificável Endereço: Rua das Acácias Secretas 912"}});
+ const serialized=JSON.stringify(result);
+ assert.doesNotMatch(serialized,/Acácias Secretas|912|Pessoa Fictícia Identificável/);
+ assert.equal(result.conversationState.lastAssistantQuestion,null);
+ assert.equal(result.conversationState.shortReply,false);
+});
+
+test("a short sentence is not automatically treated as an acknowledgment",()=>{
+ const result=selectConversationContext({message:"Quero conferir um detalhe",cart:{phase:"collect",awaiting:"upsell",items:[]}});
+ assert.equal(result.conversationState.shortReply,false);
+ assert.notEqual(result.intent,"short_contextual_reply");
 });

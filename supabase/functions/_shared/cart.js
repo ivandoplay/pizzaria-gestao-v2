@@ -2159,6 +2159,12 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   applyMode(cart,requestedMode);
   return {...finishSelection(state,cart),rule:"deterministic_fulfillment_choice",fallback:false,modelUsed:false};
  }
+ // Customer identity is sensitive data: capture it locally instead of sending it to an AI provider.
+ if(cart.items.length&&cart.awaiting==="name"){
+  const candidate=String(text||"").trim().replace(/^(?:meu nome (?:é|e)|me chamo|nome(?:\s*(?:é|e|:))?)\s+/iu,"").trim();
+  const valid=/^[\p{L}][\p{L}'-]*(?:\s+[\p{L}][\p{L}'-]*){0,4}$/u.test(candidate)&&candidate.length<=80&&!/\b(?:sim|nao|oi|ola|ok|pix|dinheiro|cartao|entrega|retirada|troco|pizza|pedido)\b/iu.test(candidate);
+  if(valid){cart.customer=candidate;return {...finishSelection(state,cart),rule:"deterministic_customer_name",fallback:false,modelUsed:false};}
+ }
  const toolResults=[];
  const executedActions=new Set();
  const actionAttempts=new Map();

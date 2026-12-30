@@ -16,6 +16,7 @@ import {render as renderDelivery} from "../src/interface/pages/delivery.js";
 import {render as renderUsers} from "../src/interface/pages/users.js";
 import {render as renderPrint} from "../src/interface/pages/print.js";
 import {render as renderReports} from "../src/interface/pages/reports.js";
+import {render as renderTables} from "../src/interface/pages/tables.js";
 
 const moduleScope={
   ...catalogDomain,...tableDomain,...orderDomain,...cashDomain,...deliveryDomain,
@@ -27,6 +28,7 @@ const moduleScope={
   renderUsers,
   renderPrint,
   renderReports,
+  renderTables,
 };
 const stripModules=source=>source
   .replace(/^import\s+[\s\S]*?;\s*/gm,"")
@@ -153,4 +155,16 @@ test("rota de Relatórios usa o renderizador modular e preserva período/exporta
   assert.match(html, /Relatórios/);
   assert.match(html, /id="reportPeriod"/);
   assert.match(html, /data-action="export"/);
+});
+
+
+test("rota de Mesas usa renderizador modular em mapa e detalhe, preservando carrinho legado", () => {
+  const app = fixture();
+  app.set("admin", "tables", "map");
+  assert.match(app.view(), /Mesas e comandas/);
+  assert.match(app.view(), /data-action="tableSelect"/);
+  app.set("waiter", "tables", "detail");
+  assert.match(app.view(), /Adicionar novo pedido/);
+  app.set("waiter", "tables", "order");
+  assert.match(app.view(), /Novo pedido/);
 });

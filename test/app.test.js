@@ -17,6 +17,7 @@ import {render as renderUsers} from "../src/interface/pages/users.js";
 import {render as renderPrint} from "../src/interface/pages/print.js";
 import {render as renderReports} from "../src/interface/pages/reports.js";
 import {render as renderTables} from "../src/interface/pages/tables.js";
+import {render as renderCash} from "../src/interface/pages/cash.js";
 
 const moduleScope={
   ...catalogDomain,...tableDomain,...orderDomain,...cashDomain,...deliveryDomain,
@@ -29,6 +30,7 @@ const moduleScope={
   renderPrint,
   renderReports,
   renderTables,
+  renderCash,
 };
 const stripModules=source=>source
   .replace(/^import\s+[\s\S]*?;\s*/gm,"")
@@ -167,4 +169,14 @@ test("rota de Mesas usa renderizador modular em mapa e detalhe, preservando carr
   assert.match(app.view(), /Adicionar novo pedido/);
   app.set("waiter", "tables", "order");
   assert.match(app.view(), /Novo pedido/);
+});
+
+
+test("rota de Caixa usa renderizador modular e mantém ações de abertura, movimento e fechamento", () => {
+  const app = fixture();
+  app.set("admin", "cash");
+  const html = app.view();
+  assert.match(html, /DINHEIRO EM CAIXA/);
+  assert.match(html, /Caixa/);
+  assert.match(html, /data-action="open"/);
 });

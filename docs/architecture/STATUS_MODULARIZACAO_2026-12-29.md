@@ -36,16 +36,13 @@ A modularização está em andamento e agora já possui nove páginas integradas
 
 ## Validação atual
 
-No head de código validado em 30/12/2026 (`ed16e5cc0ed5a0c5704f9d566fe04835751b4a44`; workflows 1881 e 692):
-
-- 445 testes Node aprovados, 0 falhas.
-- Type-check das Supabase Edge Functions aprovado.
-- Testes Deno dos primitives do webhook aprovados.
-- Build estático e validação de isolamento do preview Cloudflare aprovados.
-- Verificação de sintaxe JavaScript, testes unitários, suíte completa, compilação Python do agente de impressão e artefato `dist/index.html` aprovados.
-- A validação SQL funcional de associação WhatsApp à mesa passou em transação revertida, cobrindo idempotência, origem dos itens, proteção de cancelamento, snapshot e cálculo sem taxa de entrega.
-- Auditoria visual/mobile ainda precisa ser repetida no head atual após as mudanças da interface de Mesas.
-- Não considerar smoke real NVIDIA aprovado: os testes desta rodada validaram o contrato com mocks, não uma chamada autenticada ao provedor.
+- CI mais recente após a implementação dos rótulos de modalidade nos tickets: **452 testes Node aprovados, 0 falhas** (Pizza Flow CI, run 1904).
+- Pizza Flow validation (run 715) também concluiu com sucesso: type-check das Edge Functions, testes Deno do webhook, build e isolamento do preview.
+- Auditoria visual: aprovada em 320×568, 390×844, 768×1024 e 1280×800, sem overflow horizontal ou erros JS não tratados.
+- Smoke mobile browser: aprovado no run 643 para o head de interface `ed16e5cc0ed5a0c5704f9d566fe04835751b4a44`; não houve alterações posteriores em `app.js` ou `src/**`.
+- A migration `202612300003_kitchen_ticket_fulfillment_label.sql` foi executada em uma transação de validação no projeto Supabase conectado e revertida com `ROLLBACK`. A transação confirmou que as funções SQL resultantes contêm os rótulos `CONSUMO NO LOCAL`, `RETIRADA · BALCÃO` e `ENTREGA · Endereço:`. Nenhuma alteração persistiu.
+- Nenhuma migration nova foi aplicada em produção. A impressão física ainda depende de homologação com impressora USB Windows.
+- Smoke real NVIDIA/OpenRouter/Kilo não foi aprovado: os testes automatizados usam mocks; credenciais e chamadas autenticadas reais ainda não foram homologadas.
 
 ## Próximos passos
 
@@ -75,7 +72,7 @@ No head de código validado em 30/12/2026 (`ed16e5cc0ed5a0c5704f9d566fe04835751b
 - Cancelamento individual de item WhatsApp e cancelamento integral da comanda com itens WhatsApp ativos são bloqueados no domínio e no banco.
 - O pf_action recebe os casos attachWhatsAppOrder e cancelSalonOrder; o snapshot retorna origem da comanda e dos itens.
 - A migration passou por execução transacional de validação com rollback no schema Supabase conectado. Nenhuma alteração persistiu no banco.
-- A interface e os testes estão na branch feature. CI atual passou: 445 testes Node, 0 falhas; type-check Deno, testes do webhook, build e isolamento do preview aprovados. Teste SQL funcional transacional passou para associação, retry idempotente, origem dos itens, bloqueios de cancelamento, snapshot e cálculo sem taxa de entrega. Auditoria visual/mobile do head atual ainda pendente; migration e deploy continuam fora de produção.
+- A interface e os testes estão na branch feature. CI atual passou: 452 testes Node, 0 falhas; type-check Deno, testes do webhook, build e isolamento do preview aprovados. Teste SQL funcional transacional passou para associação, retry idempotente, origem dos itens, bloqueios de cancelamento, snapshot e cálculo sem taxa de entrega. Auditoria visual e smoke mobile aprovados para o código de interface; migration e deploy continuam fora de produção.
 
 - Regra inicial posteriormente refinada: a associação à mesa foi restringida a pedidos originalmente de retirada ou consumo no local. Delivery residencial não pode ser vinculado à mesa; a migration `202612300002_restrict_whatsapp_table_attachment_to_local_fulfillment.sql` substitui a regra anterior de conversão.
 
@@ -100,7 +97,7 @@ No head de código validado em 30/12/2026 (`ed16e5cc0ed5a0c5704f9d566fe04835751b
 ## Regra de modalidade refinada — 30/12/2026
 
 - O gerente esclareceu a diferença operacional entre delivery, retirada e consumo no local: somente entrega residencial cobra taxa de entrega; retirada e consumo no salão não cobram essa taxa.
-- A apresentação também depende da modalidade: embalagem de transporte para delivery/retirada e recipiente de serviço no salão para consumo local (ex.: batata frita).
+- Decisão final do gerente: não criar configuração de embalagem/apresentação por produto. O ticket identifica a modalidade e a cozinha interpreta a forma adequada de preparar, embalar ou servir.
 - A associação de pedido WhatsApp a mesa foi restringida na migration `202612300002_restrict_whatsapp_table_attachment_to_local_fulfillment.sql`: somente `pickup` e `dine_in` são elegíveis. Pedido `delivery` não pode ser convertido silenciosamente em comanda de mesa.
 - Teste de contrato da migration adicionado em `test/orders-origin.test.js`.
 - CI após essa alteração: 451 testes Node aprovados, 0 falhas; Pizza Flow validation também passou em type-check Deno, testes do webhook, build e isolamento do preview.
@@ -114,7 +111,7 @@ No head de código validado em 30/12/2026 (`ed16e5cc0ed5a0c5704f9d566fe04835751b
 - Tickets de pedidos WhatsApp passam a usar `ENTREGA · Endereço:` ou `RETIRADA · BALCÃO`.
 - Teste de contrato incluído em `test/orders-origin.test.js`.
 - CI `Pizza Flow CI` (run 1904) e `Pizza Flow validation` (run 715) concluíram com sucesso; 452 testes Node passaram, 0 falhas. Type-check Deno, testes do webhook, isolamento do preview e build também passaram.
-- A migration ainda não foi validada por execução SQL funcional e não foi aplicada em produção. A impressão física ainda depende de homologação com impressora USB Windows.
+- A migration foi validada em transação SQL revertida com ROLLBACK; não foi aplicada em produção. A impressão física ainda depende de homologação com impressora USB Windows.
 
 
 ## Decisão do gerente — modalidade exibida no ticket (30/12/2026)

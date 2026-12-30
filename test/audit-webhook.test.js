@@ -68,7 +68,7 @@ test("audit 14: valid repeated replies never count as comprehension failures",as
  threadCart=null;finished=[];
  for(const [i,text] of ["Horários?","Horários?","Horários?","Horários?","Qual a taxa de entrega no Centro?","Qual a taxa de entrega no Centro?","Qual a taxa de entrega no Centro?","Qual a taxa de entrega no Centro?","Oi","Oi","Oi","Oi","Boa noite"].entries()){
   claimed=false;payload={id:"repeat-"+i,jid:"00000000000@s.whatsapp.net",name:"Synthetic",text,audio:false,instance:"pizzaflow"};
-  const res=await handler(new Request("https://test.invalid",{method:"POST",headers:{Authorization:"Bearer "+secret,"Content-Type":"application/json"},body:JSON.stringify({instance:"pizzaflow",event:"pf.queue.drain"})}));
+  const res=await handler(new Request("https://test.invalid",{method:"POST",headers:{apikey:"synthetic-anon","x-pf-webhook-secret":secret,"Content-Type":"application/json"},body:JSON.stringify({instance:"pizzaflow",event:"pf.queue.drain"})}));
   assert.equal(res.status,200);assert.equal(threadCart.misses,0,text);assert.ok(!finished.at(-1).handoff,text);
  }
 });

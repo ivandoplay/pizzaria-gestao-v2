@@ -1,7 +1,7 @@
 # Auditoria de paridade — Cardápio e estoque
 
 **Data:** 29/12/2026  
-**Estado:** paridade dos renderizadores ampliada; integração com o router continua pendente.
+**Estado:** renderizadores integrados ao router em 30/12/2026; filtros, busca e ações usam os handlers existentes.
 
 ## Runtime atual
 
@@ -91,7 +91,7 @@ Nenhum módulo pode substituir a tela atual enquanto não preservar as ações e
 - Conteúdo dinâmico escapado antes da renderização.
 - Produtos sem controle de estoque não aparecem na lista de saldos.
 
-### Semântica preservada
+### Integração e contrato de eventos\n\n- Cardápio usa `id="adminSearch"` e `data-action="catalogTab|product|pizzaSize"`, compatíveis com os listeners e handlers globais.\n- Estoque usa `id="adminSearch"`, `id="stockFilter"` e `data-action="stock|product"`.\n- A busca normaliza acentos e caixa; "agua" encontra "Água" e a categoria adicional também é pesquisável como "Borda recheada".\n- Ações de cadastro/edição/movimentação continuam no `app.js`; os módulos só renderizam.\n- O router passa `catalogTab`/`stockFilter` e a busca compartilhada `adminSearch`.\n\n### Semântica preservada
 - O contador e o filtro de estoque baixo seguem a regra atual do runtime: produto ativo com saldo menor ou igual ao mínimo, incluindo saldo zero. O contador de esgotados permanece separado; por isso um produto zerado pode compor ambos os indicadores.
 - O filtro **Esgotados** reproduz a semântica do runtime atual: saldo zero aparece mesmo se o produto estiver inativo; o cartão continua identificando o produto como Inativo. O filtro **Inativos** continua mostrando todos os inativos, independentemente do saldo.
 - Preços permanecem em centavos no estado e são formatados em reais somente na interface.
@@ -109,7 +109,7 @@ Nenhum módulo pode substituir a tela atual enquanto não preservar as ações e
 4. Validar desktop/mobile e os fluxos reais de cadastro, edição, preço por tamanho e movimentação.
 5. Somente então considerar a integração; até lá, o runtime legado continua sendo a tela operacional.
 
-## Contrato de integração com o router — pendente
+## Contrato de integração com o router — concluído
 
 A integração deve reutilizar o estado e os handlers existentes em `app.js`, sem criar uma segunda camada de mutação.
 

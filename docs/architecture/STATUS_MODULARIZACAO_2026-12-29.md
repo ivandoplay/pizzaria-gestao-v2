@@ -43,15 +43,16 @@ No head de código `ee8b54e60f3817c1cec57aee5d7a6d386fa52333`:
 - Testes Deno dos primitives do webhook aprovados.
 - Build e validação de isolamento do preview Cloudflare aprovados.
 - Regressões de contexto/model coverage aprovadas.
-- Auditoria visual e navegador mobile ainda estavam em execução na última consulta.
+- Auditoria visual passou.
+- Navegador mobile passou em 6 viewports gerais, 4 larguras administrativas e 2 viewports de benchmark; sem overflow horizontal nos cenários cobertos.
 - Smoke real NVIDIA não deve ser considerado aprovado sem credencial `NVIDIA_API_KEY` e execução efetiva do step.
 
 ## Próximos passos
 
-1. Concluir e registrar os resultados da auditoria visual e do navegador mobile no head atual.
+1. Manter a regressão visual/mobile como gate para alterações futuras.
 2. Finalizar a paridade de Delivery, incluindo criação/carrinho, estados de fulfillment e a decisão de aviso à cozinha no cancelamento, sem duplicar handlers.
 3. Completar extração do carrinho de Mesas sem duplicar o estado/handler; auditar regressões entre Mesas e Caixa, pois compartilham pedido, recebimento e impressão.
-4. Completar Cardápio e Estoque e integrar cada página somente após testes de paridade.
+4. Homologar cadastro/edição de produtos, tamanhos, preços e movimentações em ambiente isolado; as páginas já estão integradas.
 5. Manter WhatsApp e IA por último; decisões sobre autonomia, fallback, privacidade e intervenção devem ser validadas com o gerente.
 6. Revisar o PR #42 inteiro antes de retirar o estado draft; não fazer merge ou deploy sem autorização.
 

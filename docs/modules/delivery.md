@@ -173,3 +173,12 @@ O renderizador `src/interface/pages/delivery.js` foi ampliado para cobrir:
 - O router deve continuar usando os handlers existentes, sem duplicar mutações nem permissões.
 - A integração só poderá substituir o runtime quando também cobrir criação do pedido e carrinho, formulários de confirmação/pagamento, estado de carregamento/erro e regressões de caixa, estoque, impressão e relatórios.
 
+
+## 14. Integração com o runtime — concluída nesta etapa
+
+- `app.js` importa `renderDelivery` de `src/interface/pages/delivery.js`.
+- A rota de Delivery usa o renderizador extraído; a tela de criação/edição de pedido continua no fluxo legado `orderView()`, sem reimplementar carrinho.
+- Os campos mantêm os IDs `adminSearch` e `deliveryFilter`, conectando-se aos listeners existentes de busca, preservação de cursor e filtro.
+- As ações emitidas pelo módulo continuam sendo tratadas pelo listener delegado existente em `app.js`.
+- A cobertura de integração verifica a presença do renderizador na rota e os IDs dos listeners.
+- A migração não altera handlers de domínio, persistência, pagamentos ou estoque.

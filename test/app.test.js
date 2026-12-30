@@ -11,6 +11,7 @@ import * as printDomain from "../src/domain/print.js";
 import * as settingsDomain from "../src/domain/settings.js";
 import * as conversationDomain from "../src/domain/conversations.js";
 import * as auditDomain from "../src/domain/audit.js";
+import {reportIncludes,reportPeriodStart,buildReportCsv} from "../src/domain/reports.js";
 import {render as renderDashboard} from "../src/interface/pages/dashboard.js";
 import {render as renderDelivery} from "../src/interface/pages/delivery.js";
 import {render as renderUsers} from "../src/interface/pages/users.js";
@@ -25,6 +26,7 @@ import {renderOrderBuilder} from "../src/interface/pages/order-builder.js";
 const moduleScope={
   ...catalogDomain,...tableDomain,...orderDomain,...cashDomain,...deliveryDomain,
   ...userDomain,...printDomain,...settingsDomain,...conversationDomain,...auditDomain,
+  reportIncludes,reportPeriodStart,buildReportCsv,
   cashShiftSummary:cashDomain.shiftSummary,
   domainCents:catalogDomain.cents,
   domainTableOccupied:tableDomain.tableOccupied,

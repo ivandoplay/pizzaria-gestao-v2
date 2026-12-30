@@ -141,7 +141,7 @@ test("desativação de entregador com entregas em andamento exibe aviso explíci
   assert.match(source, /Este entregador ainda tem entregas em andamento/);
   assert.match(source, /Nenhuma alteração foi feita no acesso/);
   assert.match(source, /A desativação foi bloqueada porque existe uma entrega em andamento/);
-  assert.match(source, /x\.status==="out"/);
+  assert.match(source, /\["out","failed"\]\.includes\(x\.status\)/);
 });
 
 

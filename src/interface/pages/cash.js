@@ -3,7 +3,7 @@
 // Página de caixa
 // ============================================================================
 
-import { shiftSummary } from "../domain/cash.js";
+import { shiftSummary } from "../../domain/cash.js";
 
 export function render(state, actor, actions) {
   const z = shiftSummary(state);

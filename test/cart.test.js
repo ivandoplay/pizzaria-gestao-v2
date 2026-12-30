@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {seed} from "../supabase/functions/_shared/core.js";
 import {cartTurnLegacyForTests as cartTurn,cartTurnAi} from "../supabase/functions/_shared/cart.js";
-const s=seed(),settings={provider:"nvidia",emoji:false},env={NVIDIA_API_KEY:"fake",NVIDIA_MODEL:"nvidia/nemotron-3.5-super-vl-120b-a12b"};
+const s=seed(),settings={provider:"nvidia",emoji:false},env={NVIDIA_API_KEY:"fake",NVIDIA_MODEL:"nvidia/nemotron-3.5-super-vl-120b-a12b",PF_SYNTHETIC_TEST_DATA:true};
 const fake=order=>async(url,init)=>{
  const body=JSON.parse(init?.body||"{}");
  const message=[...(body.messages||[])].reverse().find(m=>m.role==="user")?.content||"";

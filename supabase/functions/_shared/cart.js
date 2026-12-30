@@ -236,7 +236,7 @@ function fullMenu(state){
 const onsite=c=>c.mode==="pickup"||c.mode==="dine_in";
 const modeQuestion="Como você prefere receber seu pedido: posso entregar, deixar para você retirar no balcão ou preparar para comer aqui. Pode me responder por mensagem ou mandar um áudio, do jeito que ficar melhor para você.";
 function fulfillmentChoice(text){
- const t=norm(text).replace(/[?!.,]+$/,"").trim().replace(/^(?:na verdade|agora|mudei de ideia)[, ]+/,"").replace(/^(?:(?:vai ser|sera|e|quero|prefiro|vou|pode ser|gostaria de|vamos|vou querer)\s+)?(?:(?:para|pra)\s+)?/,"").replace(/\s+(?:mesmo|por favor|pfv)$/,"");
+ const t=norm(text).replace(/[?!.,]+$/,"").trim().replace(/^(?:na verdade|agora|mudei de ideia)[, ]+/,"").replace(/^(?:(?:eu\s+)?(?:vai ser|sera|e|quero|prefiro|vou|pode ser|gostaria de|vamos|vou querer)\s+)?(?:(?:para|pra)\s+)?/,"").replace(/\s+(?:mesmo|por favor|pfv)$/,"");
  if(/^(?:entrega|delivery|entregar)(?: em casa| no endereco)?$/.test(t))return "delivery";
  if(/^(?:na retirada|retirada|retirar|retiro|buscar|busco|balcao|retirar ai|buscar ai)(?:\s+(?:no|ao|aqui no|ai no)\s+(?:balcao|local|estabelecimento|loja|pizzaria))?$/.test(t)||/^(?:retirar|buscar) (?:ai|aqui|la|pessoalmente)$/.test(t))return "pickup";
  if(/^(?:consumo no local|consumir no local|comer no local|comer ai|comer aqui|comer la|comer na (?:pizzaria|loja)|no local|no salao|salao|para comer ai|consumir ai|comer no estabelecimento|ficar ai|mesa)$/.test(t))return "dine_in";

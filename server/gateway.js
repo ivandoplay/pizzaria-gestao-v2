@@ -82,7 +82,7 @@ async function processEvent(ev){
   }else{
     // --- Nova mensagem: IA responde com memória de carrinho acumulado ---
     const answer=await respond(db.state,t,db.state.settings,env);
-    if(db.state.conversations.find(c=>c.jid===ev.jid)?.paused)return mutate(d=>{d.events[ev.id].status="human"});
+    if(db.state.conversations.find(c=>c.jid===ev.jid)?.paused)return mutate(d=>{d.events[ev.id].status="paused"});
 
     // Mescla itens novos detectados pela IA no carrinho da conversa
     if(answer.itensNovos&&answer.itensNovos.length){
@@ -122,10 +122,10 @@ async function processEvent(ev){
     }
   }
 
-  if(db.state.conversations.find(c=>c.jid===ev.jid)?.paused)return mutate(d=>{d.events[ev.id].status="human"});
+  if(db.state.conversations.find(c=>c.jid===ev.jid)?.paused)return mutate(d=>{d.events[ev.id].status="paused"});
   await evolution(env,"message/sendText",{number:ev.jid.split("@")[0],text:reply});
   mutate(d=>{d.threads[ev.jid].history.push({role:"assistant",text:reply});d.events[ev.id].status="done"});
-  }catch{mutate(d=>{d.events[ev.id].status="uncertain";const c=d.state.conversations.find(c=>c.jid===ev.jid);if(c)c.paused=true});}
+  }catch{mutate(d=>{d.events[ev.id].status="uncertain"});}
 }
 
 const server=http.createServer(async(req,res)=>{

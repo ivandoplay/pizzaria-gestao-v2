@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {seed} from "../supabase/functions/_shared/core.js";
 import {cartTurnLegacyForTests as cartTurn,cartTurnAi} from "../supabase/functions/_shared/cart.js";
-const s=seed(), cfg={provider:"gemini",fallback:"nvidia",emoji:false,upsell:true,ai_policy:{memory:true}},env={GEMINI_API_KEY:"fake",GEMINI_MODEL:"fake",NVIDIA_API_KEY:"fake",NVIDIA_MODEL:"fake"};
+const s=seed(), cfg={provider:"gemini",fallback:"nvidia",emoji:false,upsell:true,ai_policy:{memory:true}},env={GEMINI_API_KEY:"fake",GEMINI_MODEL:"fake",NVIDIA_API_KEY:"fake",NVIDIA_MODEL:"fake",PF_SYNTHETIC_TEST_DATA:true};
 const noFetch=async()=>{throw Error("unexpected fetch")};
 const mock=order=>async(url,init)=>{
  const body=JSON.parse(init?.body||"{}");

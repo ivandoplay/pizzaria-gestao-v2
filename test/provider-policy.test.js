@@ -24,6 +24,8 @@ test("PII is detected from checkout messages, previous identity prompts and stor
  assert.equal(containsPersonalData("64000-000"),true);
  assert.equal(containsPersonalData("Ivan Silva",[{role:"assistant",text:"Qual é seu nome completo?"}]),true);
  assert.equal(containsPersonalData("Centro",[],{customer:"Ivan"}),true);
+ assert.equal(containsPersonalData("Quero mais uma pizza",[],{zone:"Centro"}),true);
+ assert.equal(containsPersonalData("Quero mais uma pizza",[],{items:[{note:"sou alérgico a camarão"}]}),true);
  assert.equal(containsPersonalData("Quero uma pizza calabresa M"),false);
 });
 test("customer PII is routed only to verified OpenRouter ZDR-only; NVIDIA and Kilo free stay blocked",()=>{

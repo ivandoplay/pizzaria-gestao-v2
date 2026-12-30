@@ -3,7 +3,7 @@ const clean=(value,max=400)=>String(value??"").replace(/[\\u0000-\\u001f\\u007f]
 const words=value=>norm(value).split(" ").filter(Boolean);
 const includesAny=(text,items)=>items.some(item=>text.includes(item));
 
-const SHORT_ACK=/^(?:sim|nao|não|pode(?: ser)?|ok|okay|beleza|claro|isso|esse mesmo|essa mesma|o segundo|a segunda|primeiro|primeira|ultimo|ultima|uhum|aham|bora|confirmo|confirmar|perfeito|certo|certinho|exato|isso ai|isso mesmo)[.! ]*$/i;
+const SHORT_ACK=/^(?:sim|nao|não|pode(?: ser| sim| confirmar)?|ok|okay|beleza|claro|isso|esse mesmo|essa mesma|o segundo|a segunda|primeiro|primeira|ultimo|ultima|uhum|aham|bora|confirmo|confirmar|perfeito|certo|certinho|exato|isso ai|isso mesmo)[.! ]*$/i;
 const SHORT_REFERENCE=/^(?:esse|essa|aquele|aquela|o primeiro|a primeira|o segundo|a segunda|o terceiro|a terceira|a ultima|o ultimo|numero [1-9]|[1-9])(?: mesmo)?[.! ]*$/i;
 
 const SKILLS=[

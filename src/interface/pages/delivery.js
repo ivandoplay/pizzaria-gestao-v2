@@ -91,9 +91,11 @@ function renderRecord(delivery, actor, cloudMode) {
       button("Falha", "failed", delivery.id, "small");
   } else if (actor?.role !== "driver" && ["confirmed", "failed"].includes(delivery.status)) {
     actions = ["pickup", "dine_in"].includes(fulfillment)
-      ? button(fulfillment === "dine_in" ? "Receber no local" : "Receber retirada", "pickupPay", delivery.id, "primary small")
+      ? delivery.status === "confirmed"
+        ? button(fulfillment === "dine_in" ? "Receber no local" : "Receber retirada", "pickupPay", delivery.id, "primary small")
+        : ""
       : button("Despachar", "dispatch", delivery.id, "small");
-    if (cloudMode && ["pickup", "dine_in"].includes(fulfillment)) {
+    if (cloudMode) {
       actions += button("Cancelar", "cancelDelivery", delivery.id, "danger small");
     }
   }
@@ -162,7 +164,7 @@ export function render(state, actor, actions = {}, ui = {}) {
       <div class="admin-cards">
         ${shown.length ? [...shown].reverse().map((delivery) => renderRecord(delivery, actor, !!ui.cloudMode)).join("") : '<p class="hint">Nenhum pedido encontrado.</p>'}
       </div>
-      ${canManage ? button(ui.cloudMode ? "+ Novo pedido" : "+ Pedido demo", "delivery", "", "primary") : ""}
+      ${canManage ? button(ui.cloudMode || ui.live ? "+ Novo pedido" : "+ Pedido demo", "delivery", "", "primary") : ""}
     </section>
     ${actor?.role === "admin" ? `
       <section class="panel section">

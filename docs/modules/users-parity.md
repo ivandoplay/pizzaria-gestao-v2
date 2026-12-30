@@ -57,5 +57,5 @@
 - [x] Dados dinâmicos são escapados.
 - [x] Domínio e interface bloqueiam desativação com entrega `out` ou `failed`; triggers do banco aplicados e validados em transação revertida.
 - [x] Aviso acessível explica o bloqueio e identifica entregas pendentes.
-- [ ] Repetir auditoria visual/mobile após a inclusão do aviso de bloqueio no formulário de edição.
+- [x] Auditoria visual e browser mobile após o aviso de bloqueio: fluxo administrativo passou em 320×568, 390×844, 667×375 e 1280×800; sem falhas de navegação reportadas.
 - [ ] Regressão real com contas Auth de cada papel em ambiente isolado; depende de contas de teste e credenciais específicas, não disponíveis nesta homologação.

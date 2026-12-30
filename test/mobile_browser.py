@@ -323,7 +323,7 @@ try:
                     return {reply:"Perfil fictício: "+p.memoryProfile,cart:{items:[],phase:"collect",awaiting:""},fallback:false};
                   }
                   if(name!=="pizza-flow-eval")throw Error("Unexpected service");
-                  if(p.operation==="list")return {providers:["gemini","nvidia"],probeIds:["checkout"],scenarios:[{id:"checkout"}]};
+                  if(p.operation==="list")return {providers:["openrouter","nvidia"],probeIds:["checkout"],scenarios:[{id:"checkout"}]};
                   if(p.operation==="probe")return {text:"Pedido por "+p.customerProvider,subtotal:4800,
                     elapsedMs:200,calls:{customer:1,attendant:1},ms:{customer:100,attendant:100},grade:{passed:true,failed:[]}};
                   if(p.operation!=="step"||p.session)throw Error("Unexpected session");
@@ -356,7 +356,7 @@ try:
             check_width(page,"Benchmark controls")
             page.locator("#benchGo").click()
             expect(page.locator("#benchStatus")).to_contain_text("2 de 2 conversas",timeout=14000)
-            expect(page.locator("#benchTrace")).to_contain_text("Teste gemini")
+            expect(page.locator("#benchTrace")).to_contain_text("Teste openrouter")
             expect(page.locator("#benchTrace")).to_contain_text("Teste nvidia")
             expect(page.locator("#benchScore article")).to_have_count(2)
             check_width(page,"Benchmark results")

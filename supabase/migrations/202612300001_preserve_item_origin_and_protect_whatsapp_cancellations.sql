@@ -32,9 +32,17 @@ begin
 
   -- Protect WhatsApp-origin items even after their parent order is attached to a table.
   d := pg_get_functiondef('private.pf_cancel_item(bigint,text)'::regprocedure);
-  needle := 'if not found then raise exception ''Item inválido''; end if;';
-  if strpos(d,needle)=0 then raise exception 'Could not locate pf_cancel_item item validation'; end if;
-  d := replace(d,needle,needle||' if item.source=''whatsapp'' then raise exception ''Itens de pedidos confirmados pelo WhatsApp não podem ser cancelados''; end if;');
+  needle := 'if not found then raise exception ''Item inválido''; end if;'||E'\n\n  perform 1\n    from public.pf_products';
+  if strpos(d,needle)=0 then raise exception 'Could not locate pf_cancel_item locked item validation'; end if;
+  d := replace(d,needle,
+    'if not found then raise exception ''Item inválido''; end if; if item.source=''whatsapp'' then raise exception ''Itens de pedidos confirmados pelo WhatsApp não podem ser cancelados''; end if;'||E'\n\n  perform 1\n    from public.pf_products');
+  execute d;
+
+  -- Protect whole-tab cancellation through the dedicated function installed earlier.
+  d := pg_get_functiondef('private.pf_cancel_salon_order(bigint,bigint,text)'::regprocedure);
+  needle := 'if not found then raise exception ''Comanda não encontrada ou já encerrada''; end if;';
+  if strpos(d,needle)=0 then raise exception 'Could not locate pf_cancel_salon_order parent validation'; end if;
+  d := replace(d,needle,needle||' if exists(select 1 from public.pf_items where order_id=p_order and cancelled_at is null and source=''whatsapp'') then raise exception ''A comanda contém itens protegidos do WhatsApp. Cancele somente itens adicionados pelo salão''; end if;');
   execute d;
 
   -- Expose item and order origin to the table UI and preserve delivery metadata.
@@ -118,8 +126,11 @@ begin
   d := pg_get_functiondef('private.pf_action(text,jsonb,uuid)'::regprocedure);
   needle := ' when ''bill'' then';
   if strpos(d,needle)=0 then raise exception 'Could not locate pf_action insertion point'; end if;
-  if strpos(d,'when ''attachWhatsAppOrder'' then')>0 or strpos(d,'when ''cancelSalonOrder'' then')>0 then
-    raise exception 'Target pf_action cases already exist; review migration';
+  if strpos(d,'when ''attachWhatsAppOrder'' then')>0 then
+    raise exception 'attachWhatsAppOrder already exists; review migration';
+  end if;
+  if strpos(d,'when ''cancelSalonOrder'' then')=0 then
+    raise exception 'Expected cancelSalonOrder action from the preceding migration';
   end if;
   d := replace(d,needle,addition||needle);
   -- Protect WhatsApp orders in the delivery cancellation path as well.
@@ -129,9 +140,10 @@ begin
   elsif strpos(d,'source <> ''whatsapp''')=0 and strpos(d,'source<>''whatsapp''')=0 then
     raise exception 'Could not verify delivery cancellation guard';
   end if;
-  -- Keep the cancellation reason and linked order in the audit trail.
-  d := replace(d,'''reason'',case when p_action in (''cancelDelivery'',''reprint'')',
-    '''orderId'',case when p_action in (''attachWhatsAppOrder'',''cancelSalonOrder'') then p_payload->''orderId'' else null end,''reason'',case when p_action in (''cancelDelivery'',''cancelSalonOrder'',''reprint'')');
+  -- Preserve the attached order code in the generic audit record.
+  needle := '''request'',p_request,';
+  if strpos(d,needle)=0 then raise exception 'Could not locate pf_action audit request fields'; end if;
+  d := replace(d,needle,'''request'',p_request,''orderId'',case when p_action=''attachWhatsAppOrder'' then p_payload->''orderId'' else null end,');
   execute d;
 end
 $migration$;

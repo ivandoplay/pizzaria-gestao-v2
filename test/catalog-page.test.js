@@ -29,7 +29,13 @@ test("cardápio mostra categorias, status e preços por tamanho", () => {
   assert.match(html, /Inativo/);
 });
 
-test("contador do cardápio não classifica produtos inativos como ativos", () => {\n  const html = compact(render(state, { role: "admin" }));\n  assert.match(html, /3 de 3 registros/);\n  assert.doesNotMatch(html, /registros ativos/);\n});\n\ntest("cardápio aplica filtro de categoria e busca sem perder estado", () => {
+test("contador do cardápio não classifica produtos inativos como ativos", () => {
+  const html = compact(render(state, { role: "admin" }));
+  assert.match(html, /3 de 3 registros/);
+  assert.doesNotMatch(html, /registros ativos/);
+});
+
+test("cardápio aplica filtro de categoria e busca sem perder estado", () => {
   const beverages = compact(render(state, {}, {}, { filter: "Bebida", search: "coca" }));
   assert.match(beverages, /Coca-Cola/);
   assert.doesNotMatch(beverages, /Calabresa/);

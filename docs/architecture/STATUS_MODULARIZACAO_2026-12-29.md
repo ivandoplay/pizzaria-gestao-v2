@@ -36,16 +36,16 @@ A modularização está em andamento e agora já possui nove páginas integradas
 
 ## Validação atual
 
-No head de código `ee8b54e60f3817c1cec57aee5d7a6d386fa52333`:
+No head de código validado em 30/12/2026 (`ed16e5cc0ed5a0c5704f9d566fe04835751b4a44`; workflows 1881 e 692):
 
-- 439 testes Node aprovados, 0 falhas.
-- Type-check da Edge Function WhatsApp aprovado.
+- 445 testes Node aprovados, 0 falhas.
+- Type-check das Supabase Edge Functions aprovado.
 - Testes Deno dos primitives do webhook aprovados.
-- Build e validação de isolamento do preview Cloudflare aprovados.
-- Regressões de contexto/model coverage aprovadas.
-- Auditoria visual passou.
-- Navegador mobile passou em 6 viewports gerais, 4 larguras administrativas e 2 viewports de benchmark; sem overflow horizontal nos cenários cobertos.
-- Smoke real NVIDIA não deve ser considerado aprovado sem credencial `NVIDIA_API_KEY` e execução efetiva do step.
+- Build estático e validação de isolamento do preview Cloudflare aprovados.
+- Verificação de sintaxe JavaScript, testes unitários, suíte completa, compilação Python do agente de impressão e artefato `dist/index.html` aprovados.
+- A validação SQL funcional de associação WhatsApp à mesa passou em transação revertida, cobrindo idempotência, origem dos itens, proteção de cancelamento, snapshot e cálculo sem taxa de entrega.
+- Auditoria visual/mobile ainda precisa ser repetida no head atual após as mudanças da interface de Mesas.
+- Não considerar smoke real NVIDIA aprovado: os testes desta rodada validaram o contrato com mocks, não uma chamada autenticada ao provedor.
 
 ## Próximos passos
 

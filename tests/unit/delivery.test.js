@@ -60,3 +60,63 @@ test("delivered records payment and change", () => {
   assert.equal(s.deliveries[0].status, "delivered");
   assert.equal(s.deliveries[0].change, 800); // 2000 - 1200 (700 produto + 500 taxa)
 });
+
+test("delivery creation is restricted to admin and cash roles", () => {
+  const state = seed();
+  const payload = {
+    customer: "Cliente Teste",
+    address: "Rua A, 100",
+    zone: "Centro",
+    items: [{ product: 7, qty: 1 }],
+  };
+  for (const actor of [state.users[2], state.users[3]]) {
+    assert.throws(() => change(state, actor, "delivery", payload), /Acesso não permitido/);
+  }
+  assert.equal(state.deliveries.length, 0);
+});
+
+test("delivery creation rejects unknown zones without reserving stock", () => {
+  const state = seed();
+  const before = state.products.find((product) => product.id === 7).stock;
+  assert.throws(() => change(state, state.users[1], "delivery", {
+    customer: "Cliente Teste",
+    address: "Rua A, 100",
+    zone: "Bairro inexistente",
+    items: [{ product: 7, qty: 1 }],
+  }), /Qual é o bairro/);
+  assert.equal(state.products.find((product) => product.id === 7).stock, before);
+  assert.equal(state.deliveries.length, 0);
+});
+
+test("delivery creation rejects more than 30 line items", () => {
+  const state = seed();
+  const items = Array.from({ length: 31 }, () => ({ product: 7, qty: 1 }));
+  assert.throws(() => change(state, state.users[1], "delivery", {
+    customer: "Cliente Teste",
+    address: "Rua A, 100",
+    zone: "Centro",
+    items,
+  }), /Pedido inválido/);
+});
+
+test("failed delivery can be reassigned and completed", () => {
+  let state = seed();
+  const admin = state.users[0];
+  const driver = state.users[3];
+  state = change(state, admin, "open", { initial: 0 });
+  state = change(state, admin, "delivery", {
+    customer: "Cliente Teste",
+    address: "Rua A, 100",
+    zone: "Centro",
+    items: [{ product: 7, qty: 1 }],
+  });
+  const id = state.deliveries[0].id;
+  state = change(state, admin, "dispatch", { id, driver: driver.id });
+  state = change(state, driver, "failed", { id, reason: "Cliente ausente" });
+  assert.equal(state.deliveries[0].status, "failed");
+  state = change(state, admin, "dispatch", { id, driver: driver.id });
+  assert.equal(state.deliveries[0].status, "out");
+  state = change(state, driver, "delivered", { id, method: "Pix" });
+  assert.equal(state.deliveries[0].status, "delivered");
+  assert.equal(state.sales.length, 1);
+});

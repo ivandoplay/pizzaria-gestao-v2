@@ -47,8 +47,12 @@ DECLARE
 BEGIN
   IF NEW.channel = 'delivery'
      AND NEW.status IN ('out', 'failed')
-     AND NEW.driver_id IS NOT NULL
   THEN
+    IF NEW.driver_id IS NULL THEN
+      RAISE EXCEPTION 'A entrega pendente precisa estar atribuída a um entregador'
+        USING ERRCODE = '23514';
+    END IF;
+
     SELECT p.active, p.role
       INTO driver_active, driver_role
       FROM public.pf_profiles p

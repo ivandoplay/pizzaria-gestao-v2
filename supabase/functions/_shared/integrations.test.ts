@@ -120,6 +120,7 @@ Deno.test("fallback tenta NVIDIA primeiro e OpenRouter somente após falha", asy
       NVIDIA_API_KEY: "nvidia-test-key",
       OPENROUTER_MODEL: "openrouter/free",
       OPENROUTER_API_KEY: "openrouter-test-key",
+      PF_SYNTHETIC_TEST_DATA: true,
     },
     async (url) => {
       const target = String(url);
@@ -160,15 +161,11 @@ Deno.test("OpenRouter recebe filtros de privacidade no roteador gratuito", async
   );
   assert(requestUrl === "https://openrouter.ai/api/v1/chat/completions", "Endpoint OpenRouter correto");
   assert(result.resolvedModel === "resolved/free-model", "Deve registrar o modelo concreto escolhido pelo roteador");
-  const privacy = requestBody.provider as Record<string, unknown>;
-  assert(privacy?.data_collection === "deny", "Deve bloquear provedores que coletam dados");
-  assert(privacy?.zdr === true, "Deve exigir retenção zero");
-  assert(privacy?.require_parameters === true, "Deve exigir suporte aos parâmetros estruturados");
-  assert(privacy?.allow_fallbacks === false, "Não deve permitir fallback oculto");
+  assert(requestBody.provider === undefined, "Não deve sugerir que o gateway Kilo garante ZDR via parâmetros OpenRouter");
   assert(result.reply === "OK", "Resposta deve ser interpretada");
 });
 
-Deno.test("Kilo AI recebe filtros de privacidade no Auto Free", async () => {
+Deno.test("Kilo Auto Free não recebe parâmetros de privacidade específicos do OpenRouter", async () => {
   let requestUrl = "";
   let requestBody: Record<string, unknown> = {};
   const result = await chat(
@@ -235,4 +232,16 @@ Deno.test("não envia quando a conversa deixa de estar liberada", async () => {
   );
   assert(result.status === "stopped", "Envio deveria ser interrompido");
   assert(networkCalls === 0, "Nenhuma chamada externa deve ocorrer");
+});
+
+Deno.test("Kilo Auto Free bloqueia PII antes de chamar o gateway", async () => {
+  let called = false;
+  let rejected = false;
+  try {
+    await chat("kilo","kilo-auto/free","test-key","prompt",async()=>{called=true;return new Response("{}") },"",[],0.2,undefined,"low",{sensitive:true,flags:{}});
+  } catch (error) {
+    rejected = String(error).includes("PRIVACY_ROUTE_BLOCKED");
+  }
+  assert(rejected,"PII deve bloquear Kilo Auto Free");
+  assert(!called,"O gateway não deve receber dados pessoais");
 });

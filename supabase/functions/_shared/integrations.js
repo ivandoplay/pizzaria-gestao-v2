@@ -2,21 +2,21 @@ import {agentPolicy,recentDialogue} from "./conversation.js";
 import {change} from "./core.js";
 export const providers=["nvidia"];
 const personalDataPatterns=[
- /\\b(?:meu nome|me chamo|nome completo|nome\\s*:|sou o|sou a|moro em|moro no|resido em|alergia|alergico|alérgico|doenca|doença|medicacao|medicação|remedio|remédio)/i,
- /(?:\\+?55\\s*)?\\(?\\d{2}\\)?[\\s.-]*9?\\d{4}[\\s.-]*\\d{4}\\b/,
- /\\b\\d{3}[.\\s]?\\d{3}[.\\s]?\\d{3}[-\\s]?\\d{2}\\b/,
- /\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b/i,
- /\\b\\d{5}-?\\d{3}\\b/,
- /\\b(?:rua|avenida|av\\.?|travessa|alameda|estrada|rodovia|praca|praça|bairro|endereco|endereço|cep|apartamento|apto|casa|numero|número|n[º°])\\b/i
+ /\b(?:meu nome|me chamo|nome completo|nome\s*:|sou o|sou a|moro em|moro no|resido em|alergia|alergico|alérgico|doenca|doença|medicacao|medicação|remedio|remédio)/i,
+ /(?:\+?55\s*)?\(?\d{2}\)?[\s.-]*9?\d{4}[\s.-]*\d{4}\b/,
+ /\b\d{3}[.\s]?\d{3}[.\s]?\d{3}[-\s]?\d{2}\b/,
+ /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i,
+ /\b\d{5}-?\d{3}\b/,
+ /\b(?:rua|avenida|av\.?|travessa|alameda|estrada|rodovia|praca|praça|bairro|endereco|endereço|cep|apartamento|apto|casa|numero|número|n[º°])\b/i
 ];
 const truthy=value=>value===true||value==="true"||value==="1";
 export function containsPersonalData(value,history=[],existing={}){
  const current=String(value??"");
  const entries=Array.isArray(history)?history:[];
  const previousQuestion=[...entries].reverse().find(x=>["assistant","atendente"].includes(String(x?.role||"").toLowerCase()));
- const likelyIdentityAnswer=current.trim().length>1&&current.trim().length<=120&&!/[?]/.test(current)&&!/\\b(?:quero|queria|gostaria|pizza|calabresa|portuguesa|margherita|coca|guarana|bebida|cardapio|preco|entrega|retirada|pix|cartao|dinheiro|confirmar|adicionar|adiciona|remover|trocar|alterar)\\b/i.test(current);
+ const likelyIdentityAnswer=current.trim().length>1&&current.trim().length<=120&&!/[?]/.test(current)&&!/\b(?:quero|queria|gostaria|pizza|calabresa|portuguesa|margherita|coca|guarana|bebida|cardapio|preco|entrega|retirada|pix|cartao|dinheiro|confirmar|adicionar|adiciona|remover|trocar|alterar)\b/i.test(current);
  const awaitingPersonal=["name","address","zone","number"].includes(String(existing?.awaiting||""))&&current.trim().length>0;
- const awaitingFromQuestion=!!previousQuestion&&/\\b(?:qual (?:(?:e|é) )?(?:o )?seu (?:nome|endereco|endereço|telefone|celular|bairro)|seu nome completo|seu endereco|seu endereço|seu telefone|seu celular|me informe (?:seu )?(?:nome|endereco|telefone|bairro)|me diga (?:seu )?(?:nome|endereco|telefone|bairro))\\b/i.test(String(previousQuestion.text||""))&&likelyIdentityAnswer;
+ const awaitingFromQuestion=!!previousQuestion&&/\b(?:qual (?:(?:e|é) )?(?:o )?seu (?:nome|endereco|endereço|telefone|celular|bairro)|seu nome completo|seu endereco|seu endereço|seu telefone|seu celular|me informe (?:seu )?(?:nome|endereco|telefone|bairro)|me diga (?:seu )?(?:nome|endereco|telefone|bairro))\b/i.test(String(previousQuestion.text||""))&&likelyIdentityAnswer;
  const known=[existing?.customer,existing?.address,existing?.zone].map(v=>String(v||"").trim()).filter(v=>v.length>=3);
  const noteSensitive=existing?.items?.some(item=>{const note=String(item?.note||"");return personalDataPatterns.some(p=>p.test(note))||known.some(v=>note.toLowerCase().includes(v.toLowerCase()));});
  return awaitingPersonal||awaitingFromQuestion||noteSensitive||personalDataPatterns.some(p=>p.test(current));

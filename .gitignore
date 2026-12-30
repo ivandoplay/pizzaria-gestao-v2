@@ -11,3 +11,7 @@ dist/
 
 # Local Cloudflare Wrangler state
 .wrangler/
+
+# Runtime customer conversation state must never enter Git.
+# Keep synthetic fixtures under test/fixtures instead.
+supabase/functions/_shared/memoria/

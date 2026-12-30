@@ -138,9 +138,9 @@ test("rota de Usuários usa o renderizador modular e preserva busca/filtro", () 
 test("desativação de entregador com entregas em andamento exibe aviso explícito", () => {
   const source = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   assert.match(source, /Desativação bloqueada/);
-  assert.match(source, /Este entregador ainda tem entregas em andamento/);
+  assert.match(source, /Este entregador ainda tem entregas pendentes/);
   assert.match(source, /Nenhuma alteração foi feita no acesso/);
-  assert.match(source, /A desativação foi bloqueada porque existe uma entrega em andamento/);
+  assert.match(source, /A desativação foi bloqueada porque existe uma entrega pendente/);
   assert.match(source, /\["out","failed"\]\.includes\(x\.status\)/);
 });
 

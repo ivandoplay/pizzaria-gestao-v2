@@ -25,7 +25,6 @@ const reportSales=()=>s.sales.filter(x=>reportIncludes(x.at));
 const periodSelect=()=>'<label class="period-select">Período<select id="reportPeriod">'+options([["today","Hoje"],["7","Últimos 7 dias"],["30","Últimos 30 dias"],["all","Todo o histórico"]],reportPeriod)+'</select></label>';
 const searchText=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
 const matches=(...values)=>!adminSearch||values.some(v=>searchText(v).includes(searchText(adminSearch)));
-const filterControl=(label,id,values,current)=>'<label class="admin-filter">'+esc(label)+'<select id="'+id+'">'+options(values,current)+'</select></label>';
 const cents=v=>{let a=String(v).trim().replace(",",".");if(!/^\d+(?:\.\d{1,2})?$/.test(a))throw Error("Informe um valor monetário válido");return Math.round(Number(a)*100)};
 const btn=(label,action,data="",cls="")=>'<button type="button" class="'+cls+'" data-action="'+action+'" data-id="'+esc(data)+'">'+label+'</button>';
 const empty=x=>'<div class="empty">'+esc(x)+'</div>',pill=(x,c="")=>'<span class="pill '+c+'">'+esc(x)+'</span>';

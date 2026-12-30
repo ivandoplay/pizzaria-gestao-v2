@@ -1,4 +1,4 @@
-import {chat,providerOrder,privacyOptionsFor} from "./integrations.js";\nimport {recentDialogue} from "./conversation.js";
+import {chat,providerOrder,privacyOptionsFor} from "./integrations.js";
 import {agentPolicy,recentDialogue,knowledgeCandidates} from "./conversation.js";
 import {AI_AUTONOMY_LIMITS} from "./autonomy.js";
 
@@ -41,7 +41,7 @@ function safeCart(cart) {
       size: item.size || null,
       flavors: Array.isArray(item.flavors) ? item.flavors.slice(0,8) : [],
       extras: Array.isArray(item.extras) ? item.extras.slice(0,2) : [],
-      note: clean(item.note,200)
+      note:recentDialogue([{role:"customer",text:item.note||""}],cart)[0]?.text||""
     })),
     awaiting: clean(cart.awaiting,40) || null,
     lastQuestion: clean(cart.lastQuestion,400) || null,

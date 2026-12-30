@@ -104,3 +104,10 @@ test("mesa livre oferece vínculo por código e mesa ocupada não oferece víncu
   }, admin, {}, { mode: "detail", tableId: 12 }));
   assert.doesNotMatch(occupiedHtml, /data-action="attachWhatsAppOrder"/);
 });
+
+test("preview demonstrativo não oferece vínculo WhatsApp sem backend cloud", () => {
+  const html = compact(render({
+    tables: [{ id: 13, name: "Mesa 13", items: [] }],
+  }, admin, {}, { mode: "detail", tableId: 13, allowWhatsAppAttachment: false }));
+  assert.doesNotMatch(html, /data-action="attachWhatsAppOrder"/);
+});

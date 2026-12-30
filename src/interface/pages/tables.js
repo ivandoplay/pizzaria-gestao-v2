@@ -103,7 +103,7 @@ function renderDetail(state, table, actor) {
     <div class="row section order-toolbar table-tools">
       ${button("← Todas as mesas", "backTables")}
       ${canManage ? button("Gerenciar", "manageTable", table.id, "small manage-table-control") : ""}
-      ${canManage && (items.length || table.orderId)
+      ${canManage && (items.length || table.orderId) && !items.some((item) => item.source === "whatsapp")
         ? button("Cancelar comanda", "cancelSalonOrder", table.id, "danger small cancel-order-control")
         : ""}
     </div>

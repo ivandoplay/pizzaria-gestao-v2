@@ -72,7 +72,8 @@ export function buildTurnContext(state, cart, text, settings={}, personalDataPre
   if (history.at(-1)?.role === "customer" && norm(history.at(-1)?.text) === norm(text)) history.pop();
   const knowledge = knowledgeCandidates(text,settings).slice(0,5).map(({id,question})=>({id,question}));
   return {
-    message:clean(text,4000),\n    personalDataPresent:personalDataPresent===true,
+    message:clean(text,4000),
+    personalDataPresent:personalDataPresent===true,
     history,
     cart:safeCart(cart),
     dadosParciais:{hasCustomer:!!cart?.customer,hasAddress:!!cart?.address,hasZone:!!cart?.zone,hasMethod:!!cart?.method},

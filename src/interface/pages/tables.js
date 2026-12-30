@@ -97,7 +97,7 @@ function renderDetail(state, table, actor) {
       <div class="dashboard-title">
         <div class="dashboard-eyebrow">SALÃO · COMANDA</div>
         <h1>${escapeHtml(table.name)}</h1>
-        <p>Comanda atual da mesa.</p>
+        <p>Comanda atual da mesa.${table.source === "whatsapp" ? " · Pedido WhatsApp #" + escapeHtml(table.orderId) + " integrado" : ""}</p>
       </div>
     </section>
     <div class="row section order-toolbar table-tools">
@@ -118,6 +118,7 @@ function renderDetail(state, table, actor) {
       </article>
     </div>
     <section class="detail-actions section">
+      ${canManage && !table.orderId && !items.length ? button("Vincular pedido WhatsApp", "attachWhatsAppOrder", table.id, "receive-control attach-whatsapp-order-control") : ""}
       ${canManage ? button("+ Adicionar novo pedido", "newOrder", "", "primary new-order-control") : ""}
       ${pending && canManage ? button("Enviar pendentes (" + pending + ")", "send", "", "receive-control") : ""}
       ${items.length && canManage

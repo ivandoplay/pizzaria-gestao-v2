@@ -123,11 +123,22 @@ export function render(state, actor, actions = {}, ui = {}) {
     )).join("");
 
   const audit = Array.isArray(state.audit) ? state.audit : [];
-  const cancellations = audit.filter((entry) => entry.action === "cancel" && includesDate(entry.at, period, now));
-  const cancellationRows = cancellations.map((entry) => line(
-    `${esc(entry.detail?.name || "Item")} · ${esc(entry.actor || "Sistema")}<small>${esc(dateLabel(entry.at))}</small>`,
-    esc(entry.detail?.reason || "Sem motivo informado"),
-  )).join("");
+  const cancellations = audit.filter((entry) =>
+    ["cancel", "cancel_salon_order", "cancelDelivery"].includes(entry.action) &&
+    includesDate(entry.at, period, now));
+  const cancellationRows = cancellations.map((entry) => {
+    const detail = entry.detail || {};
+    const subject = entry.action === "cancel_salon_order"
+      ? `Comanda ${detail.table || ""}`.trim()
+      : entry.action === "cancelDelivery"
+        ? "Pedido delivery"
+        : detail.name || "Item";
+    const count = Number.isSafeInteger(detail.itemCount) ? ` · ${detail.itemCount} item(ns)` : "";
+    return line(
+      `${esc(subject + count)} · ${esc(entry.actor || "Sistema")}<small>${esc(dateLabel(entry.at))}</small>`,
+      esc(detail.reason || "Sem motivo informado"),
+    );
+  }).join("");
 
   return `
     <section class="dashboard-head admin-page-head">

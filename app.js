@@ -151,6 +151,11 @@ function whatsappView(){
   const productsPreview = s.products.slice(0,6).map(p=>`<span class="wa-product-chip">${esc(p.name)} · ${br(p.price)}</span>`).join('')+(s.products.length>6?`<span class="wa-product-chip wa-product-chip-more">+${s.products.length-6} mais</span>`:'');
   const connectionsPreviewBody = `<div class="wa-conn-row">${Object.entries(aiNames).map(([k,n])=>`<span class="wa-conn-chip ${connections[k]?'wa-conn-on':'wa-conn-off'}">${esc(n)}</span>`).join('')}</div><div class="wa-actions">${btnSmall("Ver todas","aiTab","conexoes","wa-btn-small")}</div>`;
   const emptyState = (icon,title,sub)=>`<div class="wa-empty"><div class="wa-empty-icon">${icon}</div><div class="wa-empty-title">${esc(title)}</div><div class="wa-empty-sub">${esc(sub)}</div></div>`;
+  const kpisBody = `<div class="pf-kpis">
+    <article class="pf-kpi"><span class="pf-kpi-icon">📨</span><div><strong>${(s.contacts||[]).length}</strong><small>Contatos</small></div></article>
+    <article class="pf-kpi"><span class="pf-kpi-icon">⏸</span><div><strong>${pausedCount}</strong><small>Conversas pausadas</small></div></article>
+    <article class="pf-kpi"><span class="pf-kpi-icon">🤖</span><div><strong>${esc(providerName)}</strong><small>Motor principal</small></div></article>
+  </div>`;
 
   const conversationsBody = recent.length ?
     `<div class="wa-conv-list">${recent.map(c=>`<article class="wa-conv" data-action="conversationHistory" data-id="${esc(c.id)}"><div class="wa-conv-avatar">${(c.customer||"C").charAt(0).toUpperCase()}</div><div class="wa-conv-body"><div class="wa-conv-head"><strong>${esc(c.customer||"Contato")}</strong>${c.paused?pill("Humano","warn"):pill("IA ativa","good")}</div><div class="wa-conv-msg">${esc((c.message||c.last_message||"Sem mensagem").slice(0,100))}</div><div class="wa-conv-foot"><span class="wa-conv-time">${c.paused?"Pausado":"IA ativa"}</span>${btnSmall(c.paused?"Retomar IA":"Pausar","pause",c.id,"wa-btn-tiny",c.paused)}</div></div></article>`).join('')}</div>` : emptyState("💬","Nenhuma conversa ainda","Quando alguém mandar mensagem no WhatsApp, aparece aqui.");

@@ -103,3 +103,22 @@ A primeira execução da nova bateria do domínio revelou uma expectativa incorr
 ### Pendência
 
 O fluxo de pedido permanece acoplado ao `app.js` por decisão de segurança e paridade. A próxima extração deve tratar o carrinho como componente de aplicação compartilhado, não como uma segunda implementação dentro da página.
+
+
+## Integração de pedidos WhatsApp à mesa — 30/12/2026
+
+- A mesa livre oferece a ação **Vincular pedido WhatsApp**, recebendo o código numérico do pedido.
+- A operação é transacional e aceita apenas pedido WhatsApp confirmado, ainda não pago, sem entregador atribuído e ainda não associado a outra mesa.
+- O pedido original é reaproveitado: mantém seu ID, itens, origem WhatsApp, modalidade e registros de impressão. Não cria pedido, item ou impressão duplicados.
+- O pedido passa a ser uma comanda aberta do salão, mantendo a origem WhatsApp e o fulfillment original.
+- O snapshot expõe a origem da comanda e de cada item. Itens WhatsApp ficam protegidos; itens novos do garçom recebem origem salão.
+- A proteção é aplicada na interface, no domínio e nas funções SQL: item WhatsApp não pode ser cancelado; comanda inteira com item WhatsApp ativo não pode ser cancelada; rotas de cancelamento delivery também bloqueiam origem WhatsApp.
+- Pedidos já pagos, despachados, vinculados, não confirmados ou sem itens ativos são rejeitados.
+- Uma mesa que já possui comanda aberta não aceita outro pedido por esta operação; a associação não faz merge implícito nem duplica itens.
+
+### Validação desta etapa
+
+- A migration foi executada em transação de teste contra o schema Supabase conectado e revertida com ROLLBACK.
+- Asserções confirmaram que as novas ações SQL, proteção de cancelamento, origem dos itens e campos do snapshot são gerados corretamente.
+- Foi verificado que a coluna de origem não permaneceu no banco após o rollback.
+- A migration ainda não foi aplicada em produção; testes automatizados Node/CI e homologação funcional continuam pendentes.

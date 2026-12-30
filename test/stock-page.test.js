@@ -16,6 +16,7 @@ const state = {
 };
 
 const compact = (html) => html.replace(/\s+/g, " ");
+const productSection = (html) => html.slice(html.indexOf("Saldos por produto"), html.indexOf("Últimas movimentações"));
 
 test("estoque resume produtos controlados, baixos e esgotados", () => {
   const html = compact(render(state, { role: "admin" }));

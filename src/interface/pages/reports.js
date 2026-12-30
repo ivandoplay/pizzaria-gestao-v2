@@ -124,13 +124,13 @@ export function render(state, actor, actions = {}, ui = {}) {
 
   const audit = Array.isArray(state.audit) ? state.audit : [];
   const cancellations = audit.filter((entry) =>
-    ["cancel", "cancel_salon_order", "cancelDelivery"].includes(entry.action) &&
+    ["cancel", "cancel_salon_order", "cancelSalonOrder", "cancelDelivery", "cancel_delivery"].includes(entry.action) &&
     includesDate(entry.at, period, now));
   const cancellationRows = cancellations.map((entry) => {
     const detail = entry.detail || {};
-    const subject = entry.action === "cancel_salon_order"
+    const subject = ["cancel_salon_order", "cancelSalonOrder"].includes(entry.action)
       ? `Comanda ${detail.table || ""}`.trim()
-      : entry.action === "cancelDelivery"
+      : ["cancelDelivery", "cancel_delivery"].includes(entry.action)
         ? "Pedido delivery"
         : detail.name || "Item";
     const count = Number.isSafeInteger(detail.itemCount) ? ` · ${detail.itemCount} item(ns)` : "";

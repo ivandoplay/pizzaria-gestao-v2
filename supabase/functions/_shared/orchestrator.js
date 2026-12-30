@@ -227,7 +227,7 @@ export async function interpretTurn(state, cart, text, settings, env, fetcher=fe
           continue;
         }
         const transient=/^Provedor HTTP (?:408|425|429|5\d\d)$/.test(message)||/fetch failed|connection reset|network error/i.test(message);
-        if(attempt===0) {
+        if(attempt===0&&transient) {
           console.warn("PF_UNIFIED_ENGINE_RETRY",provider,message.slice(0,80));
           await new Promise(resolve=>setTimeout(resolve,500));
           continue;

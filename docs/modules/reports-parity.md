@@ -12,7 +12,7 @@
 - Totais são separados entre salão e delivery e por Pix, Dinheiro e Cartão.
 - Repasses pendentes são limitados ao turno aberto e a recebimentos em dinheiro feitos por entregadores.
 - Cancelamentos de item, comanda inteira e pedidos presenciais são apresentados no período.
-- A exportação CSV permanece no handler central do aplicativo.
+- `src/domain/reports.js` centraliza períodos, resumo financeiro, datas locais e geração segura do CSV; `app.js` mantém somente o evento de download.
 
 ## Correção feita nesta auditoria
 
@@ -20,24 +20,24 @@ A auditoria encontrou uma divergência entre nomes de ação: o domínio e o bac
 
 ## Arquitetura
 
-- `src/interface/pages/reports.js`: filtros, cálculos de apresentação e histórico.
-- `app.js`: controle do período e exportação CSV.
+- `src/domain/reports.js`: regras de período, consolidação, datas e CSV.
+- `src/interface/pages/reports.js`: renderização e apresentação.
+- `app.js`: controle do período e acionamento do download.
 - `private.pf_snapshot`: vendas pagas, pagamentos, turno, usuários, repasses e auditoria.
 - `pf_orders.created_at` e `pf_payments.created_at` são datas distintas; não misturar faturamento por data de pedido com recebimento por data de pagamento.
 
 ## Cobertura
 
+- `tests/unit/reports.test.js`: períodos São Paulo, reconciliação de resumo, formas de pagamento, repasses, CSV brasileiro e neutralização de fórmulas.
 - `test/reports-page.test.js`: totais, ticket médio, canais, pagamentos, repasses, cancelamentos, escaping e estado vazio.
-- A correção adiciona cobertura para o nome camelCase usado pelo backend.
+- `test/app.test.js`: integração do handler de período/exportação com os helpers extraídos.
 - A validação de períodos inclui fuso de São Paulo e limites de data.
 
 ## Pendências
 
-1. Validar CSV gerado em desktop/mobile, incluindo acentos e delimitadores.
-2. Comparar relatório com totais SQL agregados por turno e período.
-3. Testar pagamentos múltiplos e reembolsos/cancelamentos para não duplicar faturamento.
-4. Validar acesso por papel e ausência de PII desnecessária.
-5. Executar auditoria visual/browser no head atual.
+1. Validar o arquivo CSV efetivamente baixado em desktop/mobile com uma sessão de teste.
+2. Testar pagamentos múltiplos e reembolsos/cancelamentos adicionais para garantir ausência de duplicidade em casos operacionais menos comuns.
+3. Validar acesso por papel e ausência de PII desnecessária com contas Auth dedicadas.
 
 ## Critérios de aceite
 
@@ -46,6 +46,7 @@ A auditoria encontrou uma divergência entre nomes de ação: o domínio e o bac
 - [x] Formas de pagamento e canais são separados.
 - [x] Repasses pendentes respeitam o turno aberto.
 - [x] Cancelamentos camelCase e snake_case são reconhecidos.
-- [ ] Conferência dos totais contra SQL com massa sintética controlada; não foi criado banco isolado adicional.
-- [ ] CSV validado com dados reais de teste.
-- [x] Auditoria visual de todas as abas em light/dark e múltiplas larguras passou no commit `76b9a5edbbbb7f1538f6d0203c4b17c23d993b95`; não houve mudança posterior na UI deste módulo.
+- [x] Totais e pagamentos do snapshot reconciliados com agregação SQL das tabelas de origem; transação de leitura revertida, sem alterações persistidas.
+- [x] Regressão SQL com cancelamento antigo + 305 eventos gerais: todos os cancelamentos permanecem no snapshot e a trilha geral continua limitada aos 300 mais recentes; fixtures revertidas.
+- [x] CSV com dados sintéticos testado para separadores brasileiros, acentos, datas São Paulo e proteção contra formula injection.
+- [x] Auditoria visual e browser mobile passaram no commit `b790d63c89b6d4d3d98bc2117ad48d885b3f356b`; a UI não mudou nos commits seguintes, que ajustaram apenas testes.

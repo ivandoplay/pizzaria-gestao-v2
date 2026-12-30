@@ -31,6 +31,15 @@ jobs:
         run: deno test --no-lock supabase/functions/_shared/integrations.test.ts
       - name: Run focused unit tests
         run: npm run test:unit
+      - name: Verify Cloudflare preview isolation
+        run: |
+          CF_PAGES=1 CF_PAGES_BRANCH=feature-preview node scripts/build.mjs
+          grep -q '<meta name="pf-preview" content="true">' dist/index.html
+          CF_PAGES=1 CF_PAGES_BRANCH=main node scripts/build.mjs
+          if grep -q '<meta name="pf-preview" content="true">' dist/index.html; then
+            echo "Production build must not be marked demo-only."
+            exit 1
+          fi
       - name: Build Cloudflare static bundle
         run: npm run build
       - name: Run full test suite

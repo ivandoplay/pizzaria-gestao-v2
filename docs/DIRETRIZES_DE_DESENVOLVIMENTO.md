@@ -220,3 +220,15 @@ Uma caixa marcada como `[x]` significa que o comportamento foi encontrado no có
 - A Edge Function `pizza-flow-whatsapp` ativa em produção não deve ser substituída sem autorização específica.
 - Não abrir, reabrir ou integrar PR automaticamente. Confirmar estado da branch, divergência e resultados de CI antes de propor integração.
 - Se CI não iniciar para o head atual, não apresentar resultados de um commit anterior como validação do atual. Registrar a limitação e executar testes locais/isolados quando disponíveis.
+
+
+## 12. Registro de homologação no projeto Supabase existente — 2026-12-30
+
+- Foram aplicadas no projeto Supabase principal `Pizzaria` as migrations de banco de `202612290001` até `202612300004`, além da migration `legacy_provider_compatibility`.
+- Antes da aplicação, as oito migrations funcionais foram executadas em uma única transação de ensaio e revertidas com `ROLLBACK`; a migration de compatibilidade também passou por ensaio revertido.
+- A migration `202612300003` foi ajustada na branch para corresponder à definição real de `pf_cancel_item` instalada pela migration anterior.
+- A migration de compatibilidade preserva os identificadores Gemini/NVIDIA/Groq usados pelo frontend atualmente publicado e mantém os novos identificadores NVIDIA/OpenRouter/Kilo no banco.
+- A coluna de origem dos itens, as ações de vínculo WhatsApp→mesa, os rótulos de modalidade nos tickets, os índices e os triggers de proteção de entregadores foram verificados após a aplicação.
+- Não foi criado projeto ou branch Supabase adicional; não foi provisionado compute adicional.
+- A Edge Function `pizza-flow-whatsapp` não foi publicada nem substituída. O frontend Cloudflare também não foi publicado nesta etapa.
+- As migrations estão no banco principal, mas isso não significa que todo o código da branch de desenvolvimento esteja publicado ou homologado ponta a ponta.

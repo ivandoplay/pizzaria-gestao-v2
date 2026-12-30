@@ -44,4 +44,5 @@ test("admin and dashboard no longer expose a manual WhatsApp reply path",()=>{
  assert.doesNotMatch(admin,/human_reply|human_context|human_sent/);
  assert.doesNotMatch(ui,/human-reply|humanReply|handoffSettings|Transferência humana|Intervenção humana/);
 });
-\ntest("local gateway never labels paused conversations as human or pauses on technical errors",()=>{assert.doesNotMatch(gateway,/status="human"/);assert.match(gateway,/status="paused"/);assert.doesNotMatch(gateway,/if\(c\)c\.paused=true/);});\ntest("local core no longer requires a human handoff policy threshold",()=>{assert.doesNotMatch(core,/handoff_after/);assert.match(core,/Object\.keys\(v\)\.length===5/);});\n
+\ntest("local gateway never labels paused conversations as human or pauses on technical errors",()=>{assert.doesNotMatch(gateway,/status="human"/);assert.match(gateway,/status="paused"/);assert.doesNotMatch(gateway,/if\(c\)c\.paused=true/);});
+test("local core no longer requires a human handoff policy threshold",()=>{assert.doesNotMatch(core,/handoff_after/);assert.match(core,/Object\.keys\(v\)\.length===5/);});

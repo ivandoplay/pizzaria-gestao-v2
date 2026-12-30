@@ -193,3 +193,8 @@ O renderizador `src/interface/pages/delivery.js` foi ampliado para cobrir:
 - A rota passa o estado `live` ao renderizador, além de `cloudMode`.
 - Testes adicionados para cancelamento de delivery, proteção de estados e rótulo do gateway.
 - A homologação de cancelamento real ainda depende de ambiente isolado e de conferir o impacto operacional da devolução de estoque; não foi aplicada nenhuma migration nem alterada a produção.
+
+
+### Decisão operacional pendente — cancelamento de delivery
+
+O backend atual estorna o estoque e registra o cancelamento, mas não gera um aviso de cancelamento na fila da cozinha. A interface da branch passou a expor o cancelamento para delivery confirmado/falhado, porém essa ampliação **não está liberada para produção** até o gerente decidir se o cancelamento também deve gerar um ticket/aviso para a cozinha quando o preparo já tiver sido enviado. Não publicar nem promover essa alteração antes dessa decisão e da implementação/homologação correspondente.

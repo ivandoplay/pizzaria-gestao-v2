@@ -193,7 +193,7 @@ export async function listModels(provider,key,fetcher=fetch){
  const r=await fetcher(url,{headers:{Authorization:"Bearer "+key},signal:AbortSignal.timeout(15000),redirect:"error"});
  if(!r.ok)throw Object.assign(Error("Catálogo recusado pelo provedor (HTTP "+r.status+")"),{status:r.status});
  const d=await r.json(),items=d.data;if(!Array.isArray(items))throw Error("Catálogo inválido");
- const models=items.map(m=>{const id=String(m.id||"").trim();return id&&id.length<=150&&m.active!==false?{id,label:String(m.name||m.display_name||id).slice(0,150),kind:"chat"}:null}).filter(Boolean);
+ const models=items.map(m=>{const id=String(m.id||"").trim(),supported=Array.isArray(m.supported_parameters)&&(m.supported_parameters.includes("response_format")||m.supported_parameters.includes("structured_outputs"));return id&&id.length<=150&&m.active!==false?{id,label:String(m.name||m.display_name||id).slice(0,150),kind:supported?"chat":"unverified"}:null}).filter(Boolean);
  return {models:[...new Map(models.map(m=>[m.id,m])).values()].sort((a,b)=>a.id.localeCompare(b.id)),truncated:items.length>=200};
 }
 

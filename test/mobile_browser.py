@@ -265,7 +265,7 @@ try:
                 assert page.locator(".admin-page-toolbar").evaluate("(el)=>Math.abs(el.children[0].getBoundingClientRect().top-el.children[1].getBoundingClientRect().top)<2")
             action(page,"nav","whatsapp")
             check_width(page,"admin WhatsApp")
-            expect(page.locator(".wa-tabs button")).to_have_count(6)
+            expect(page.locator(".wa-tabs button")).to_have_count(7)
             action(page,"aiTab","conexoes")
             check_width(page,"AI WhatsApp connection")
             expect(page.locator(".wa-conn-card")).to_have_count(1)

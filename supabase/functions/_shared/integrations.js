@@ -111,8 +111,8 @@ export async function naturalConversation(state,cart,text,settings,env,fetcher=f
   try{
    const result=await chat(p,model,key,prompt,fetcher,agentPolicy(settings),[],settings.creativity??0.78);
    if(result.order!==null&&result.order!==undefined)continue;
-   if(isSafeConversationalReply(result.reply,state))return {reply:result.reply.trim(),order:null,provider:result.provider,resolvedModel:result.resolvedModel};
-  }catch(error){console.warn("PF_SOCIAL_PROVIDER_FAILURE",p,safeIntegrationError(error));}
+   if(isSafeConversationalReply(result.reply,state)){console.log("PF_SOCIAL_PROVIDER",p,result.resolvedModel||model);return {reply:result.reply.trim(),order:null,provider:result.provider,resolvedModel:result.resolvedModel};}
+  }catch(error){console.warn("PF_SOCIAL_PROVIDER_FAILURE",p,model,safeIntegrationError(error));}
  }
  return null;
 }

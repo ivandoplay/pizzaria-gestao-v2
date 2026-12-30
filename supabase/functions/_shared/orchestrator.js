@@ -1,4 +1,4 @@
-import {chat,providerOrder,privacyOptionsFor} from "./integrations.js";
+import {chat,providerOrder,privacyOptionsFor} from "./integrations.js";\nimport {recentDialogue} from "./conversation.js";
 import {agentPolicy,recentDialogue,knowledgeCandidates} from "./conversation.js";
 import {AI_AUTONOMY_LIMITS} from "./autonomy.js";
 

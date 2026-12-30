@@ -54,16 +54,18 @@ declare
   cancel_block text := $cancel$
  when 'cancelDelivery' then
   perform private.require_role('admin','cash');
-  -- Only physical orders (pickup/dine-in) may be cancelled. Courier delivery
-  -- must remain active and be handled through dispatch/failure/retry.
+  -- Only staff-created physical orders (pickup/dine-in) may be cancelled.
+  -- WhatsApp orders are protected by the confirmation flow and must not be cancelled here.
+  -- Courier delivery must remain active and be handled through dispatch/failure/retry.
   select * into o from public.pf_orders
    where id=(p_payload->>'id')::bigint
      and channel='delivery'
      and fulfillment in ('pickup','dine_in')
+     and source <> 'whatsapp'
      and status in ('confirmed','failed')
    for update;
   if not found or nullif(trim(p_payload->>'reason'),'') is null then
-   raise exception 'Pedidos de delivery por motoboy não podem ser cancelados';
+   raise exception 'Este pedido não pode ser cancelado; pedidos do WhatsApp são protegidos pelas confirmações';
   end if;
   -- Lock active items by stable ID, then all affected products by stable ID.
   perform 1

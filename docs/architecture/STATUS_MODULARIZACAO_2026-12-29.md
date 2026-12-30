@@ -36,7 +36,7 @@ A modularização está em andamento e agora já possui nove páginas integradas
 
 ## Validação atual
 
-No head de código `d430a7ec4d7a4fd833c8a3de47e7da3f5d7edbd2`:
+No head de código `ee8b54e60f3817c1cec57aee5d7a6d386fa52333`:
 
 - 433 testes Node aprovados, 0 falhas.
 - Type-check da Edge Function WhatsApp aprovado.

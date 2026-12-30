@@ -114,8 +114,11 @@ begin
   d := replace(d,needle,addition||needle);
   -- Protect WhatsApp orders in the delivery cancellation path as well.
   needle := 'and channel=''delivery'' and status in (''confirmed'',''failed'') for update;';
-  if strpos(d,needle)=0 then raise exception 'Could not locate delivery cancellation guard'; end if;
-  d := replace(d,needle,'and channel=''delivery'' and source<>''whatsapp'' and status in (''confirmed'',''failed'') for update;');
+  if strpos(d,needle)>0 then
+    d := replace(d,needle,'and channel=''delivery'' and source<>''whatsapp'' and status in (''confirmed'',''failed'') for update;');
+  elsif strpos(d,'source <> ''whatsapp''')=0 and strpos(d,'source<>''whatsapp''')=0 then
+    raise exception 'Could not verify delivery cancellation guard';
+  end if;
   -- Keep the cancellation reason and linked order in the audit trail.
   d := replace(d,'''reason'',case when p_action in (''cancelDelivery'',''reprint'')',
     '''orderId'',case when p_action in (''attachWhatsAppOrder'',''cancelSalonOrder'') then p_payload->''orderId'' else null end,''reason'',case when p_action in (''cancelDelivery'',''cancelSalonOrder'',''reprint'')');

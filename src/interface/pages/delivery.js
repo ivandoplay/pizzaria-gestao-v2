@@ -73,10 +73,13 @@ function renderRecord(delivery, actor, cloudMode) {
   const items = (delivery.items || []).map((item) =>
     `${Number(item.qty) || 0}× ${esc(item.name)}`
   ).join(", ");
-  const payment = delivery.method || delivery.reason ||
-    (["pickup", "dine_in"].includes(fulfillment) && delivery.status !== "delivered"
-      ? "Pagamento no estabelecimento"
-      : "");
+  const payment = delivery.status === "failed" && delivery.reason
+    ? "Motivo: " + delivery.reason
+    : delivery.method
+      ? (delivery.status === "delivered" ? "Pagamento recebido: " : "Pagamento previsto: ") + delivery.method
+      : (["pickup", "dine_in"].includes(fulfillment) && delivery.status !== "delivered"
+        ? "Pagamento no estabelecimento"
+        : "");
   const change = fulfillment === "delivery" && delivery.status !== "delivered" &&
     delivery.requestedChangeFor != null
       ? delivery.requestedChangeFor

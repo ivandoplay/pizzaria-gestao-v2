@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {chat,providers,providerOrder,groqTranscriptionOnly,canProviderProcessPersonalData} from "../supabase/functions/_shared/integrations.js";
+import {chat,providers,providerOrder,groqTranscriptionOnly,canProviderProcessPersonalData,providerPrivacyFlags} from "../supabase/functions/_shared/integrations.js";
 
 test("NVIDIA, Kilo AI e OpenRouter são provedores conversacionais suportados",()=>{
   assert.deepEqual(providers,["nvidia","kilo","openrouter"]);
@@ -36,4 +36,11 @@ test("Kilo e OpenRouter usam endpoints próprios e contrato JSON comum",async()=
     assert.equal(body.model,"test/model");
     assert.equal(body.response_format.type,"json_schema");
   }
+});
+
+test("privacy approvals are read from explicitly supplied runtime configuration",()=>{
+  const flags=providerPrivacyFlags({NVIDIA_PII_APPROVED:"true",KILO_PII_APPROVED:"1",OPENROUTER_PII_APPROVED:"false"});
+  assert.equal(flags.NVIDIA_PII_APPROVED,true);
+  assert.equal(flags.KILO_PII_APPROVED,true);
+  assert.equal(flags.OPENROUTER_PII_APPROVED,false);
 });

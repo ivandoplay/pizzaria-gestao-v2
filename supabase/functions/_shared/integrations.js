@@ -13,14 +13,13 @@ const personalDataPatterns=[
 ];
 const truthy=value=>value===true||value==="true";
 export function containsPersonalData(value,history=[],existing={}){
-  if(existing?.customer||existing?.address||existing?.zone||existing?.items?.some(item=>personalDataPatterns.some(pattern=>pattern.test(String(item?.note||"")))))return true;
   const current=String(value??"");
   const entries=Array.isArray(history)?history:[];
-  const customerHistory=entries.filter(x=>["customer","cliente","user"].includes(String(x?.role||"").toLowerCase())).map(x=>String(x?.text||""));
   const previousQuestion=[...entries].reverse().find(x=>["assistant","atendente","human"].includes(String(x?.role||"").toLowerCase()));
-  const awaitingPersonal=!!previousQuestion&&/\b(?:nome|endereco|endereço|telefone|celular|cpf|cep|bairro)\b/i.test(String(previousQuestion.text||""))&&current.trim().length>1;
-  const combined=[current,...customerHistory].join("\n");
-  return awaitingPersonal||personalDataPatterns.some(pattern=>pattern.test(combined));
+  const likelyIdentityAnswer=current.trim().length>1&&current.trim().length<=120&&!/[?]/.test(current)&&!/\b(?:quero|queria|gostaria|pizza|calabresa|portuguesa|margherita|coca|guarana|bebida|cardapio|preco|entrega|retirada|pix|cartao|dinheiro|confirmar|adicionar|adiciona|remover|trocar|alterar)\b/i.test(current);
+  const awaitingPersonal=!!previousQuestion&&/\b(?:nome|endereco|endereço|telefone|celular|cpf|cep|bairro)\b/i.test(String(previousQuestion.text||""))&&likelyIdentityAnswer;
+  const noteSensitive=existing?.items?.some(item=>personalDataPatterns.some(pattern=>pattern.test(String(item?.note||""))));
+  return awaitingPersonal||noteSensitive||personalDataPatterns.some(pattern=>pattern.test(current));
 }
 export function providerPrivacyFlags(env={}){
   return {OPENROUTER_ZDR_ONLY:truthy(env.OPENROUTER_ZDR_ONLY),GROQ_ZDR_ONLY:truthy(env.GROQ_ZDR_ONLY),PF_SYNTHETIC_TEST_DATA:truthy(env.PF_SYNTHETIC_TEST_DATA)||(globalThis.process?.env?.NODE_ENV==="test"&&globalThis.process?.env?.PF_TEST_SYNTHETIC_DATA==="true")};

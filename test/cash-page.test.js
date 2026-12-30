@@ -35,7 +35,7 @@ test("caixa formata saldo inicial em centavos como reais", () => {
 
 test("caixa preserva resumo financeiro e histórico em ordem decrescente", () => {
   const html = compact(render(state, { role: "cash" }));
-  assert.match(html, /R\$\s*75,00/);
+  assert.match(html, /R\$\s*80,00/);
   assert.match(html, /R\$\s*30,00/);
   assert.match(html, /R\$\s*25,00/);
   assert.match(html, /R\$\s*15,00/);

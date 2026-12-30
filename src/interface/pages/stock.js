@@ -32,11 +32,11 @@ export function render(state, actor, actions = {}, ui = {}) {
   const controlled = products.filter((product) => product.stock !== null);
   const filter = ["all", "low", "zero", "inactive"].includes(ui.filter) ? ui.filter : "all";
   const query = ui.search || "";
-  const low = controlled.filter((product) => product.active && product.stock > 0 && product.stock <= product.min).length;
+  const low = controlled.filter((product) => product.active && product.stock <= product.min).length;
   const out = controlled.filter((product) => product.active && product.stock === 0).length;
   const visible = controlled.filter((product) => {
     const statusMatches = filter === "all"
-      || (filter === "low" && product.active && product.stock > 0 && product.stock <= product.min)
+      || (filter === "low" && product.active && product.stock <= product.min)
       || (filter === "zero" && product.active && product.stock === 0)
       || (filter === "inactive" && !product.active);
     return statusMatches && matches(product, query);

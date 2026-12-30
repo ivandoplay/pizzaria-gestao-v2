@@ -23,7 +23,7 @@
 
 ## Correções desta etapa
 
-- Renderizador extraído ampliado com indicadores, busca, filtro, cadastro e ações de editar/ativar/desativar.
+- Renderizador extraído ampliado e integrado ao router com indicadores, busca, filtro, cadastro e ações de editar/ativar/desativar.
 - Conteúdo dinâmico escapado.
 - IDs `adminSearch` e `userFilter` preservam os listeners existentes.
 - Domínio local normaliza nome e exige de 1 a 120 caracteres.
@@ -44,5 +44,6 @@
 - [ ] Agente de impressão mantém restrições de perfil.
 - [ ] Criação cloud continua usando endpoint autenticado e senha mínima de 12 caracteres.
 - [ ] Dados dinâmicos são escapados.
-- [ ] Mudança de perfil não deixa entregas em andamento sem responsável.
+- [x] Desativação não deixa entregas em andamento sem responsável; bloqueio no domínio local e na função SQL.
+- [x] Aviso acessível explica o bloqueio e identifica as entregas em andamento.
 - [ ] Regressão de autenticação, impressão, delivery e permissões aprovada.

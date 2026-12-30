@@ -22,7 +22,7 @@ function inbound(overrides: Record<string, unknown> = {}) {
 }
 
 Deno.test("modo de homologação só permite o número explicitamente autorizado", () => {
-  const settings = { ai_policy: { test_numbers: ["558681638438"] } };
+  const settings = { test_numbers: ["558681638438"] };
   assert(testSenderAllowed(settings, "558681638438@s.whatsapp.net"), "O número autorizado deve passar");
   assert(testSenderAllowed(settings, "+55 (86) 8163-8438@s.whatsapp.net"), "A comparação deve normalizar pontuação");
   assert(!testSenderAllowed(settings, "5511999999999@s.whatsapp.net"), "Outros clientes devem ser bloqueados");

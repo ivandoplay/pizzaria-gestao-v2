@@ -218,3 +218,12 @@ O renderizador `src/interface/pages/delivery.js` foi ampliado para cobrir:
 - A função `private.pf_action` também filtra `source <> 'whatsapp'`, protegendo a regra no backend; ocultar o botão não é a única barreira.
 - Pedidos de entrega por motoboy (`fulfillment='delivery'`) continuam sem cancelamento, independentemente da origem.
 - A alteração está apenas na branch de desenvolvimento; migration não aplicada em produção.
+
+
+## Identificação da modalidade no ticket da cozinha
+
+- Delivery criado manualmente pelo painel: ticket inicia com `ENTREGA`.
+- Delivery confirmado pelo WhatsApp: ticket identifica `ENTREGA · Endereço:`.
+- Retirada pelo WhatsApp: ticket identifica `RETIRADA · BALCÃO`.
+- Novos itens enviados de uma comanda de mesa: ticket identifica `CONSUMO NO LOCAL`.
+- A cozinha interpreta a modalidade e escolhe a apresentação adequada; não há configuração de embalagem por produto.

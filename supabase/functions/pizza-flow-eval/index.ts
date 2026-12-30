@@ -40,8 +40,9 @@ Deno.serve(async req=>{
   // Internal single-turn audit. No customer database, order commits or outbound messaging.
   if(internal&&b.operation==="turn"){
    const p=b.attendantProvider;
-   if(p!=="nvidia"||!configuredProviders(cfg).includes(p)||typeof b.text!=="string"||!b.text.trim()||b.text.length>1000||!Array.isArray(b.history)||b.history.length>16)return json({error:"Invalid audit turn"},400,true);
-   const env={[p.toUpperCase()+"_MODEL"]:cfg[p.toUpperCase()+"_MODEL"],[p.toUpperCase()+"_API_KEY"]:cfg[p.toUpperCase()+"_API_KEY"]};
+   if(!["nvidia","openrouter","kilo"].includes(p)||!configuredProviders(cfg).includes(p)||typeof b.text!=="string"||!b.text.trim()||b.text.length>1000||!Array.isArray(b.history)||b.history.length>16)return json({error:"Invalid audit turn"},400,true);
+   const model=cfg[p.toUpperCase()+"_MODEL"]||(p==="nvidia"?cfg.settings.model:null);
+   const env={[p.toUpperCase()+"_MODEL"]:model,[p.toUpperCase()+"_API_KEY"]:cfg[p.toUpperCase()+"_API_KEY"]};
    const settings={provider:p,agent_ops:true,test_mode:true,emoji:false,upsell:true,history:b.history,customerMemory:null,hours:{},instructions:"Somente simulação."};
    const statuses:number[]=[];
    const result=await cartTurn(seed(),b.cart,b.text,settings,env,async(url:string,options:RequestInit)=>{

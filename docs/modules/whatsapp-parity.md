@@ -145,3 +145,5 @@ Não alterar esse comportamento sem confirmação do coordenador. A decisão pre
 - Teste SQL completo em transação revertida passou: ligar/desligar IA, pausar/retomar conversa, despachar, marcar falha, redispatch, confirmar pagamento de entrega, receber retirada e consumo local. Após rollback, nenhum pedido, pagamento, impressão, auditoria ou requisição sintética persistiu.
 - Verificação posterior confirmou todos os helpers referenciados por `private.pf_action` presentes, IA desligada e conversa de teste sem pausa residual.
 - O banco principal agora registra 58 migrations. Nenhum novo projeto, branch de banco ou compute foi criado.
+
+- Avaliação sintética interna do motor NVIDIA: um turno em `pizza-flow-eval` respondeu HTTP 200 do provedor e retornou `modelUsed=true`, adicionando corretamente uma pizza média de calabresa ao carrinho de simulação e perguntando a modalidade. Nenhuma chamada Evolution de saída, pedido ou dado pessoal foi envolvido.

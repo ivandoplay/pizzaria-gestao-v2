@@ -169,33 +169,33 @@ Todas as entradas do repositório foram mapeadas através da leitura direta dos 
 
 **Entregável:** `docs/architecture/mapa-arquitetural.md`
 
-### FASE 2 — Auditoria de responsabilidades (PENDENTE)
+### FASE 2 — Auditoria de responsabilidades (PARCIAL)
 
-Identificar arquivos grandes, funções com múltiplas responsabilidades, lógica duplicada, dependências circulares, código morto.
+Os principais pontos estruturais já foram identificados e documentados: `app.js` continua concentrando interface/handlers, `core.js` atua como orquestrador de compatibilidade e há fronteiras ainda incompletas entre frontend, gateway e Edge Functions. A auditoria de dependências circulares, código morto e tratamento de erros ainda precisa ser concluída.
 
 **Entregável:** `docs/architecture/relatorio-problemas-estruturais.md`
 
-### FASE 3 — Auditoria dos módulos (PENDENTE)
+### FASE 3 — Auditoria dos módulos (PARCIAL)
 
-Catálogo de cada módulo com responsabilidade real, dependências, entradas/saídas.
+Há especificações e testes para Visão Geral, Mesas, Caixa, Cardápio, Estoque, Delivery, Usuários, Impressão e Relatórios. WhatsApp/IA permanece para a etapa final. Algumas páginas estão integradas parcialmente e não substituem ainda todos os fluxos do runtime central.
 
-**Entregável:** `docs/modules/catalogo-modulos.md`
+**Entregável:** `docs/modules/catalogo-modulos.md` e especificações por módulo.
 
-### FASE 4 — Arquitetura-alvo (PENDENTE)
+### FASE 4 — Arquitetura-alvo (PARCIAL)
 
-Proposta de arquitetura e plano de migração.
+A arquitetura-alvo, guia de organização, mapa de integrações e fluxos críticos já foram documentados. A validação final do plano de migração/rollback ainda depende de reconciliar a branch divergente e concluir a auditoria dos pontos de acoplamento.
 
-**Entregável:** `docs/architecture/arquitetura-alvo.md`
+**Entregável:** `docs/architecture/arquitetura-alvo.md`, `docs/architecture/guia-organizacao.md` e ADRs.
 
-### FASE 5 — Execução controlada (PENDENTE)
+### FASE 5 — Execução controlada (PARCIAL)
 
-Executar tasks em pequenos grupos, com validação a cada etapa.
+Nove páginas estão integradas total ou parcialmente ao router; o carrinho e parte dos handlers continuam centralizados para preservar estado e paridade. Testes, build, auditoria visual e smoke mobile foram executados em commits de interface validados. Migrations novas permanecem apenas na branch e não foram aplicadas em produção.
 
-### FASE 6 — Governança e manutenção (PENDENTE)
+### FASE 6 — Governança e manutenção (PARCIAL)
 
-Documentação permanente.
+Diretrizes, mapa arquitetural, catálogo de módulos, mapa de integrações, fluxos críticos, inventário de testes e ADR inicial já existem. Falta reconciliar documentação histórica, fechar lacunas da auditoria e concluir a homologação final.
 
-**Entregável:** `docs/architecture/guia-organizacao.md`
+**Entregável:** `docs/architecture/guia-organizacao.md` e documentação complementar.
 
 ---
 
@@ -210,40 +210,40 @@ Documentação permanente.
 | T-005 | FASE 1 | Mapear integrações externas (Supabase, Evolution, NVIDIA, Gemini, Groq) | P1 | DONE | T-001 |
 | T-006 | FASE 1 | Mapear autenticação e autorização | P1 | DONE | T-001 |
 | T-007 | FASE 1 | Mapear testes e pipelines CI/CD | P1 | DONE | T-001 |
-| T-008 | FASE 2 | Identificar arquivos excessivamente grandes (app.js ~500+ linhas) | P1 | BACKLOG | T-001 |
-| T-009 | FASE 2 | Identificar funções com múltiplas responsabilidades (core.js change()) | P1 | BACKLOG | T-001 |
-| T-010 | FASE 2 | Identificar lógicas duplicadas (frontend vs server/gateway.js) | P1 | BACKLOG | T-001 |
+| T-008 | FASE 2 | Identificar arquivos excessivamente grandes (app.js ~500+ linhas) | P1 | DONE | T-001 |
+| T-009 | FASE 2 | Identificar funções com múltiplas responsabilidades (core.js change()) | P1 | DONE | T-001 |
+| T-010 | FASE 2 | Identificar lógicas duplicadas (frontend vs server/gateway.js) | P1 | PARTIAL | T-001 |
 | T-011 | FASE 2 | Identificar dependências circulares | P1 | BACKLOG | T-001 |
 | T-012 | FASE 2 | Identificar código morto / funcionalidades abandonadas | P2 | BACKLOG | T-001 |
-| T-013 | FASE 2 | Identificar tratamento inconsistente de erros | P2 | BACKLOG | T-001 |
-| T-014 | FASE 3 | Auditar módulo: catálogo/produtos | P2 | BACKLOG | T-008 |
-| T-015 | FASE 3 | Auditar módulo: pedidos e carrinho | P2 | BACKLOG | T-008 |
-| T-016 | FASE 3 | Auditar módulo: caixa e financeiro | P2 | BACKLOG | T-008 |
-| T-017 | FASE 3 | Auditar módulo: delivery | P2 | BACKLOG | T-008 |
+| T-013 | FASE 2 | Identificar tratamento inconsistente de erros | P2 | PARTIAL | T-001 |
+| T-014 | FASE 3 | Auditar módulo: catálogo/produtos | P2 | DONE | T-008 |
+| T-015 | FASE 3 | Auditar módulo: pedidos e carrinho | P2 | PARTIAL | T-008 |
+| T-016 | FASE 3 | Auditar módulo: caixa e financeiro | P2 | DONE | T-008 |
+| T-017 | FASE 3 | Auditar módulo: delivery | P2 | PARTIAL | T-008 |
 | T-018 | FASE 3 | Auditar módulo: WhatsApp e IA | P1 | BACKLOG | T-008 |
-| T-019 | FASE 3 | Auditar módulo: impressão | P2 | BACKLOG | T-008 |
-| T-020 | FASE 3 | Auditar módulo: usuários e permissões | P2 | BACKLOG | T-008 |
-| T-021 | FASE 4 | Propor organização de pastas (src/domain, application, infrastructure, interface) | P1 | BACKLOG | T-008..T-020 |
-| T-022 | FASE 4 | Definir padrão de serviços e componentes | P1 | BACKLOG | T-021 |
-| T-023 | FASE 4 | Definir organização das regras de negócio | P1 | BACKLOG | T-021 |
-| T-024 | FASE 4 | Definir comunicação entre módulos | P1 | BACKLOG | T-021 |
-| T-025 | FASE 4 | Definir tratamento de erros padronizado | P2 | BACKLOG | T-021 |
-| T-026 | FASE 4 | Definir padronização de nomenclatura | P2 | BACKLOG | T-021 |
-| T-027 | FASE 4 | Definir estratégia de testes | P1 | BACKLOG | T-021 |
-| T-028 | FASE 4 | Criar plano de migração (etapas, rollback, validação) | P1 | BACKLOG | T-021..T-027 |
-| T-029 | FASE 5 | Extrair lógica de negócio de app.js para domain/ | P1 | BACKLOG | T-028 |
-| T-030 | FASE 5 | Separar app.js em pages/ (um arquivo por página) | P1 | BACKLOG | T-029 |
+| T-019 | FASE 3 | Auditar módulo: impressão | P2 | PARTIAL | T-008 |
+| T-020 | FASE 3 | Auditar módulo: usuários e permissões | P2 | DONE | T-008 |
+| T-021 | FASE 4 | Propor organização de pastas (src/domain, application, infrastructure, interface) | P1 | PARTIAL | T-008..T-020 |
+| T-022 | FASE 4 | Definir padrão de serviços e componentes | P1 | PARTIAL | T-021 |
+| T-023 | FASE 4 | Definir organização das regras de negócio | P1 | PARTIAL | T-021 |
+| T-024 | FASE 4 | Definir comunicação entre módulos | P1 | PARTIAL | T-021 |
+| T-025 | FASE 4 | Definir tratamento de erros padronizado | P2 | PARTIAL | T-021 |
+| T-026 | FASE 4 | Definir padronização de nomenclatura | P2 | PARTIAL | T-021 |
+| T-027 | FASE 4 | Definir estratégia de testes | P1 | DONE | T-021 |
+| T-028 | FASE 4 | Criar plano de migração (etapas, rollback, validação) | P1 | PARTIAL | T-021..T-027 |
+| T-029 | FASE 5 | Extrair lógica de negócio de app.js para domain/ | P1 | PARTIAL | T-028 |
+| T-030 | FASE 5 | Separar app.js em pages/ (um arquivo por página) | P1 | PARTIAL | T-029 |
 | T-031 | FASE 5 | Unificar lógica duplicada entre frontend e server/ | P1 | BACKLOG | T-030 |
 | T-032 | FASE 5 | Consolidar módulos compartilhados do Supabase | P1 | BACKLOG | T-031 |
 | T-033 | FASE 5 | Padronizar tratamento de erros | P2 | BACKLOG | T-032 |
-| T-034 | FASE 5 | Reorganizar testes por domínio | P2 | BACKLOG | T-033 |
-| T-035 | FASE 6 | Criar mapa da arquitetura final | P1 | BACKLOG | T-034 |
-| T-036 | FASE 6 | Criar catálogo de módulos | P1 | BACKLOG | T-035 |
-| T-037 | FASE 6 | Criar guia de organização e padrões | P2 | BACKLOG | T-036 |
-| T-038 | FASE 6 | Criar mapa de integrações | P1 | BACKLOG | T-037 |
-| T-039 | FASE 6 | Documentar fluxos críticos | P1 | BACKLOG | T-038 |
-| T-040 | FASE 6 | Inventário de testes | P1 | BACKLOG | T-039 |
-| T-041 | FASE 6 | Registro de decisões arquiteturais (ADRs) | P2 | BACKLOG | T-040 |
+| T-034 | FASE 5 | Reorganizar testes por domínio | P2 | PARTIAL | T-033 |
+| T-035 | FASE 6 | Criar mapa da arquitetura final | P1 | DONE | T-034 |
+| T-036 | FASE 6 | Criar catálogo de módulos | P1 | DONE | T-035 |
+| T-037 | FASE 6 | Criar guia de organização e padrões | P2 | DONE | T-036 |
+| T-038 | FASE 6 | Criar mapa de integrações | P1 | DONE | T-037 |
+| T-039 | FASE 6 | Documentar fluxos críticos | P1 | DONE | T-038 |
+| T-040 | FASE 6 | Inventário de testes | P1 | DONE | T-039 |
+| T-041 | FASE 6 | Registro de decisões arquiteturais (ADRs) | P2 | DONE | T-040 |
 
 ---
 
@@ -291,14 +291,14 @@ Cada task na FASE 5 depende de T-028 (plano de migração) estar concluído.
 | Fase | Status | Progresso |
 |------|--------|-----------|
 | FASE 1 — Mapeamento completo | DONE | 100% |
-| FASE 2 — Auditoria de responsabilidades | PENDENTE | Tasks T-008 a T-013 ainda precisam de aceite |
-| FASE 3 — Auditoria dos módulos | PENDENTE | Catálogo existe como rascunho; auditoria por módulo não concluída |
-| FASE 4 — Arquitetura-alvo | PENDENTE | Documentos-base existem; decisões e plano de migração precisam de validação |
-| FASE 5 — Execução controlada | PARCIAL / NÃO CONCLUÍDA | Dashboard integrado; demais módulos ainda não foram migrados para o runtime |
-| FASE 6 — Governança e manutenção | PARCIAL / NÃO CONCLUÍDA | Documentação inicial criada; inventário e revisão final pendentes |
+| FASE 2 — Auditoria de responsabilidades | PARCIAL | Principais riscos mapeados; ciclos, código morto e erros ainda precisam de auditoria |
+| FASE 3 — Auditoria dos módulos | PARCIAL | Nove áreas documentadas; WhatsApp/IA fica por último e há lacunas de paridade |
+| FASE 4 — Arquitetura-alvo | PARCIAL | Documentação-base e ADR existem; plano de migração final depende de reconciliação |
+| FASE 5 — Execução controlada | PARCIAL | Nove páginas integradas total/parcialmente; carrinho e fluxos centrais ainda não foram totalmente extraídos |
+| FASE 6 — Governança e manutenção | PARCIAL | Diretrizes, mapa, catálogo, integrações, fluxos e inventário criados; revisão final pendente |
 
 
-> **Nota de precisão (30/12/2026):** os módulos em `src/domain/`, `src/application/` e `src/interface/pages/` não representam uma migração completa do runtime. A entrada `app.js` importa atualmente `src/interface/pages/dashboard.js`; as demais páginas e serviços ainda precisam ser integrados e validados. O script de build copia `src/` para o bundle, mas copiar arquivos não significa que o runtime já os utiliza. Não contabilizar módulos preparados como funcionalidades migradas.
+> **Nota de precisão (30/12/2026):** `app.js` importa os renderizadores de Visão Geral, Mesas, Caixa, Cardápio, Estoque, Delivery, Usuários, Impressão e Relatórios. Isso representa integração real de interface, mas não migração integral do runtime: carrinho, handlers globais e parte das mutações continuam centralizados; Mesas e Delivery têm fluxos parcialmente legados. A existência de módulos em `src/` não comprova paridade completa. Não contabilizar páginas parcialmente integradas como módulos concluídos.
 
 ---
 
@@ -306,7 +306,7 @@ Cada task na FASE 5 depende de T-028 (plano de migração) estar concluído.
 
 | Problema | Evidência | Severidade |
 |----------|-----------|------------|
-| `app.js` permanece monolítico e extenso | O runtime principal ainda renderiza a maior parte das páginas em `app.js`; somente a Visão Geral importa uma página de `src/interface/pages/` | P1 |
+| `app.js` permanece monolítico e extenso | Roteamento, carrinho, handlers globais e parte relevante da interface continuam concentrados no runtime; nove renderizadores de página já são importados | P1 |
 | `core.js change()` concentra muitas operações | A função continua sendo um ponto central de roteamento; precisa de decomposição com testes de regressão | P1 |
 | Lógica duplicada entre frontend (app.js) e backend (server/gateway.js) | `montarPedidoDoCarrinho` em gateway.js duplica `change()` em core.js | P1 |
 | Módulos compartilhados do Supabase não têm fronteira clara | `_shared/` tem 12 arquivos com responsabilidades sobrepostas | P2 |

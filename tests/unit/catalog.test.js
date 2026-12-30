@@ -124,3 +124,57 @@ test("findLowStockProducts identifies low stock", () => {
   assert.equal(low.length, 1);
   assert.equal(low[0].name, "Baixo");
 });
+
+test("stock movement rejects stale balance and zero quantity", () => {
+  const state = seed();
+  const admin = state.users.find((user) => user.role === "admin");
+  const product = state.products.find((item) => item.stock !== null);
+  assert.throws(
+    () => change(state, admin, "stock", {
+      product: product.id,
+      qty: 1,
+      reason: "Teste",
+      expectedStock: product.stock + 1,
+    }),
+    /Saldo alterado/
+  );
+  assert.throws(
+    () => change(state, admin, "stock", {
+      product: product.id,
+      qty: 0,
+      reason: "Teste",
+      expectedStock: product.stock,
+    }),
+    /Movimentação inválida/
+  );
+});
+
+test("stock movement cannot change a pizza price outside size pricing", () => {
+  const state = seed();
+  const admin = state.users.find((user) => user.role === "admin");
+  const pizza = state.products.find((item) => item.category === "Pizza" && item.stock !== null);
+  assert.throws(
+    () => change(state, admin, "stock", {
+      product: pizza.id,
+      qty: 1,
+      reason: "Teste",
+      price: pizza.price + 100,
+      expectedStock: pizza.stock,
+    }),
+    /preços de pizza por tamanho/
+  );
+});
+
+test("products without stock control reject stock movements", () => {
+  const state = seed();
+  const admin = state.users.find((user) => user.role === "admin");
+  const product = state.products.find((item) => item.stock === null);
+  assert.throws(
+    () => change(state, admin, "stock", {
+      product: product.id,
+      qty: 1,
+      reason: "Teste",
+    }),
+    /Movimentação inválida/
+  );
+});

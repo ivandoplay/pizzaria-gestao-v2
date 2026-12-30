@@ -38,7 +38,7 @@ Não alterar esse comportamento sem confirmação do coordenador. A decisão pre
 ## Pendências de validação
 
 1. Confirmar a regra final de pausa e eventual atendimento humano.
-2. Verificar com documentação atual dos provedores que filtros de privacidade e roteadores gratuitos são efetivamente suportados e aplicados.
+2. Verificar com documentação atual dos provedores que filtros de privacidade e roteadores gratuitos são efetivamente suportados e aplicados. A documentação atual do OpenRouter confirma `data_collection: deny`, `zdr: true`, `require_parameters: true` e `allow_fallbacks: false`; porém, ZDR por requisição ainda pode admitir endpoints de Safety Retention, a menos que a conta/guardrail esteja em ZDR-only. A documentação oficial do Kilo alerta que `kilo-auto/free` pode rotear para provedores que registram prompts e respostas; não enviar dados pessoais/confidenciais por essa rota sem comprovação de que os filtros resultaram em uma rota ZDR compatível.
 3. Testar principal indisponível → secundário; ambos indisponíveis; erro de esquema; timeout; limite de ferramentas; e nenhuma confirmação indevida.
 4. Testar áudio, texto, imagem de cardápio, eventos de saída e mensagens duplicadas.
 5. Verificar que logs não contêm telefone, endereço, mensagens ou conteúdo integral de prompt/resposta.
@@ -59,3 +59,12 @@ Não alterar esse comportamento sem confirmação do coordenador. A decisão pre
 - [ ] Privacidade dos provedores verificada com documentação vigente.
 - [ ] Smoke test real dos provedores executado sem PII.
 - [ ] Edge Function homologada e autorizada antes de publicação.
+
+
+## Referências oficiais de privacidade (consultadas em 2026-12-30)
+
+- OpenRouter Provider Routing: https://openrouter.ai/docs/guides/routing/provider-selection
+- OpenRouter Data Collection: https://openrouter.ai/docs/guides/privacy/data-collection
+- OpenRouter Provider Logging: https://openrouter.ai/docs/guides/privacy/provider-logging
+- Kilo Auto Free: https://kilo.ai/docs/getting-started/using-kilo-for-free
+- Kilo Gateway API: https://kilo.ai/docs/gateway/api-reference

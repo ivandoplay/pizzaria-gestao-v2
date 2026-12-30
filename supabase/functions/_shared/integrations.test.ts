@@ -1,4 +1,4 @@
-import { chat, listModels, normalizeEvent, providerOrder, respond, sendWhatsAppText } from "./integrations.js";
+import { chat, listModels, normalizeEvent, providerOrder, respond, sendWhatsAppText, testSenderAllowed } from "./integrations.js";
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -20,6 +20,14 @@ function inbound(overrides: Record<string, unknown> = {}) {
     },
   };
 }
+
+Deno.test("modo de homologação só permite o número explicitamente autorizado", () => {
+  const settings = { ai_policy: { test_numbers: ["558681638438"] } };
+  assert(testSenderAllowed(settings, "558681638438@s.whatsapp.net"), "O número autorizado deve passar");
+  assert(testSenderAllowed(settings, "+55 (86) 8163-8438@s.whatsapp.net"), "A comparação deve normalizar pontuação");
+  assert(!testSenderAllowed(settings, "5511999999999@s.whatsapp.net"), "Outros clientes devem ser bloqueados");
+  assert(!testSenderAllowed({}, "558681638438@s.whatsapp.net"), "Sem allowlist o modo de teste deve falhar fechado");
+});
 
 Deno.test("normaliza mensagem recebida da Evolution", () => {
   const event = normalizeEvent(inbound());

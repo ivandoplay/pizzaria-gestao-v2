@@ -45,7 +45,7 @@
 - `test/app.test.js`: integração da rota modular, preservação de busca/filtro e aviso de bloqueio.
 - `test/core.test.js`: bloqueio para `out` e `failed`, bloqueio de mudança de papel com entrega `failed` e liberação após conclusão.
 - Migration de proteção transacional aplicada no projeto principal; teste funcional executado dentro de transação com `ROLLBACK`, cobrindo bloqueio de desativação com `out`, bloqueio de mudança de papel com `failed` e rejeição de atribuição a perfil inativo. Nenhum dado sintético permaneceu no banco.
-- CI concluído com sucesso no head `acd62803ab0a238529701f8329234714cff26756`: 61 testes focados e 477 testes completos passaram, sem falhas. Build, validação das Edge Functions e isolamento do preview também passaram. A interface informa e bloqueia mudança de perfil enquanto houver entregas `out`/`failed`.
+- CI concluído com sucesso no head `acd62803ab0a238529701f8329234714cff26756`: 64 testes unitários e 480 testes completos passaram, sem falhas. Build, validação das Edge Functions e isolamento do preview também passaram. A interface informa e bloqueia mudança de perfil enquanto houver entregas `out`/`failed`.
 
 ## Critérios de aceite
 

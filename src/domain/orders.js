@@ -77,7 +77,7 @@ export function sendOrder(state, actor, tableId) {
     id: jobId,
     kind: "kitchen",
     title: t.name,
-    lines: items.map((x) => x.qty + "x " + x.name + (x.note ? " | " + x.note : "")),
+    lines: ["CONSUMO NO LOCAL", ...items.map((x) => x.qty + "x " + x.name + (x.note ? " | " + x.note : ""))],
     status: "pending",
     at: new Date().toISOString(),
   });

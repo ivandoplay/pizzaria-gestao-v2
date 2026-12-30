@@ -2031,7 +2031,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   });
   if(!decision){
     console.warn("PF_AI_ONLY_UNAVAILABLE",JSON.stringify({round,tools:toolResults.length}));
-    return {cart,reply:"Estou com uma instabilidade momentânea para processar seu pedido. Não confirmei nem alterei nada. Pode tentar novamente em instantes.",silent:false,rule:"ai_provider_unavailable",fallback:true,provider:lastDecision?.provider||"nvidia",modelUsed:!!lastDecision};
+    return {cart,reply:"Tive uma instabilidade momentânea. Seu pedido continua salvo. Não confirmei nem alterei nada. Pode tentar novamente em instantes.",silent:false,rule:"ai_provider_unavailable",fallback:true,provider:lastDecision?.provider||"nvidia",modelUsed:!!lastDecision};
   }
   lastDecision=decision;
   const actions=decision.actions||[];

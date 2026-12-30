@@ -1,7 +1,23 @@
 // Adapted from Ienvia's separation of pending dialogue, grounded answers and message presentation.
 const norm=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();
 const clean=(v,n)=>String(v??"").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g,"").trim().slice(0,n);
-function redactKnownValues(text,known={}){let result=String(text||"");for(const value of [known?.customer,known?.address,known?.zone]){const v=String(value||"").trim();if(v.length<3)continue;const escaped=v.replace(/[.*+?^${}()|[\\]\\\\]/g,"\\\\export function recentDialogue(history){");result=result.replace(new RegExp(escaped,"ig"),"[Dado pessoal omitido.]");}return result;}\nexport function recentDialogue(history,known={}){
+function redactKnownValues(text,known={}){
+ let result=String(text||"");
+ for(const value of [known?.customer,known?.address,known?.zone]){
+  const needle=String(value||"").trim();
+  if(needle.length<3)continue;
+  let from=0;
+  while(true){
+   const index=result.toLowerCase().indexOf(needle.toLowerCase(),from);
+   if(index<0)break;
+   const marker="[Dado pessoal omitido.]";
+   result=result.slice(0,index)+marker+result.slice(index+needle.length);
+   from=index+marker.length;
+  }
+ }
+ return result;
+}
+export function recentDialogue(history,known={}){
  let source=Array.isArray(history)?history.slice(-30):[];
  // A completed order is a hard context boundary. The database keeps a bounded
  // audit trail across orders, but a new order must not inherit the previous
@@ -14,7 +30,7 @@ function redactKnownValues(text,known={}){let result=String(text||"");for(const 
   if(!h||!["customer","assistant","human"].includes(h.role)||typeof h.text!=="string")continue;
   const raw=redactKnownValues(clean(h.text,2000),known);
   if(h.role==="assistant"){
-   if(/\b(?:qual (?:e )?(?:o )?seu (?:nome|endereco|telefone|celular|bairro)|seu nome completo|seu endereco|seu endereço|seu telefone|seu celular|seu cpf|seu cep|me informe (?:seu )?(?:nome|endereco|telefone|bairro)|me diga (?:seu )?(?:nome|endereco|telefone|bairro))\b/i.test(raw))awaitingPersonal=true;
+   if(/\b(?:qual (?:(?:e|é) )?(?:o )?seu (?:nome|endereco|endereço|telefone|celular|bairro)|seu nome completo|seu endereco|seu endereço|seu telefone|seu celular|seu cpf|seu cep|me informe (?:seu )?(?:nome|endereco|telefone|bairro)|me diga (?:seu )?(?:nome|endereco|telefone|bairro))\b/i.test(raw))awaitingPersonal=true;
   }
   const likelyIdentityAnswer=raw.length>1&&raw.length<=120&&!/[?]/.test(raw)&&!/\b(?:quero|queria|gostaria|pizza|calabresa|portuguesa|margherita|coca|guarana|bebida|cardapio|preco|entrega|retirada|pix|cartao|dinheiro|confirmar|adicionar|adiciona|remover|trocar|alterar)\b/i.test(raw);
   const identityAnswer=h.role==="customer"&&awaitingPersonal&&likelyIdentityAnswer;

@@ -113,7 +113,7 @@ Os três indicadores devem considerar a mesma data e a mesma população de pedi
 
 ### Regras de inclusão e cancelamento aprovadas
 
-- **Pedidos físicos cancelados deixam de contar**: devem ser excluídos da quantidade de pedidos, do faturamento e do cálculo do ticket médio do dia.
+- **Pedidos físicos cancelados deixam de contar**: devem ser excluídos da quantidade, faturamento e ticket médio.
 - **Entregas por motoboy não podem ser canceladas**: a operação e as permissões do sistema devem impedir o cancelamento de pedidos da modalidade `delivery`. Não basta ocultar o botão na interface; a regra também deve ser protegida no backend/banco. Retirada (`pickup`) e consumo no local (`dine_in`) são pedidos presenciais e podem ser cancelados.
 - **Cancelamento de comanda do salão**: o garçom pode cancelar a comanda inteira ou somente um item. O cancelamento integral exige motivo; no cancelamento individual, o motivo é opcional. Ambos preservam o histórico e devolvem ao estoque os itens cancelados.
 - **Aviso à cozinha**: se um item já foi enviado à cozinha, seu cancelamento individual deve gerar uma ordem de impressão de cancelamento. Ao cancelar a comanda inteira, gerar um único aviso contendo todos os itens já enviados. Itens ainda não enviados não devem gerar aviso de cancelamento.
@@ -165,7 +165,17 @@ Diretrizes funcionais já aprovadas para o atendimento automatizado:
 - A chave API e os modelos devem permanecer no Vault; o painel pode receber somente indicadores de chave configurada e identificadores de modelos, nunca os segredos.
 - Nenhuma alteração em produção está autorizada por esta decisão; migration e código devem ser homologados antes da publicação.
 
-## 9. Registro de decisões
+## 9. Segurança de dados de teste e estado de conversa
+
+- Históricos de clientes, telefones, endereços, mensagens e estados de pedidos são dados operacionais e nunca devem ser versionados no Git, mesmo quando o conteúdo aparentar ser fictício.
+- Memória persistente de execução deve ficar em armazenamento apropriado no servidor/banco, com controles de acesso e retenção; não em JSONs por telefone dentro do código-fonte.
+- O caminho `supabase/functions/_shared/memoria/` é reservado para estado runtime local e deve permanecer ignorado pelo Git. Não colocar fixtures nessa pasta.
+- Fixtures devem ficar em `test/fixtures/` ou pasta equivalente, usar dados sintéticos claramente identificados e telefones não roteáveis/sem aparência de contato real.
+- Testes automatizados não podem enviar mensagens, criar pedidos ou modificar dados no projeto de produção. Testes remotos exigem ambiente explicitamente identificado como homologação, credenciais fornecidas por variáveis de ambiente e proteção que bloqueie a URL de produção.
+- Não incluir chaves, tokens ou credenciais em scripts de teste. Mesmo a chave anon pública deve ser fornecida por ambiente e usada apenas em ambiente autorizado.
+- Ao remover arquivos sensíveis, lembrar que a exclusão no commit atual não apaga cópias em commits anteriores. Se houver evidência de dado real, avaliar rotação/revogação de credenciais e procedimento de limpeza de histórico com o responsável pelo repositório.
+
+## 10. Registro de decisões
 
 - A evolução começa pelo diagnóstico geral e pela definição funcional de cada aba.
 - A primeira aba a ser especificada e lapidada é Visão Geral.
@@ -177,7 +187,7 @@ Diretrizes funcionais já aprovadas para o atendimento automatizado:
 - A IA conversacional atual é considerada boa pelo coordenador; preservar e deixar sua revisão para a última etapa.
 - A decisão de rotas e da arquitetura definitiva será tomada depois do diagnóstico, não antecipadamente.
 
-## 10. Como atualizar este documento
+## 11. Como atualizar este documento
 
 - Acrescentar decisões aprovadas com linguagem objetiva e data quando útil.
 - Marcar itens não decididos como pendentes; nunca preencher lacunas com suposições.

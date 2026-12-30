@@ -1,7 +1,7 @@
 import {configuration,serviceEvent,catalog,equalSecret,json,parse,rpc} from "../_shared/common.js";
 import {seed} from "../_shared/core.js";
 import {cartTurnAi as cartTurn} from "../_shared/cart.js";
-import {normalizeEvent,transcribe,isOpen,closedReply,whatsappText,sendWhatsAppText,wantsMenuImage,sendMenuImage,evolution} from "../_shared/integrations.js";
+import {normalizeEvent,testSenderAllowed,transcribe,isOpen,closedReply,whatsappText,sendWhatsAppText,wantsMenuImage,sendMenuImage,evolution} from "../_shared/integrations.js";
 const queue=(op:string,data:Record<string,any>={})=>rpc("pf_queue",{p_op:op,p_data:data});
 const sleep=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms));
 import {dialogueOutcome} from "../_shared/conversation.js";
@@ -109,6 +109,7 @@ Deno.serve(async req=>{
   for(const data of entries){const own=outbound(body,data);if(own){statuses.push((await queue("outbound",own)).status);continue}
    const ev=normalizeEvent({...body,data});if(!ev||ev.instance!==cfg.EVOLUTION_INSTANCE)continue;
    if(!cfg.settings.enabled){statuses.push("disabled");continue}
+   if(cfg.settings.test_mode&&!testSenderAllowed(cfg.settings,ev.jid)){statuses.push("test_sender_blocked");continue}
    const minimal={id:ev.id,jid:ev.jid,name:ev.name,text:ev.text,audio:ev.audio,media:!!(data.message?.imageMessage||data.message?.documentMessage),raw:ev.audio?{key:ev.raw.key}:null,instance:ev.instance};
    const r=await queue("enqueue",minimal);statuses.push(r.status);if(r.status==="queued"||r.status==="duplicate")jids.add(ev.jid);
   }

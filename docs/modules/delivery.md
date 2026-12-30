@@ -184,6 +184,14 @@ O renderizador `src/interface/pages/delivery.js` foi ampliado para cobrir:
 - A migração não altera handlers de domínio, persistência, pagamentos ou estoque.
 
 
+## Extração compartilhada do construtor de pedidos — 30/12/2026
+
+- A renderização do catálogo e carrinho de pedidos foi extraída para `src/interface/pages/order-builder.js`.
+- O renderizador é compartilhado por salão e delivery; recebe estado, mesa, modalidade, carrinho, filtro e busca.
+- Mantém os mesmos IDs e ações delegadas: `backOrder`, `filter`, `addDraft`, `startPizza`, `editDraft`, `removeDraft`, `finishDraft` e `jumpCart`.
+- A extração não cria um segundo carrinho nem novos handlers de mutação. Estado, validação de estoque, montagem de pizza, idempotência e envio continuam no runtime central.
+- Testes dedicados cobrem filtros, produtos indisponíveis, total, escaping, ações e integração das rotas de salão/delivery.
+
 ## Estado e correções adicionais — 30/12/2026
 
 - O renderizador `src/interface/pages/delivery.js` está integrado à rota de Delivery. A criação do pedido continua usando o fluxo/handler central do aplicativo; a extração não substituiu o carrinho.

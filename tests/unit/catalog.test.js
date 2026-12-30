@@ -45,6 +45,17 @@ test("validatePizzaSizeInput normalizes code and trims the size name", () => {
   assert.equal(size.name, "Média família");
 });
 
+test("validatePizzaSizeInput accepts both optional serving limits as blank", () => {
+  const size = validatePizzaSizeInput({ code: "P", name: "Pequena", maxFlavors: 1 });
+  assert.equal(size.servesMin, undefined);
+  assert.equal(size.servesMax, undefined);
+});
+
+test("validatePizzaSizeInput requires a complete and ordered serving range", () => {
+  assert.throws(() => validatePizzaSizeInput({ code: "P", name: "Pequena", maxFlavors: 1, servesMin: 2 }));
+  assert.throws(() => validatePizzaSizeInput({ code: "P", name: "Pequena", maxFlavors: 1, servesMin: 5, servesMax: 2 }));
+});
+
 test("defaultSizes returns 3 sizes", () => {
   const sizes = defaultSizes();
   assert.equal(sizes.length, 3);

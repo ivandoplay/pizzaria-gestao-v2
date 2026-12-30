@@ -70,7 +70,7 @@ export function render(state, actor, actions = {}, ui = {}) {
         </div>
         <div class="admin-filters">
           <label class="search-field">Buscar produto ou categoria
-            <input type="search" data-field="catalogSearch" value="${esc(query)}" placeholder="Digite para filtrar" />
+            <input type="search" data-field="catalogSearch" id="adminSearch" value="${esc(query)}" placeholder="Digite para filtrar" />
           </label>
         </div>
         <div class="admin-cards">
@@ -92,6 +92,6 @@ export function render(state, actor, actions = {}, ui = {}) {
         </div>
       </section>
     `}
-    ${sizeView ? '<div class="section">' + button("Novo tamanho", "pizzaSize") + '</div>' : '<div class="section">' + button("Novo produto", "product") + '</div>'}
+    
   `;
 }

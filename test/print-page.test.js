@@ -5,7 +5,7 @@ import { render } from "../src/interface/pages/print.js";
 const jobs = [
   { id: 1, title: "Mesa 01", kind: "kitchen", status: "pending", at: "2026-12-30T12:00:00Z", lines: ["1x Calabresa"] },
   { id: 2, title: "Conta #2", kind: "receipt", status: "spooled", at: "2026-12-30T12:01:00Z", lines: ["Total R$ 40,00"] },
-  { id: 3, title: "Delivery #3", kind: "kitchen", status: "uncertain", at: "2026-12-30T12:02:00Z", lines: ["1x Margherita"] },
+  { id: 3, title: "Delivery #3", kind: "kitchen", status: "uncertain", at: "2026-12-30T12:02:00Z", detail: "Agente não confirmou; conferir papel", lines: ["1x Margherita"] },
   { id: 4, title: "Mesa #4", kind: "bill", status: "claimed", at: "2026-12-30T12:03:00Z", lines: [] },
   { id: 5, title: "Retirada #5", kind: "receipt", status: "manual", at: "2026-12-30T12:04:00Z", lines: [] },
 ];
@@ -18,6 +18,7 @@ test("print lista estados, usa timestamp do snapshot e preserva ações", () => 
   assert.match(html, /data-action="print" data-id="1"/);
   assert.match(html, /data-action="reprint" data-id="2"/);
   assert.match(html, /data-action="reprint" data-id="3"/);
+  assert.match(html, /Agente não confirmou; conferir papel/);
   assert.match(html, /data-action="reprint" data-id="5"/);
   assert.doesNotMatch(html, /data-action="reprint" data-id="1"/);
   assert.match(html, /30\/12\/2026/);

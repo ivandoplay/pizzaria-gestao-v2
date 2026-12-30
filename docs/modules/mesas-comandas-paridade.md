@@ -140,3 +140,12 @@ O fluxo de pedido permanece acoplado ao `app.js` por decisão de segurança e pa
 - Migration criada na branch: `202612300002_restrict_whatsapp_table_attachment_to_local_fulfillment.sql`. Ela restringe a allowlist do backend a `pickup` e `dine_in`; não foi aplicada em produção.
 - Teste automatizado de contrato da migration adicionado. A execução de CI ainda é necessária para confirmar.
 - Decisão final do gerente: não haverá configuração por produto para embalagem/apresentação. O ticket deve identificar **ENTREGA**, **RETIRADA** ou **CONSUMO NO LOCAL**; a cozinha interpreta e executa a apresentação adequada. A taxa de entrega é exclusiva de entrega residencial.
+
+
+## Tickets de cozinha e avisos de cancelamento
+
+- Enviar novos itens da mesa gera ticket com `CONSUMO NO LOCAL`.
+- Cancelar um item já enviado gera aviso de cozinha com `CONSUMO NO LOCAL`, itens e motivo.
+- Cancelar a comanda inteira gera um único aviso com `CONSUMO NO LOCAL` e todos os itens enviados.
+- Itens ainda não enviados não geram aviso de cancelamento à cozinha.
+- Pedidos delivery manuais e WhatsApp identificam `ENTREGA`; retirada WhatsApp identifica `RETIRADA`.

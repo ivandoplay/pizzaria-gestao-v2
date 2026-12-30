@@ -1,38 +1,97 @@
 // ============================================================================
 // src/interface/pages/catalog.js
-// Página de catálogo de produtos
+// Cardápio: produtos, preços por tamanho e configuração de tamanhos.
+// Renderização pura; mutações permanecem delegadas às ações do aplicativo.
 // ============================================================================
 
-export function render(state, actor, actions) {
-  const products = state.products.filter((p) => p.active);
-  const categories = [...new Set(products.map((p) => p.category))];
+const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+})[char]);
+
+const money = (cents = 0) => (Number(cents || 0) / 100).toLocaleString("pt-BR", {
+  style: "currency", currency: "BRL",
+});
+
+const labels = { all: "Todos", Pizza: "Pizzas", Bebida: "Bebidas", "Porção": "Porções", Adicional: "Bordas" };
+const categories = [["all", "Todos"], ["Pizza", "Pizzas"], ["Bebida", "Bebidas"], ["Porção", "Porções"], ["Adicional", "Bordas"], ["sizes", "Tamanhos"]];
+
+const button = (label, action, id = "", active = false) =>
+  `<button type="button" data-action="${action}" data-id="${esc(id)}"${active ? ' class="primary"' : ""}>${esc(label)}</button>`;
+
+const matches = (product, query) => {
+  const needle = String(query || "").trim().toLocaleLowerCase("pt-BR");
+  return !needle || [product.name, labels[product.category] || product.category]
+    .some((value) => String(value || "").toLocaleLowerCase("pt-BR").includes(needle));
+};
+
+function renderSizes(state) {
+  const sizes = Array.isArray(state.pizzaSizes) ? state.pizzaSizes : [];
+  return `
+    <section class="panel section">
+      <div class="admin-toolbar"><div><h2>Tamanhos de pizza</h2><small>${sizes.length} configurações</small></div></div>
+      <p class="muted admin-intro">Configure os tamanhos e o limite de sabores. Informações desconhecidas podem ficar em branco.</p>
+      <div class="admin-cards">
+        ${sizes.length ? sizes.map((size) => `
+          <article class="admin-record">
+            <div class="row between"><strong>${esc(size.name)}</strong><span class="pill ${size.active ? "good" : "warn"}">${size.active ? "Ativo" : "Inativo"}</span></div>
+            <small>${esc(size.code)} · até ${Number(size.maxFlavors) || 0} sabor(es)${size.slices ? ` · ${size.slices} pedaços` : ""}${size.diameterCm ? ` · ${size.diameterCm} cm` : ""}${size.servesMin && size.servesMax ? ` · ${size.servesMin}${size.servesMax !== size.servesMin ? ` a ${size.servesMax}` : ""} pessoas` : ""}</small>
+            <div class="row">${button("Editar tamanho", "pizzaSize", size.code)}</div>
+          </article>
+        `).join("") : '<p class="hint">Nenhum tamanho cadastrado.</p>'}
+      </div>
+    </section>
+  `;
+}
+
+export function render(state, actor, actions = {}, ui = {}) {
+  const products = Array.isArray(state.products) ? state.products : [];
+  const tab = categories.some(([key]) => key === ui.filter) ? ui.filter : "all";
+  const query = ui.search || "";
+  const visible = products.filter((product) =>
+    product.active && (tab === "all" || product.category === tab) && matches(product, query)
+  );
+
+  const tabs = categories.map(([key, label]) => button(label, "catalogTab", key, tab === key)).join("");
+  const sizeView = tab === "sizes";
 
   return `
     <section class="dashboard-head">
       <div class="dashboard-title">
         <div class="dashboard-eyebrow">CARDÁPIO</div>
         <h1>Produtos</h1>
-        <p>Gerencie produtos e preços por categoria.</p>
+        <p>Gerencie produtos, categorias e preços por tamanho.</p>
       </div>
     </section>
-    <div class="admin-tabs">
-      ${categories.map((cat) => `<button type="button" data-action="catalogTab" data-id="${cat}">${cat}</button>`).join("")}
-    </section>
-    <section class="panel section">
-      <div class="admin-cards">
-        ${products
-          .map(
-            (p) => `
-          <article class="admin-record">
-            <div class="row between"><small>${p.category}</small><span class="pill good">Ativo</span></div>
-            <h3>${p.name}</h3>
-            <strong class="record-price">R$ ${(p.price / 100).toFixed(2)}</strong>
-            <div class="record-meta"><small>Estoque: ${p.stock !== null ? p.stock + " un." : "Sem controle"}</small></div>
-          </article>
-        `
-          )
-          .join("")}
-      </div>
-    </section>
+    <div class="admin-tabs">${tabs}</div>
+    ${sizeView ? renderSizes(state) : `
+      <section class="panel section">
+        <div class="admin-toolbar">
+          <div><h2>Produtos</h2><small>${visible.length} de ${products.filter((product) => product.active && (tab === "all" || product.category === tab)).length} registros ativos</small></div>
+        </div>
+        <div class="admin-filters">
+          <label class="search-field">Buscar produto ou categoria
+            <input type="search" data-field="catalogSearch" value="${esc(query)}" placeholder="Digite para filtrar" />
+          </label>
+        </div>
+        <div class="admin-cards">
+          ${visible.length ? visible.map((product) => `
+            <article class="admin-record">
+              <div class="row between"><small>${esc(labels[product.category] || product.category)}</small><span class="pill good">Ativo</span></div>
+              <h3>${esc(product.name)}</h3>
+              ${product.category === "Pizza" ? `
+                <div class="size-price-list">
+                  ${(state.pizzaSizes || []).filter((size) => product.prices?.[size.code] > 0).map((size) => `
+                    <div><span>${esc(size.name)}${size.active ? "" : " (inativo)"}</span><strong>${money(product.prices[size.code])}</strong></div>
+                  `).join("") || '<small>Sem preços cadastrados por tamanho.</small>'}
+                </div>
+              ` : `<strong class="record-price">${money(product.price)}</strong>`}
+              <div class="record-meta"><small>${product.stock !== null ? `Estoque: ${Number(product.stock)} un.` : "Sem controle de unidades"}</small></div>
+              <div class="row record-actions">${button("Editar produto", "product", product.id)}</div>
+            </article>
+          `).join("") : '<p class="hint">Nenhum produto encontrado nesta categoria.</p>'}
+        </div>
+      </section>
+    `}
+    ${sizeView ? '<div class="section">' + button("Novo tamanho", "pizzaSize") + '</div>' : '<div class="section">' + button("Novo produto", "product") + '</div>'}
   `;
 }

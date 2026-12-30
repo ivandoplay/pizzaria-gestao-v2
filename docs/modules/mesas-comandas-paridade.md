@@ -75,3 +75,12 @@ O fluxo de criação/edição do pedido (modo de carrinho) continua no runtime p
 ### Próximo critério antes de integrar
 
 O router precisa fornecer explicitamente `mode`, `filter` e `tableId` à página, além de preservar o ciclo de vida do carrinho e os listeners de ações. A integração só deve ocorrer depois de testes de regressão cobrirem os modos mapa, detalhe e carrinho, inclusive falhas de rede/operação incerta.
+
+
+## Auditoria adicional do domínio
+
+A validação de nomes já removia espaços nas extremidades para comparar duplicidade, mas criação/edição persistiam o valor original recebido. Isso permitia gravar nomes com espaços acidentais. O domínio agora persiste o nome normalizado retornado pela validação. Testes cobrem criação, edição, duplicidade sem distinção de maiúsculas/minúsculas e bloqueio de exclusão de mesa ocupada.
+
+## Validação automatizada
+
+No head anterior à correção adicional do domínio, a suíte completa passou com **372 testes e zero falhas**, incluindo os novos testes de renderização de Mesas e comandas e Caixa. A validação, build e regressões também passaram. O smoke real NVIDIA foi **ignorado por ausência de credencial** — o status geral verde não representa uma chamada real ao provedor. A auditoria visual e o navegador móvel ainda estavam em execução naquele checkpoint. A nova correção do domínio e seu teste aguardam a rodada seguinte de CI.

@@ -103,6 +103,7 @@ export function cancelItem(state, actor, tableId, itemId, reason = "") {
       kind: "kitchen",
       title: "CANCELAMENTO · " + t.name,
       lines: [
+        "CONSUMO NO LOCAL",
         "*** CANCELAR PREPARO ***",
         x.qty + "x " + x.name,
         "Motivo: " + (reason.trim() || "não informado"),
@@ -144,6 +145,7 @@ export function cancelTableOrder(state, actor, tableId, reason = "") {
       kind: "kitchen",
       title: "CANCELAMENTO · " + t.name,
       lines: [
+        "CONSUMO NO LOCAL",
         "*** CANCELAR TODOS OS ITENS ABAIXO ***",
         "Comanda cancelada integralmente",
         "Motivo: " + reasonText,

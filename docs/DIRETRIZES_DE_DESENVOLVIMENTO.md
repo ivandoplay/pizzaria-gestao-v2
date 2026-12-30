@@ -266,3 +266,14 @@ Uma caixa marcada como `[x]` significa que o comportamento foi encontrado no có
 - Há 43 caminhos compartilhados com conteúdo diferente. Os quatro commits exclusivos recentes de `main` têm seus caminhos presentes na branch; verificações pontuais confirmaram o redesign WhatsApp (`app.js`/`style.css`), o teste da página de usuários, a atualização do teste mobile e a correção de normalização em `server/integrations.js` (este último arquivo está byte a byte idêntico ao de `main`).
 - A divergência do grafo continua: branch `feat/ai-autonomous-tool-loop-20261228` está 638 commits à frente e 4 atrás, com merge-base `a33aea781fc538fb5d06c77f8237d007aedef63b`. A presença dos arquivos não elimina a necessidade de revisão semântica dos 43 arquivos divergentes.
 - PR #42 continua fechado sem merge. Nenhuma integração foi feita em `main`; preparar uma integração candidata separada e revisar os 43 caminhos antes de propor PR.
+
+## 18. Privacidade dos provedores de IA e regressão final — 2026-12-30
+
+- O contexto de IA foi minimizado: nome, endereço e bairro já armazenados não são enviados como valores; somente indicadores de preenchimento. Histórico recente redige dados comuns de identificação e contato, preservando a fronteira entre pedidos.
+- O roteamento de PII é fail-closed para NVIDIA público e Kilo Auto Free. OpenRouter só recebe conteúdo identificado como pessoal se o segredo `OPENROUTER_ZDR_ONLY=true` estiver definido após confirmação da configuração ZDR-only na conta. Groq só transcreve áudio com `GROQ_ZDR_ONLY=true`. Ambos os flags permanecem falsos por padrão e não foram configurados no Supabase principal.
+- A detecção é determinística e cobre padrões comuns; não é DLP completo. Não declarar cobertura absoluta de dados pessoais em texto livre.
+- Os testes usam `PF_SYNTHETIC_TEST_DATA` somente em fixtures sintéticas; a configuração de produção não inclui esse sinal.
+- CI concluído no head `d2af049d5b069a3b14a82b9ad44877be85abe2df`: 61 testes focados + 476 testes completos, todos aprovados; build, type-check Deno, testes do webhook, Python do print-agent e isolamento do preview também passaram.
+- A auditoria visual/mobile anterior foi executada no commit `76b9a5edbbbb7f1538f6d0203c4b17c23d993b95`. Como a tela de usuários recebeu depois um aviso visual de bloqueio por entregas pendentes, essa tela ainda precisa de uma verificação visual específica no head atual.
+- Branch `feat/ai-autonomous-tool-loop-20261228` continua divergente de `main`: 718 commits à frente, 4 atrás, merge-base `a33aea781fc538fb5d06c77f8237d007aedef63b`. PR #42 permanece fechado sem merge.
+- Nenhum merge, deploy Cloudflare, deploy de Edge Function ou reconfiguração de Evolution foi feito nesta etapa. A função WhatsApp de produção continua na versão 120.

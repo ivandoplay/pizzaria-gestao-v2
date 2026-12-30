@@ -11,16 +11,18 @@ test("personal names and delivery details are classified as sensitive",()=>{
  assert.equal(privacyOptionsFor({}, "Rua das Flores, 25").sensitive,true);
 });
 
-test("NVIDIA personal-data processing requires an explicit privacy approval",()=>{
- assert.equal(canProviderProcessPersonalData("nvidia",{}),false);
+test("each conversational provider requires its own personal-data approval",()=>{
+ for(const provider of ["nvidia","kilo","openrouter"])assert.equal(canProviderProcessPersonalData(provider,{}),false);
  assert.equal(canProviderProcessPersonalData("nvidia",{NVIDIA_PII_APPROVED:true}),true);
+ assert.equal(canProviderProcessPersonalData("kilo",{KILO_PII_APPROVED:true}),true);
+ assert.equal(canProviderProcessPersonalData("openrouter",{OPENROUTER_PII_APPROVED:true}),true);
  assert.equal(canProviderProcessPersonalData("openrouter",{NVIDIA_PII_APPROVED:true}),false);
 });
 
 test("chat blocks sensitive data before any provider request by default",async()=>{
  let calls=0;
  const fetcher=async()=>{calls++;throw Error("must not be called")};
- await assert.rejects(()=>chat("nvidia","test-model","secret","Meu nome é Ivan",fetcher,"",[],0.3,undefined,"low",{sensitive:true,flags:{}}),/PRIVACY_ROUTE_BLOCKED/);
+ for(const provider of ["nvidia","kilo","openrouter"])await assert.rejects(()=>chat(provider,"test-model","secret","Meu nome é Ivan",fetcher,"",[],0.3,undefined,"low",{sensitive:true,flags:{}}),/PRIVACY_ROUTE_BLOCKED/);
  assert.equal(calls,0);
 });
 

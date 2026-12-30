@@ -82,7 +82,7 @@ No head de código validado em 30/12/2026 (`ed16e5cc0ed5a0c5704f9d566fe04835751b
 ## Continuidade após o encerramento do PR — 30/12/2026
 
 - O PR #42 está fechado e não foi integrado. O fechamento não significa que a homologação ou a publicação estejam concluídas.
-- Comparação consultada entre `main` e `feat/ai-autonomous-tool-loop-20261228`: branch divergente, 547 commits à frente e 4 atrás (consulta mais recente de 30/12/2026). Não executar merge automático; reconciliar e revisar o histórico antes de propor integração.
+- Comparação consultada entre `main` e `feat/ai-autonomous-tool-loop-20261228`: branch divergente, mais de 550 commits à frente e 4 atrás (consulta de 30/12/2026). Não executar merge automático; reconciliar e revisar o histórico antes de propor integração.
 - Os workflows `Pizza Flow CI` (run 1886) e `Pizza Flow validation` (run 697), no commit de código `8e753a9e763d7519011ea4a42f8bba525cba3c40`, concluíram com sucesso. Eles validaram sintaxe, testes, build, type-check Deno, testes do webhook e isolamento do preview.
 - Após essa validação, o commit `9d052d7e33b55e625a3498752b63cb700e7e9ac6` acrescentou cinco testes de unidade da Visão Geral (limite do dia de São Paulo, alertas de estoque, divisão de recebimentos, valores em aberto e restrição por perfil). Os workflows 1891 (`Pizza Flow CI`) e 702 (`Pizza Flow validation`), executados na sequência de commits da branch, concluíram com sucesso. O log da suíte completa registrou 450 testes aprovados, 0 falhas; type-check Deno, testes do webhook, isolamento do preview e build também passaram.
 - A auditoria visual passou; a execução anterior do navegador móvel não foi confirmada como concluída. A homologação real NVIDIA/OpenRouter/Kilo também permanece pendente.
@@ -92,7 +92,7 @@ No head de código validado em 30/12/2026 (`ed16e5cc0ed5a0c5704f9d566fe04835751b
 ## Auditoria visual e mobile — retomada de 30/12/2026
 
 - A workflow `Pizza Flow Visual Audit` (run 414) concluiu com sucesso. Foram capturadas 33 telas por viewport em 320×568, 390×844, 768×1024 e 1280×800: sem overflow horizontal e sem erros JavaScript não tratados.
-- A workflow `Pizza Flow Mobile Browser` (run 646) foi iniciada para validar os fluxos de salão e administração em seis viewports móveis/tablet e quatro viewports administrativos. No momento do registro, ainda estava em execução; não marcar mobile como aprovado até a conclusão.
+- A workflow `Pizza Flow Mobile Browser` (run 643) concluiu com sucesso no head de interface `ed16e5cc0ed5a0c5704f9d566fe04835751b4a44`; a etapa `test/mobile_browser.py` passou. As alterações posteriores até o head atual não modificaram `app.js` nem `src/**`, apenas documentação, migrations, testes e workflows. O run 646 citado em um registro anterior não teve seu resultado final recuperado; não usar esse run como evidência.
 - Os gatilhos da auditoria visual foram ampliados para incluir `src/**` e `tests/unit/**`; os gatilhos do smoke mobile passaram a incluir `tests/unit/**`, evitando que mudanças modulares relevantes deixem de disparar essas verificações.
 
 
@@ -103,7 +103,7 @@ No head de código validado em 30/12/2026 (`ed16e5cc0ed5a0c5704f9d566fe04835751b
 - A associação de pedido WhatsApp a mesa foi restringida na migration `202612300002_restrict_whatsapp_table_attachment_to_local_fulfillment.sql`: somente `pickup` e `dine_in` são elegíveis. Pedido `delivery` não pode ser convertido silenciosamente em comanda de mesa.
 - Teste de contrato da migration adicionado em `test/orders-origin.test.js`.
 - CI após essa alteração: 451 testes Node aprovados, 0 falhas; Pizza Flow validation também passou em type-check Deno, testes do webhook, build e isolamento do preview.
-- A auditoria visual da branch passou nas quatro resoluções (33 capturas por resolução). O workflow mobile browser permanece em execução no job de instalação do Chromium; a etapa de teste mobile ainda não começou e não pode ser declarada aprovada.
+- A auditoria visual da branch passou nas quatro resoluções (33 capturas por resolução). O smoke mobile também passou no run 643 para o mesmo código de interface; não houve alteração posterior em `app.js` ou `src/**`.
 - Decisão final do gerente: não haverá configuração de embalagem/apresentação por produto. A modalidade deve estar explícita no ticket e a cozinha interpreta como preparar, embalar ou servir.
 
 ## Ticket da cozinha — implementação na branch (30/12/2026)

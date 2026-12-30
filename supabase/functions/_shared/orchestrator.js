@@ -142,6 +142,7 @@ export function validateTurnDecision(raw, context) {
     method: typeof raw.dadosParciais.method === "string" ? clean(raw.dadosParciais.method,20) : null
   } : null;
   if(actions.length>12 || actions.some(action=>!validAction(action))) throw Error("TURN_SCHEMA_ACTION");
+  if(actions.length===0&&!reply&&!clarification) throw Error("TURN_REPLY_EMPTY");
   if(raw.intent==="confirmation" && (actions.length!==1 || actions[0].name!=="orders.confirm")) throw Error("TURN_CONFIRMATION_ACTION");
   if(raw.intent==="clarify" && !clarification && !reply) throw Error("TURN_CLARIFICATION_EMPTY");
   if(raw.intent==="order_change" && actions.length===0 && !clarification && !(context.toolResults||[]).some(r=>r?.ok===true&&["cart.add_items","cart.update_item","cart.remove_item"].includes(r.action))) throw Error("TURN_ORDER_ACTION_REQUIRED");

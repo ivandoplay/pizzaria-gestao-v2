@@ -2,7 +2,7 @@
 
 ## Resumo
 
-A modularização está em andamento e agora já possui cinco páginas integradas ao router principal: Visão Geral, Delivery, Usuários, Impressão e Relatórios. A migração continua gradual; as páginas ainda não integradas permanecem no runtime legado para evitar perda de comportamento.
+A modularização está em andamento e agora já possui sete páginas integradas ao router principal: Visão Geral, Mesas e comandas, Caixa, Delivery, Usuários, Impressão e Relatórios. A migração continua gradual; as páginas ainda não integradas permanecem no runtime legado para evitar perda de comportamento.
 
 `app.js` continua concentrando roteamento, handlers de interação, modais, carrinho e parte relevante da lógica de interface. A extração de páginas não significa que o monólito foi eliminado.
 
@@ -15,8 +15,8 @@ A modularização está em andamento e agora já possui cinco páginas integrada
 | Usuários | Integrada | Busca, filtro, cadastro, edição, ativação e proteção de entregador |
 | Impressão | Integrada | Busca, filtros, estados, prévia e segunda via; agente físico continua separado |
 | Relatórios | Integrada | Período, indicadores, pagamentos, entregadores, repasses, cancelamentos e exportação |
-| Mesas e comandas | Não integrada | Fluxo de carrinho, envio, pré-conta, recebimento e cancelamento ainda exige paridade completa |
-| Caixa | Não integrada | Preservar abertura, movimentações, fechamento e conciliação |
+| Mesas e comandas | Integrada parcialmente | Mapa e detalhe usam módulo; modo de pedido/carrinho permanece no runtime central |
+| Caixa | Integrada | Abertura, sangria, reforço, fechamento, resumo e histórico usam módulo; handlers centrais preservados |
 | Cardápio | Não integrado | Módulo extraído ainda precisa paridade com tamanhos, busca, preços e ações |
 | Estoque | Não integrado | Módulo extraído ainda precisa paridade com filtros, histórico e movimentações |
 | WhatsApp e IA | Não integrado | Deixar por último; decisões de comportamento e autonomia do agente devem ser feitas com o gerente |
@@ -24,20 +24,21 @@ A modularização está em andamento e agora já possui cinco páginas integrada
 ## Evidências técnicas
 
 - `src/interface/pages/` contém dez módulos de página.
-- `app.js` importa atualmente os renderizadores de dashboard, delivery, users, print e reports.
+- `app.js` importa atualmente os renderizadores de dashboard, tables, cash, delivery, users, print e reports.
 - As ações continuam delegadas aos handlers globais do app. Os módulos de página não devem criar mutações paralelas.
 - `src/domain/` contém regras extraídas para catálogo, pedidos, caixa, delivery, mesas, usuários, impressão, configurações, conversas e auditoria.
 - `src/application/cart.js` contém parte da lógica de aplicação; o carrinho de salão/delivery e seus estados de interação ainda dependem de `app.js`.
 - A função de renderização de Impressão foi corrigida para usar o timestamp `at` do snapshot, escapar dados e preservar visualizar/segunda via.
 - Relatórios foram extraídos com paridade dos indicadores e ações existentes; o histórico agora inclui cancelamento de item, comanda inteira e delivery.
-- O renderizador de Delivery já está ativo na rota, mas a extração ainda não cobre o fluxo completo de criação/carrinho.
+- O renderizador de Delivery já está ativo na rota, mas a extração ainda não cobre o fluxo completo de criação/carrinho; a política de aviso à cozinha em cancelamento de delivery aguarda decisão do gerente.
+- O renderizador de Caixa já está ativo; as ações de sangria/reforço usam `data-id`, conforme o contrato do listener global.
 - Os módulos de Mesas, Caixa, Cardápio e Estoque não devem ser integrados antes de paridade funcional e regressão.
 
 ## Validação atual
 
-No head `87a3210f2c8b6a177e817dcff405436fcbb3c3aa`:
+No head de código `0f8ee797a6982b6941e6b5a0db2bd0693535769a`:
 
-- 424 testes Node aprovados, 0 falhas.
+- 430 testes Node aprovados, 0 falhas.
 - Type-check da Edge Function WhatsApp aprovado.
 - Testes Deno dos primitives do webhook aprovados.
 - Build e validação de isolamento do preview Cloudflare aprovados.
@@ -48,8 +49,8 @@ No head `87a3210f2c8b6a177e817dcff405436fcbb3c3aa`:
 ## Próximos passos
 
 1. Concluir e registrar os resultados da auditoria visual e do navegador mobile no head atual.
-2. Finalizar a paridade de Delivery, incluindo criação/carrinho e todos os estados de fulfillment, sem duplicar handlers.
-3. Auditar Mesas e comandas e Caixa em conjunto, porque compartilham fluxos de pedido, recebimento e impressão.
+2. Finalizar a paridade de Delivery, incluindo criação/carrinho, estados de fulfillment e a decisão de aviso à cozinha no cancelamento, sem duplicar handlers.
+3. Completar extração do carrinho de Mesas sem duplicar o estado/handler; auditar regressões entre Mesas e Caixa, pois compartilham pedido, recebimento e impressão.
 4. Completar Cardápio e Estoque e integrar cada página somente após testes de paridade.
 5. Manter WhatsApp e IA por último; decisões sobre autonomia, fallback, privacidade e intervenção devem ser validadas com o gerente.
 6. Revisar o PR #42 inteiro antes de retirar o estado draft; não fazer merge ou deploy sem autorização.

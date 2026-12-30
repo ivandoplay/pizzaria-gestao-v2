@@ -35,6 +35,6 @@ test("perfil de entregador com entrega failed não pode ser alterado", () => {
       previousName: driver.name,
       previousRole: "driver",
     }),
-    /Perfil protegido ou com entrega em andamento/
+    /Perfil protegido ou com entrega pendente/
   );
 });

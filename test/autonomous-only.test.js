@@ -8,7 +8,9 @@ const read=path=>readFileSync(new URL(path,import.meta.url),"utf8");
 const serviceMigration=read("../supabase/migrations/202612300001_autonomous_conversation_recovery.sql");
 const queueMigration=read("../supabase/migrations/202612300003_queue_autonomous_recovery.sql");
 const admin=read("../supabase/functions/pizza-flow-admin/index.ts");
-const ui=read("../app.js");\nconst gateway=read("../server/gateway.js");\nconst core=read("../supabase/functions/_shared/core.js");
+const ui=read("../app.js");
+const gateway=read("../server/gateway.js");
+const core=read("../supabase/functions/_shared/core.js");
 
 test("the public conversational contract has no human handoff intent or tool",()=>{
  assert.equal(TURN_INTENTS.includes("handoff"),false);

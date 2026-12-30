@@ -258,3 +258,11 @@ Uma caixa marcada como `[x]` significa que o comportamento foi encontrado no có
 - Nenhuma Edge Function foi publicada e nenhum webhook da Evolution foi reconfigurado. A correção exige uma janela coordenada de release e autorização explícita antes de alterar o tráfego real.
 
 - Auditoria read-only de integridade no banco principal: 0 produtos com preço/custo/estoque/mínimo inválidos; 22 itens sem quantidade/preço inválidos, órfãos ou origem inválida; 8 pedidos sem entregas pendentes órfãs, taxa indevida ou cancelamento WhatsApp; 1 pagamento sem valor/método inválido ou órfão; 1 turno aberto e nenhum turno fechado sem contagem/esperado. Os dados foram agregados; nenhum dado pessoal foi consultado ou alterado.
+
+
+## 17. Auditoria de divergência Git — 2026-12-30
+
+- Comparação por árvore: `main` contém 123 arquivos versionados e a branch de desenvolvimento 243. Todos os 123 caminhos de `main` também existem na branch; a branch acrescenta 120 arquivos.
+- Há 43 caminhos compartilhados com conteúdo diferente. Os quatro commits exclusivos recentes de `main` têm seus caminhos presentes na branch; verificações pontuais confirmaram o redesign WhatsApp (`app.js`/`style.css`), o teste da página de usuários, a atualização do teste mobile e a correção de normalização em `server/integrations.js` (este último arquivo está byte a byte idêntico ao de `main`).
+- A divergência do grafo continua: branch `feat/ai-autonomous-tool-loop-20261228` está 638 commits à frente e 4 atrás, com merge-base `a33aea781fc538fb5d06c77f8237d007aedef63b`. A presença dos arquivos não elimina a necessidade de revisão semântica dos 43 arquivos divergentes.
+- PR #42 continua fechado sem merge. Nenhuma integração foi feita em `main`; preparar uma integração candidata separada e revisar os 43 caminhos antes de propor PR.

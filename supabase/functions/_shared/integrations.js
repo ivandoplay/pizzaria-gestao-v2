@@ -3,7 +3,7 @@ import {change} from "./core.js";
 export const providers=["nvidia","openrouter","kilo"];
 
 const personalDataPatterns=[
-  /\\b(?:meu nome (?:e|é)|me chamo|nome completo|nome\\s*:)\\b/i,
+  /\\b(?:meu nome|me chamo|nome completo|nome\\s*:)/i,
   /(?:\\+?55\\s*)?\\(?\\d{2}\\)?[\\s.-]*9?\\d{4}[\\s.-]*\\d{4}\\b/,
   /\\b\\d{3}[.\\s]?\\d{3}[.\\s]?\\d{3}[-\\s]?\\d{2}\\b/,
   /\\b\\d{2}[.\\s]?\\d{3}[.\\s]?\\d{3}[\\/\\s]?\\d{4}[-\\s]?\\d{2}\\b/,

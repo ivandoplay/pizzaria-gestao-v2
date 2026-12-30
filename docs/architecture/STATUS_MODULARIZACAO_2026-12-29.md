@@ -64,3 +64,14 @@ No head de código `ee8b54e60f3817c1cec57aee5d7a6d386fa52333`:
 - Nenhuma Edge Function nova foi publicada.
 - A configuração da Evolution não foi alterada.
 - A troca da função ativa, migrations em produção e merge exigem autorização explícita do gerente.
+
+
+## Pedidos WhatsApp integrados a Mesas — 30/12/2026
+
+- Adicionada ação para vincular um pedido WhatsApp confirmado a uma mesa livre pelo código original.
+- A associação reutiliza o mesmo ID de pedido, preserva a origem WhatsApp, modalidade original, itens e impressão já criada; não duplica pedido nem estoque.
+- Itens existentes mantêm origem WhatsApp; itens adicionados posteriormente pelo salão recebem origem salão.
+- Cancelamento individual de item WhatsApp e cancelamento integral da comanda com itens WhatsApp ativos são bloqueados no domínio e no banco.
+- O pf_action recebe os casos attachWhatsAppOrder e cancelSalonOrder; o snapshot retorna origem da comanda e dos itens.
+- A migration passou por execução transacional de validação com rollback no schema Supabase conectado. Nenhuma alteração persistiu no banco.
+- A interface e os testes foram adicionados à branch feature. CI Node e homologação completa ainda precisam confirmar o comportamento antes de qualquer deploy.

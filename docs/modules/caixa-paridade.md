@@ -21,9 +21,9 @@ O módulo `src/interface/pages/cash.js` era mais simples que a tela de caixa em 
 - Adicionada proteção de escape para conteúdo textual do histórico.
 - Criados testes de renderização cobrindo moeda, resumo financeiro, ordem do histórico e estado vazio.
 
-## Limite atual
+## Estado atual
 
-O módulo ainda não está integrado ao router principal. A tela de produção/desenvolvimento continua sendo renderizada pelo bloco legado em `app.js`. Não considerar a migração concluída até haver integração controlada e teste de regressão.
+O módulo foi integrado ao router principal em 30/12/2026. Abertura, sangria, reforço e fechamento continuam usando os handlers globais existentes; o módulo só substitui a renderização. A suíte inclui teste da rota e do contrato de payload das ações.
 
 ## Aceite
 

@@ -122,3 +122,16 @@ Não alterar esse comportamento sem confirmação do coordenador. A decisão pre
 - As últimas mensagens de runtime da versão 120 ainda registram os erros antigos de coluna `pf_products.prices` inexistente e `aplicarRegrasDeOuro` indefinida. Esses erros foram vistos pela última vez em 2026-12-29 21:42 UTC; as rejeições atuais ocorrem antes de o handler executar.
 - A correção preparada na branch separa `apikey` pública e `x-pf-webhook-secret`, e o handler agora aceita somente o cabeçalho dedicado. Ela exige publicação coordenada de `pizza-flow-whatsapp` e `pizza-flow-admin`, seguida de configuração verificada na instância Evolution exclusiva.
 - Bloqueio operacional: não publicar nem alterar a configuração Evolution sem autorização explícita. A versão ativa permanece 120; não há evidência de que a correção tenha chegado à produção.
+
+
+## Publicação controlada e smoke test — 2026-12-30 18:57 UTC
+
+- A IA foi desativada em `private.pf_config.enabled=false` antes da homologação; `test_mode=false` foi preservado. A leitura pós-alteração confirmou `enabled=false`.
+- A configuração da instância Evolution exclusiva `pizzaflow` foi atualizada somente após confirmar que o webhook existente já apontava para a URL exata do Pizza Flow, estava habilitado, usava somente os eventos `MESSAGES_UPSERT` e `SEND_MESSAGE`, e não possuía eventos extras.
+- A Evolution confirmou a atualização HTTP 201. Leitura posterior confirmou URL correta, eventos esperados, `apikey` pública Supabase e `x-pf-webhook-secret` correspondentes; nenhum cabeçalho `Authorization` customizado permaneceu.
+- Edge Function `pizza-flow-whatsapp` publicada como versão 121 e `pizza-flow-admin` como versão 39, ambas ACTIVE e mantendo `verify_jwt=false` como no ambiente anterior. O código foi enviado a partir da branch `feat/ai-autonomous-tool-loop-20261228`, incluindo os módulos compartilhados.
+- Smoke test sintético enviado diretamente ao endpoint publicado retornou HTTP 200 com status `disabled`, como esperado enquanto a IA permanece desligada. A consulta confirmou zero eventos persistidos para o identificador sintético; nenhum pedido foi criado e nenhuma mensagem foi enviada a cliente.
+- Logs do Supabase confirmaram execuções na versão 121 com HTTP 200 e sem erro de autenticação da API key. Os registros 400 da versão 120 cessaram após a troca dos headers e publicação.
+- CI do commit `55ecad19cb9946c16c6eb5b15fcbd1fff44dadd2`: `Pizza Flow validation` e `Pizza Flow CI` concluídos com sucesso; type-check Deno, testes do webhook, testes unitários, suíte completa, build estático e isolamento do preview passaram.
+- Limite da homologação: ainda não foi feito pedido real, conversa real de cliente, teste de provedor NVIDIA em produção nem confirmação de resposta real no WhatsApp. A IA continua desligada intencionalmente até esses testes controlados e a homologação de ponta a ponta.
+- O frontend Cloudflare não foi publicado nesta etapa. Nenhum merge foi feito e a branch continua divergente de `main` (773 commits à frente, 4 atrás); integração de código permanece uma etapa separada.

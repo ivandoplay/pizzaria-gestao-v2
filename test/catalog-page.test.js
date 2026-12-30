@@ -59,3 +59,11 @@ test("cardápio escapa dados dinâmicos e mantém ação de edição", () => {
   assert.match(html, /&lt;img src=x/);
   assert.match(html, /data-action="product" data-id="9"/);
 });
+
+
+test("busca do cardápio ignora acentos e reconhece a categoria borda recheada", () => {
+  const byName = compact(render(state, {}, {}, { search: "calabresa" }));
+  assert.match(byName, /Calabresa/);
+  const byCategory = compact(render(state, {}, {}, { search: "borda recheada" }));
+  assert.match(byCategory, /Borda antiga/);
+});

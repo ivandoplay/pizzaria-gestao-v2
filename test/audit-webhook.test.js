@@ -44,7 +44,7 @@ globalThis.fetch=async(url,opts={})=>{
 await import("../supabase/functions/pizza-flow-whatsapp/index.ts");
 const event=(id,text="oi",audio=false)=>({key:{id,remoteJid:"00000000000@s.whatsapp.net",fromMe:false},message:audio?{audioMessage:{mimetype:"audio/ogg"}}:{conversation:text}});
 const request=data=>handler(new Request("https://test.invalid",{method:"POST",headers:{Authorization:"Bearer "+secret,"Content-Type":"application/json"},body:JSON.stringify({instance:"pizzaflow",event:"messages.upsert",data})}));
-const config=()=>({WEBHOOK_SECRET:secret,EVOLUTION_INSTANCE:"pizzaflow",EVOLUTION_URL:"https://evolution.invalid",EVOLUTION_API_KEY:"synthetic",GROQ_API_KEY:"synthetic",NVIDIA_API_KEY:"synthetic",NVIDIA_MODEL:"test-model",settings:{enabled:true,test_mode:false,provider:"nvidia",model:"test-model",hours:{}}});
+const config=()=>({WEBHOOK_SECRET:secret,EVOLUTION_INSTANCE:"pizzaflow",EVOLUTION_URL:"https://evolution.invalid",EVOLUTION_API_KEY:"synthetic",GROQ_API_KEY:"synthetic",GROQ_PII_APPROVED:true,NVIDIA_API_KEY:"synthetic",NVIDIA_MODEL:"test-model",settings:{enabled:true,test_mode:false,provider:"nvidia",model:"test-model",hours:{}}});
 test("audit 10: real webhook handler enqueues full batch, including more than ten events",async()=>{
  mode="queue";cfg=config();
  for(const n of [1,10,11,25]){

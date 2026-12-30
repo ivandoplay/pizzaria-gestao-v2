@@ -45,3 +45,10 @@
 - [x] Preço de pizza não pode ser alterado pela movimentação de estoque.
 - [ ] Concorrência cloud validada com sessões/contas de teste; não criar banco/branch adicional para este teste.
 - [x] Auditoria visual de todas as abas em light/dark e múltiplas larguras passou no commit `76b9a5edbbbb7f1538f6d0203c4b17c23d993b95`; não houve mudança posterior na UI deste módulo.
+
+
+## Validação SQL adicional — 2026-12-30
+
+- A RPC administrativa de estoque foi exercitada em transação revertida: criação de produto controlado, entrada de 5 unidades, rejeição de saída superior ao saldo e rejeição de atualização com `expectedStock` desatualizado.
+- As duas tentativas inválidas preservaram o saldo dentro da transação; todos os dados sintéticos foram revertidos.
+- Concorrência real entre sessões cloud permanece pendente; o teste transacional não substitui duas sessões simultâneas.

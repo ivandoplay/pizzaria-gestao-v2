@@ -43,3 +43,11 @@
 - [x] Movimentos exigem valor positivo, tipo permitido e motivo.
 - [ ] Fluxo cloud ponta a ponta validado com conta de caixa de teste; sem conta Auth isolada disponível.
 - [x] Auditoria visual de todas as abas em light/dark e múltiplas larguras passou no commit `76b9a5edbbbb7f1538f6d0203c4b17c23d993b95`; não houve mudança posterior na UI deste módulo.
+
+
+## Validação adicional no Supabase principal — 2026-12-30
+
+- A movimentação de caixa foi exercitada em transação revertida: sangria sintética válida aceita; valor zero e motivo em branco rejeitados pelas constraints; nenhuma linha sintética permaneceu.
+- O fechamento foi exercitado pela RPC administrativa e bloqueado corretamente porque o turno atual possui um recebimento em dinheiro de delivery sem repasse confirmado. A tentativa não alterou o turno.
+- Estado observado antes do teste: um turno aberto e um repasse de delivery pendente. Nenhum valor, repasse ou turno real foi alterado.
+- O teste cloud com sessão Auth dedicada continua pendente; não foi criada conta de teste nem alterada a sessão de produção.

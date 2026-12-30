@@ -201,12 +201,12 @@ export async function evolutionWebhook(env,operation,fetcher=fetch){
  const request=async(path,body)=>{const r=await fetcher(base.href.replace(/\/$/,"")+path,{method:body?"POST":"GET",headers:{apikey:env.EVOLUTION_API_KEY,"Content-Type":"application/json"},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(10000),redirect:"error"});if(!r.ok)throw Error("Webhook HTTP "+r.status);return r.json()};
  const read=async()=>{const data=await request("/webhook/find/"+n);const w=data?.webhook??data; if(w===null)return {empty:true,foreign:false,verified:false};if(!w||typeof w!=="object"||Array.isArray(w)||(!Object.hasOwn(w,"url")&&!Object.hasOwn(w,"enabled")))throw Error("Formato do webhook não reconhecido");
  const url=String(w.url||""),foreign=!!url&&url!==target;const headers=w.headers&&typeof w.headers==="object"?w.headers:{};
- const auth=Object.entries(headers).find(([k])=>k.toLowerCase()==="authorization")?.[1],byEvents=w.webhookByEvents??w.byEvents,base64=w.webhookBase64??w.base64;
- return {empty:!url&&w.enabled!==true,foreign,verified:url===target&&w.enabled===true&&byEvents===false&&base64===false&&auth==="Bearer "+secret&&events.every(e=>Array.isArray(w.events)&&w.events.includes(e)),ours:url===target,extraEvents:Array.isArray(w.events)?w.events.some(e=>!events.includes(e)):false}};
+ const header=(name)=>Object.entries(headers).find(([key])=>key.toLowerCase()===name)?.[1],anon=header("apikey"),webhookSecret=header("x-pf-webhook-secret"),authorization=header("authorization"),byEvents=w.webhookByEvents??w.byEvents,base64=w.webhookBase64??w.base64;
+ return {empty:!url&&w.enabled!==true,foreign,verified:url===target&&w.enabled===true&&byEvents===false&&base64===false&&anon===env.SUPABASE_ANON_KEY&&webhookSecret===secret&&!authorization&&events.every(e=>Array.isArray(w.events)&&w.events.includes(e)),ours:url===target,extraEvents:Array.isArray(w.events)?w.events.some(e=>!events.includes(e)):false}};
  const before=await read();if(operation==="status")return {instance:name,...before};
  if(operation!=="configure"||env.settings?.enabled)throw Error("Desative a IA antes de alterar webhook");
  if(before.foreign||(!before.empty&&!before.ours)||before.extraEvents)throw Error("Webhook existente preservado; utilize instância exclusiva");
- if(!before.verified)await request("/webhook/set/"+n,{webhook:{enabled:true,url:target,byEvents:false,base64:false,headers:{Authorization:"Bearer "+secret},events}});
+ if(!before.verified){if(typeof env.SUPABASE_ANON_KEY!=="string"||env.SUPABASE_ANON_KEY.length<20)throw Error("Chave pública Supabase indisponível para autenticar o webhook");await request("/webhook/set/"+n,{webhook:{enabled:true,url:target,byEvents:false,base64:false,headers:{apikey:env.SUPABASE_ANON_KEY,"x-pf-webhook-secret":secret},events}});}
  const after=await read();return {instance:name,...after};
 }
 

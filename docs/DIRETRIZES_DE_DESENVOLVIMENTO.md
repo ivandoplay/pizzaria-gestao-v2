@@ -256,3 +256,5 @@ Uma caixa marcada como `[x]` significa que o comportamento foi encontrado no có
 - Testes automatizados passaram após a alteração: 61 testes focados e 472 testes completos, sem falhas; validação de tipos Deno, webhook, build e preview também passaram no head `87822178224de384b28013329434a965a5dba40f3`.
 - Cloudflare Pages criou preview bem-sucedido para esse head (`2558ea35`); o deployment canônico de produção continua apontando para `main` (`4cb6d679698f3b3c0add8a65394ca6a40c222d56`).
 - Nenhuma Edge Function foi publicada e nenhum webhook da Evolution foi reconfigurado. A correção exige uma janela coordenada de release e autorização explícita antes de alterar o tráfego real.
+
+- Auditoria read-only de integridade no banco principal: 0 produtos com preço/custo/estoque/mínimo inválidos; 22 itens sem quantidade/preço inválidos, órfãos ou origem inválida; 8 pedidos sem entregas pendentes órfãs, taxa indevida ou cancelamento WhatsApp; 1 pagamento sem valor/método inválido ou órfão; 1 turno aberto e nenhum turno fechado sem contagem/esperado. Os dados foram agregados; nenhum dado pessoal foi consultado ou alterado.

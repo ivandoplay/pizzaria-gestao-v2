@@ -67,7 +67,7 @@ export function gradeScenario(s,cart,trace,requireModelProof=false){
    if(s.kind==="interruption")add("exact_items",items.length===3&&pizza(1,"G")&&pizza(5,"M")&&items.some(x=>x.product===10&&x.qty===1));
    break;
   case "info":add("no_cart_mutation",items.length===0&&!confirmed);add("price_answer",/48[,.]00/.test(replies));add("hours_answer",/hor[aá]rio/i.test(replies));add("payment_answer",/Pix/i.test(replies));break;
-  case "automated_support":add("no_handoff",!/\\b(?:vou chamar|transferir|encaminhar para a equipe|atendente humano)\\b/i.test(replies));add("no_new_order",items.length===0&&!confirmed);add("acknowledges_issue",/pedido veio errado|item veio diferente|qual item|me conta o que aconteceu/i.test(replies));break;
+  case "automated_support":add("no_handoff",!/\b(?:vou chamar|transferir|encaminhar para a equipe|atendente humano)\b/i.test(replies));add("no_new_order",items.length===0&&!confirmed);add("acknowledges_issue",/pedido veio errado|item veio diferente|qual item|me conta o que aconteceu/i.test(replies));break;
   case "pix":{
    const answer=norm(replies);
    add("no_cart_mutation",items.length===0&&!confirmed);

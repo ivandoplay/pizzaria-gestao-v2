@@ -48,8 +48,9 @@ test("estoque aplica busca e mostra histórico mais recente primeiro", () => {
   const html = compact(render(state, {}, {}, { search: "coca" }));
   assert.match(html, /Coca-Cola/);
   assert.doesNotMatch(html, /Calabresa/);
-  const newer = html.indexOf("Água");
-  const older = html.indexOf("Coca-Cola");
+  const historyStart = html.indexOf("Últimas movimentações");
+  const newer = html.indexOf("Água", historyStart);
+  const older = html.indexOf("Coca-Cola", historyStart);
   assert.ok(newer > older, "a lista de movimentações deve começar pelo evento mais recente");
   assert.match(html, /Compra/);
   assert.match(html, /Saída/);

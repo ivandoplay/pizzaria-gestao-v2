@@ -66,7 +66,7 @@ export function render(state, actor, actions = {}, ui = {}) {
     ${sizeView ? renderSizes(state) : `
       <section class="panel section">
         <div class="admin-toolbar">
-          <div><h2>Produtos</h2><small>${visible.length} de ${products.filter((product) => tab === "all" || product.category === tab).length} registros ativos</small></div>
+          <div><h2>Produtos</h2><small>${visible.length} de ${products.filter((product) => tab === "all" || product.category === tab).length} registros</small></div>
         </div>
         <div class="admin-filters">
           <label class="search-field">Buscar produto ou categoria

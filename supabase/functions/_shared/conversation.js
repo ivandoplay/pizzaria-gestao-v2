@@ -15,7 +15,7 @@ export function recentDialogue(history){
   // Preserve the actionable question even when a preceding line has personal data.
   let text=clean(h.text,2000).split(/\r?\n/).map(line=>{
    const t=norm(line);
-   return /\b(?:rua|avenida|travessa|alameda|estrada|rodovia|endereco|cep)\b/.test(t)||/^(?:cliente\s*:|meu nome (?:e|:)|me chamo\b|nome\s*:)/.test(t)||/(?:\+?55\s*)?\(?\d{2}\)?[\s-]*\d{4,5}[\s-]*\d{4}\b|\b\d{8,16}\b/.test(line)
+   return /\b(?:rua|avenida|travessa|alameda|estrada|rodovia|endereco|cep|bairro|apartamento|apto|casa)\b/.test(t)||/^(?:cliente\s*:|meu nome (?:e|é|:)|me chamo\b|nome\s*:|sou (?:o|a)\b)/.test(t)||/(?:\+?55\s*)?\(?\d{2}\)?[\s-]*9?\d{4}[\s-]*\d{4}\b|\b\d{3}[.\s]?\d{3}[.\s]?\d{3}[-\s]?\d{2}\b|\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b|\b\d{5}-?\d{3}\b|\b\d{8,16}\b/i.test(line)
     ?"[Dado de identificação ou entrega omitido.]"+(h.role==="customer"?[...t.matchAll(/\b(?:sem|retirar|tirar|nao colocar)\s+(?:cebola|azeitona|tomate|oregano|alho|pimentao|bacon|milho|ervilha|pimenta|queijo|presunto|catupiry|borda|molho)\b/g)].map(m=>" "+m[0]).join(""):"") : line;
   }).join("\n").slice(-1000).trim();
   if(!text)continue;

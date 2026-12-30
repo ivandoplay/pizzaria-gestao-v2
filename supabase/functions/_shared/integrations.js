@@ -36,6 +36,12 @@ export function canProviderProcessPersonalData(provider,flags={}){
 }
 export const groqTranscriptionOnly = true;
 export const methods=["Pix","Dinheiro","Cartão"];
+export function testSenderAllowed(settings={},jid=""){
+  const configured=settings?.ai_policy?.test_numbers;
+  if(!Array.isArray(configured)||configured.length===0)return false;
+  const sender=String(jid).split("@")[0].replace(/\D/g,"");
+  return sender.length>=8&&configured.some(value=>String(value).replace(/\D/g,"")===sender);
+}
 export function normalizeEvent(body){
  if(String(body?.event||"").toLowerCase().replaceAll("_",".")!=="messages.upsert")return null;
  const d=body.data,k=d?.key,m=d?.message;const jid=[k?.remoteJid,k?.remoteJidAlt].find(v=>/^\d{8,16}@s\.whatsapp\.net$/.test(v||""));if(!k||k.fromMe||String(k.remoteJid||"").endsWith("@g.us")||!/^[A-Za-z0-9_.:-]{1,160}$/.test(k.id||"")||["__proto__","constructor","prototype"].includes(k.id)||!m||!jid||!(/^(?:\d{8,16}@s\.whatsapp\.net|\d+@lid)$/.test(k.remoteJid||"")))return null;

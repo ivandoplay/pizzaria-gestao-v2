@@ -64,7 +64,7 @@ async function process(ev,cfg){
         else if(ev.audio||ev.fragmentCount>1){cart={...init.cart,choice:null};reply="Para confirmar o orçamento, envie uma mensagem separada com Sim."}
         else{stage="commit_cart";const committed=await serviceEvent("commit_cart",{...args,text});
          if(committed.status==="closed"){cart=init.cart;reply=closedReply(cfg.settings.hours)}
-         else if(committed.status==="human"){await serviceEvent("finish",{...args,text,reply:""});return "paused";}else if(committed.status!=="ready"||!committed.orderId)throw Error("Registro não verificado");
+         else if(committed.status==="paused"){await serviceEvent("finish",{...args,text,reply:""});return "paused";}else if(committed.status!=="ready"||!committed.orderId)throw Error("Registro não verificado");
          else{cart={...cart,orderId:committed.orderId};reply="*Pedido #"+committed.orderId+" confirmado!*\n\nTotal: "+(committed.amount/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})+"\n"+(cart.mode==="pickup"?"Retirada no balcão.":cart.mode==="dine_in"?"Consumo no local.":"Entrega no endereço informado.")+"\nSeu pedido foi enviado para a fila da cozinha."}
         }
        }

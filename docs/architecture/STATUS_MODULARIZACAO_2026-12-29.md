@@ -38,8 +38,8 @@ A modularização está em andamento e agora já possui nove páginas integradas
 
 - CI mais recente após a implementação dos rótulos de modalidade nos tickets: **453 testes Node aprovados, 0 falhas** (Pizza Flow CI, run 1904).
 - Pizza Flow validation (run 747) também concluiu com sucesso: type-check das Edge Functions, testes Deno do webhook, build e isolamento do preview.
-- Auditoria visual: run 416 aprovado em 320×568, 390×844, 768×1024 e 1280×800; 33 capturas por viewport, sem overflow horizontal ou erros JS não tratados.
-- Smoke mobile browser: run 648 aprovado após as alterações do ticket; fluxo de navegador móvel concluído sem falhas.
+- Auditoria visual: run 419 aprovado em 320×568, 390×844, 768×1024 e 1280×800; 33 capturas por viewport, sem overflow horizontal ou erros JS não tratados.
+- Smoke mobile browser: run 651 aprovado após as alterações do ticket; fluxo de navegador móvel concluído sem falhas.
 - A sequência `202612290003` + `202612300001` + `202612300002` + `202612300003` foi executada em uma única transação de validação no projeto Supabase conectado e revertida com `ROLLBACK`. A transação confirmou a proteção de origem, a associação WhatsApp, a restrição local-only, os rótulos `CONSUMO NO LOCAL`, `RETIRADA · BALCÃO`, `ENTREGA · Endereço:` e `ENTREGA` para delivery manual, além dos avisos de cancelamento de item e comanda. Nenhuma alteração persistiu.
 - Durante essa validação, a migration `202612300001` foi ajustada: a proteção de item WhatsApp agora localiza o ponto de inserção sem depender de espaçamento exato na definição SQL existente. A cadeia completa foi reexecutada com sucesso após a correção.
 - Nenhuma migration nova foi aplicada em produção. A impressão física ainda depende de homologação com impressora USB Windows.
@@ -73,7 +73,7 @@ A modularização está em andamento e agora já possui nove páginas integradas
 - Cancelamento individual de item WhatsApp e cancelamento integral da comanda com itens WhatsApp ativos são bloqueados no domínio e no banco.
 - O pf_action recebe os casos attachWhatsAppOrder e cancelSalonOrder; o snapshot retorna origem da comanda e dos itens.
 - A migration passou por execução transacional de validação com rollback no schema Supabase conectado. Nenhuma alteração persistiu no banco.
-- A interface e os testes estão na branch feature. CI atual passou: 452 testes Node, 0 falhas; type-check Deno, testes do webhook, build e isolamento do preview aprovados. Teste SQL funcional transacional passou para associação, retry idempotente, origem dos itens, bloqueios de cancelamento, snapshot e cálculo sem taxa de entrega. Auditoria visual e smoke mobile aprovados para o código de interface; migration e deploy continuam fora de produção.
+- A interface e os testes estão na branch feature. CI atual passou: 453 testes Node, 0 falhas; type-check Deno, testes do webhook, build e isolamento do preview aprovados. Teste SQL funcional transacional passou para associação, retry idempotente, origem dos itens, bloqueios de cancelamento, snapshot e cálculo sem taxa de entrega. Auditoria visual e smoke mobile aprovados para o código de interface; migration e deploy continuam fora de produção.
 
 - Regra inicial posteriormente refinada: a associação à mesa foi restringida a pedidos originalmente de retirada ou consumo no local. Delivery residencial não pode ser vinculado à mesa; a migration `202612300002_restrict_whatsapp_table_attachment_to_local_fulfillment.sql` substitui a regra anterior de conversão.
 
@@ -112,7 +112,7 @@ A modularização está em andamento e agora já possui nove páginas integradas
 - Tickets de pedidos WhatsApp passam a usar `ENTREGA · Endereço:` ou `RETIRADA · BALCÃO`.
 - Tickets de delivery criado manualmente pelo painel passam a incluir `ENTREGA`; o modo de demonstração também foi atualizado.
 - Teste de contrato incluído em `test/orders-origin.test.js`.
-- CI `Pizza Flow CI` (run 1904) e `Pizza Flow validation` (run 715) concluíram com sucesso; 452 testes Node passaram, 0 falhas. Type-check Deno, testes do webhook, isolamento do preview e build também passaram.
+- CI `Pizza Flow CI` (run 1936) e `Pizza Flow validation` (run 747) concluíram com sucesso; 453 testes Node passaram, 0 falhas. Type-check Deno, testes do webhook, isolamento do preview e build também passaram.
 - A migration foi validada em transação SQL revertida com ROLLBACK; não foi aplicada em produção. A impressão física ainda depende de homologação com impressora USB Windows.
 
 

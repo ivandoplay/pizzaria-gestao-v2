@@ -90,3 +90,18 @@ Não alterar esse comportamento sem confirmação do coordenador. A decisão pre
 7. Somente após homologação e autorização, sair do modo de teste e habilitar o atendimento real.
 
 **Não executar a sequência em produção sem autorização específica.** A mudança é coordenada porque a versão antiga não valida o segredo próprio e a nova depende dos dois headers corretos.
+
+## Gate de privacidade de IA implementado — 2026-12-30
+
+- O contexto enviado aos modelos não inclui mais os valores armazenados de nome, endereço ou bairro do cliente: carrinho e planner enviam apenas indicadores `hasCustomer`, `hasAddress` e `hasZone`. O contexto legado do rascunho também envia apenas indicadores e itens.
+- O histórico recente mantém a fronteira de pedido concluído e redige identificadores/contatos/endereço, incluindo respostas curtas dadas após uma pergunta explícita de identificação. Observações de item com conteúdo pessoal/sensível também acionam o bloqueio.
+- A detecção determinística examina a mensagem atual, respostas a perguntas explícitas de identidade e observações enviadas ao modelo. Abrange padrões comuns de nome, endereço, telefone brasileiro, CPF/CNPJ, e-mail, CEP e termos de saúde/alergia.
+- NVIDIA (endpoint público atual) e Kilo Auto Free não recebem mensagens identificadas como pessoais. Os parâmetros específicos de privacidade do OpenRouter não são enviados ao Kilo, para não sugerir uma garantia que o gateway não oferece.
+- OpenRouter só pode receber conteúdo identificado como pessoal quando `OPENROUTER_ZDR_ONLY=true`. Nessa rota a requisição também envia `data_collection: "deny"`, `zdr: true`, `require_parameters: true` e `allow_fallbacks: false`. O segredo deve ser habilitado somente depois de confirmar ZDR-only na conta OpenRouter; `zdr:true` isoladamente não comprova essa condição.
+- Groq continua restrito à transcrição de áudio e só transcreve quando `GROQ_ZDR_ONLY=true`. Sem confirmação de ZDR, o áudio é recusado para transcrição e o fluxo pede que o cliente envie a mensagem em texto.
+- `OPENROUTER_ZDR_ONLY` e `GROQ_ZDR_ONLY` são lidos do ambiente da Edge Function e assumem `false` por padrão. Nenhum desses segredos foi configurado no projeto principal nesta etapa. Portanto, rotas sensíveis permanecem bloqueadas até a confirmação das configurações dos provedores.
+- `PF_SYNTHETIC_TEST_DATA` existe somente como autorização explícita para fixtures sintéticas dos testes; não é incluído pela configuração de produção da Edge Function.
+- Limite importante: a detecção por padrões é uma camada determinística de redução de risco, não um classificador DLP completo. Não afirmar que reconhece toda forma possível de dado pessoal. A proteção adicional é não incluir dados persistidos desnecessários no prompt e exigir rota ZDR-only para conteúdo reconhecido como pessoal.
+- Testes de privacidade cobrem detecção, bloqueio pré-rede para NVIDIA/Kilo, OpenRouter sem ZDR-only e bloqueio de transcrição Groq sem ZDR.
+- CI no head `d2af049d5b069a3b14a82b9ad44877be85abe2df`: 61 testes focados e 476 testes completos passaram, sem falhas; type-check Deno, webhook, build estático e isolamento do preview também passaram.
+- Nenhuma Edge Function foi publicada. `pizza-flow-whatsapp` em produção permanece na versão 120; nenhuma configuração Evolution foi alterada.

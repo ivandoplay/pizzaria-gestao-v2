@@ -148,7 +148,7 @@ Deno.test("OpenRouter recebe filtros de privacidade no roteador gratuito", async
     "openrouter",
     "openrouter/free",
     "test-key",
-    "Retorne apenas {\\"reply\\":\\"OK\\",\\"order\\":null}.",
+    "Retorne JSON válido com reply igual a OK e order igual a null.",
     async (url, init) => {
       requestUrl = String(url);
       requestBody = JSON.parse(String(init?.body || "{}"));
@@ -173,7 +173,7 @@ Deno.test("Kilo AI recebe filtros de privacidade no Auto Free", async () => {
     "kilo",
     "kilo-auto/free",
     "test-key",
-    "Retorne apenas {\\"reply\\":\\"OK\\",\\"order\\":null}.",
+    "Retorne JSON válido com reply igual a OK e order igual a null.",
     async (url, init) => {
       requestUrl = String(url);
       requestBody = JSON.parse(String(init?.body || "{}"));

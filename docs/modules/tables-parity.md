@@ -65,3 +65,5 @@
 - [x] Auditoria visual e navegador mobile passaram no commit `76b9a5edbbbb7f1538f6d0203c4b17c23d993b95`; o commit `ee46a895fb860d3922c54b693f90b2abfbfe54c3` posterior alterou apenas uma expectativa de teste, sem mudar o código da interface.
 
 - [ ] Repetir a verificação visual do fluxo de mesas no head atual após a correção de encaminhamento das opções `ui` ao renderer; o teste automatizado e o build passaram, mas a inspeção visual registrada é anterior.
+
+- CI no head `acd62803ab0a238529701f8329234714cff26756`: 61 testes focados e 477 testes completos passaram, sem falhas; build e validação também passaram.

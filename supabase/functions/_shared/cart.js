@@ -2152,6 +2152,12 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   : stored&&Array.isArray(stored.items)?{...empty(),...JSON.parse(JSON.stringify(stored))}:empty();
  if(settings.upsell===false)cart.offered=true;
  if(!cart.mode&&(cart.address||cart.zone))cart.mode="delivery";
+ // A confirmation is valid only when the review was already shown in a previous assistant turn.
+ // Never let "pode sim" authorize a summary generated moments earlier in this same turn.
+ if(cart.phase==="review"&&cart.quote&&cart.awaiting==="review"&&settings.storeOpen!==false&&reviewYes(text)){
+  const confirmed={...cart,phase:"confirmed",awaiting:"",misses:0};
+  return {cart:confirmed,reply:settings.test_mode?"Sua simulação já foi confirmada. Nenhum pedido real foi enviado.":"Pedido confirmado.",rule:"deterministic_review_confirmation",fallback:false,modelUsed:false};
+ }
  // Short, unambiguous fulfillment answers must not spend a model round.
  // This also keeps checkout moving when the provider returns an oversized response.
  const requestedMode=cart.items.length?fulfillmentChoice(text):null;
@@ -2165,6 +2171,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   const valid=/^[\p{L}][\p{L}'-]*(?:\s+[\p{L}][\p{L}'-]*){0,4}$/u.test(candidate)&&candidate.length<=80&&!/\b(?:sim|nao|oi|ola|ok|pix|dinheiro|cartao|entrega|retirada|troco|pizza|pedido)\b/iu.test(candidate);
   if(valid){cart.customer=candidate;return {...finishSelection(state,cart),rule:"deterministic_customer_name",fallback:false,modelUsed:false};}
  }
+ const confirmationWasPending=cart.phase==="review"&&!!cart.quote&&cart.awaiting==="review";
  const toolResults=[];
  const executedActions=new Set();
  const actionAttempts=new Map();
@@ -2211,7 +2218,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
    }
    if(action.name==="orders.confirm"){
     if(settings.storeOpen===false){result={ok:false,action:action.name,error:"STORE_CLOSED",state:"A loja está fechada. Não confirme pedidos enquanto estiver fora do horário."};}
-    else if(cart.phase==="review"&&cart.quote&&cart.awaiting==="review"&&reviewYes(text)){
+    else if(confirmationWasPending&&cart.phase==="review"&&cart.quote&&cart.awaiting==="review"&&reviewYes(text)){
      cart={...cart,phase:"confirmed",awaiting:"",misses:0};
      result.confirmed=true;changed=true;
     }else result={ok:false,action:action.name,error:"CONFIRMATION_NOT_AUTHORIZED",state:"A confirmação exige resumo válido e autorização explícita atual."};
@@ -2274,6 +2281,8 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
    results.push(result);
   }
   toolResults.push(...results);
+  const completedReview=results.find(x=>x.action==="checkout.request_confirmation"&&x.ready===true);
+  if(completedReview)return {cart,reply:completedReview.summary||render(cart.quote,cart),preserveQuestion:true,rule:"ai_only_checkout_review",fallback:false,provider:decision.provider,modelUsed:true};
   if(actions.some(a=>a.name==="orders.confirm")&&cart.phase==="confirmed")return {cart,reply:decision.reply||"Pedido confirmado.",rule:"ai_only_confirmation",fallback:false,provider:decision.provider,modelUsed:true};
   if(results.some(x=>x.ok===false)){
    console.warn("PF_AI_ONLY_TOOL_FAILURE",JSON.stringify({round:round+1,actions:results.filter(x=>x.ok===false).map(x=>x.action)}));

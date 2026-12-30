@@ -30,6 +30,19 @@ test("audio transcription is blocked until Groq data handling is approved",async
  assert.equal(calls,0);
 });
 
+test("compound order details are captured locally without sending PII to NVIDIA",async()=>{
+ const state=seed();let calls=0;
+ const message="Quero uma pizza grande de calabresa, entrega na Rua das Flores 25, Centro. Meu nome é Ana e vou pagar no Pix.";
+ const result=await cartTurnAi(state,null,message,{
+  provider:"nvidia",model:"test-model",history:[],storeOpen:true,upsell:false
+ },{NVIDIA_API_KEY:"secret",NVIDIA_MODEL:"test-model"},async()=>{calls++;throw Error("must not be called")});
+ assert.equal(calls,0);
+ assert.equal(result.cart.customer,"Ana");
+ assert.match(result.cart.address,/Rua das Flores 25/i);
+ assert.equal(result.cart.zone,"Centro");
+ assert.equal(result.cart.method,"Pix");
+ assert.equal(result.cart.items.length,1);
+});
 test("customer name is captured locally without sending it to NVIDIA",async()=>{
  const state=seed();
  let calls=0;

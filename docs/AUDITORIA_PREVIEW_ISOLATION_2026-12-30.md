@@ -23,8 +23,9 @@ A documentação oficial do Cloudflare confirma que `CF_PAGES` e `CF_PAGES_BRANC
 ## Estado e cautelas
 
 - O preview anterior, commit `31d9bbf`, foi publicado antes da correção. Seu URL hash antigo não deve ser usado para testes interativos.
-- A nova versão só será considerada isolada depois que o novo preview for publicado e sua página HTML for verificada com a marca `pf-preview`.
-- O alias de branch deve apontar para o novo preview após a publicação.
+- Novo preview publicado com sucesso em 30/12/2026, deployment `91c50d6a-d19b-4cde-82b4-e1e07650f675`, commit `e9b0859`, ambiente `preview`.
+- O log real do build registrou `Pizza Flow: static cloud bundle ready (preview: demo-only)`, confirmando que o build da branch recebeu o modo demo.
+- O alias `https://feat-ai-autonomous-tool-loop.forno-gestao.pages.dev` aponta para a versão isolada.
 - Nenhuma operação de negócio foi executada contra o Supabase durante esta auditoria.
 - Nenhuma migration, Edge Function ou configuração de produção foi alterada.
 - O preview antigo não foi apagado nem teve acesso alterado nesta etapa.
@@ -35,4 +36,4 @@ Após o build do novo commit:
 1. Confirmar que o deployment tem ambiente `preview`.
 2. Confirmar que `dist/index.html` publicado contém `pf-preview=true`.
 3. Confirmar que o frontend abre em modo demo e não faz chamadas de autenticação/RPC ao Supabase.
-4. Só então compartilhar o link de preview para avaliação visual/interativa.
+4. O preview de branch agora pode ser usado para avaliação visual e interação com dados fictícios. Não usar o hash antigo `149efb15`, publicado antes da correção; o alias da branch é o endereço atualizado.

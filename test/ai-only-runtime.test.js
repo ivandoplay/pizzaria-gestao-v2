@@ -9,6 +9,17 @@ const env={NVIDIA_API_KEY:"test-key",NVIDIA_MODEL:settings.model};
 const response=decision=>({ok:true,json:async()=>({choices:[{finish_reason:"stop",message:{content:JSON.stringify(decision)}}]})});
 const turn=(intent,reply,actions=[])=>({intent,reply,actions,clarification:null,dadosParciais:{customer:null,address:null,zone:null,method:null}});
 
+test("clear pickup answer advances checkout without another model call",async()=>{
+ const state=seed();let calls=0;
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],phase:"collect",mode:"",offered:true,customer:"",address:"",zone:"",method:"",changeFor:null,awaiting:"mode"};
+ const fetcher=async()=>{calls++;throw new Error("model should not be called for an explicit pickup answer")};
+ const result=await cartTurn(state,stored,"Eu quero retirar no local",settings,env,fetcher);
+ assert.equal(calls,0);
+ assert.equal(result.cart.mode,"pickup");
+ assert.match(result.reply,/nome/i);
+ assert.equal(result.rule,"deterministic_fulfillment_choice");
+});
+
 test("every customer message reaches NVIDIA before any conversational answer",async()=>{
  const state=seed();let calls=0;
  const fetcher=async(url,init)=>{calls++;assert.match(url,/integrate\.api\.nvidia\.com/);return response(turn("conversation","Oi! Como posso te ajudar hoje?"));};

@@ -1,6 +1,6 @@
 /**
  * Bounded autonomy policy for the Pizza Flow conversational agent.
- * NVIDIA remains the only reasoning provider; these limits bound one customer turn.
+ * The configured primary/secondary providers are attempted sequentially; these limits bound one customer turn.
  */
 export const AI_AUTONOMY_LIMITS = Object.freeze({
   maxModelRounds: 8,

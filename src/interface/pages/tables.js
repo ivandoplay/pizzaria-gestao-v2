@@ -137,7 +137,7 @@ function renderDetail(state, table, actor) {
               </div>
               <div>
                 <strong>${money(item.qty * item.price)}</strong>
-                ${canManage ? button("Cancelar", "cancel", item.id, "danger small cancel-item-control") : ""}
+                ${canManage && item.source !== "whatsapp" ? button("Cancelar", "cancel", item.id, "danger small cancel-item-control") : item.source === "whatsapp" ? '<span class="pill good">Pedido WhatsApp · protegido</span>' : ""}
               </div>
             </div>
           `).join("") : '<p class="hint">Nenhum pedido nesta mesa.</p>'}

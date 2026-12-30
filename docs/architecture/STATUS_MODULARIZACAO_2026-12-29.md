@@ -76,7 +76,7 @@ No head de código validado em 30/12/2026 (`ed16e5cc0ed5a0c5704f9d566fe04835751b
 - A migration passou por execução transacional de validação com rollback no schema Supabase conectado. Nenhuma alteração persistiu no banco.
 - A interface e os testes estão na branch feature. CI atual passou: 445 testes Node, 0 falhas; type-check Deno, testes do webhook, build e isolamento do preview aprovados. Teste SQL funcional transacional passou para associação, retry idempotente, origem dos itens, bloqueios de cancelamento, snapshot e cálculo sem taxa de entrega. Auditoria visual/mobile do head atual ainda pendente; migration e deploy continuam fora de produção.
 
-- Pedidos originalmente de delivery vinculados à mesa passam a ser contabilizados como consumo no local; a modalidade original fica preservada no snapshot para rastreabilidade. A taxa de entrega não entra no total da comanda de salão.
+- Regra inicial posteriormente refinada: a associação à mesa foi restringida a pedidos originalmente de retirada ou consumo no local. Delivery residencial não pode ser vinculado à mesa; a migration `202612300002_restrict_whatsapp_table_attachment_to_local_fulfillment.sql` substitui a regra anterior de conversão.
 
 
 ## Continuidade após o encerramento do PR — 30/12/2026

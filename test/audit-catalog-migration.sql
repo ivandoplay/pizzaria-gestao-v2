@@ -35,7 +35,7 @@ begin
     or position('openrouter' in pg_get_functiondef('private.pf_action(text,jsonb,uuid)'::regprocedure))=0 then raise exception 'Provider routing validation missing';end if;
  raise notice 'PF_MULTI_PROVIDER_MIGRATION_PASSED';
  raise notice 'PF_CATALOG_DB_CHECKS_PASSED';
-end $;
+end $$;
 
 -- Exercise actual RPCs as synthetic authenticated admins and ordinary staff.
 insert into auth.users(id,aud,role,email) values

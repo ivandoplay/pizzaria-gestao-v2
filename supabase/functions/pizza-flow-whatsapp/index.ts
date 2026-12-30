@@ -2,10 +2,10 @@ import {configuration,serviceEvent,catalog,equalSecret,json,parse,rpc} from "../
 import {seed} from "../_shared/core.js";
 import {cartTurnAi as cartTurn} from "../_shared/cart.js";
 import {resolveChoice} from "../_shared/choices.js";
-import {normalizeEvent,transcribe,isOpen,closedReply,whatsappText,sendWhatsAppText,wantsMenuImage,sendMenuImage,evolution} from "../_shared/integrations.js";
+import {normalizeEvent,transcribe,isOpen,closedReply,whatsappText,sendWhatsAppText,wantsMenuImage,sendMenuImage} from "../_shared/integrations.js";
 const queue=(op,data={})=>rpc("pf_queue",{p_op:op,p_data:data});
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-import {humanRequest,dialogueOutcome} from "../_shared/conversation.js";
+import {dialogueOutcome} from "../_shared/conversation.js";
 async function reserve(jid,text){return (await queue("reserve",{jid,text})).id}
 async function sent(reservation,response){if(reservation)await queue("sent",{reservation,id:response?.key?.id||response?.data?.key?.id||""})}
 async function trySendMenuImage(cfg,number,media,jid,before){

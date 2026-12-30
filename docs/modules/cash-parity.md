@@ -41,5 +41,5 @@
 - [x] Fechamento não permite entrega em rota.
 - [x] Fechamento não permite dinheiro de entregador sem repasse.
 - [x] Movimentos exigem valor positivo, tipo permitido e motivo.
-- [ ] Fluxo cloud ponta a ponta validado em banco isolado.
-- [ ] Regressão visual/browser no head atual.
+- [ ] Fluxo cloud ponta a ponta validado com conta de caixa de teste; sem conta Auth isolada disponível.
+- [x] Auditoria visual de todas as abas em light/dark e múltiplas larguras passou no commit `76b9a5edbbbb7f1538f6d0203c4b17c23d993b95`; não houve mudança posterior na UI deste módulo.

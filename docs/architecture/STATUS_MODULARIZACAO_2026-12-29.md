@@ -87,3 +87,10 @@ No head de código validado em 30/12/2026 (`ed16e5cc0ed5a0c5704f9d566fe04835751b
 - Após essa validação, o commit `9d052d7e33b55e625a3498752b63cb700e7e9ac6` acrescentou cinco testes de unidade da Visão Geral (limite do dia de São Paulo, alertas de estoque, divisão de recebimentos, valores em aberto e restrição por perfil). Os workflows 1891 (`Pizza Flow CI`) e 702 (`Pizza Flow validation`), executados na sequência de commits da branch, concluíram com sucesso. O log da suíte completa registrou 450 testes aprovados, 0 falhas; type-check Deno, testes do webhook, isolamento do preview e build também passaram.
 - A auditoria visual/mobile continua pendente no head atual. A homologação real NVIDIA/OpenRouter/Kilo também permanece pendente.
 - Nenhuma migration foi aplicada em produção e nenhuma Edge Function foi publicada nesta continuidade. O head documental consultado é `a403faeb462dd0556338993cda484e0471a18051`.
+
+
+## Auditoria visual e mobile — retomada de 30/12/2026
+
+- A workflow `Pizza Flow Visual Audit` (run 414) concluiu com sucesso. Foram capturadas 33 telas por viewport em 320×568, 390×844, 768×1024 e 1280×800: sem overflow horizontal e sem erros JavaScript não tratados.
+- A workflow `Pizza Flow Mobile Browser` (run 646) foi iniciada para validar os fluxos de salão e administração em seis viewports móveis/tablet e quatro viewports administrativos. No momento do registro, ainda estava em execução; não marcar mobile como aprovado até a conclusão.
+- Os gatilhos da auditoria visual foram ampliados para incluir `src/**` e `tests/unit/**`; os gatilhos do smoke mobile passaram a incluir `tests/unit/**`, evitando que mudanças modulares relevantes deixem de disparar essas verificações.

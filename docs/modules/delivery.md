@@ -154,3 +154,22 @@ Nenhum identificado neste módulo.
 2. Criar testes dedicados para delivery (criação, despacho, entrega, falha, repasse)
 3. Criar teste de fluxo completo E2E de delivery
 4. Unificar `server/integrations.js prepareOrder()` com `core.js change("delivery")`
+
+## 13. Paridade da interface extraída — em evolução
+
+O renderizador `src/interface/pages/delivery.js` foi ampliado para cobrir:
+- Indicadores de confirmados, em entrega e entregues.
+- Busca por cliente, endereço, bairro, identificador, modalidade e item.
+- Filtro por todos os estados, incluindo cancelados.
+- Visibilidade limitada às entregas atribuídas ao entregador autenticado.
+- Ações de despacho, confirmação de entrega, falha, recebimento de retirada/consumo e cancelamento presencial conforme papel, modalidade e ambiente.
+- Gestão de taxas por bairro para administrador.
+- Escape de conteúdo dinâmico em nomes, endereço, itens e bairros.
+
+### Contrato de integração pendente
+- `ui.filter` recebe `deliveryFilter`; `ui.search` recebe a busca administrativa atual.
+- O campo `deliveryFilter` deve atualizar o filtro no evento `change`; `deliverySearch` deve atualizar a busca no evento `input`.
+- Ações emitidas: `delivery`, `dispatch`, `delivered`, `failed`, `pickupPay`, `cancelDelivery`, `zone` e `zoneEdit`.
+- O router deve continuar usando os handlers existentes, sem duplicar mutações nem permissões.
+- A integração só poderá substituir o runtime quando também cobrir criação do pedido e carrinho, formulários de confirmação/pagamento, estado de carregamento/erro e regressões de caixa, estoque, impressão e relatórios.
+

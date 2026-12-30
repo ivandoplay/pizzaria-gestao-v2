@@ -45,7 +45,7 @@ const button = (label, action, id = "", className = "") =>
   `<button type="button" data-action="${action}" data-id="${esc(id)}" class="${className}">${esc(label)}</button>`;
 
 const matches = (delivery, query) => {
-  const normalize = (value) => String(value ?? "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLocaleLowerCase("pt-BR").trim();
+  const normalize = (value) => String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").trim();
   const needle = normalize(query);
   if (!needle) return true;
   return [

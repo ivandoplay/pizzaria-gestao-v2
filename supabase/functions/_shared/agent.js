@@ -1,4 +1,4 @@
-import {chat,providerOrder} from "./integrations.js";
+import {chat,providerOrder,privacyOptionsFor} from "./integrations.js";
 import {catalogItem} from "./core.js";
 import {agentPolicy,recentDialogue,knowledgeCandidates,aiPolicy} from "./conversation.js";
 

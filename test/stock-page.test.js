@@ -72,5 +72,7 @@ test("estoque escapa conteúdo e mantém ações de movimentação e edição", 
 test("busca do estoque ignora acentos", () => {
   const html = compact(render(state, {}, {}, { search: "agua" }));
   assert.match(html, /Água/);
-  assert.doesNotMatch(html, /Coca-Cola/);
+  const productCards = html.split("Últimas movimentações")[0];
+  assert.doesNotMatch(productCards, /Coca-Cola/);
+  assert.match(html, /Coca-Cola/);
 });

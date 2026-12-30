@@ -273,7 +273,16 @@ Uma caixa marcada como `[x]` significa que o comportamento foi encontrado no có
 - O roteamento de PII é fail-closed para NVIDIA público e Kilo Auto Free. OpenRouter só recebe conteúdo identificado como pessoal se o segredo `OPENROUTER_ZDR_ONLY=true` estiver definido após confirmação da configuração ZDR-only na conta. Groq só transcreve áudio com `GROQ_ZDR_ONLY=true`. Ambos os flags permanecem falsos por padrão e não foram configurados no Supabase principal.
 - A detecção é determinística e cobre padrões comuns; não é DLP completo. Não declarar cobertura absoluta de dados pessoais em texto livre.
 - Os testes usam `PF_SYNTHETIC_TEST_DATA` somente em fixtures sintéticas; a configuração de produção não inclui esse sinal.
-- CI concluído no head `acd62803ab0a238529701f8329234714cff26756`: 61 testes focados + 477 testes completos, todos aprovados; build, type-check Deno, testes do webhook, Python do print-agent e isolamento do preview também passaram. O teste adicional `safeCartContext` verifica que nome, endereço e bairro persistidos não entram no prompt legado.
+- CI concluído no head `1ce06feea70e6b8ef04b32c737266238cf5ab676`: 64 testes unitários + 480 testes completos, todos aprovados; build, type-check Deno, testes do webhook, Python do print-agent e isolamento do preview também passaram. O teste adicional `safeCartContext` verifica que nome, endereço e bairro persistidos não entram no prompt legado.
 - A auditoria visual/mobile anterior foi executada no commit `76b9a5edbbbb7f1538f6d0203c4b17c23d993b95`. Como a tela de usuários recebeu depois um aviso visual de bloqueio por entregas pendentes, essa tela ainda precisa de uma verificação visual específica no head atual.
-- Branch `feat/ai-autonomous-tool-loop-20261228` continua divergente de `main`: 736 commits à frente, 4 atrás, merge-base `a33aea781fc538fb5d06c77f8237d007aedef63b`. PR #42 permanece fechado sem merge.
+- Branch `feat/ai-autonomous-tool-loop-20261228` continua divergente de `main`: 752 commits à frente, 4 atrás, merge-base `a33aea781fc538fb5d06c77f8237d007aedef63b`. PR #42 permanece fechado sem merge.
 - Nenhum merge, deploy Cloudflare, deploy de Edge Function ou reconfiguração de Evolution foi feito nesta etapa. A função WhatsApp de produção continua na versão 120.
+## 19. Relatórios — consolidação e CSV — 2026-12-30
+
+- A lógica de período, resumo financeiro, datas e CSV foi extraída para `src/domain/reports.js`, mantendo `app.js` apenas como handler de download.
+- A suíte cobre calendário de São Paulo, vendas pagas, ticket médio, canais, pagamentos múltiplos, repasses e neutralização de fórmulas em CSV.
+- O snapshot financeiro foi reconciliado em transação somente leitura com `pf_orders` e `pf_payments`: quantidade, total em centavos, turno, data do recebimento e valores por pedido coincidiram; nenhum dado foi alterado.
+- A trilha de auditoria foi corrigida no Supabase principal pela migration `202612300006_complete_cancellation_audit_feed`: todos os cancelamentos ficam disponíveis e somente os eventos gerais não cancelatórios são limitados aos 300 mais recentes.
+- Teste SQL sintético em transação confirmou preservação de cancelamento antigo diante de 305 eventos gerais; tudo foi revertido.
+- CI no head `1ce06feea70e6b8ef04b32c737266238cf5ab676`: 64 testes unitários e 480 testes completos aprovados; build e validações do frontend passaram. Visual audit e browser mobile passaram no commit `b790d63c89b6d4d3d98bc2117ad48d885b3f356b`; commits posteriores mexeram apenas nos testes.
+- A validação do arquivo efetivamente baixado em dispositivo/conta de teste e os cenários de reembolso continuam pendentes; nenhuma publicação de produção foi feita.

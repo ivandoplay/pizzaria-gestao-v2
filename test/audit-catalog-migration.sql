@@ -31,6 +31,10 @@ begin
     or position('OPENROUTER_MODEL' in pg_get_functiondef('private.pf_config_set(jsonb)'::regprocedure))=0 then raise exception 'Secure provider key allowlist missing';end if;
  if position('kilo' in pg_get_functiondef('private.pf_snapshot()'::regprocedure))=0
     or position('openrouter' in pg_get_functiondef('private.pf_snapshot()'::regprocedure))=0 then raise exception 'Provider status snapshot missing';end if;
+ if position('KILO_MODEL' in pg_get_functiondef('private.pf_snapshot()'::regprocedure))=0
+    or position('OPENROUTER_MODEL' in pg_get_functiondef('private.pf_snapshot()'::regprocedure))=0 then raise exception 'Provider model snapshot missing';end if;
+ if position('aiPolicy' in pg_get_functiondef('private.pf_action(text,jsonb,uuid)'::regprocedure))=0
+    or position('aiMode' in pg_get_functiondef('private.pf_action(text,jsonb,uuid)'::regprocedure))=0 then raise exception 'AI policy controls were overwritten';end if;
  if position('kilo' in pg_get_functiondef('private.pf_action(text,jsonb,uuid)'::regprocedure))=0
     or position('openrouter' in pg_get_functiondef('private.pf_action(text,jsonb,uuid)'::regprocedure))=0 then raise exception 'Provider routing validation missing';end if;
  raise notice 'PF_MULTI_PROVIDER_MIGRATION_PASSED';

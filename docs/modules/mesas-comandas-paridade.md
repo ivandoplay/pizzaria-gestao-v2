@@ -123,7 +123,7 @@ O fluxo de pedido permanece acoplado ao `app.js` por decisão de segurança e pa
 - Foi verificado que a coluna de origem não permaneceu no banco após o rollback.
 - A migration ainda não foi aplicada em produção. Na validação mais recente, 452 testes Node passaram sem falhas; type-check Deno, testes do webhook, build e isolamento do preview também passaram. A validação SQL funcional anterior cobriu associação, idempotência, origem, cancelamentos, snapshot e taxa de entrega em transação revertida. A nova migration de rótulos do ticket ainda aguarda validação SQL funcional.
 
-- Ao converter um pedido de delivery para consumo em mesa, a taxa de entrega deixa de compor o total da comanda; a taxa continua no registro original, mas a contabilização da mesa considera apenas os itens.
+- Regra atualizada pelo gerente: pedidos originalmente de delivery residencial não podem ser associados a mesas. A regra anterior de conversão e exclusão da taxa do total da mesa foi substituída pela restrição local-only da migration `202612300002_restrict_whatsapp_table_attachment_to_local_fulfillment.sql`.
 
 - A validação SQL foi repetida com as migrations anteriores de cancelamento e aviso à cozinha aplicadas em sequência, seguida da nova migration, dentro de uma única transação revertida. Isso confirmou a compatibilidade com as funções dedicadas já existentes.
 

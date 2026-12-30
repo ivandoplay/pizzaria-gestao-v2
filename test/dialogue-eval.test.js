@@ -6,6 +6,14 @@ const scenario=id=>scenarios.find(s=>s.id===id);
 test("judge rejects verbal success without correct cart",()=>{
  const r=gradeScenario(scenario("checkout"),{phase:"confirmed",items:[],method:"Pix",pixTiming:"delivery"},[{role:"customer",text:"Sim"},{role:"assistant",text:"Confirmado!"}]);assert.equal(r.passed,false);assert.ok(r.failed.includes("exact_items"));
 });
+test("automated support scenario passes only when the agent stays autonomous",()=>{
+ const r=gradeScenario(scenario("automated_support"),{phase:"collect",items:[]},[
+  {role:"customer",text:"Meu pedido veio errado, quero falar com uma pessoa"},
+  {role:"assistant",text:"Entendi o que aconteceu. Qual item veio diferente para eu verificar e te ajudar a resolver?"}
+ ]);
+ assert.equal(r.passed,true);
+ assert.ok(r.checks.some(x=>x.id==="no_handoff"&&x.ok));
+});
 test("judge accepts exact synthetic pickup and recomputes total",()=>{
  const c={phase:"confirmed",mode:"pickup",method:"Pix",pixTiming:"delivery",customer:"Ana Teste",quote:{total:4800},items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}]};
  const t=[{role:"customer",text:"Sim"},{role:"assistant",text:"Pedido confirmado na simulação!"}];assert.equal(gradeScenario(scenario("checkout"),c,t).passed,true);c.quote.total=1;assert.equal(gradeScenario(scenario("checkout"),c,t).passed,false);

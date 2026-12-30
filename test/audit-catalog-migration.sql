@@ -25,6 +25,19 @@ begin
  end if;
  if position('servesMin' in pg_get_functiondef('private.pf_snapshot()'::regprocedure))=0 then raise exception 'Snapshot missing metadata';end if;
  if position('ingredients' in pg_get_functiondef('private.pf_action(text,jsonb,uuid)'::regprocedure))=0 then raise exception 'Action missing metadata';end if;
+ if position('KILO_API_KEY' in pg_get_functiondef('private.pf_config_set(jsonb)'::regprocedure))=0
+    or position('OPENROUTER_API_KEY' in pg_get_functiondef('private.pf_config_set(jsonb)'::regprocedure))=0
+    or position('KILO_MODEL' in pg_get_functiondef('private.pf_config_set(jsonb)'::regprocedure))=0
+    or position('OPENROUTER_MODEL' in pg_get_functiondef('private.pf_config_set(jsonb)'::regprocedure))=0 then raise exception 'Secure provider key allowlist missing';end if;
+ if position('kilo' in pg_get_functiondef('private.pf_snapshot()'::regprocedure))=0
+    or position('openrouter' in pg_get_functiondef('private.pf_snapshot()'::regprocedure))=0 then raise exception 'Provider status snapshot missing';end if;
+ if position('KILO_MODEL' in pg_get_functiondef('private.pf_snapshot()'::regprocedure))=0
+    or position('OPENROUTER_MODEL' in pg_get_functiondef('private.pf_snapshot()'::regprocedure))=0 then raise exception 'Provider model snapshot missing';end if;
+ if position('aiPolicy' in pg_get_functiondef('private.pf_action(text,jsonb,uuid)'::regprocedure))=0
+    or position('aiMode' in pg_get_functiondef('private.pf_action(text,jsonb,uuid)'::regprocedure))=0 then raise exception 'AI policy controls were overwritten';end if;
+ if position('kilo' in pg_get_functiondef('private.pf_action(text,jsonb,uuid)'::regprocedure))=0
+    or position('openrouter' in pg_get_functiondef('private.pf_action(text,jsonb,uuid)'::regprocedure))=0 then raise exception 'Provider routing validation missing';end if;
+ raise notice 'PF_MULTI_PROVIDER_MIGRATION_PASSED';
  raise notice 'PF_CATALOG_DB_CHECKS_PASSED';
 end $$;
 
@@ -42,6 +55,9 @@ select set_config('request.jwt.claims','{"sub":"f11c0000-0000-4000-8000-00000000
 do $$
 declare s jsonb; z jsonb; p jsonb; rid uuid:='f11c0000-0000-4000-8000-000000000011';
 begin
+ perform public.pf_action('settings','{"provider":"kilo","fallback":"openrouter","fallback_routes":{"kilo":"openrouter"},"audio":"groq"}','f11c0000-0000-4000-8000-000000000010');
+ s=public.pf_snapshot()->'state'->'settings';
+ if s->>'provider' is distinct from 'kilo' or s->>'fallback' is distinct from 'openrouter' then raise exception 'Multi-provider settings RPC mismatch';end if;
  perform public.pf_action('pizzaSize','{"code":"AUDIT_X","name":"Teste isolado","maxFlavors":2,"active":true,"slices":8,"diameterCm":32,"servesMin":2,"servesMax":3}',rid);
  if not coalesce((public.pf_action('pizzaSize','{"code":"AUDIT_X","name":"Teste isolado","maxFlavors":2,"active":true,"slices":8,"diameterCm":32,"servesMin":2,"servesMax":3}',rid)->>'duplicate')::boolean,false) then raise exception 'Idempotency missing';end if;
  perform public.pf_action('product','{"name":"Pizza fictícia auditoria","category":"Pizza","price":3200,"min":0,"control":false,"prices":{"AUDIT_X":3200},"ingredients":["Queijo","Tomate"]}','f11c0000-0000-4000-8000-000000000012');

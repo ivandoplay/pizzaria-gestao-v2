@@ -253,12 +253,13 @@ try:
             expect(page.locator(".wa-nav button")).to_have_count(5)
             action(page,"aiTab","conexoes")
             check_width(page,"AI WhatsApp connection")
-            expect(page.locator(".pf-connect-card")).to_have_count(4)
+            expect(page.locator(".pf-connect-card")).to_have_count(5)
+            for provider_name in ["NVIDIA", "Kilo AI", "OpenRouter", "Groq", "Evolution"]:
+                expect(page.locator(".pf-connect-card").filter(has_text=provider_name)).to_have_count(1)
             check_width(page,"AI providers")
             action(page,"aiTab","personalidade")
             action(page,"settings")
             page.locator('#modal input[name="attendant_name"]').fill("Lia")
-            page.locator('#modal select[name="route_gemini"]').select_option("groq")
             check_width(page,"AI configuration")
             submit(page)
             action(page,"aiTab","personalidade")
@@ -266,12 +267,10 @@ try:
             check_width(page,"AI personality")
             action(page,"aiPolicy")
             expect(page.locator('#modal input[name="semantic"]')).to_be_checked()
-            page.locator('#modal select[name="handoff_after"]').select_option("2")
             page.locator('#modal select[name="provider_attempts"]').select_option("1")
             check_width(page,"AI policy")
             submit(page)
             action(page,"aiPolicy")
-            expect(page.locator('#modal select[name="handoff_after"]')).to_have_value("2")
             expect(page.locator('#modal select[name="provider_attempts"]')).to_have_value("1")
             page.locator('#modal button[data-close]').first.click()
 
@@ -304,7 +303,7 @@ try:
                     return {reply:"Perfil fictício: "+p.memoryProfile,cart:{items:[],phase:"collect",awaiting:""},fallback:false};
                   }
                   if(name!=="pizza-flow-eval")throw Error("Unexpected service");
-                  if(p.operation==="list")return {providers:["gemini","nvidia"],probeIds:["checkout"],scenarios:[{id:"checkout"}]};
+                  if(p.operation==="list")return {providers:["nvidia","kilo"],probeIds:["checkout"],scenarios:[{id:"checkout"}]};
                   if(p.operation==="probe")return {text:"Pedido por "+p.customerProvider,subtotal:4800,
                     elapsedMs:200,calls:{customer:1,attendant:1},ms:{customer:100,attendant:100},grade:{passed:true,failed:[]}};
                   if(p.operation!=="step"||p.session)throw Error("Unexpected session");
@@ -335,7 +334,7 @@ try:
             check_width(page,"Benchmark controls")
             page.locator("#benchGo").click()
             expect(page.locator("#benchStatus")).to_contain_text("2 de 2 conversas",timeout=14000)
-            expect(page.locator("#benchTrace")).to_contain_text("Teste gemini")
+            expect(page.locator("#benchTrace")).to_contain_text("Teste kilo")
             expect(page.locator("#benchTrace")).to_contain_text("Teste nvidia")
             expect(page.locator("#benchScore article")).to_have_count(2)
             check_width(page,"Benchmark results")

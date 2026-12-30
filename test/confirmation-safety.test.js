@@ -25,14 +25,14 @@ test("two interpretation failures preserve the exact reviewed cart and quote",()
  assert.deepEqual(result.cart.items,previous.items);
 });
 
-test("handoff after repeated failures preserves items and forces a fresh human review",()=>{
+test("repeated failures never hand off and preserve the exact reviewed cart",()=>{
  const quote={subtotal:4800,fee:0,total:4800};
  const previous={phase:"review",awaiting:"review",quote,items:[{product:1,qty:1,size:"G",flavors:[1]}],misses:2};
  const result=dialogueOutcome({cart:{...previous},fallback:true,reply:"Não entendi."},previous,{});
- assert.equal(result.handoff,true);
- assert.equal(result.cart.phase,"collect");
- assert.equal(result.cart.awaiting,"");
- assert.equal(result.cart.quote,null);
+ assert.equal(result.handoff,false);
+ assert.equal(result.cart.phase,"review");
+ assert.equal(result.cart.awaiting,"review");
+ assert.deepEqual(result.cart.quote,quote);
  assert.deepEqual(result.cart.items,previous.items);
- assert.equal(result.cart.needsReview,true);
+ assert.match(result.reply,/continua salvo/i);
 });

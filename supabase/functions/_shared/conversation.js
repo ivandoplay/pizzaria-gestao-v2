@@ -69,7 +69,7 @@ export function groundedInformation(state,text,settings){
  const answers=[];
  if(hours&&!product){
   const days=["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"],rows=days.flatMap((d,i)=>settings.hours?.[i]?.open&&settings.hours?.[i]?.close?[d+": "+settings.hours[i].open+"–"+settings.hours[i].close]:[]);
-  answers.push(rows.length?"*Horários de atendimento*\n"+rows.join("\n")+"\n\nHorário de Brasília.":"Ainda não temos os horários de atendimento cadastrados. A equipe pode confirmar o horário de hoje.");
+  answers.push(rows.length?"*Horários de atendimento*\n"+rows.join("\n")+"\n\nHorário de Brasília.":"Ainda não temos os horários de atendimento cadastrados. Posso ajudar com outra informação enquanto isso.");
  }
  if(payment&&!product){
   if(advance){
@@ -78,12 +78,12 @@ export function groundedInformation(state,text,settings){
   }else if(/\bpix\b/.test(t)&&/\b(?:na retirada|no balcao|na hora que (?:eu )?(?:for|chegar)|quando (?:eu )?(?:retirar|buscar))\b/.test(t))answers.push("Sim, aceitamos Pix no momento da retirada.");
   else answers.push("Aceitamos Pix, dinheiro e cartão, na entrega ou na retirada e para consumo no local. Para entrega em dinheiro, informe se precisa de troco.");
  }
- if(/\b(?:quanto tempo|qual (?:o )?prazo|quanto demora|demora quanto|prazo de entrega)\b/.test(t))answers.push("O prazo depende da produção e da entrega. A equipe pode confirmar a previsão para seu pedido.");
+ if(/\b(?:quanto tempo|qual (?:o )?prazo|quanto demora|demora quanto|prazo de entrega)\b/.test(t))answers.push("O prazo depende da produção e da entrega. Ainda não tenho uma previsão confiável cadastrada para informar.");
  else if(/\b(?:taxa|frete|entregam|delivery|areas de entrega|bairros atendidos)\b/.test(t)&&!product){
   const zones=state.zones||[],z=zones.filter(x=>(" "+t+" ").includes(" "+norm(x.name)+" "));
   if(z.length===1)answers.push("Entregamos no bairro "+z[0].name+". A taxa é "+br(z[0].fee)+".");
   else if(zones.length)answers.push(["*Áreas de entrega*",...zones.map(x=>"• "+x.name+" — "+br(x.fee)),"","Qual é o seu bairro?"].join("\n"));
-  else answers.push("Não encontrei áreas de entrega cadastradas. Você pode consultar a equipe ou optar pela retirada.");
+  else answers.push("Não encontrei áreas de entrega cadastradas. Se preferir, posso ajudar com a opção de retirada.");
  }
  // "Tem entrega?" without a payment question is a delivery query.
  else if(!payment&&!product&&/\bentrega\b/.test(t)){
@@ -113,7 +113,7 @@ function knowledgeAllowed(q,a){
 }
 export function aiPolicy(settings={}){
  const p=settings.ai_policy||{};
- return {semantic:p.semantic!==false,knowledge:p.knowledge!==false,recommendations:p.recommendations!==false,memory:p.memory!==false,handoff_after:[1,2,3].includes(p.handoff_after)?p.handoff_after:3,provider_attempts:[1,2,3].includes(p.provider_attempts)?p.provider_attempts:3};
+ return {semantic:p.semantic!==false,knowledge:p.knowledge!==false,recommendations:p.recommendations!==false,memory:p.memory!==false,provider_attempts:[1,2,3].includes(p.provider_attempts)?p.provider_attempts:3};
 }
 export function knowledgeCandidates(text,settings){
  if(!aiPolicy(settings).knowledge)return [];
@@ -166,7 +166,7 @@ export function dialogueResponse(state,cart,text,settings,act=null){
  if(selected==="greeting")return {reply:"Tudo bem, e com você? "+(hasOrder?"Seu pedido continua salvo.":"Posso te ajudar a escolher algo."),act:selected};
  if(selected==="thanks")return {reply:hasOrder?"Por nada! Seu pedido continua salvo.":"Por nada! Se precisar, estou por aqui.",act:selected};
  if(selected==="wait")return {reply:hasOrder?"Tudo bem, pode decidir com calma. Mantive seu pedido.":"Tudo bem, fique à vontade. Posso ajudar quando quiser.",act:selected};
- if(selected==="identity")return {reply:"Sou a atendente virtual da pizzaria. Posso consultar o cardápio, ajudar com escolhas e montar seu pedido. Se precisar, você pode pedir para falar com a equipe.",act:selected};
+ if(selected==="identity")return {reply:"Sou a atendente virtual da pizzaria. Posso consultar o cardápio, ajudar com escolhas e montar seu pedido. Posso ajudar com isso por aqui.",act:selected};
  if(!aiPolicy(settings).recommendations)return {reply:"Posso mostrar o cardápio para você escolher com calma.",act:"wait"};
  const options=availableRecommendations(state);
  return {reply:options.length?"Posso sugerir "+options.map(p=>p.name).join(", ")+". Alguma dessas te agrada?":"Não encontrei pizzas disponíveis no momento. Posso ajudar a consultar outras opções.",act:selected,options:options.map(p=>({id:p.id,name:p.name}))};
@@ -215,31 +215,27 @@ export function optionReference(text,options){
 // Text equality is not evidence of failure: legitimate FAQ answers can repeat.
 export function dialogueOutcome(result,previous,settings={}){
  if(!result?.cart||result.silent)return result;
- let cart={...result.cart,choice:null},reply=result.reply||"",handoff=!!result.handoff,handoffReason=handoff?String(result.handoffReason||"Cliente solicitou atendimento humano.").slice(0,300):"";
+ let cart={...result.cart,choice:null},reply=result.reply||"";
  const failed=result.fallback===true;
  const misses=failed?(Number(previous?.misses)||0)+1:0;
  const awaitingReview=cart.phase==="review"&&!!cart.quote&&cart.awaiting==="review";
  cart.misses=misses;cart.lastReply=reply.slice(0,4000);
- if(misses>=aiPolicy(settings).handoff_after&&cart.phase!=="confirmed"){
-  handoff=true;handoffReason=misses+" dificuldade(s) consecutiva(s) de compreensão.";
-  // Escalate with the items preserved, but force a fresh review by the human
-  // operator instead of carrying forward a possibly stale quote.
-  cart={...cart,phase:"collect",quote:null,awaiting:"",needsReview:true};
-  reply="Não consegui entender seu pedido com segurança. Vou interromper o atendimento automático para nossa equipe ajudar.";
- }else if(misses===2&&cart.phase!=="confirmed"){
-  reply="Para eu acertar seu pedido, me diga o produto, o tamanho ou volume e o que deseja mudar. Seu carrinho continua salvo.";
-  // An interpretation failure must never downgrade review or erase its quote.
+ if(failed){
+  // Never escalate or discard a customer's draft after a provider failure.
   if(awaitingReview)cart={...cart,phase:"review",awaiting:"review"};
- }else if(!failed&&!result.catalogAnswer&&!result.preserveQuestion&&!result.repair){
-  // Keep an explicit unresolved repair state until the actual repair clears it.
+  if(misses>=3){
+   reply=awaitingReview
+    ?"Seu resumo continua salvo. Tive uma instabilidade ao conferir sua última mensagem. Quer manter o pedido como está?"
+    :"Tive uma instabilidade ao interpretar sua mensagem. Seu pedido continua salvo. Pode explicar de outra forma o que deseja?";
+  }else if(!reply.trim()){
+   reply="Tive uma pequena instabilidade aqui, mas seu pedido continua salvo. Pode me mandar essa mensagem novamente?";
+  }
+ }else if(!result.catalogAnswer&&!result.preserveQuestion&&!result.repair){
   if(!previous?.needsReview||cart.needsReview===false)cart.needsReview=false;
  }
- return {...result,cart,reply,handoff,handoffReason};
+ return {...result,cart,reply,handoff:false,handoffReason:""};
 }
 
-
-// Synthetic customer fixtures are generated from the current catalog, never from contact records.
-// The caller must explicitly select a named fixture; no client-supplied memory is accepted.
 export function syntheticCustomer(state,profile){
  if(!["returning","changed-address","previous-order"].includes(profile))return null;
  const pizza=(state.products||[]).find(p=>p.active&&p.category==="Pizza"&&(p.stock===null||p.stock>0)&&(state.pizzaSizes||[]).some(z=>z.active&&p.prices?.[z.code]>0));

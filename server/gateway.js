@@ -64,7 +64,7 @@ async function processEvent(ev){
   let text=ev.text,reply="";
   try{if(ev.audio)text=await transcribe(ev,env);if(!text.trim())return mutate(d=>{d.events[ev.id].status="ignored"});
   mutate(d=>{let t=d.threads[ev.jid];t.history.push({role:"customer",text});t.history=t.history.slice(-20);let c=d.state.conversations.find(x=>x.jid===ev.jid);if(!c){c={id:d.state.next++,jid:ev.jid,customer:ev.name,paused:false,message:text,at:new Date().toISOString()};d.state.conversations.push(c)}else{c.message=text;c.at=new Date().toISOString()}});
-  if(db.state.conversations.find(c=>c.jid===ev.jid)?.paused)return mutate(d=>{d.events[ev.id].status="human"});
+  if(db.state.conversations.find(c=>c.jid===ev.jid)?.paused)return mutate(d=>{d.events[ev.id].status="paused"});
   const t=db.threads[ev.jid];
 
   // --- Confirmação de pedido pendente (CONFIRMAR <código>) ---
@@ -75,14 +75,14 @@ async function processEvent(ev){
         mutate(d=>{d.threads[ev.jid].draft={...order,code:String(randomInt(100000,1000000))}});
         reply="O valor mudou um pouco. Confira:\n"+summary(db.threads[ev.jid].draft,db.threads[ev.jid].draft.code);
       }else{
-        mutate(d=>{if(d.state.conversations.find(c=>c.jid===ev.jid)?.paused)throw Error("Atendimento humano");d.state=change(d.state,{id:0,name:"WhatsApp IA",role:"cash"},"delivery",order.payload);d.threads[ev.jid].draft=null;d.events[ev.id].orderId=d.state.deliveries.at(-1).id});
+        mutate(d=>{if(d.state.conversations.find(c=>c.jid===ev.jid)?.paused)throw Error("Atendimento pausado");d.state=change(d.state,{id:0,name:"WhatsApp IA",role:"cash"},"delivery",order.payload);d.threads[ev.jid].draft=null;d.events[ev.id].orderId=d.state.deliveries.at(-1).id});
         reply="Confirmado, pedido #"+db.events[ev.id].orderId+" enviado para a cozinha. Pagamento na entrega.";
       }
     }catch{mutate(d=>{d.threads[ev.jid].draft=null});reply="Um item ficou indisponível. Manda seu pedido de novo que a gente confere."}
   }else{
     // --- Nova mensagem: IA responde com memória de carrinho acumulado ---
     const answer=await respond(db.state,t,db.state.settings,env);
-    if(db.state.conversations.find(c=>c.jid===ev.jid)?.paused)return mutate(d=>{d.events[ev.id].status="human"});
+    if(db.state.conversations.find(c=>c.jid===ev.jid)?.paused)return mutate(d=>{d.events[ev.id].status="paused"});
 
     // Mescla itens novos detectados pela IA no carrinho da conversa
     if(answer.itensNovos&&answer.itensNovos.length){
@@ -122,10 +122,10 @@ async function processEvent(ev){
     }
   }
 
-  if(db.state.conversations.find(c=>c.jid===ev.jid)?.paused)return mutate(d=>{d.events[ev.id].status="human"});
+  if(db.state.conversations.find(c=>c.jid===ev.jid)?.paused)return mutate(d=>{d.events[ev.id].status="paused"});
   await evolution(env,"message/sendText",{number:ev.jid.split("@")[0],text:reply});
   mutate(d=>{d.threads[ev.jid].history.push({role:"assistant",text:reply});d.events[ev.id].status="done"});
-  }catch{mutate(d=>{d.events[ev.id].status="uncertain";const c=d.state.conversations.find(c=>c.jid===ev.jid);if(c)c.paused=true});}
+  }catch{mutate(d=>{d.events[ev.id].status="uncertain"});}
 }
 
 const server=http.createServer(async(req,res)=>{
@@ -141,7 +141,6 @@ const server=http.createServer(async(req,res)=>{
   if(path==="/api/state"&&req.method==="GET")return json(res,200,publicState());
   if(path==="/api/action"&&req.method==="POST"){if(req.headers["x-pf-client"]!=="pizza-flow")return json(res,403,{error:"Origem inválida"});const b=await body(req);if(b.revision!==db.revision)return json(res,409,{error:"Dados atualizados. Tente novamente.",...publicState()});mutate(d=>{const u=d.state.users.find(x=>x.id===b.actor&&x.active);if(!u)throw Error("Perfil inativo");d.state=change(d.state,u,b.action,b.payload)});return json(res,200,publicState())}
   if(path==="/api/config"&&req.method==="POST"){if(req.headers["x-pf-client"]!=="pizza-flow")return json(res,403,{error:"Origem inválida"});const b=await body(req),u=db.state.users.find(x=>x.id===b.actor&&x.active&&x.role==="admin");if(!u||!configKey)throw Error("Cofre indisponível ou acesso negado");const next=openVault(db.vault);for(const k of configFields){const v=b.values?.[k];if(v===undefined||v==="")continue;if(typeof v!=="string"||v.length>2048)throw Error("Configuração inválida");if(k==="EVOLUTION_URL"){const url=new URL(v);if(url.protocol!=="https:"&&!(env.PF_ALLOW_HTTP_EVOLUTION==="1"&&url.protocol==="http:"))throw Error("Evolution exige HTTPS");if(url.username||url.password||url.search||url.hash)throw Error("URL inválida")}next[k]=v.trim()}mutate(d=>{d.vault=sealVault(next);d.state.audit.push({id:d.state.next++,action:"config_update",actor:u.name,at:new Date().toISOString()})});Object.assign(env,next);return json(res,200,publicState())}
-  if(path==="/api/human-reply"&&req.method==="POST"){if(req.headers["x-pf-client"]!=="pizza-flow")return json(res,403,{error:"Origem inválida"});const b=await body(req),u=db.state.users.find(x=>x.id===b.actor&&x.active&&x.role==="admin"),c=db.state.conversations.find(x=>x.id===b.id&&x.paused&&x.jid);if(!u||!c||typeof b.text!=="string"||!b.text.trim()||b.text.length>1500)throw Error("Conversa ou mensagem inválida");await evolution(env,"message/sendText",{number:c.jid.split("@")[0],text:b.text});mutate(d=>{d.threads[c.jid].history.push({role:"human",text:b.text});d.state.conversations.find(x=>x.id===c.id).message=b.text});return json(res,200,publicState())}
   if(req.method==="GET"&&Object.hasOwn(assets,path)){const file=assets[path];let data=readFileSync(new URL("../"+file,import.meta.url));if(file==="index.html")data=data.toString().replace("<head>","<head><meta name=\"pf-runtime\" content=\"gateway\">");res.writeHead(200,{"Content-Type":mime[file.split(".").at(-1)],"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"});return res.end(data)}
   return json(res,404,{error:"Não encontrado"});
   }catch(e){return json(res,400,{error:e.message?.slice(0,250)||"Falha na operação"})}

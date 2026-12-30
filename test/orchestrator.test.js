@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {buildTurnContext,validateTurnDecision,TURN_ACTIONS} from "../supabase/functions/_shared/orchestrator.js";
+import {buildTurnContext,validateTurnDecision,TURN_ACTIONS,interpretTurn} from "../supabase/functions/_shared/orchestrator.js";
 
 const state={
  products:[{id:1,name:"Calabresa",category:"Pizza",price:0,prices:{M:4200},active:true,stock:null},{id:2,name:"Coca-Cola 2L",category:"Bebida",price:1200,active:true,stock:4},{id:3,name:"Indisponível",category:"Pizza",active:false,stock:null}],
@@ -16,6 +16,7 @@ test("unified context includes message, recent dialogue, cart, active catalog an
  assert.equal(context.cart.awaiting,"size");
  assert.equal(context.catalog.length,2);
  assert.equal(context.policies.explicitConfirmationRequired,true);
+ assert.equal(context.policies.humanHandoffAvailable,false);
 });
 
 test("one decision contract accepts a contextual inquiry without actions",()=>{
@@ -37,15 +38,20 @@ test("rejects actions with invented evidence or unknown tools",()=>{
  assert.throws(()=>validateTurnDecision({intent:"order_change",reply:"",actions:[{name:"database.write",arguments:{}}]},context),/TURN_SCHEMA_ACTION/);
 });
 
-test("confirmation and handoff require matching server actions",()=>{
+test("confirmation requires a server action and handoff is not an available intent",()=>{
  const context=buildTurnContext(state,null,"Sim",settings);
  assert.throws(()=>validateTurnDecision({intent:"confirmation",reply:"Confirmado",actions:[]},context),/TURN_CONFIRMATION_ACTION/);
- assert.throws(()=>validateTurnDecision({intent:"handoff",reply:"",actions:[]},context),/TURN_HANDOFF_ACTION/);
+ assert.throws(()=>validateTurnDecision({intent:"handoff",reply:"",actions:[]},context),/TURN_SCHEMA_INTENT/);
 });
 
+test("empty model responses are rejected before reaching the customer",()=>{
+ const context=buildTurnContext(state,null,"Oi",settings);
+ assert.throws(()=>validateTurnDecision({intent:"conversation",reply:"",actions:[],clarification:null,dadosParciais:null},context),/TURN_REPLY_EMPTY/);
+});
 test("the public action vocabulary is explicit and unique",()=>{
  assert.equal(new Set(TURN_ACTIONS).size,TURN_ACTIONS.length);
  assert.ok(TURN_ACTIONS.includes("media.send_menu"));
+ assert.equal(TURN_ACTIONS.includes("human.request"),false);
 });
 
 test("rejects prices that are not present in the trusted catalog or delivery areas",()=>{
@@ -54,10 +60,10 @@ test("rejects prices that are not present in the trusted catalog or delivery are
  assert.equal(validateTurnDecision({intent:"inquiry",reply:"A Coca-Cola custa R$ 12,00.",actions:[]},context).reply,"A Coca-Cola custa R$ 12,00.");
 });
 
-test("confirmation and handoff cannot be mixed with other actions",()=>{
+test("confirmation cannot be mixed with other actions and human request is not an allowed tool",()=>{
  const context=buildTurnContext(state,null,"Sim",settings);
  assert.throws(()=>validateTurnDecision({intent:"confirmation",reply:"",actions:[{name:"orders.confirm",arguments:{}},{name:"cart.get_summary",arguments:{}}]},context),/TURN_CONFIRMATION_ACTION/);
- assert.throws(()=>validateTurnDecision({intent:"handoff",reply:"",actions:[{name:"human.request",arguments:{reason:"Pedido errado"}},{name:"cart.remove_item",arguments:{line_id:"i1",evidence:"remove"}}]},context),/TURN_HANDOFF_ACTION/);
+ assert.throws(()=>validateTurnDecision({intent:"inquiry",reply:"",actions:[{name:"human.request",arguments:{reason:"Pedido errado"}}]},context),/TURN_SCHEMA_ACTION/);
 });
 
 
@@ -68,4 +74,29 @@ test("read-only and confirmation actions tolerate harmless model metadata",()=>{
   const result=validateTurnDecision({intent,reply:"Certo.",actions:[{name,arguments:{reasoning:"metadata ignored by executor"}}],clarification:null},context);
   assert.equal(result.actions[0].name,name);
  }
+});
+
+test("primary failure falls back to the configured secondary provider",async()=>{
+ const calls=[];
+ const result=await interpretTurn(state,null,"Vocês abrem hoje?",{...settings,provider:"nvidia",fallback:"kilo",history:[]},{
+  NVIDIA_API_KEY:"nvidia-test",NVIDIA_MODEL:"test-model",KILO_API_KEY:"kilo-test",KILO_MODEL:"test/model"
+ },async(url)=>{
+  const host=new URL(url).hostname;calls.push(host);
+  if(host==="integrate.api.nvidia.com")return {ok:false,status:503};
+  return {ok:true,json:async()=>({choices:[{message:{content:JSON.stringify({intent:"inquiry",reply:"Vou conferir isso para você.",actions:[],clarification:null,dadosParciais:null})}}]})};
+ });
+ assert.equal(result.provider,"kilo");
+ assert.deepEqual(calls,["integrate.api.nvidia.com","integrate.api.nvidia.com","ai-gateway.kilo.ai"]);
+});
+
+test("sensitive data skips an unapproved primary and uses only an approved secondary",async()=>{
+ const calls=[];
+ const result=await interpretTurn(state,null,"Meu nome é Ana, entrega na Rua das Flores 25.",{...settings,provider:"nvidia",fallback:"kilo",history:[]},{
+  NVIDIA_API_KEY:"nvidia-test",NVIDIA_MODEL:"test-model",KILO_API_KEY:"kilo-test",KILO_MODEL:"test/model",KILO_PII_APPROVED:"true"
+ },async(url)=>{
+  const host=new URL(url).hostname;calls.push(host);
+  return {ok:true,json:async()=>({choices:[{message:{content:JSON.stringify({intent:"inquiry",reply:"Vou continuar seu atendimento.",actions:[],clarification:null,dadosParciais:null})}}]})};
+ });
+ assert.equal(result.provider,"kilo");
+ assert.deepEqual(calls,["ai-gateway.kilo.ai"]);
 });

@@ -329,3 +329,5 @@ Uma caixa marcada como `[x]` significa que o comportamento foi encontrado no có
 - Ações de delivery restauradas com validação de caixa, motorista, fulfillment, pagamento e redispatch. Retirada/consumo local não cobram taxa residencial.
 - Dry-run transacional passou para todas as ações. O rollback confirmou zero pedidos, pagamentos, jobs de impressão, eventos de auditoria ou requisições sintéticas persistidos; IA permaneceu desligada.
 - Auditoria final de referências SQL confirmou que todos os helpers chamados por `private.pf_action` existem. O projeto principal está saudável e registra 58 migrations.
+
+- Avaliação sintética interna NVIDIA: turno de conversa no endpoint de laboratório retornou HTTP 200 do provedor, `modelUsed=true` e atualizou o carrinho fictício com pizza média de calabresa. Não houve persistência de pedido nem envio pelo WhatsApp.

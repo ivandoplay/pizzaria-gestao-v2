@@ -1,5 +1,6 @@
 import {chat,providerOrder,simpleCustomerReply} from "./integrations.js";
 import {interpretTurn} from "./orchestrator.js";
+import {AI_AUTONOMY_LIMITS,actionFingerprint,canExecuteActions,selectReasoningEffort} from "./autonomy.js";
 import {catalogItem} from "./core.js";
 import {applyOperations,identifyLines} from "./agent.js";
 import {agentPolicy,recentDialogue,groundedInformation,courtesy,informationalCourtesy,trainingAnswer,optionReference,safeModelReply,retrievedKnowledge,groundedKnowledge,dialogueResponse,aiPolicy} from "./conversation.js";
@@ -1988,34 +1989,56 @@ function renderCatalogPage(p){
  * returns their factual results to the model.
  */
 async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
- let cart=stored&&Array.isArray(stored.items)?{...empty(),...JSON.parse(JSON.stringify(stored))}:empty();
+ const completedOrder=stored?.phase==="confirmed";
+ let cart=completedOrder
+  ? {...empty(),phase:"confirmed",...(stored.orderId!=null?{orderId:stored.orderId}:{})}
+  : stored&&Array.isArray(stored.items)?{...empty(),...JSON.parse(JSON.stringify(stored))}:empty();
  if(settings.upsell===false)cart.offered=true;
  if(!cart.mode&&(cart.address||cart.zone))cart.mode="delivery";
+ const confirmationWasPending=cart.phase==="review"&&!!cart.quote&&cart.awaiting==="review";
  const toolResults=[];
+ const executedActions=new Set();
+ const actionAttempts=new Map();
+ let totalToolActions=0;
  const productId=value=>Number.isSafeInteger(value)?value:state.products.find(p=>norm(p.name)===norm(String(value||""))&&available(p))?.id??null;
  let lastDecision=null;
- for(let round=0;round<2;round++){
-  const turnSettings={...settings,toolResults:toolResults.slice(-12)};
+ for(let round=0;round<AI_AUTONOMY_LIMITS.maxModelRounds;round++){
+  const turnSettings={...settings,toolResults:toolResults.slice(-12),reasoningEffort:selectReasoningEffort({cart,text,toolResults}),agentRuntime:{
+   mode:"autonomous",modelRound:round+1,maxModelRounds:AI_AUTONOMY_LIMITS.maxModelRounds,
+   toolActionsUsed:totalToolActions,maxToolActions:AI_AUTONOMY_LIMITS.maxToolActions
+  }};
   const decision=await interpretTurn(state,cart,text,turnSettings,env,fetcher,entry=>{
    if(typeof settings.onDecision==="function")settings.onDecision(entry);
-  console.log("PF_AI_ONLY_DECISION",JSON.stringify({provider:entry.provider||"nvidia",accepted:entry.accepted===true,intent:entry.intent||null,actions:entry.actionCount||0,reason:entry.reason||null,attempt:entry.attempt||null}));
+   console.log("PF_AI_ONLY_DECISION",JSON.stringify({provider:entry.provider||"nvidia",accepted:entry.accepted===true,intent:entry.intent||null,actions:entry.actionCount||0,reason:entry.reason||null,attempt:entry.attempt||null,round:round+1}));
   });
   if(!decision){
-   console.warn("PF_AI_ONLY_UNAVAILABLE",JSON.stringify({round,tools:toolResults.length}));
-   return {cart,reply:"Tive uma instabilidade momentânea ao processar sua mensagem. Seu pedido continua salvo. Pode me mandar novamente o que deseja?",rule:"ai_provider_unavailable",fallback:true};
+    console.warn("PF_AI_ONLY_UNAVAILABLE",JSON.stringify({round,tools:toolResults.length}));
+    return {cart,reply:"Estou com uma instabilidade momentânea para processar seu pedido. Não confirmei nem alterei nada. Pode tentar novamente em instantes.",silent:false,rule:"ai_provider_unavailable",fallback:true,provider:lastDecision?.provider||"nvidia",modelUsed:!!lastDecision};
   }
   lastDecision=decision;
   const actions=decision.actions||[];
   if(!actions.length)return {cart,reply:decision.reply||decision.clarification||"",preserveQuestion:true,rule:"ai_only_response",fallback:false,provider:decision.provider,modelUsed:true};
+  const budget=canExecuteActions(totalToolActions,actions.length);
+  if(!budget.allowed){
+   return {cart,reply:"Ainda não consegui concluir com segurança. Pode me confirmar se deseja continuar com o pedido atual?",silent:false,handoff:false,rule:"ai_only_action_budget",fallback:false,provider:decision.provider,modelUsed:true};
+  }
   const results=[];
   let changed=false;
   for(const action of actions){
    const a=action.arguments||{};
+   const fingerprint=actionFingerprint(action);
+   const attempts=actionAttempts.get(fingerprint)||0;
+   if(executedActions.has(fingerprint)||attempts>=2){
+    results.push({ok:false,action:action.name,error:"DUPLICATE_ACTION_SUPPRESSED",state:"Esta operação já foi concluída ou já falhou duas vezes nesta solicitação. Use os resultados anteriores, ajuste os argumentos ou peça esclarecimento."});
+    continue;
+   }
+   actionAttempts.set(fingerprint,attempts+1);
+   totalToolActions++;
    let result={ok:true,action:action.name};
    try{
    if(action.name==="orders.confirm"){
     if(settings.storeOpen===false){result={ok:false,action:action.name,error:"STORE_CLOSED",state:"A loja está fechada. Não confirme pedidos enquanto estiver fora do horário."};}
-    else if(cart.phase==="review"&&cart.quote&&cart.awaiting==="review"&&reviewYes(text)){
+    else if(confirmationWasPending&&cart.phase==="review"&&cart.quote&&cart.awaiting==="review"&&reviewYes(text)){
      cart={...cart,phase:"confirmed",awaiting:"",misses:0};
      result.confirmed=true;changed=true;
     }else result={ok:false,action:action.name,error:"CONFIRMATION_NOT_AUTHORIZED",state:"A confirmação exige resumo válido e autorização explícita atual."};
@@ -2029,12 +2052,16 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
     if(action.name==="cart.remove_item")ops.push({op:"remove",lineId:a.line_id,evidence:a.evidence});
     if(action.name==="checkout.set_details")ops.push({op:"set",fields:a.fields,evidence:a.evidence});
     if(action.name==="cart.defer_drink")ops.push({op:"defer_drink",evidence:a.evidence});
+    const startsNewOrder=cart.phase==="confirmed";
     const applied=applyOperations(state,cart,text,{intent:"update",ops});
     cart={...cart,...applied,quote:null,phase:"collect",awaiting:"",lastQuestion:"",misses:0};
-    result={...result,applied:{items:cart.items.length,customer:!!cart.customer,address:!!cart.address,zone:cart.zone||null,mode:cart.mode||null,method:cart.method||null}};
+    if(startsNewOrder)delete cart.orderId;
+    result={...result,applied:{items:cart.items.length,hasCustomer:!!cart.customer,hasAddress:!!cart.address,hasZone:!!cart.zone,mode:cart.mode||null,method:cart.method||null}};
     changed=true;
    }else if(action.name==="cart.defer_pizza"){
+    const startsNewOrder=cart.phase==="confirmed";
     cart={...cart,pendingPizza:true,selectedSize:a.size||cart.selectedSize||"",phase:"collect",quote:null,awaiting:""};
+    if(startsNewOrder)delete cart.orderId;
     result.pendingPizza=true;result.clarification=a.clarification||null;changed=true;
    }else if(action.name==="cart.get_summary"){
     try{result.summary=cart.items.length?orderPreview(state,cart):"Carrinho vazio.";}catch{result.summary="Não foi possível calcular o resumo com os dados atuais.";}
@@ -2069,20 +2096,22 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
     result={ok:false,action:action.name,error:"TOOL_NOT_IMPLEMENTED"};
    }
    }catch(error){result={ok:false,action:action.name,error:String(error?.message||"TOOL_EXECUTION_FAILED").slice(0,180)};}
+   if(result.ok!==false)executedActions.add(fingerprint);
+   if(typeof settings.onToolEvent==="function")settings.onToolEvent({action:action.name,arguments:a,result});
    results.push(result);
   }
   toolResults.push(...results);
+  const completedReview=results.find(x=>x.action==="checkout.request_confirmation"&&x.ready===true);
+  if(completedReview)return {cart,reply:completedReview.summary||render(cart.quote,cart),preserveQuestion:true,rule:"ai_only_checkout_review",fallback:false,provider:decision.provider,modelUsed:true};
   if(actions.some(a=>a.name==="orders.confirm")&&cart.phase==="confirmed")return {cart,reply:decision.reply||"Pedido confirmado.",rule:"ai_only_confirmation",fallback:false,provider:decision.provider,modelUsed:true};
-  if(round===1){
-   if(results.some(x=>x.ok===false)){
-    console.warn("PF_AI_ONLY_TOOL_FAILURE",JSON.stringify({actions:results.filter(x=>x.ok===false).map(x=>x.action)}));
-    return {cart,reply:"Não consegui concluir essa etapa com segurança agora. Seu pedido continua salvo e nada foi confirmado. Pode me dizer novamente o que deseja alterar?",preserveQuestion:true,rule:"ai_only_tool_failure",fallback:true};
-   }
-   const final=decision.reply||decision.clarification||"";
-   return {cart,reply:final,preserveQuestion:true,rule:"ai_only_tool_limit",fallback:false,provider:decision.provider,modelUsed:true};
+  if(results.some(x=>x.ok===false)){
+   console.warn("PF_AI_ONLY_TOOL_FAILURE",JSON.stringify({round:round+1,actions:results.filter(x=>x.ok===false).map(x=>x.action)}));
   }
+  // Every tool result is fed into the next NVIDIA decision. The model may
+  // recover from validation errors, perform dependent operations, or finish.
  }
- return {cart,reply:lastDecision?.reply||"",preserveQuestion:true,rule:"ai_only_response",fallback:false,modelUsed:true};
+  console.warn("PF_AI_ONLY_ITERATION_LIMIT",JSON.stringify({rounds:AI_AUTONOMY_LIMITS.maxModelRounds,toolActions:totalToolActions}));
+  return {cart,reply:"Ainda não consegui concluir seu pedido com segurança. Pode me dizer se deseja continuar com os itens atuais?",silent:false,handoff:false,rule:"ai_only_iteration_limit",fallback:false,provider:lastDecision?.provider||"nvidia",modelUsed:!!lastDecision};
 }
 
 export async function cartTurn(state,stored,text,settings,env,fetcher=fetch){

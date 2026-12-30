@@ -1,4 +1,8 @@
 -- Protect assigned deliveries in progress or awaiting re-dispatch from driver deactivation.
+CREATE INDEX IF NOT EXISTS pf_orders_pending_driver_idx
+  ON public.pf_orders (driver_id)
+  WHERE channel = 'delivery' AND status IN ('out', 'failed') AND driver_id IS NOT NULL;
+
 -- Serialize profile changes with dispatch/failure transitions to avoid race conditions.
 
 CREATE OR REPLACE FUNCTION private.pf_guard_driver_profile_update()

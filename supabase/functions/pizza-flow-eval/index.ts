@@ -42,12 +42,16 @@ Deno.serve(async req=>{
     env[name.toUpperCase()+"_API_KEY"]=cfg[name.toUpperCase()+"_API_KEY"];
    }
    if(b.forcePrimaryFailure===true)env[p.toUpperCase()+"_MODEL"]="pizza-flow-invalid-provider-smoke-model";
-   const settings={provider:p,fallback,model:cfg[p.toUpperCase()+"_MODEL"],agent_ops:true,test_mode:true,emoji:false,upsell:true,history:b.history,customerMemory:null,hours:{},instructions:"Somente simulação."};
    const statuses:number[]=[];
+   const audit:unknown[]=[];
+   const settings={provider:p,fallback,model:cfg[p.toUpperCase()+"_MODEL"],agent_ops:true,test_mode:true,emoji:false,upsell:true,history:b.history,customerMemory:null,hours:{},instructions:"Somente simulação.",
+    onDecision:(entry:any)=>audit.push({type:"decision",provider:entry.provider,accepted:entry.accepted===true,intent:entry.intent||null,actionCount:entry.actionCount||0,reason:entry.reason||null,attempt:entry.attempt||null}),
+    onToolEvent:(entry:any)=>audit.push({type:"tool",action:entry.action,ok:entry.result?.ok!==false,error:entry.result?.error||null,ready:entry.result?.ready===true,applied:entry.result?.applied?{items:entry.result.applied.items,hasCustomer:entry.result.applied.hasCustomer,hasAddress:entry.result.applied.hasAddress,hasZone:entry.result.applied.hasZone}:null})
+   };
    const result=await cartTurn(seed(),b.cart,b.text,settings,env,async(url:string,options:RequestInit)=>{
     const r=await fetch(url,options);statuses.push(r.status);return r;
    });
-   return json({...dialogueOutcome(result,b.cart,settings),statuses},200,true);
+   return json({...dialogueOutcome(result,b.cart,settings),statuses,audit},200,true);
   }
   if(b.operation==="list")return json({providers:configuredProviders(cfg),probeIds,scenarios:scenarios.map(({id,persona})=>({id,persona}))},200,true);
   if(!scenarios.some(s=>s.id===b.scenarioId)||!configuredProviders(cfg).includes(b.customerProvider)||!configuredProviders(cfg).includes(b.attendantProvider))return json({error:"Cenário ou provedores inválidos"},400,true);

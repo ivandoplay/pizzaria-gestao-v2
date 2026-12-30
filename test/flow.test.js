@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {seed} from "../supabase/functions/_shared/core.js";
 import {cartTurnLegacyForTests as cartTurn} from "../supabase/functions/_shared/cart.js";
-const s=seed(), cfg={provider:"gemini",fallback:"nvidia",emoji:false,upsell:true},env={GEMINI_API_KEY:"fake",GEMINI_MODEL:"fake",NVIDIA_API_KEY:"fake",NVIDIA_MODEL:"fake"};
+const s=seed(), cfg={provider:"gemini",fallback:"nvidia",emoji:false,upsell:true},env={GEMINI_API_KEY:"fake",GEMINI_MODEL:"fake",NVIDIA_API_KEY:"fake",NVIDIA_MODEL:"fake",PF_SYNTHETIC_TEST_DATA:"true"};
 const noFetch=async()=>{throw Error("unexpected fetch")};
 const mock=order=>async(url)=>({ok:true,json:async()=>url.includes("googleapis")?{candidates:[{content:{parts:[{text:JSON.stringify({reply:"OK",order})}]}}]}:{choices:[{message:{content:JSON.stringify({reply:"OK",order})}}]}});
 const run=async(messages,state=s)=>{let cart=null;const out=[];for(const [text,order] of messages){const r=await cartTurn(state,cart,text,cfg,env,order?mock(order):noFetch);assert.equal(!!r.fallback,false,text);cart=r.cart;out.push(r)}return {cart,out}};

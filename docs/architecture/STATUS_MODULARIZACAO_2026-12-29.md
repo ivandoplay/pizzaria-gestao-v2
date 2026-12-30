@@ -60,6 +60,7 @@ No head de código validado em 30/12/2026 (`ed16e5cc0ed5a0c5704f9d566fe04835751b
 
 - Alterações desta etapa estão na branch `feat/ai-autonomous-tool-loop-20261228`.
 - PR #42 foi fechado sem merge em 30/12/2026; branch de desenvolvimento preservada.
+- Comparação mais recente: branch `feat/ai-autonomous-tool-loop-20261228` está 551 commits à frente e 4 atrás de `main`. Os quatro commits exclusivos de `main` foram uma sequência de inclusão/remoção de `docs/modules/users-parity.md` e `test/users-page.test.js`; ambos não existem no estado final de `main` e já existem na branch feature. Não foi identificado conteúdo funcional novo a incorporar desses quatro commits, mas a divergência histórica permanece e não deve ser resolvida por merge automático.
 - Nenhuma migration nova foi aplicada em produção.
 - Nenhuma Edge Function nova foi publicada.
 - A configuração da Evolution não foi alterada.

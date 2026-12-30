@@ -2,7 +2,7 @@
 
 ## Resumo
 
-A modularização está em andamento e agora já possui sete páginas integradas ao router principal: Visão Geral, Mesas e comandas, Caixa, Delivery, Usuários, Impressão e Relatórios. A migração continua gradual; as páginas ainda não integradas permanecem no runtime legado para evitar perda de comportamento.
+A modularização está em andamento e agora já possui nove páginas integradas ao router principal: Visão Geral, Mesas e comandas, Caixa, Cardápio, Estoque, Delivery, Usuários, Impressão e Relatórios. A migração continua gradual; as páginas ainda não integradas permanecem no runtime legado para evitar perda de comportamento.
 
 `app.js` continua concentrando roteamento, handlers de interação, modais, carrinho e parte relevante da lógica de interface. A extração de páginas não significa que o monólito foi eliminado.
 
@@ -17,14 +17,14 @@ A modularização está em andamento e agora já possui sete páginas integradas
 | Relatórios | Integrada | Período, indicadores, pagamentos, entregadores, repasses, cancelamentos e exportação |
 | Mesas e comandas | Integrada parcialmente | Mapa e detalhe usam módulo; modo de pedido/carrinho permanece no runtime central |
 | Caixa | Integrada | Abertura, sangria, reforço, fechamento, resumo e histórico usam módulo; handlers centrais preservados |
-| Cardápio | Não integrado | Módulo extraído ainda precisa paridade com tamanhos, busca, preços e ações |
-| Estoque | Não integrado | Módulo extraído ainda precisa paridade com filtros, histórico e movimentações |
-| WhatsApp e IA | Não integrado | Deixar por último; decisões de comportamento e autonomia do agente devem ser feitas com o gerente |
+| Cardápio | Integrado | Filtros, busca, produtos, tamanhos e preços por tamanho usam renderizador modular |
+| Estoque | Integrado | Filtros, busca, saldos, histórico e ações de movimentação/edição usam renderizador modular |
+| WhatsApp e IA | Não integrado | Renderizador extraído é incompleto; manter runtime atual até paridade e decisões de produto com o gerente |
 
 ## Evidências técnicas
 
 - `src/interface/pages/` contém dez módulos de página.
-- `app.js` importa atualmente os renderizadores de dashboard, tables, cash, delivery, users, print e reports.
+- `app.js` importa atualmente os renderizadores de dashboard, tables, cash, catalog, stock, delivery, users, print e reports.
 - As ações continuam delegadas aos handlers globais do app. Os módulos de página não devem criar mutações paralelas.
 - `src/domain/` contém regras extraídas para catálogo, pedidos, caixa, delivery, mesas, usuários, impressão, configurações, conversas e auditoria.
 - `src/application/cart.js` contém parte da lógica de aplicação; o carrinho de salão/delivery e seus estados de interação ainda dependem de `app.js`.
@@ -32,13 +32,13 @@ A modularização está em andamento e agora já possui sete páginas integradas
 - Relatórios foram extraídos com paridade dos indicadores e ações existentes; o histórico agora inclui cancelamento de item, comanda inteira e delivery.
 - O renderizador de Delivery já está ativo na rota, mas a extração ainda não cobre o fluxo completo de criação/carrinho; a política de aviso à cozinha em cancelamento de delivery aguarda decisão do gerente.
 - O renderizador de Caixa já está ativo; as ações de sangria/reforço usam `data-id`, conforme o contrato do listener global.
-- Os módulos de Mesas, Caixa, Cardápio e Estoque não devem ser integrados antes de paridade funcional e regressão.
+- Os módulos de Mesas, Caixa, Cardápio e Estoque já estão integrados em rotas modulares; o modo de pedido/carrinho de Mesas e parte da criação de Delivery continuam no runtime central.
 
 ## Validação atual
 
-No head de código `0f8ee797a6982b6941e6b5a0db2bd0693535769a`:
+No head de código `d430a7ec4d7a4fd833c8a3de47e7da3f5d7edbd2`:
 
-- 430 testes Node aprovados, 0 falhas.
+- 433 testes Node aprovados, 0 falhas.
 - Type-check da Edge Function WhatsApp aprovado.
 - Testes Deno dos primitives do webhook aprovados.
 - Build e validação de isolamento do preview Cloudflare aprovados.

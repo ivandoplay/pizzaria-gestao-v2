@@ -16,6 +16,7 @@ test("unified context includes message, recent dialogue, cart, active catalog an
  assert.equal(context.cart.awaiting,"size");
  assert.equal(context.catalog.length,2);
  assert.equal(context.policies.explicitConfirmationRequired,true);
+ assert.equal(context.policies.humanHandoffAvailable,false);
 });
 
 test("one decision contract accepts a contextual inquiry without actions",()=>{
@@ -37,15 +38,16 @@ test("rejects actions with invented evidence or unknown tools",()=>{
  assert.throws(()=>validateTurnDecision({intent:"order_change",reply:"",actions:[{name:"database.write",arguments:{}}]},context),/TURN_SCHEMA_ACTION/);
 });
 
-test("confirmation and handoff require matching server actions",()=>{
+test("confirmation requires a server action and handoff is not an available intent",()=>{
  const context=buildTurnContext(state,null,"Sim",settings);
  assert.throws(()=>validateTurnDecision({intent:"confirmation",reply:"Confirmado",actions:[]},context),/TURN_CONFIRMATION_ACTION/);
- assert.throws(()=>validateTurnDecision({intent:"handoff",reply:"",actions:[]},context),/TURN_HANDOFF_ACTION/);
+ assert.throws(()=>validateTurnDecision({intent:"handoff",reply:"",actions:[]},context),/TURN_SCHEMA_INTENT/);
 });
 
 test("the public action vocabulary is explicit and unique",()=>{
  assert.equal(new Set(TURN_ACTIONS).size,TURN_ACTIONS.length);
  assert.ok(TURN_ACTIONS.includes("media.send_menu"));
+ assert.equal(TURN_ACTIONS.includes("human.request"),false);
 });
 
 test("rejects prices that are not present in the trusted catalog or delivery areas",()=>{
@@ -54,10 +56,10 @@ test("rejects prices that are not present in the trusted catalog or delivery are
  assert.equal(validateTurnDecision({intent:"inquiry",reply:"A Coca-Cola custa R$ 12,00.",actions:[]},context).reply,"A Coca-Cola custa R$ 12,00.");
 });
 
-test("confirmation and handoff cannot be mixed with other actions",()=>{
+test("confirmation cannot be mixed with other actions and human request is not an allowed tool",()=>{
  const context=buildTurnContext(state,null,"Sim",settings);
  assert.throws(()=>validateTurnDecision({intent:"confirmation",reply:"",actions:[{name:"orders.confirm",arguments:{}},{name:"cart.get_summary",arguments:{}}]},context),/TURN_CONFIRMATION_ACTION/);
- assert.throws(()=>validateTurnDecision({intent:"handoff",reply:"",actions:[{name:"human.request",arguments:{reason:"Pedido errado"}},{name:"cart.remove_item",arguments:{line_id:"i1",evidence:"remove"}}]},context),/TURN_HANDOFF_ACTION/);
+ assert.throws(()=>validateTurnDecision({intent:"inquiry",reply:"",actions:[{name:"human.request",arguments:{reason:"Pedido errado"}}]},context),/TURN_SCHEMA_ACTION/);
 });
 
 

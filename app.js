@@ -223,6 +223,10 @@ function whatsappView(){
          <div class="pf-connect-actions"><button data-action="providerModels" data-id="${k}" class="pf-btn-small">Modelo</button><button data-action="providerTest" data-id="${k}" class="pf-btn-ghost">Testar</button></div>
        </article>`
      }).join('')}
+     <article class="pf-connect-card ${connections.groq?'is-ok':'is-off'}">
+       <div class="pf-connect-icon">🎙️</div>
+       <div><h3>Groq · Transcrição</h3><p>Somente áudio; não participa da conversa</p><span class="pf-dot ${connections.groq?'is-on':''}">${connections.groq?'Chave configurada':'Não configurado'}</span></div>
+     </article>
    </div>
    <details class="pf-details"><summary>⚙️ Configuração avançada</summary>
      <div class="pf-actions-row">
@@ -237,7 +241,6 @@ function whatsappView(){
    <header class="pf-section-head"><div><h2>🧪 Laboratório</h2><p>Teste sem criar pedido real</p></div></header>
    <div class="pf-lab-grid">
      <article class="pf-lab-card"><span class="pf-lab-icon">💬</span><div><h3>Simulador manual</h3><p>Converse como cliente e veja o carrinho ao vivo</p></div><button data-action="aiSimulator" class="pf-btn-primary">Iniciar</button></article>
-     <article class="pf-lab-card"><span class="pf-lab-icon">⚖️</span><div><h3>Comparar modelos</h3><p>NVIDIA vs Gemini lado a lado</p></div><button data-action="aiEval" class="pf-btn-small">Comparar</button></article>
      <article class="pf-lab-card"><span class="pf-lab-icon">📊</span><div><h3>Diagnóstico</h3><p>Fila, memória e intervenção</p></div><button data-action="aiDiagnostics" class="pf-btn-small">Consultar</button></article>
    </div>
  </section>`;

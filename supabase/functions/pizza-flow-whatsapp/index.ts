@@ -97,7 +97,7 @@ Deno.serve(async req=>{
  if(req.method!=="POST")return json({error:"Método não permitido"},405);
  try{
   const cfg=await configuration();
-  const token=(req.headers.get("authorization")||"").replace(/^Bearer /i,"")||req.headers.get("x-pf-webhook-secret");
+  const token=req.headers.get("x-pf-webhook-secret")||"";
   if(!await equalSecret(token,cfg.WEBHOOK_SECRET))return json({error:"Não autorizado"},401);
   const body=await parse(req);
   if(body.instance!==cfg.EVOLUTION_INSTANCE||body.instance!=="pizzaflow")return json({status:"ignored"});

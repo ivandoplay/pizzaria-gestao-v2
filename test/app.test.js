@@ -15,6 +15,7 @@ import {render as renderDashboard} from "../src/interface/pages/dashboard.js";
 import {render as renderDelivery} from "../src/interface/pages/delivery.js";
 import {render as renderUsers} from "../src/interface/pages/users.js";
 import {render as renderPrint} from "../src/interface/pages/print.js";
+import {render as renderReports} from "../src/interface/pages/reports.js";
 
 const moduleScope={
   ...catalogDomain,...tableDomain,...orderDomain,...cashDomain,...deliveryDomain,
@@ -25,6 +26,7 @@ const moduleScope={
   renderDelivery,
   renderUsers,
   renderPrint,
+  renderReports,
 };
 const stripModules=source=>source
   .replace(/^import\s+[\s\S]*?;\s*/gm,"")
@@ -141,4 +143,14 @@ test("rota de Impressão usa o renderizador modular e mantém filtros e ações"
   assert.match(html, /id="adminSearch"/);
   assert.match(html, /id="printFilter"/);
   assert.match(html, /Nenhuma impressão encontrada/);
+});
+
+
+test("rota de Relatórios usa o renderizador modular e preserva período/exportação", () => {
+  const app = fixture();
+  app.set("admin", "reports");
+  const html = app.view();
+  assert.match(html, /Relatórios/);
+  assert.match(html, /id="reportPeriod"/);
+  assert.match(html, /data-action="export"/);
 });

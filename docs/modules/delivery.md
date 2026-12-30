@@ -182,3 +182,14 @@ O renderizador `src/interface/pages/delivery.js` foi ampliado para cobrir:
 - As ações emitidas pelo módulo continuam sendo tratadas pelo listener delegado existente em `app.js`.
 - A cobertura de integração verifica a presença do renderizador na rota e os IDs dos listeners.
 - A migração não altera handlers de domínio, persistência, pagamentos ou estoque.
+
+
+## Estado e correções adicionais — 30/12/2026
+
+- O renderizador `src/interface/pages/delivery.js` está integrado à rota de Delivery. A criação do pedido continua usando o fluxo/handler central do aplicativo; a extração não substituiu o carrinho.
+- Pedidos confirmados e falhados de modalidade entrega agora exibem a ação de cancelamento no cloud, alinhada ao backend `cancelDelivery`, que aceita esses estados e exige motivo. Pedidos em entrega ou já cancelados não recebem essa ação.
+- Retirada/consumo local com estado `failed` não exibe mais a ação de recebimento, pois o backend `pickupPay` aceita somente `confirmed`.
+- Em modo gateway ativo, o botão informa `Novo pedido`; somente o modo demo exibe `Pedido demo`.
+- A rota passa o estado `live` ao renderizador, além de `cloudMode`.
+- Testes adicionados para cancelamento de delivery, proteção de estados e rótulo do gateway.
+- A homologação de cancelamento real ainda depende de ambiente isolado e de conferir o impacto operacional da devolução de estoque; não foi aplicada nenhuma migration nem alterada a produção.

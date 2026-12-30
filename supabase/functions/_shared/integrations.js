@@ -60,7 +60,7 @@ export async function chat(provider,model,key,prompt,fetcher=fetch,policy="",his
  if(turns[0]?.role==="assistant")turns.shift();
  if(turns.at(-1)?.role==="user")turns.at(-1).content+="\n\n"+prompt;
  else turns.push({role:"user",content:prompt});
- let text;
+ let text,resolvedModel=model;
  if(provider==="gemini"){
   const r=await httpJson("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model.replace(/^models\//,""))+":generateContent",{...(policy?{systemInstruction:{parts:[{text:policy}]}}:{}),contents:turns.map(m=>({role:m.role==="assistant"?"model":"user",parts:[{text:m.content}]})),generationConfig:{responseMimeType:"application/json",temperature:generationTemperature}},{ "x-goog-api-key":key},fetcher);
   text=r.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("");
@@ -69,6 +69,7 @@ export async function chat(provider,model,key,prompt,fetcher=fetch,policy="",his
   const schema=outputSchema&&typeof outputSchema==="object"?outputSchema:BASIC_OUTPUT_SCHEMA;
   const privacy=provider==="openrouter"||provider==="kilo"?{provider:{data_collection:"deny",zdr:true,require_parameters:true,allow_fallbacks:false}}:{};
   const r=await httpJson(url,{model,messages:[{role:"system",content:"Responda somente no formato JSON exigido pelo esquema."+(policy?"\n"+policy:"")},...turns],temperature:1,top_p:0.95,max_tokens:2048,stream:false,response_format:{type:"json_schema",json_schema:{name:"pizza_flow_response",strict:false,schema}},...privacy,...(provider==="nvidia"&&model==="nvidia/nemotron-3.5-super-vl-120b-a12b"?{reasoning_effort:reasoningEffort==="high"?"high":"low"}:{})},{Authorization:"Bearer "+key},fetcher);
+  resolvedModel=typeof r.model==="string"&&r.model.trim()?r.model:model;
   const choice=r.choices?.[0],message=choice?.message;
   if(choice?.finish_reason==="length")throw Error("MODEL_LENGTH");
   if(message?.refusal)throw Error("MODEL_REFUSAL");
@@ -80,7 +81,7 @@ export async function chat(provider,model,key,prompt,fetcher=fetch,policy="",his
  // Legacy planner wraps its decision in `order`; unified turns return intent/actions at the JSON root.
  const order=data.order||(typeof data.intent==="string"||Array.isArray(data.actions)?data:null);
  if(!order&&!(typeof data.reply==="string"&&data.reply.trim()))throw Error("MODEL_SCHEMA");
- return {reply:typeof data.reply==="string"?data.reply.slice(0,1500):"",order};
+ return {reply:typeof data.reply==="string"?data.reply.slice(0,1500):"",order,provider,requestedModel:model,resolvedModel};
 }
 // Conversa social usa o mesmo histórico e os mesmos provedores do Ienvia, sem permissão para alterar pedidos.
 const SOCIAL_BLOCK=/\b(?:pizza|pizzas|sabor|sabores|cardapio|menu|preco|precos|valor|valores|r\$|pix|cartao|dinheiro|pagamento|entrega|delivery|retirada|buscar|bairro|endereco|rua|pedido|carrinho|estoque|disponivel|promocao|desconto|taxa|frete|horario|abre|fecha|alergia|alergico|lactose|gluten|cancelar|confirmar|adicionar|adiciona|quero pedir|vou querer|me ve|me manda)\b/i;
@@ -110,7 +111,7 @@ export async function naturalConversation(state,cart,text,settings,env,fetcher=f
   try{
    const result=await chat(p,model,key,prompt,fetcher,agentPolicy(settings),[],settings.creativity??0.78);
    if(result.order!==null&&result.order!==undefined)continue;
-   if(isSafeConversationalReply(result.reply,state))return {reply:result.reply.trim(),order:null};
+   if(isSafeConversationalReply(result.reply,state))return {reply:result.reply.trim(),order:null,provider:result.provider,resolvedModel:result.resolvedModel};
   }catch(error){console.warn("PF_SOCIAL_PROVIDER_FAILURE",p,safeIntegrationError(error));}
  }
  return null;

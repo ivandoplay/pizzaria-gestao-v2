@@ -297,6 +297,7 @@ Uma caixa marcada como `[x]` significa que o comportamento foi encontrado no có
 - Browser mobile: fluxos de mapa, pedido, carrinho, cancelamento e pagamento, além das telas administrativas, passaram nas resoluções testadas.
 - Snapshot de relatórios reconciliado com tabelas de origem; auditoria de cancelamentos ampliada por migration 56.
 - Testes SQL transacionais de caixa, impressão e cancelamentos executados com rollback; nenhum dado sintético ficou persistido.
+- Validações adicionais em transações revertidas: catálogo (criar/editar produto), estoque (entrada, saída insuficiente e saldo esperado desatualizado), caixa (movimentação e guardas de fechamento) e impressão (lease/ack). Uma consulta final confirmou zero produtos, movimentos de caixa, jobs de impressão ou eventos de auditoria sintéticos persistidos.
 
 ### Bloqueios que impedem declarar 100% operacional
 - A branch continua sem integração: 763 commits à frente e 4 atrás de `main`; PR #42 está fechado sem merge. Não promover nem fazer merge sem auditoria de integração e autorização.

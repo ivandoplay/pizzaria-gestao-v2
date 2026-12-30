@@ -214,8 +214,8 @@ export async function interpretTurn(state, cart, text, settings, env, fetcher=fe
       try {
         const result=await chat(provider,model,env[provider.toUpperCase()+"_API_KEY"],prompt,fetcher,agentPolicy(settings),[],settings.creativity??0.35,TURN_OUTPUT_SCHEMA,settings.reasoningEffort||"low");
         const decision=validateTurnDecision(result.order,context);
-        if(audit) audit({provider,intent:decision.intent,actionCount:decision.actions.length,accepted:true,attempt:attempt+1});
-        return {...decision,provider,context};
+        if(audit) audit({provider,model:result.resolvedModel||model,intent:decision.intent,actionCount:decision.actions.length,accepted:true,attempt:attempt+1});
+        return {...decision,provider,model:result.resolvedModel||model,context};
       } catch(error) {
         const message=String(error?.message||error);
         const invalidDecision=/^TURN_/.test(message);

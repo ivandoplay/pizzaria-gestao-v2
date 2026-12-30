@@ -15,8 +15,9 @@ export function recentDialogue(history=[]){
    continue;
   }
   const t=norm(line);
-  const sensitive=awaitingPersonal&&line.length>1||
-   /\b(?:rua|avenida|travessa|alameda|estrada|rodovia|endereco|cep|bairro|apartamento|apto|casa)\b/.test(t)||
+  const likelyIdentityAnswer=line.length>1&&line.length<=120&&!/[?]/.test(line)&&!/\b(?:quero|queria|gostaria|pizza|calabresa|portuguesa|margherita|coca|guarana|bebida|cardapio|preco|entrega|retirada|pix|cartao|dinheiro|confirmar|adicionar|adiciona|remover|trocar|alterar)\b/i.test(line);
+  const sensitive=awaitingPersonal&&likelyIdentityAnswer||
+   /\b(?:rua|avenida|travessa|alameda|estrada|rodovia|endereco|cep|bairro|apartamento|apto|casa|alergia|alergico|alérgico|doenca|doença|medicacao|medicação|remedio|remédio)\b/.test(t)||
    /^(?:cliente\s*:|meu nome (?:e|é|:)|me chamo\b|nome\s*:|sou (?:o|a)\b)/.test(t)||
    /(?:\+?55\s*)?\(?\d{2}\)?[\s-]*9?\d{4}[\s-]*\d{4}\b|\b\d{3}[.\s]?\d{3}[.\s]?\d{3}[-\s]?\d{2}\b|\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b|\b\d{5}-?\d{3}\b|\b\d{8,16}\b/i.test(line);
   awaitingPersonal=false;

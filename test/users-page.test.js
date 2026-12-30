@@ -51,3 +51,14 @@ test("perfil sem permissão administrativa não recebe ação de criar acesso", 
   const html = render(state, { role: "cash" });
   assert.doesNotMatch(html, /data-action="user"/);
 });
+
+test("exibe pendências de entrega no cartão do entregador", () => {
+  const state = fixtureState();
+  const driver = state.users.find((user) => user.role === "driver");
+  state.deliveries = [
+    { id: 501, driver: driver.id, status: "out" },
+    { id: 502, driver: driver.id, status: "failed" },
+  ];
+  const html = render(state, state.users.find((user) => user.role === "admin"));
+  assert.match(html, /2 entrega\(s\) pendente\(s\) — desativação bloqueada/);
+});

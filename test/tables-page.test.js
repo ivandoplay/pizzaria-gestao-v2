@@ -79,6 +79,7 @@ test("itens WhatsApp ficam protegidos e não oferecem cancelamento individual ou
   };
   const html = compact(render(protectedState, admin, {}, { mode: "detail", tableId: 7 }));
   assert.match(html, /Pedido WhatsApp · protegido/);
+  assert.match(html, /modalidade original: Entrega/);
   assert.match(html, /data-id="702"/);
   assert.doesNotMatch(html, /data-id="701"/);
   assert.doesNotMatch(html, /data-action="cancelSalonOrder"/);

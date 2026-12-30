@@ -1,6 +1,38 @@
 import {agentPolicy,recentDialogue} from "./conversation.js";
 import {change} from "./core.js";
 export const providers=["nvidia","openrouter","kilo"];
+
+const personalDataPatterns=[
+  /\\b(?:meu nome (?:e|é)|me chamo|nome completo|nome\\s*:)\\b/i,
+  /(?:\\+?55\\s*)?\\(?\\d{2}\\)?[\\s.-]*9?\\d{4}[\\s.-]*\\d{4}\\b/,
+  /\\b\\d{3}[.\\s]?\\d{3}[.\\s]?\\d{3}[-\\s]?\\d{2}\\b/,
+  /\\b\\d{2}[.\\s]?\\d{3}[.\\s]?\\d{3}[\\/\\s]?\\d{4}[-\\s]?\\d{2}\\b/,
+  /\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b/i,
+  /\\b\\d{5}-?\\d{3}\\b/,
+  /\\b(?:rua|avenida|av\\.?|travessa|alameda|estrada|rodovia|praca|praça|bairro|endereco|endereço|cep|apartamento|apto|casa|numero|número|n[º°])\\b/i
+];
+const truthy=value=>value===true||value==="true";
+export function containsPersonalData(value,history=[],existing={}){
+  if(existing?.customer||existing?.address)return true;
+  const current=String(value??"");
+  const entries=Array.isArray(history)?history:[];
+  const customerHistory=entries.filter(x=>["customer","cliente","user"].includes(String(x?.role||"").toLowerCase())).map(x=>String(x?.text||""));
+  const previousQuestion=[...entries].reverse().find(x=>["assistant","atendente","human"].includes(String(x?.role||"").toLowerCase()));
+  const awaitingPersonal=!!previousQuestion&&/\\b(?:nome|endereco|endereço|telefone|celular|cpf|cep|bairro)\\b/i.test(String(previousQuestion.text||""))&&current.trim().length>1;
+  const combined=[current,...customerHistory].join("\\n");
+  return awaitingPersonal||personalDataPatterns.some(pattern=>pattern.test(combined));
+}
+export function providerPrivacyFlags(env={}){
+  return {OPENROUTER_ZDR_ONLY:truthy(env.OPENROUTER_ZDR_ONLY),GROQ_ZDR_ONLY:truthy(env.GROQ_ZDR_ONLY)};
+}
+export function privacyOptionsFor(env,text,history=[],existing={}){
+  return {sensitive:containsPersonalData(text,history,existing),flags:providerPrivacyFlags(env)};
+}
+export function canProviderProcessPersonalData(provider,flags={}){
+  // NVIDIA's public API Catalog trial endpoint and Kilo Auto Free do not provide
+  // an adequate guarantee for customer PII. OpenRouter requires account-level ZDR-only.
+  return provider==="openrouter"&&flags.OPENROUTER_ZDR_ONLY===true;
+}
 export const groqTranscriptionOnly = true;
 export const methods=["Pix","Dinheiro","Cartão"];
 export function normalizeEvent(body){
@@ -53,9 +85,9 @@ export function parseModelObject(value){
  throw Error("MODEL_JSON");
 }
 const BASIC_OUTPUT_SCHEMA={type:"object",properties:{reply:{type:"string"},order:{type:["object","null"],additionalProperties:true}},required:["reply","order"],additionalProperties:true};
-export async function chat(provider,model,key,prompt,fetcher=fetch,policy="",history=[],temperature=0.2,outputSchema=BASIC_OUTPUT_SCHEMA,reasoningEffort="low"){
+export async function chat(provider,model,key,prompt,fetcher=fetch,policy="",history=[],temperature=0.2,outputSchema=BASIC_OUTPUT_SCHEMA,reasoningEffort="low",privacyOptions={}){
  const generationTemperature=Number.isFinite(Number(temperature))?Math.max(0,Math.min(1,Number(temperature))):0.2;
- if(!providers.includes(provider)||!model||!key)throw Error("Provedor de raciocínio indisponível ou não configurado");
+ if(!providers.includes(provider)||!model||!key)throw Error("Provedor de raciocínio indisponível ou não configurado");\n if(privacyOptions.sensitive===true&&!canProviderProcessPersonalData(provider,privacyOptions.flags||{}))throw Error("PRIVACY_ROUTE_BLOCKED");
  const turns=history.map(({role,text})=>({role:["cliente","customer","user"].includes(String(role||"").toLowerCase())?"user":"assistant",content:text}));
  // A bounded window can start mid-exchange. Start the provider transcript at a customer turn.
  if(turns[0]?.role==="assistant")turns.shift();
@@ -68,7 +100,7 @@ export async function chat(provider,model,key,prompt,fetcher=fetch,policy="",his
  }else{
   const url=provider==="openrouter"?"https://openrouter.ai/api/v1/chat/completions":provider==="kilo"?"https://ai-gateway.kilo.ai/api/v1/chat/completions":"https://integrate.api.nvidia.com/v1/chat/completions";
   const schema=outputSchema&&typeof outputSchema==="object"?outputSchema:BASIC_OUTPUT_SCHEMA;
-  const privacy=provider==="openrouter"||provider==="kilo"?{provider:{data_collection:"deny",zdr:true,require_parameters:true,allow_fallbacks:false}}:{};
+  const privacy=provider==="openrouter"?{provider:{data_collection:"deny",zdr:true,require_parameters:true,allow_fallbacks:false}}:{};
   const r=await httpJson(url,{model,messages:[{role:"system",content:"Responda somente no formato JSON exigido pelo esquema."+(policy?"\n"+policy:"")},...turns],temperature:1,top_p:0.95,max_tokens:2048,stream:false,response_format:{type:"json_schema",json_schema:{name:"pizza_flow_response",strict:false,schema}},...privacy,...(provider==="nvidia"&&model==="nvidia/nemotron-3.5-super-vl-120b-a12b"?{reasoning_effort:reasoningEffort==="high"?"high":"low"}:{})},{Authorization:"Bearer "+key},fetcher,provider==="nvidia"?45000:35000);
   resolvedModel=typeof r.model==="string"&&r.model.trim()?r.model:model;
   const choice=r.choices?.[0],message=choice?.message;
@@ -110,7 +142,7 @@ export async function naturalConversation(state,cart,text,settings,env,fetcher=f
   const model=env[p.toUpperCase()+"_MODEL"]||(p==="nvidia"?settings.model:null),key=env[p.toUpperCase()+"_API_KEY"];
   if(!model||!key)continue;
   try{
-   const result=await chat(p,model,key,prompt,fetcher,agentPolicy(settings),[],settings.creativity??0.78);
+   const result=await chat(p,model,key,prompt,fetcher,agentPolicy(settings),[],settings.creativity??0.78,BASIC_OUTPUT_SCHEMA,"low",privacyOptionsFor(env,text,history));
    if(result.order!==null&&result.order!==undefined)continue;
    if(isSafeConversationalReply(result.reply,state)){console.log("PF_SOCIAL_PROVIDER",p,result.resolvedModel||model);return {reply:result.reply.trim(),order:null,provider:result.provider,resolvedModel:result.resolvedModel};}
   }catch(error){console.warn("PF_SOCIAL_PROVIDER_FAILURE",p,model,safeIntegrationError(error));}

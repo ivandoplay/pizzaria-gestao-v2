@@ -309,5 +309,5 @@ begin
  insert into private.pf_requests(actor,request_id,action,payload) values(uid,p_request,p_action,p_payload);
  insert into public.pf_audit(actor,action,detail) values(uid,p_action,jsonb_build_object('request',p_request,'profile',case when p_action in ('userEdit','toggleUser') then p_payload->>'id' else null end,'role',case when p_action='userEdit' then p_payload->>'role' else null end,'previousRole',case when p_action='userEdit' then p_payload->>'previousRole' else null end,'table',case when p_action in ('tableEdit','tableDelete') then p_payload->'table' else null end,'previousName',case when p_action in ('tableEdit','tableDelete') then p_payload->>'previousName' else null end,'name',case when p_action in ('table','tableEdit') then p_payload->>'name' else null end,'reason',case when p_action in ('cancelDelivery','reprint') then left(p_payload->>'reason',400) else null end));
  return jsonb_build_object('ok',true);
-end $function$
+end $function$;
 commit;

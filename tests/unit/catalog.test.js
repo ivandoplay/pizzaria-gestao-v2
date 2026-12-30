@@ -152,7 +152,8 @@ test("stock movement rejects stale balance and zero quantity", () => {
 test("stock movement cannot change a pizza price outside size pricing", () => {
   const state = seed();
   const admin = state.users.find((user) => user.role === "admin");
-  const pizza = state.products.find((item) => item.category === "Pizza" && item.stock !== null);
+  const pizza = state.products.find((item) => item.category === "Pizza");
+  pizza.stock = 5;
   assert.throws(
     () => change(state, admin, "stock", {
       product: pizza.id,

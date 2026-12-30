@@ -2013,15 +2013,16 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
    local=await cartTurnInternal(state,cart,text,{...settings,agent_ops:false,customerMemory:null,syntheticMemory:false},env,blockedFetcher);
   }catch{}
   const localCart=local?.cart;
+  const prompts={name:"Qual é o seu nome completo?",address:"Qual é a rua e o número do endereço?",zone:"Qual é o bairro da entrega?",number:"Qual é o número do endereço?"};
   const changed=!!localCart&&(
    localCart.customer!==cart.customer||localCart.address!==cart.address||localCart.zone!==cart.zone||
    localCart.method!==cart.method||localCart.mode!==cart.mode||localCart.phase!==cart.phase||
    localCart.awaiting!==cart.awaiting||JSON.stringify(localCart.items||[])!==JSON.stringify(cart.items||[])
   );
-  if(localCart&&(changed||local.reply)&&local.fallback!==true&&local.rule!=="ai_provider_unavailable")
-   return {...local,rule:"local_private_data_capture",fallback:false,modelUsed:false};
-  const prompts={name:"Qual é o seu nome completo?",address:"Qual é a rua e o número do endereço?",zone:"Qual é o bairro da entrega?",number:"Qual é o número do endereço?"};
-  return {cart,reply:prompts[cart.awaiting]||"Pode me informar somente o dado que falta para eu continuar com seu pedido?",rule:"privacy_safe_clarification",fallback:false,modelUsed:false};
+  const genericPrompt="Pode me informar somente o dado que falta para eu continuar com seu pedido?";
+  if(localCart&&changed)return {...local,cart:localCart,reply:local.fallback===true?prompts[localCart.awaiting]||genericPrompt:local.reply||prompts[localCart.awaiting]||genericPrompt,rule:"local_private_data_capture",fallback:false,modelUsed:false};
+  if(localCart&&local.reply&&local.fallback!==true&&local.rule!=="ai_provider_unavailable")return {...local,rule:"local_private_data_capture",fallback:false,modelUsed:false};
+  return {cart:localCart||cart,reply:prompts[(localCart||cart).awaiting]||genericPrompt,rule:"privacy_safe_clarification",fallback:false,modelUsed:false};
  }
  const confirmationWasPending=cart.phase==="review"&&!!cart.quote&&cart.awaiting==="review";
  const toolResults=[];

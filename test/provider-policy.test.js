@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {chat,providers,providerOrder,groqTranscriptionOnly,containsPersonalData,canProviderProcessPersonalData,privacyOptionsFor} from "../supabase/functions/_shared/integrations.js";
+import {chat,providers,providerOrder,groqTranscriptionOnly,containsPersonalData,canProviderProcessPersonalData,privacyOptionsFor,transcribe} from "../supabase/functions/_shared/integrations.js";
 
 test("NVIDIA, OpenRouter e Kilo são os motores conversacionais permitidos",()=>{
   assert.deepEqual(providers,["nvidia","openrouter","kilo"]);
@@ -36,4 +36,8 @@ test("customer PII is routed only to verified OpenRouter ZDR-only; NVIDIA and Ki
 test("chat fails closed before network when personal data would reach an unapproved free provider",async()=>{
  for(const provider of ["nvidia","kilo"])await assert.rejects(()=>chat(provider,"model","key","prompt",async()=>{throw Error("network must not be called")},"",[],0.2,undefined,"low",{sensitive:true,flags:{}}),/PRIVACY_ROUTE_BLOCKED/);
  await assert.rejects(()=>chat("openrouter","openrouter/free","key","prompt",async()=>{throw Error("network must not be called")},"",[],0.2,undefined,"low",{sensitive:true,flags:{OPENROUTER_ZDR_ONLY:false}}),/PRIVACY_ROUTE_BLOCKED/);
+});
+
+test("Groq transcription is blocked until account-level ZDR is confirmed",async()=>{
+ await assert.rejects(()=>transcribe({raw:{key:{}}},{GROQ_API_KEY:"synthetic",GROQ_ZDR_ONLY:false},async()=>{throw Error("network must not be called")}),/PRIVACY_TRANSCRIPTION_BLOCKED/);
 });

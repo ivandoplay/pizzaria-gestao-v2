@@ -68,7 +68,7 @@ test("cannot deactivate a driver with deliveries in progress", () => {
   const actor = state.users[0];
   const driver = state.users.find((user) => user.role === "driver");
   state.deliveries = [{ id: 81, driver: driver.id, status: "out" }, { id: 82, driver: driver.id, status: "out" }];
-  assert.throws(() => change(state, actor, "toggleUser", { id: driver.id }), /2 entrega\(s\) em andamento.*Conclua ou regularize/);
+  assert.throws(() => change(state, actor, "toggleUser", { id: driver.id }), /2 entrega\(s\) pendente\(s\).*Conclua ou regularize/);
   assert.equal(state.users.find((user) => user.id === driver.id).active, true);
 });
 
@@ -79,4 +79,33 @@ test("can deactivate a driver after all deliveries leave in-progress state", () 
   state.deliveries = [{ id: 81, driver: driver.id, status: "delivered" }];
   const updated = change(state, actor, "toggleUser", { id: driver.id });
   assert.equal(updated.users.find((user) => user.id === driver.id).active, false);
+});
+
+test("cannot deactivate a driver with a failed delivery awaiting resolution", () => {
+  const state = seed();
+  const actor = state.users[0];
+  const driver = state.users.find((user) => user.role === "driver");
+  state.deliveries = [{ id: 83, driver: driver.id, status: "failed" }];
+  assert.throws(
+    () => change(state, actor, "toggleUser", { id: driver.id }),
+    /1 entrega\(s\) pendente\(s\).*#83/
+  );
+  assert.equal(state.users.find((user) => user.id === driver.id).active, true);
+});
+
+test("cannot change a driver role while a failed delivery remains assigned", () => {
+  const state = seed();
+  const actor = state.users[0];
+  const driver = state.users.find((user) => user.role === "driver");
+  state.deliveries = [{ id: 84, driver: driver.id, status: "failed" }];
+  assert.throws(
+    () => change(state, actor, "userEdit", {
+      id: driver.id,
+      name: driver.name,
+      role: "cash",
+      previousName: driver.name,
+      previousRole: "driver",
+    }),
+    /Perfil protegido ou com entrega em andamento/
+  );
 });

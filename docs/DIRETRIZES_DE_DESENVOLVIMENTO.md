@@ -196,7 +196,7 @@ Diretrizes funcionais já aprovadas para o atendimento automatizado:
 - Consultar este documento no início de cada nova etapa de desenvolvimento.
 
 
-## 10. Auditorias por módulo
+## 12. Auditorias por módulo
 
 As especificações de paridade e critérios de aceite ficam nos seguintes documentos:
 
@@ -212,7 +212,7 @@ As especificações de paridade e critérios de aceite ficam nos seguintes docum
 
 Uma caixa marcada como `[x]` significa que o comportamento foi encontrado no código ou coberto por evidência já disponível; não significa automaticamente que a migration foi aplicada em produção ou que o fluxo físico/cloud ponta a ponta foi homologado. Itens `[ ]` permanecem pendentes até validação correspondente.
 
-## 11. Limites de publicação e homologação
+## 13. Limites de publicação e homologação
 
 - Alterações de código continuam somente na branch de desenvolvimento aprovada até revisão e autorização de integração.
 - Migrations novas devem ser validadas em banco isolado; não executar em produção por conveniência ou para desbloquear testes.
@@ -222,7 +222,7 @@ Uma caixa marcada como `[x]` significa que o comportamento foi encontrado no có
 - Se CI não iniciar para o head atual, não apresentar resultados de um commit anterior como validação do atual. Registrar a limitação e executar testes locais/isolados quando disponíveis.
 
 
-## 12. Registro de homologação no projeto Supabase existente — 2026-12-30
+## 14. Registro de homologação no projeto Supabase existente — 2026-12-30
 
 - Foram aplicadas no projeto Supabase principal `Pizzaria` as migrations de banco de `202612290001` até `202612300004`, além da migration `legacy_provider_compatibility`.
 - Antes da aplicação, as oito migrations funcionais foram executadas em uma única transação de ensaio e revertidas com `ROLLBACK`; a migration de compatibilidade também passou por ensaio revertido.
@@ -232,3 +232,16 @@ Uma caixa marcada como `[x]` significa que o comportamento foi encontrado no có
 - Não foi criado projeto ou branch Supabase adicional; não foi provisionado compute adicional.
 - A Edge Function `pizza-flow-whatsapp` não foi publicada nem substituída. O frontend Cloudflare também não foi publicado nesta etapa.
 - As migrations estão no banco principal, mas isso não significa que todo o código da branch de desenvolvimento esteja publicado ou homologado ponta a ponta.
+
+
+## 15. Correções e validação de regressão — 2026-12-30
+
+- A proteção de entregadores `out`/`failed` foi verificada no banco principal por teste transacional com `ROLLBACK`: desativação bloqueada, mudança de papel bloqueada e atribuição a perfil inativo rejeitada. Após o teste, nenhum pedido sintético permaneceu e o perfil real de entregador continuou ativo.
+- `src/domain/cash.js` passou a rejeitar motivos de sangria/reforço compostos apenas por espaços.
+- `src/interface/pages/tables.js` passou a encaminhar as opções `ui` para o renderer de detalhe, corrigindo `ReferenceError` ao abrir Mesas.
+- A tela de edição de usuário agora explica e restringe a mudança de papel quando o entregador tem entregas pendentes.
+- Os testes de lote de mesa foram alinhados ao modelo de domínio: quantidade é armazenada no campo `qty` de uma linha de item, não como linhas duplicadas.
+- A prévia demonstrativa continua sem oferecer o vínculo WhatsApp→mesa, que depende do backend cloud.
+- CI e validação concluídos com sucesso no head `ee46a895fb860d3922c54b693f90b2abfbfe54c3`: 61 testes focados + 472 testes completos, sem falhas; sintaxe, build, TypeScript das Edge Functions, testes do webhook, isolamento do preview e bundle estático também passaram.
+- Auditoria visual e navegador mobile passaram no commit `76b9a5edbbbb7f1538f6d0203c4b17c23d993b95`; o head atual posterior alterou apenas um teste, sem modificar a interface.
+- Permanecem fora do escopo autorizado: merge para `main`, publicação do frontend Cloudflare, publicação da Edge Function WhatsApp e testes reais com impressora física/contas Auth isoladas.

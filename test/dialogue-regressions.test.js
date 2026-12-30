@@ -4,7 +4,7 @@ import {seed,catalogItem} from "../supabase/functions/_shared/core.js";
 import {applyOperations} from "../supabase/functions/_shared/agent.js";
 import {cartTurnLegacyForTests as cartTurn} from "../supabase/functions/_shared/cart.js";
 import {recentDialogue,groundedInformation} from "../supabase/functions/_shared/conversation.js";
-const state=seed(),cfg={provider:"gemini",agent_ops:true,emoji:false,test_mode:false},env={};
+const state=seed(),cfg={provider:"gemini",agent_ops:true,emoji:false,test_mode:false,ai_policy:{memory:true}},env={};
 const noFetch=async()=>{throw Error("unexpected provider")};
 const turn=(cart,text,settings=cfg)=>cartTurn(state,cart,text,settings,env,noFetch);
 const run=async(msgs,settings=cfg)=>{let r={cart:null};for(const m of msgs)r=await turn(r.cart,m,settings);return r};

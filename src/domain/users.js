@@ -14,17 +14,18 @@ export function validateLogin(login) {
 }
 
 export function validateUserInput(p) {
-  if (!p.name) throw Error("Usuário inválido ou já cadastrado");
+  if (typeof p.name !== "string" || !p.name.trim() || p.name.trim().length > 120) throw Error("Usuário inválido ou já cadastrado");
   if (!VALID_ROLES.includes(p.role)) throw Error("Usuário inválido ou já cadastrado");
   return p;
 }
 
 export function createUser(state, actor, p) {
   const login = validateLogin(p.username);
-  validateUserInput(p);
+  const normalized = { ...p, name: String(p.name ?? "").trim() };
+  validateUserInput(normalized);
   if (state.users.some((u) => u.login === login)) throw Error("Usuário inválido ou já cadastrado");
   const id = state.next++;
-  state.users.push({ id, name: p.name, login, role: p.role, active: true });
+  state.users.push({ id, name: normalized.name, login, role: normalized.role, active: true });
   return id;
 }
 

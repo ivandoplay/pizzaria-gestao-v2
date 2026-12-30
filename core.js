@@ -171,9 +171,10 @@ export function seed() {
     conversations: [],
     settings: {
       hours: {},
-      provider: "gemini",
-      fallback: "nvidia",
+      provider: "nvidia",
+      fallback: "none",
       audio: "groq",
+      ai_policy: { semantic: true, knowledge: true, recommendations: true, memory: false, handoff_after: 3, provider_attempts: 3 },
       model: "",
       instructions:
         "Atenda cordialmente, consulte o cardápio e confirme itens, endereço, taxa e pagamento.",

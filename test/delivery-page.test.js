@@ -4,12 +4,12 @@ import { render } from "../src/interface/pages/delivery.js";
 
 const state = {
   deliveries: [
-    { id: 10, customer: "Ana", address: "Rua A, 10", zone: "Centro", amount: 4500, status: "confirmed", fulfillment: "delivery", items: [{ qty: 1, name: "Calabresa" }] },
+    { id: 10, customer: "Ana", address: "Rua A, 10", zone: "Centro", amount: 4500, status: "confirmed", method: "Pix", fulfillment: "delivery", items: [{ qty: 1, name: "Calabresa" }] },
     { id: 11, customer: "Bruno", address: "Rua B, 20", zone: "Vila Nova", amount: 3000, status: "out", driver: 4, fulfillment: "delivery", items: [{ qty: 2, name: "Coca-Cola" }] },
     { id: 12, customer: "Carla", address: "", zone: "", amount: 2500, status: "confirmed", method: "Pix", fulfillment: "pickup", items: [{ qty: 1, name: "Pizza" }] },
     { id: 15, customer: "Eva", address: "", zone: "", amount: 2500, status: "delivered", method: "Pix", fulfillment: "pickup", items: [{ qty: 1, name: "Pizza" }] },
     { id: 16, customer: "Fábio", address: "", zone: "", amount: 2500, status: "delivered", method: "Cartão", fulfillment: "dine_in", items: [{ qty: 1, name: "Pizza" }] },
-    { id: 13, customer: "Davi", address: "", zone: "", amount: 1800, status: "failed", reason: "Cliente ausente", fulfillment: "dine_in", items: [{ qty: 1, name: "Porção" }] },
+    { id: 13, customer: "Davi", address: "", zone: "", amount: 1800, status: "failed", method: "Pix", reason: "Cliente ausente", fulfillment: "dine_in", items: [{ qty: 1, name: "Porção" }] },
     { id: 14, customer: "Eva", address: "Rua C", zone: "Centro", amount: 2000, status: "cancelled", fulfillment: "delivery", items: [] },
     { id: 17, customer: "Gabi", amount: 2500, status: "confirmed", fulfillment: "dine_in", source: "whatsapp", items: [{ qty: 1, name: "Pizza" }] },
     { id: 18, customer: "Hugo", address: "Rua D", zone: "Centro", amount: 3000, status: "confirmed", fulfillment: "delivery", source: "whatsapp", items: [{ qty: 1, name: "Pizza" }] },
@@ -125,4 +125,11 @@ test("gateway ativo mostra novo pedido, não pedido demo", () => {
   const html = render(state, { role: "admin" }, {}, { live: true, cloudMode: false });
   assert.match(html, /\+ Novo pedido/);
   assert.doesNotMatch(html, /Pedido demo/);
+});
+
+test("pedido confirmado distingue pagamento previsto de pagamento recebido", () => {
+  const html = compact(render(state, { role: "admin" }));
+  assert.match(html, /Pagamento previsto: Pix/);
+  assert.match(html, /Motivo: Cliente ausente/);
+  assert.doesNotMatch(html, /Pagamento recebido: Pix.*Davi/);
 });

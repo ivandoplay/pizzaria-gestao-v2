@@ -49,5 +49,5 @@
 - [x] Pagamento previsto não é apresentado como pagamento recebido.
 - [x] Entrega residencial e pedido WhatsApp não podem ser cancelados.
 - [x] Cancelamento de retirada/consumo local tem escopo restrito.
-- [ ] Fluxo cloud ponta a ponta validado em banco isolado.
-- [ ] Regressão visual/browser no head atual.
+- [ ] Fluxo cloud ponta a ponta validado com conta de delivery de teste; depende de credenciais dedicadas.
+- [x] Auditoria visual de todas as abas em light/dark e múltiplas larguras passou no commit `76b9a5edbbbb7f1538f6d0203c4b17c23d993b95`; não houve mudança posterior na UI deste módulo.

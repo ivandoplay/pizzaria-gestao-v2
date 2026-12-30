@@ -29,7 +29,7 @@
 
 ## Auditoria técnica
 
-- `src/interface/pages/tables.js` e `src/interface/pages/order-builder.js` cuidam da renderização.
+- `src/interface/pages/tables.js` e `src/interface/pages/order-builder.js` cuidam da renderização. O renderer de detalhe agora recebe corretamente as opções `ui`, corrigindo o acesso a `allowWhatsAppAttachment` que causava `ReferenceError` no fluxo de mesas.
 - `src/domain/tables.js` centraliza validação e ciclo de vida da mesa.
 - `src/domain/orders.js` centraliza inclusão, envio, cancelamento, pré-conta e pagamento local.
 - `app.js` ainda coordena estado do carrinho, handlers e persistência de operações cloud. A modularização visual não significa que todos os handlers já foram extraídos.
@@ -41,7 +41,7 @@
 - `test/tables-page.test.js`: mapa, filtros, total, escaping, estado de impressão, proteção de itens WhatsApp e disponibilidade do vínculo.
 - `tests/unit/orders.test.js`: estoque, envio, cancelamento individual/integral, pré-condições de pagamento.
 - `tests/unit/tables.test.js`: ciclo de vida de mesa, nomes duplicados, exclusão, filtros, totais e envio de novos lotes.
-- Validações SQL anteriores para vínculo WhatsApp foram executadas em transação com rollback; não houve persistência. A migration precisa ser revalidada no ambiente isolado antes de qualquer aplicação.
+- Validações SQL anteriores para vínculo WhatsApp foram executadas em transação com rollback; não houve persistência. As migrations relacionadas já foram aplicadas no projeto Supabase principal com autorização do coordenador; o fluxo cloud ponta a ponta ainda precisa de regressão controlada.
 
 ## Pontos que ainda exigem validação
 
@@ -62,4 +62,4 @@
 - [x] Preview demonstrativo não anuncia uma ação cloud indisponível.
 - [ ] Migration de vínculo e proteção validada novamente em banco isolado.
 - [ ] Fluxo cloud ponta a ponta validado com contas e pedidos de teste.
-- [ ] Auditoria visual/browser executada no head atual.
+- [x] Auditoria visual e navegador mobile passaram no commit `76b9a5edbbbb7f1538f6d0203c4b17c23d993b95`; o commit `ee46a895fb860d3922c54b693f90b2abfbfe54c3` posterior alterou apenas uma expectativa de teste, sem mudar o código da interface.

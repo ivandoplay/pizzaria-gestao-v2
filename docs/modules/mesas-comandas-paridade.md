@@ -128,3 +128,15 @@ O fluxo de pedido permanece acoplado ao `app.js` por decisão de segurança e pa
 - A validação SQL foi repetida com as migrations anteriores de cancelamento e aviso à cozinha aplicadas em sequência, seguida da nova migration, dentro de uma única transação revertida. Isso confirmou a compatibilidade com as funções dedicadas já existentes.
 
 - Na visualização da mesa, a modalidade operacional passa a ser consumo no local; a modalidade original do pedido WhatsApp continua registrada e é exibida separadamente para auditoria. O snapshot de vendas também mantém a origem WhatsApp.
+
+
+## Regra de modalidade e associação WhatsApp — esclarecimento do gerente (30/12/2026)
+
+- **Delivery:** entrega residencial; taxa de entrega aplicável conforme a regra comercial.
+- **Retirada:** cliente busca no estabelecimento; não cobra taxa de entrega e a preparação deve considerar embalagem para viagem.
+- **Consumo no local:** cliente consome no salão; não cobra taxa de entrega e a apresentação/recipiente deve ser própria para servir no estabelecimento.
+- A modalidade não é apenas um rótulo de cobrança: influencia a operação e a apresentação/preparação dos itens (por exemplo, batata frita em embalagem de viagem versus vasilha de serviço no salão).
+- A associação de pedido WhatsApp a uma mesa fica restrita a pedidos originalmente de **retirada** ou **consumo no local**. Pedidos originalmente de **delivery residencial** não podem ser convertidos em comanda de salão; devem continuar no fluxo de entrega, com endereço e taxa preservados.
+- Migration criada na branch: `202612300002_restrict_whatsapp_table_attachment_to_local_fulfillment.sql`. Ela restringe a allowlist do backend a `pickup` e `dine_in`; não foi aplicada em produção.
+- Teste automatizado de contrato da migration adicionado. A execução de CI ainda é necessária para confirmar.
+- Pendente de produto/implementação: configurar instruções de preparo/apresentação por modalidade no cadastro do produto ou em regra equivalente, para que itens como porções/batata frita indiquem embalagem de viagem versus recipiente do salão. Não inferir automaticamente recipientes ou custos sem cadastro explícito.

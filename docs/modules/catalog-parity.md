@@ -47,5 +47,5 @@
 - [x] Preços são centavos inteiros e validados por tamanho.
 - [x] Ingredientes são opcionais e não são inventados.
 - [x] Histórico de itens mantém nome/preço gravados.
-- [ ] Fluxos cloud de CRUD validados em banco isolado.
-- [ ] Regressão visual/browser no head atual.
+- [ ] Fluxos cloud de CRUD validados com conta Auth dedicada; não criar banco/branch adicional para este teste.
+- [x] Auditoria visual de todas as abas em light/dark e múltiplas larguras passou no commit `76b9a5edbbbb7f1538f6d0203c4b17c23d993b95`; não houve mudança posterior na UI deste módulo.

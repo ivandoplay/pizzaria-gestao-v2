@@ -69,7 +69,7 @@ export function buildTurnContext(state, cart, text, settings={}, personalDataPre
     price:Number.isSafeInteger(p.price) ? p.price : null,
     prices:object(p.prices) ? p.prices : {}
   }));
-  const history = recentDialogue(Array.isArray(settings.history) ? settings.history : []);
+  const history = recentDialogue(Array.isArray(settings.history) ? settings.history : [], {customer:cart?.customer,address:cart?.address,zone:cart?.zone});
   if (history.at(-1)?.role === "customer" && norm(history.at(-1)?.text) === norm(text)) history.pop();
   const knowledge = knowledgeCandidates(text,settings).slice(0,5).map(({id,question})=>({id,question}));
   const conversationContext=selectConversationContext({message:text,history,cart,hasAudio:settings.hasAudio===true,hasPhoto:settings.hasPhoto===true});

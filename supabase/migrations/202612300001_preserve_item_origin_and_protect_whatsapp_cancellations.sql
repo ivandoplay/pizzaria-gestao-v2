@@ -45,6 +45,9 @@ begin
   needle := '''price'',i.price,''note'',i.note,''sent'',i.sent_at is not null';
   if strpos(d,needle)=0 then raise exception 'Could not locate table item snapshot fields'; end if;
   d := replace(d,needle,'''price'',i.price,''note'',i.note,''source'',i.source,''sent'',i.sent_at is not null');
+  needle := '''channel'',case when o.channel=''salon'' then ''salão'' else ''delivery'' end,''ref''';
+  if strpos(d,needle)=0 then raise exception 'Could not locate sales snapshot fields'; end if;
+  d := replace(d,needle,'''channel'',case when o.channel=''salon'' then ''salão'' else ''delivery'' end,''source'',o.source,''ref''');
   execute d;
 end
 $migration$;

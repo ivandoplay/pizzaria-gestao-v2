@@ -1,0 +1,61 @@
+# Auditoria do módulo — WhatsApp e IA
+
+**Branch:** `feat/ai-autonomous-tool-loop-20261228`  
+**Escopo:** webhook Evolution, fila de entrada/saída, motor conversacional, provedores, ferramentas, privacidade e painel.
+
+## Comportamento técnico observado
+
+- Evolution API envia eventos diretamente para a Supabase Edge Function `pizza-flow-whatsapp`.
+- O handler valida segredo próprio, instância, normaliza eventos, enfileira, deduplica e drena eventos.
+- Mensagens de saída são reconhecidas para evitar loop.
+- Groq é usado somente para transcrição de áudio.
+- O motor de raciocínio tem adaptadores NVIDIA, OpenRouter e Kilo AI.
+- `providerOrder` retorna um principal e, opcionalmente, um secundário; a tentativa é sequencial.
+- OpenRouter/Kilo recebem filtros `data_collection: deny`, `zdr: true`, `require_parameters: true` e `allow_fallbacks: false`.
+- Contexto inclui apenas dados do pedido atual e histórico limitado; detalhes pessoais antigos são sanitizados antes de compor o histórico.
+- A confirmação do pedido é validada no servidor; o modelo não pode confirmar apenas por texto.
+- O carrinho é preservado quando o provedor falha ou o limite de ferramentas é atingido.
+- O scheduler e a fila persistente são responsáveis por recuperar eventos e mensagens pendentes.
+
+## Decisões de produto registradas
+
+- NVIDIA é o motor principal inicial.
+- Um único motor secundário pode ser escolhido entre OpenRouter e Kilo.
+- Groq permanece apenas para transcrição.
+- Não compartilhar memória entre pedidos.
+- Não relaxar filtros de privacidade para conseguir uma resposta gratuita.
+- A IA deve operar como agente autônomo, usando ferramentas e observando resultados, não como chatbot rígido.
+
+## Divergência que exige validação do coordenador
+
+A diretriz de produto diz que o atendimento deve ser 100% automatizado e não deve transferir a conversa para uma pessoa. O código tem proteções que ignoram `human.request` e `dialogueOutcome` retorna `handoff:false`, mas o esquema do orquestrador ainda declara `humanHandoffAvailable:true`, permite a intenção `handoff` e a interface conta conversas pausadas como “Em atendimento humano”.
+
+Não alterar esse comportamento sem confirmação do coordenador. A decisão precisa distinguir:
+- pausa manual da IA pelo administrador;
+- pedido do cliente para falar com uma pessoa;
+- transferência automática para atendente.
+
+## Pendências de validação
+
+1. Confirmar a regra final de pausa e eventual atendimento humano.
+2. Verificar com documentação atual dos provedores que filtros de privacidade e roteadores gratuitos são efetivamente suportados e aplicados.
+3. Testar principal indisponível → secundário; ambos indisponíveis; erro de esquema; timeout; limite de ferramentas; e nenhuma confirmação indevida.
+4. Testar áudio, texto, imagem de cardápio, eventos de saída e mensagens duplicadas.
+5. Verificar que logs não contêm telefone, endereço, mensagens ou conteúdo integral de prompt/resposta.
+6. Validar fila, lease, idempotência e recuperação após falha.
+7. Preservar a experiência conversacional aprovada; alterações de estilo, autonomia ou política devem passar pelo coordenador.
+8. A Edge Function ativa de produção não deve ser substituída sem autorização explícita.
+
+## Critérios de aceite
+
+- [x] Webhook valida segredo e instância.
+- [x] Entrada/saída usa fila e deduplicação.
+- [x] Groq é restrito a transcrição.
+- [x] Principal/secundário são executados em sequência.
+- [x] Privacidade é fail-closed para roteadores gratuitos.
+- [x] Confirmação final é validada pelo servidor.
+- [x] Falhas preservam o carrinho.
+- [ ] Política de pausa/handoff confirmada pelo coordenador.
+- [ ] Privacidade dos provedores verificada com documentação vigente.
+- [ ] Smoke test real dos provedores executado sem PII.
+- [ ] Edge Function homologada e autorizada antes de publicação.

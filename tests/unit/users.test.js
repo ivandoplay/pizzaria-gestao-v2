@@ -41,3 +41,24 @@ test("cannot deactivate admin", () => {
   const a = s.users[0];
   assert.throws(() => change(s, a, "toggleUser", { id: 1 }));
 });
+
+test("create user trims and validates the display name", () => {
+  const state = seed();
+  const actor = state.users[0];
+  const updated = change(state, actor, "user", {
+    name: "  Maria Silva  ",
+    username: "maria.silva",
+    role: "cash",
+  });
+  assert.equal(updated.users.at(-1).name, "Maria Silva");
+  assert.throws(() => change(seed(), actor, "user", {
+    name: "   ",
+    username: "usuario.valido",
+    role: "cash",
+  }));
+  assert.throws(() => change(seed(), actor, "user", {
+    name: "x".repeat(121),
+    username: "usuario.longo",
+    role: "cash",
+  }));
+});

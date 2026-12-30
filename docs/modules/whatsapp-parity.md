@@ -105,3 +105,11 @@ Não alterar esse comportamento sem confirmação do coordenador. A decisão pre
 - Testes de privacidade cobrem detecção, bloqueio pré-rede para NVIDIA/Kilo, OpenRouter sem ZDR-only e bloqueio de transcrição Groq sem ZDR.
 - CI no head `acd62803ab0a238529701f8329234714cff26756`: 64 testes unitários e 480 testes completos passaram, sem falhas; type-check Deno, webhook, build estático e isolamento do preview também passaram.
 - Nenhuma Edge Function foi publicada. `pizza-flow-whatsapp` em produção permanece na versão 120; nenhuma configuração Evolution foi alterada.
+
+## Endurecimento do segredo do webhook — 2026-12-30
+
+- O handler agora aceita exclusivamente `x-pf-webhook-secret` para validar o segredo próprio do webhook; não interpreta mais `Authorization: Bearer` como segredo alternativo.
+- Isso evita que uma configuração antiga de Evolution coloque o segredo próprio no cabeçalho `Authorization`, onde o gateway Supabase pode tentar interpretá-lo como chave de API.
+- O teste de regressão do webhook foi atualizado para enviar `apikey` pública e `x-pf-webhook-secret` separados.
+- A configuração Evolution preparada na branch já grava esses dois headers e verifica que não exista `Authorization` customizado.
+- Alteração feita somente na branch de desenvolvimento. Nenhuma Edge Function foi publicada e nenhuma configuração Evolution foi alterada.

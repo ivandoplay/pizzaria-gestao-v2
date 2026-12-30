@@ -8,7 +8,7 @@ const read=path=>readFileSync(new URL(path,import.meta.url),"utf8");
 const serviceMigration=read("../supabase/migrations/202612300001_autonomous_conversation_recovery.sql");
 const queueMigration=read("../supabase/migrations/202612300003_queue_autonomous_recovery.sql");
 const admin=read("../supabase/functions/pizza-flow-admin/index.ts");
-const ui=read("../app.js");
+const ui=read("../app.js");\nconst gateway=read("../server/gateway.js");\nconst core=read("../supabase/functions/_shared/core.js");
 
 test("the public conversational contract has no human handoff intent or tool",()=>{
  assert.equal(TURN_INTENTS.includes("handoff"),false);
@@ -44,3 +44,4 @@ test("admin and dashboard no longer expose a manual WhatsApp reply path",()=>{
  assert.doesNotMatch(admin,/human_reply|human_context|human_sent/);
  assert.doesNotMatch(ui,/human-reply|humanReply|handoffSettings|Transferência humana|Intervenção humana/);
 });
+\ntest("local gateway never labels paused conversations as human or pauses on technical errors",()=>{assert.doesNotMatch(gateway,/status="human"/);assert.match(gateway,/status="paused"/);assert.doesNotMatch(gateway,/if\(c\)c\.paused=true/);});\ntest("local core no longer requires a human handoff policy threshold",()=>{assert.doesNotMatch(core,/handoff_after/);assert.match(core,/Object\.keys\(v\)\.length===5/);});\n

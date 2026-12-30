@@ -32,9 +32,9 @@ set search_path = ''
 as $function$
 declare
   was_paused boolean;
-  busy_event text;
-  busy_until timestamptz;
-  pause_hours integer;
+  v_busy_event text;
+  v_busy_until timestamptz;
+  v_pause_hours integer;
 begin
   perform private.require_role('admin');
   if p_conversation_id is null or p_conversation_id <= 0 then
@@ -58,18 +58,18 @@ begin
   values (p_conversation_id)
   on conflict (conversation_id) do nothing;
 
-  select busy_event, busy_until
-    into busy_event, busy_until
-    from private.pf_threads
-   where conversation_id = p_conversation_id
+  select t.busy_event, t.busy_until
+    into v_busy_event, v_busy_until
+    from private.pf_threads t
+   where t.conversation_id = p_conversation_id
    for update;
 
-  if busy_event is not null and busy_until > now() then
+  if v_busy_event is not null and v_busy_until > now() then
     raise exception 'Aguarde o processamento da mensagem antes de alterar a conversa';
   end if;
 
   select coalesce(human_pause_hours, 12)
-    into pause_hours
+    into v_pause_hours
     from private.pf_config
    where id = true;
 
@@ -87,7 +87,7 @@ begin
      where id = p_conversation_id;
 
     update private.pf_threads
-       set pause_until = now() + make_interval(hours => pause_hours),
+       set pause_until = now() + make_interval(hours => v_pause_hours),
            draft = null
      where conversation_id = p_conversation_id;
   end if;

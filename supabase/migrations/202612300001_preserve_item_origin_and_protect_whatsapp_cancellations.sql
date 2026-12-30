@@ -1,8 +1,10 @@
--- Preserve the origin of every item and protect WhatsApp-confirmed items from salon cancellation.
+-- Keep WhatsApp order and item provenance when integrating an order into a salon table.
+-- The original order ID and kitchen print job are preserved; no duplicate order/items are created.
 begin;
 
 alter table public.pf_items
-  add column if not exists source text not null default 'salon';
+  add column if not exists source text not null default 'salon'
+  check (source in ('salon','whatsapp'));
 
 update public.pf_items i
    set source = case when o.source='whatsapp' then 'whatsapp' else 'salon' end
@@ -11,50 +13,106 @@ update public.pf_items i
    and i.source is distinct from case when o.source='whatsapp' then 'whatsapp' else 'salon' end;
 
 do $migration$
-declare d text;
+declare
+  d text;
+  needle text;
+  replacement text;
 begin
-  -- New items inherit the order origin; WhatsApp items remain protected even
-  -- when the order is later attached to a table.
+  -- Items created by the WhatsApp intake are sent immediately and inherit WhatsApp
+  -- provenance. Later items added by the waiter are unsent and remain salon-origin.
   d := pg_get_functiondef('private.pf_add_catalog_item(bigint,jsonb,boolean)'::regprocedure);
-  if strpos(d,'insert into public.pf_items(order_id,product_id,second_id,extra_ids,flavor_ids,pizza_size,name,price,qty,note,sent_at)')=0 then
-    raise exception 'Could not locate pf_add_catalog_item insert';
-  end if;
-  d := replace(d,
-    'insert into public.pf_items(order_id,product_id,second_id,extra_ids,flavor_ids,pizza_size,name,price,qty,note,sent_at)',
-    'insert into public.pf_items(order_id,product_id,second_id,extra_ids,flavor_ids,pizza_size,name,price,qty,note,sent_at,source)');
-  d := replace(d,
-    'case when p_sent then now() end) returning id into result;',
-    'case when p_sent then now() end,coalesce((select case when source=''whatsapp'' then ''whatsapp'' else ''salon'' end from public.pf_orders where id=p_order),''salon'')) returning id into result;');
+  needle := 'insert into public.pf_items(order_id,product_id,second_id,extra_ids,flavor_ids,pizza_size,name,price,qty,note,sent_at)';
+  if strpos(d,needle)=0 then raise exception 'Could not locate pf_add_catalog_item insert'; end if;
+  d := replace(d,needle,needle||',source');
+  needle := 'case when p_sent then now() end) returning id into result;';
+  replacement := 'case when p_sent then now() end,case when p_sent and exists(select 1 from public.pf_orders where id=p_order and source=''whatsapp'') then ''whatsapp'' else ''salon'' end) returning id into result;';
+  if strpos(d,needle)=0 then raise exception 'Could not locate pf_add_catalog_item values'; end if;
+  d := replace(d,needle,replacement);
   execute d;
 
-  -- A WhatsApp-origin item cannot be cancelled individually.
+  -- Protect WhatsApp-origin items even after their parent order is attached to a table.
   d := pg_get_functiondef('private.pf_cancel_item(bigint,text)'::regprocedure);
-  if strpos(d,'if not found then raise exception ''Item inválido''; end if;')=0 then
-    raise exception 'Could not locate pf_cancel_item item guard';
-  end if;
-  d := replace(d,
-    'if not found then raise exception ''Item inválido''; end if;',
-    'if not found then raise exception ''Item inválido''; end if; if item.source=''whatsapp'' then raise exception ''Itens de pedidos confirmados pelo WhatsApp não podem ser cancelados''; end if;');
+  needle := 'if not found then raise exception ''Item inválido''; end if;';
+  if strpos(d,needle)=0 then raise exception 'Could not locate pf_cancel_item item validation'; end if;
+  d := replace(d,needle,needle||' if item.source=''whatsapp'' then raise exception ''Itens de pedidos confirmados pelo WhatsApp não podem ser cancelados''; end if;');
   execute d;
 
-  -- Whole-tab cancellation is blocked while any WhatsApp item remains active.
-  d := pg_get_functiondef('private.pf_cancel_salon_order(bigint,bigint,text)'::regprocedure);
-  if strpos(d,'-- Lock active item rows after the parent order')=0 then
-    raise exception 'Could not locate pf_cancel_salon_order item lock';
-  end if;
-  d := replace(d,
-    '-- Lock active item rows after the parent order',
-    'if exists(select 1 from public.pf_items where order_id=p_order and cancelled_at is null and source=''whatsapp'') then raise exception ''A comanda contém itens de pedido confirmado pelo WhatsApp. Cancele apenas itens adicionados pelo salão ou mantenha a comanda''; end if;\n\n  -- Lock active item rows after the parent order');
-  execute d;
-
-  -- Expose item origin to the UI so protected items have no cancel action.
+  -- Expose item and order origin to the table UI and preserve delivery metadata.
   d := pg_get_functiondef('private.pf_snapshot()'::regprocedure);
-  if strpos(d,'''note'',i.note,''sent'',i.sent_at is not null')=0 then
-    raise exception 'Could not locate table item snapshot fields';
+  needle := '''id'',t.id,''name'',t.name,''orderId'',o.id,''items''';
+  if strpos(d,needle)=0 then raise exception 'Could not locate table snapshot fields'; end if;
+  d := replace(d,needle,'''id'',t.id,''name'',t.name,''orderId'',o.id,''source'',o.source,''fulfillment'',o.fulfillment,''items''');
+  needle := '''price'',i.price,''note'',i.note,''sent'',i.sent_at is not null';
+  if strpos(d,needle)=0 then raise exception 'Could not locate table item snapshot fields'; end if;
+  d := replace(d,needle,'''price'',i.price,''note'',i.note,''source'',i.source,''sent'',i.sent_at is not null');
+  execute d;
+end
+$migration$;
+
+do $migration$
+declare
+  d text;
+  needle text;
+  addition text := $actions$
+ when 'attachWhatsAppOrder' then
+  perform private.require_role('admin','cash','waiter');
+  select * into sh from public.pf_shifts where closed_at is null;
+  perform 1 from public.pf_tables where id=(p_payload->>'table')::bigint and active for update;
+  if not found then raise exception 'Mesa inválida'; end if;
+  if exists(select 1 from public.pf_orders where table_id=(p_payload->>'table')::bigint and channel='salon' and status='open') then
+   raise exception 'Esta mesa já possui uma comanda aberta. Finalize-a antes de vincular outro pedido';
   end if;
-  d := replace(d,
-    '''note'',i.note,''sent'',i.sent_at is not null',
-    '''note'',i.note,''source'',i.source,''sent'',i.sent_at is not null');
+  select * into o from public.pf_orders
+   where id=(p_payload->>'orderId')::bigint
+     and channel='delivery'
+     and source='whatsapp'
+     and status='confirmed'
+     and table_id is null
+     and driver_id is null
+     and fulfillment in ('delivery','pickup','dine_in')
+   for update;
+  if not found then raise exception 'Pedido WhatsApp não encontrado, já vinculado, pago, despachado ou indisponível'; end if;
+  if exists(select 1 from public.pf_payments where order_id=o.id) then
+   raise exception 'Este pedido já possui pagamento e não pode ser vinculado a uma mesa';
+  end if;
+  if not exists(select 1 from public.pf_items where order_id=o.id and cancelled_at is null) then
+   raise exception 'O pedido não possui itens ativos';
+  end if;
+  update public.pf_orders
+     set channel='salon',
+         table_id=(p_payload->>'table')::bigint,
+         status='open',
+         table_name_at_order=(select name from public.pf_tables where id=(p_payload->>'table')::bigint)
+   where id=o.id;
+
+ when 'cancelSalonOrder' then
+  perform private.require_role('admin','cash','waiter');
+  select * into o from public.pf_orders
+   where id=(p_payload->>'orderId')::bigint
+     and table_id=(p_payload->>'table')::bigint
+     and channel='salon'
+     and status='open'
+   for update;
+  if not found then raise exception 'Comanda alterada ou indisponível; atualize a tela'; end if;
+  if nullif(trim(p_payload->>'reason'),'') is null then raise exception 'Informe o motivo do cancelamento'; end if;
+  if exists(select 1 from public.pf_items where order_id=o.id and cancelled_at is null and source='whatsapp') then
+   raise exception 'A comanda contém itens protegidos do WhatsApp. Cancele somente itens adicionados pelo salão';
+  end if;
+  for item_row in
+   select * from public.pf_items where order_id=o.id and cancelled_at is null order by id for update
+  loop
+   perform private.pf_cancel_item(item_row.id,left(p_payload->>'reason',400));
+  end loop;
+  update public.pf_orders set status='cancelled',failure_reason=left(p_payload->>'reason',400) where id=o.id;
+$actions$;
+begin
+  d := pg_get_functiondef('private.pf_action(text,jsonb,uuid)'::regprocedure);
+  needle := ' when ''bill'' then';
+  if strpos(d,needle)=0 then raise exception 'Could not locate pf_action insertion point'; end if;
+  if strpos(d,'when ''attachWhatsAppOrder'' then')>0 or strpos(d,'when ''cancelSalonOrder'' then')>0 then
+    raise exception 'Target pf_action cases already exist; review migration';
+  end if;
+  d := replace(d,needle,addition||needle);
   execute d;
 end
 $migration$;

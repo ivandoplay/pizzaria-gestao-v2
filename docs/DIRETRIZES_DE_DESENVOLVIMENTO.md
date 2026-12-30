@@ -331,3 +331,12 @@ Uma caixa marcada como `[x]` significa que o comportamento foi encontrado no có
 - Auditoria final de referências SQL confirmou que todos os helpers chamados por `private.pf_action` existem. O projeto principal está saudável e registra 58 migrations.
 
 - Avaliação sintética interna NVIDIA: turno de conversa no endpoint de laboratório retornou HTTP 200 do provedor, `modelUsed=true` e atualizou o carrinho fictício com pizza média de calabresa. Não houve persistência de pedido nem envio pelo WhatsApp.
+
+
+## Isolamento do modo de homologação WhatsApp — 2026-12-30
+
+- Migration `202612300009_add_test_sender_allowlist.sql` adiciona `private.pf_config.test_numbers`, lista dedicada de números normalizados autorizados durante `test_mode`.
+- Edge Function `pizza-flow-whatsapp` v123 aplica bloqueio fail-closed antes de enfileirar mensagens: allowlist vazia ou remetente não autorizado não segue para a IA.
+- Configuração atual: IA habilitada somente em modo de teste, com um único remetente autorizado; confirmação/persistência de pedidos reais permanece desativada.
+- Teste sintético de remetente não autorizado retornou HTTP 200 e `test_sender_blocked`; nenhum pedido foi criado.
+- GitHub CI e validação passaram no commit `8b0eaf6678ee6ddd407e2d44f39b77afadd48aa7`. A conversa real autorizada aguarda a primeira mensagem do número de homologação.

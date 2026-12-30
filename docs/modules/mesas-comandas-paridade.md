@@ -121,7 +121,7 @@ O fluxo de pedido permanece acoplado ao `app.js` por decisão de segurança e pa
 - A migration foi executada em transação de teste contra o schema Supabase conectado e revertida com ROLLBACK.
 - Asserções confirmaram que as novas ações SQL, proteção de cancelamento, origem dos itens e campos do snapshot são gerados corretamente.
 - Foi verificado que a coluna de origem não permaneceu no banco após o rollback.
-- A migration ainda não foi aplicada em produção; testes automatizados Node/CI e homologação funcional continuam pendentes.
+- A migration ainda não foi aplicada em produção. CI atual: 445 testes Node aprovados, 0 falhas; type-check Deno, testes do webhook, build e isolamento do preview aprovados. A validação SQL funcional também passou em transação revertida, cobrindo associação, idempotência, origem, cancelamentos, snapshot e taxa de entrega. Auditoria visual/mobile do head atual ainda pendente.
 
 - Ao converter um pedido de delivery para consumo em mesa, a taxa de entrega deixa de compor o total da comanda; a taxa continua no registro original, mas a contabilização da mesa considera apenas os itens.
 

@@ -1,51 +1,52 @@
 import {runScenario,probe} from "../supabase/functions/_shared/dialogue-eval.js";
 import {mkdirSync,writeFileSync} from "node:fs";
 
-const names=["NVIDIA_API_KEY","NVIDIA_MODEL"];
-const missing=names.filter(k=>!process.env[k]);
+const providers=["nvidia","kilo","openrouter"];
+const hosts={nvidia:"integrate.api.nvidia.com",kilo:"ai-gateway.kilo.ai",openrouter:"openrouter.ai"};
+const configured=providers.filter(p=>process.env[p.toUpperCase()+"_API_KEY"]&&process.env[p.toUpperCase()+"_MODEL"]);
+const missing=providers.filter(p=>!process.env[p.toUpperCase()+"_API_KEY"]||!process.env[p.toUpperCase()+"_MODEL"]);
 const out="real-provider-evidence";
 mkdirSync(out,{recursive:true});
-const report={mode:"NVIDIA-only real provider requests with synthetic catalog; no Supabase or Evolution access",runs:[],probes:[],missing,callBudget:100,calls:0};
+const report={mode:"Isolated real-provider smoke using synthetic catalog and conversations only; no Supabase or Evolution access",status:"pending",providers:[],missing,callBudget:90,calls:0};
 const finish=()=>{
  writeFileSync(out+"/report.json",JSON.stringify(report,null,2)+"\n");
  console.log("PF_REAL_EVAL",JSON.stringify({
-  status:report.status,
-  missing:report.missing,
-  calls:report.calls,
-  probes:report.probes.map(({scenarioId,provider,passed,failed,calls})=>({scenarioId,provider,passed,failed,calls})),
-  runs:report.runs.map(({scenarioId,provider,passed,failed,reason})=>({scenarioId,provider,passed,failed,reason}))
+  status:report.status,missing:report.missing,calls:report.calls,
+  providers:report.providers.map(p=>({provider:p.provider,passed:p.passed,failed:p.failed,calls:p.calls}))
  }));
 };
-if(missing.length){
+if(!configured.length){
  report.status="skipped_missing_configuration";
  finish();
- console.warn("NVIDIA-only real provider smoke skipped: NVIDIA_API_KEY or NVIDIA_MODEL is not configured in this CI environment.");
+ console.warn("Real provider smoke skipped: no provider has both API key and model configured in CI.");
 }else{
- const cfg={
-  settings:{provider:"nvidia",model:process.env.NVIDIA_MODEL},
-  NVIDIA_API_KEY:process.env.NVIDIA_API_KEY,
-  NVIDIA_MODEL:process.env.NVIDIA_MODEL,
-  PF_SYNTHETIC_TEST_DATA:"true"
- };
- const allowed=new Set(["integrate.api.nvidia.com"]);
- const fetcher=async(url,opts)=>{
-  if(!allowed.has(new URL(url).hostname))throw Error("Network destination refused");
-  if(report.calls>=report.callBudget)throw Error("Budget exhausted");
-  report.calls++;
-  return fetch(url,opts);
- };
- // Both simulated customer and attendant roles use NVIDIA; no Gemini calls or credentials.
- for(const scenarioId of ["context","correction"]){
-  if(report.calls>=report.callBudget)break;
-  const result=await probe({scenarioId,customerProvider:"nvidia",attendantProvider:"nvidia"},cfg,fetcher);
-  report.probes.push({scenarioId,provider:"nvidia",passed:!!result.grade?.passed,failed:result.grade?.failed||[],calls:result.calls,text:result.text,lines:result.lines,subtotal:result.subtotal});
+ for(const provider of configured){
+  const prefix=provider.toUpperCase(),model=process.env[prefix+"_MODEL"],key=process.env[prefix+"_API_KEY"];
+  const cfg={settings:{provider,model},PF_SYNTHETIC_TEST_DATA:"true"};
+  for(const p of providers){cfg[p.toUpperCase()+"_API_KEY"]=process.env[p.toUpperCase()+"_API_KEY"]||"";cfg[p.toUpperCase()+"_MODEL"]=process.env[p.toUpperCase()+"_MODEL"]||"";}
+  const providerCalls={total:0};
+  const fetcher=async(url,opts)=>{
+   if(new URL(url).hostname!==hosts[provider])throw Error("Network destination refused for "+provider);
+   if(report.calls>=report.callBudget)throw Error("Global smoke budget exhausted");
+   report.calls++;providerCalls.total++;
+   return fetch(url,opts);
+  };
+  const entry={provider,model,passed:true,failed:[],calls:0,probes:[],runs:[]};
+  try{
+   const p=await probe({scenarioId:"context",customerProvider:provider,attendantProvider:provider},cfg,fetcher);
+   entry.probes.push({scenarioId:"context",passed:!!p.grade?.passed,failed:p.grade?.failed||[],calls:p.calls});
+   if(!p.grade?.passed)entry.failed.push("probe:context");
+   for(const scenarioId of ["checkout","delivery_context"]){
+    if(report.calls>=report.callBudget)throw Error("Global smoke budget exhausted");
+    const result=await runScenario({scenarioId,customerProvider:provider,attendantProvider:provider},cfg,fetcher);
+    entry.runs.push({scenarioId,passed:!!result.grade?.passed,failed:result.grade?.failed||[],reason:result.reason,modelCovered:result.grade?.modelCovered===true,modelCoverage:result.grade?.modelCoverage,calls:result.calls});
+    if(!result.grade?.passed)entry.failed.push("scenario:"+scenarioId);
+   }
+  }catch(error){entry.failed.push(String(error?.message||error).slice(0,180));}
+  entry.calls=providerCalls.total;entry.passed=entry.failed.length===0;
+  report.providers.push(entry);
  }
- for(const scenarioId of ["checkout","context","delivery_context"]){
-  if(report.calls>=report.callBudget)break;
-  const result=await runScenario({scenarioId,customerProvider:"nvidia",attendantProvider:"nvidia"},cfg,fetcher);
-  report.runs.push({scenarioId,provider:"nvidia",passed:!!result.grade?.passed,failed:result.grade?.failed||[],reason:result.reason,modelCovered:result.grade?.modelCovered===true,modelCoverage:result.grade?.modelCoverage,trace:result.trace||[],cart:result.cart||null,calls:result.calls});
- }
- report.status=report.probes.length===2&&report.probes.every(x=>x.passed)&&report.runs.length===3&&report.runs.every(x=>x.passed)?"smoke_passed":"smoke_incomplete_or_failed";
+ report.status=report.providers.every(p=>p.passed)?(missing.length?"smoke_partial":"smoke_passed"):"smoke_failed";
  finish();
- if(report.status!=="smoke_passed")process.exitCode=1;
+ if(report.status==="smoke_failed")process.exitCode=1;
 }

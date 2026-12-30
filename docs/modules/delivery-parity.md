@@ -51,3 +51,12 @@
 - [x] Cancelamento de retirada/consumo local tem escopo restrito.
 - [ ] Fluxo cloud ponta a ponta validado com conta de delivery de teste; depende de credenciais dedicadas.
 - [x] Auditoria visual de todas as abas em light/dark e múltiplas larguras passou no commit `76b9a5edbbbb7f1538f6d0203c4b17c23d993b95`; não houve mudança posterior na UI deste módulo.
+
+
+## Recuperação dos helpers de ações — 2026-12-30
+
+- Restaurados no banco principal os helpers que o roteador `private.pf_action` já chamava, mas que estavam ausentes: `pf_dispatch`, `pf_delivered`, `pf_failed` e `pf_pickup_pay`.
+- Despacho valida caixa aberto, entregador ativo e fulfillment `delivery`; falhas mantêm o entregador vinculado e permitem redispatch; confirmação valida método, valor recebido e vínculo do motorista.
+- `pickupPay` aceita `pickup` e `dine_in`, sem taxa de entrega, e gera comprovante quando solicitado.
+- Migrations 57 e 58 foram testadas em transação com rollback. Os cenários de despacho, falha, redispatch, entrega paga, retirada paga e consumo local pago passaram; zero dados sintéticos persistidos.
+- O teste cloud com contas reais de cada papel e a impressora física continuam pendentes.

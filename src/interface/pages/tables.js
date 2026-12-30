@@ -124,7 +124,7 @@ function renderDetail(state, table, actor) {
       </article>
     </div>
     <section class="detail-actions section">
-      ${canManage && !table.orderId && !items.length ? button("Vincular pedido WhatsApp", "attachWhatsAppOrder", table.id, "receive-control attach-whatsapp-order-control") : ""}
+      ${canManage && ui.allowWhatsAppAttachment !== false && !table.orderId && !items.length ? button("Vincular pedido WhatsApp", "attachWhatsAppOrder", table.id, "receive-control attach-whatsapp-order-control") : ""}
       ${canManage ? button("+ Adicionar novo pedido", "newOrder", "", "primary new-order-control") : ""}
       ${pending && canManage ? button("Enviar pendentes (" + pending + ")", "send", "", "receive-control") : ""}
       ${items.length && canManage

@@ -103,5 +103,5 @@ Não alterar esse comportamento sem confirmação do coordenador. A decisão pre
 - `PF_SYNTHETIC_TEST_DATA` existe somente como autorização explícita para fixtures sintéticas dos testes; não é incluído pela configuração de produção da Edge Function.
 - Limite importante: a detecção por padrões é uma camada determinística de redução de risco, não um classificador DLP completo. Não afirmar que reconhece toda forma possível de dado pessoal. A proteção adicional é não incluir dados persistidos desnecessários no prompt e exigir rota ZDR-only para conteúdo reconhecido como pessoal.
 - Testes de privacidade cobrem detecção, bloqueio pré-rede para NVIDIA/Kilo, OpenRouter sem ZDR-only e bloqueio de transcrição Groq sem ZDR.
-- CI no head `acd62803ab0a238529701f8329234714cff26756`: 61 testes focados e 477 testes completos passaram, sem falhas; type-check Deno, webhook, build estático e isolamento do preview também passaram.
+- CI no head `acd62803ab0a238529701f8329234714cff26756`: 64 testes unitários e 480 testes completos passaram, sem falhas; type-check Deno, webhook, build estático e isolamento do preview também passaram.
 - Nenhuma Edge Function foi publicada. `pizza-flow-whatsapp` em produção permanece na versão 120; nenhuma configuração Evolution foi alterada.

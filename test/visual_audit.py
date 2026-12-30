@@ -68,7 +68,7 @@ try:
                 screens.append(capture(page,f"{width}-{tab}"))
             for tab in ["overview","conversas","galeria","personalidade","conexoes"]:
                 action(page,"aiTab",tab)
-                expect(page.locator('.ai-workspace-tabs button.active')).to_have_count(1)
+                expect(page.locator('[data-action="aiTab"].active')).to_have_count(1)
                 if tab=="personalidade": expect(page.locator(".pf-memory-row article")).to_have_count(4)
                 ai.append(capture(page,f"{width}-ai-{tab}"))
             action(page,"theme")

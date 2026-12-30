@@ -68,6 +68,7 @@ export function render(state, actor, actions = {}, ui = {}) {
       <div class="line-copy">
         <strong>#${id} · ${esc(job.title)}</strong>
         <small>${esc(job.kind)} · ${esc(formatDate(job.at ?? job.created_at))}</small>
+        ${job.detail ? `<small class="print-detail">${esc(job.detail)}</small>` : ""}
       </div>
       <div class="row record-actions">
         <span class="pill ${status.tone}">${esc(status.label)}</span>

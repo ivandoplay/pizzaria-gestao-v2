@@ -18,9 +18,9 @@
 2. O administrador não pode editar ou desativar a própria conta por essa tela.
 3. Alterações de perfil usam nome e papel anteriores como precondição, evitando sobrescrever silenciosamente uma edição concorrente.
 4. Não é permitido mudar de/para `print_agent`.
-5. Não é permitido alterar o papel de entregador com pedido em andamento.
-6. Não é permitido desativar entregador enquanto houver pedido atribuído com status `out`.
-7. A proteção de desativação existe no domínio local e na transação SQL. A interface consulta o estado atual e apresenta aviso antes da mutação; se surgir uma entrega concorrente, o backend continua bloqueando e a interface orienta atualizar a tela.
+5. Não é permitido alterar o papel de entregador enquanto houver entrega atribuída com status `out` ou `failed`.
+6. Não é permitido desativar entregador enquanto houver entrega atribuída com status `out` ou `failed`.
+7. A proteção de desativação existe no domínio local, na interface e no banco. Triggers transacionais devem serializar a desativação/perda do papel de entregador com a atribuição ou reabertura de entregas; o backend continua sendo a autoridade final.
 
 ## Segurança e persistência
 
@@ -36,14 +36,15 @@
 - Busca e filtro por papel preservados pelos listeners globais.
 - Conteúdo dinâmico escapado antes de renderizar HTML.
 - Nome local normalizado e validado entre 1 e 120 caracteres.
-- Modal de bloqueio de desativação informa o motivo, quantidade e IDs das entregas; confirma que nenhuma alteração foi aplicada.
-- Barreira transacional no banco protege contra corrida entre snapshot e mutação.
+- Modal de bloqueio de desativação informa o motivo, quantidade e IDs das entregas `out` ou `failed`; confirma que nenhuma alteração foi aplicada.
+- Triggers transacionais no banco protegem contra corrida entre desativação/alteração de papel e atribuição/reabertura de entrega.
 
 ## Testes
 
 - `test/users-page.test.js`: indicadores, ações, busca/filtro, escaping, perfil de impressão e ausência de ação administrativa para papel sem permissão.
 - `test/app.test.js`: integração da rota modular, preservação de busca/filtro e aviso de bloqueio.
-- `test/core.test.js`: nome obrigatório/tamanho máximo, bloqueio com duas entregas em andamento e liberação após conclusão/regularização.
+- `test/core.test.js`: bloqueio para `out` e `failed`, bloqueio de mudança de papel com entrega `failed` e liberação após conclusão.
+- Migration de proteção transacional: deve ser validada em banco isolado antes de qualquer aplicação em produção.
 - CI no head anterior à integração de Impressão: 413 testes passaram; validação, build, auditoria visual e navegador mobile passaram. O head atual precisa concluir os workflows após a última alteração da fila de impressão.
 
 ## Critérios de aceite
@@ -54,6 +55,6 @@
 - [x] Agente de impressão mantém restrições de perfil.
 - [x] Criação cloud continua usando endpoint autenticado e senha mínima de 12 caracteres.
 - [x] Dados dinâmicos são escapados.
-- [x] Desativação não deixa entrega em andamento sem responsável.
+- [x] Desativação não deixa entrega `out` ou `failed` sem responsável.
 - [x] Aviso acessível explica o bloqueio e identifica entregas pendentes.
 - [ ] Regressão real com contas Auth de cada papel em ambiente isolado.

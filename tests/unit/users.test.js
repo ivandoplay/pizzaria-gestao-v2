@@ -62,3 +62,21 @@ test("create user trims and validates the display name", () => {
     role: "cash",
   }));
 });
+
+test("cannot deactivate a driver with deliveries in progress", () => {
+  const state = seed();
+  const actor = state.users[0];
+  const driver = state.users.find((user) => user.role === "driver");
+  state.deliveries = [{ id: 81, driver: driver.id, status: "out" }, { id: 82, driver: driver.id, status: "out" }];
+  assert.throws(() => change(state, actor, "toggleUser", { id: driver.id }), /2 entrega\(s\) em andamento.*Conclua ou regularize/);
+  assert.equal(state.users.find((user) => user.id === driver.id).active, true);
+});
+
+test("can deactivate a driver after all deliveries leave in-progress state", () => {
+  const state = seed();
+  const actor = state.users[0];
+  const driver = state.users.find((user) => user.role === "driver");
+  state.deliveries = [{ id: 81, driver: driver.id, status: "delivered" }];
+  const updated = change(state, actor, "toggleUser", { id: driver.id });
+  assert.equal(updated.users.find((user) => user.id === driver.id).active, false);
+});

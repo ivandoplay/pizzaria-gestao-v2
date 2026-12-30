@@ -64,6 +64,6 @@
 - [ ] Fluxo cloud ponta a ponta validado com contas e pedidos de teste; depende de contas Auth dedicadas e janela de homologação.
 - [x] Auditoria visual e navegador mobile passaram no commit `76b9a5edbbbb7f1538f6d0203c4b17c23d993b95`; o commit `ee46a895fb860d3922c54b693f90b2abfbfe54c3` posterior alterou apenas uma expectativa de teste, sem mudar o código da interface.
 
-- [ ] Repetir a verificação visual do fluxo de mesas no head atual após a correção de encaminhamento das opções `ui` ao renderer; o teste automatizado e o build passaram, mas a inspeção visual registrada é anterior.
+- [x] Inspeção visual/browser após a correção de encaminhamento de opções `ui`: auditoria passou em 320×568, 390×844, 768×1024 e 1280×800; sem overflow horizontal ou erros JavaScript.
 
 - CI no head `acd62803ab0a238529701f8329234714cff26756`: 64 testes unitários e 480 testes completos passaram, sem falhas; build e validação também passaram.

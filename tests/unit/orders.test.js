@@ -46,11 +46,13 @@ test("cancelling an item already sent creates a kitchen cancellation ticket", ()
   s = change(s, a, "open", { initial: 10000 });
   s = change(s, a, "add", { table: 1, product: 6, qty: 2 });
   s = change(s, a, "send", { table: 1 });
+  assert.equal(s.jobs.at(-1).lines[0], "CONSUMO NO LOCAL");
   const itemId = s.tables[0].items[0].id;
   s = change(s, a, "cancel", { table: 1, item: itemId, reason: "Cliente desistiu" });
   const cancellation = s.jobs.find(job => job.title.includes("CANCELAMENTO"));
   assert.ok(cancellation);
   assert.equal(cancellation.kind, "kitchen");
+  assert.equal(cancellation.lines[0], "CONSUMO NO LOCAL");
   assert.match(cancellation.lines.join(" "), /CANCELAR PREPARO/);
   assert.match(cancellation.lines.join(" "), /2x/);
   assert.match(cancellation.lines.join(" "), /Cliente desistiu/);
@@ -75,6 +77,7 @@ test("cancelling a full salon tab restores stock and notifies kitchen for sent i
   assert.equal(s.tables[0].items.length, 0);
   assert.equal(s.jobs.filter(job => job.title.includes("CANCELAMENTO")).length, 1);
   const cancellation = s.jobs.find(job => job.title.includes("CANCELAMENTO"));
+  assert.equal(cancellation.lines[0], "CONSUMO NO LOCAL");
   assert.match(cancellation.lines.join(" "), /2x Coca-Cola/);
   assert.match(cancellation.lines.join(" "), /Cliente desistiu/);
   const audit = s.audit.at(-1);

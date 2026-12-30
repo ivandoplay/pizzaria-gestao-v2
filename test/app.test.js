@@ -177,6 +177,7 @@ test("rota de Mesas usa renderizador modular em mapa e detalhe, preservando carr
   const appSource = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   assert.match(appSource, /attachWhatsAppOrder/);
   assert.match(appSource, /Código do pedido/);
+  assert.match(appSource, /isSalon=\[\x27sendBatch\x27,\x27pay\x27,\x27attachWhatsAppOrder\x27\]/);
   app.set("waiter", "tables", "order");
   assert.match(app.view(), /Novo pedido/);
 });

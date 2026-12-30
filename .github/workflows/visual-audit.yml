@@ -6,6 +6,8 @@ on:
       - 'app.js'
       - 'style.css'
       - 'test/visual_audit.py'
+      - 'src/**'
+      - 'tests/unit/**'
       - '.github/workflows/visual-audit.yml'
   pull_request:
   workflow_dispatch:

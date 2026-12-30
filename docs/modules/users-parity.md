@@ -37,14 +37,14 @@
 - Conteúdo dinâmico escapado antes de renderizar HTML.
 - Nome local normalizado e validado entre 1 e 120 caracteres.
 - Modal de bloqueio de desativação informa o motivo, quantidade e IDs das entregas `out` ou `failed`; confirma que nenhuma alteração foi aplicada.
-- Triggers transacionais no banco protegem contra corrida entre desativação/alteração de papel e atribuição/reabertura de entrega.
+- Migration com triggers transacionais foi criada para proteger contra corrida entre desativação/alteração de papel e atribuição/reabertura de entrega; ainda aguarda validação em banco isolado.
 
 ## Testes
 
 - `test/users-page.test.js`: indicadores, ações, busca/filtro, escaping, perfil de impressão e ausência de ação administrativa para papel sem permissão.
 - `test/app.test.js`: integração da rota modular, preservação de busca/filtro e aviso de bloqueio.
 - `test/core.test.js`: bloqueio para `out` e `failed`, bloqueio de mudança de papel com entrega `failed` e liberação após conclusão.
-- Migration de proteção transacional: deve ser validada em banco isolado antes de qualquer aplicação em produção.
+- Migration de proteção transacional: criada na branch; validação em banco isolado ainda pendente. Não aplicar em produção.
 - CI no head anterior à integração de Impressão: 413 testes passaram; validação, build, auditoria visual e navegador mobile passaram. O head atual precisa concluir os workflows após a última alteração da fila de impressão.
 
 ## Critérios de aceite
@@ -55,6 +55,6 @@
 - [x] Agente de impressão mantém restrições de perfil.
 - [x] Criação cloud continua usando endpoint autenticado e senha mínima de 12 caracteres.
 - [x] Dados dinâmicos são escapados.
-- [x] Desativação não deixa entrega `out` ou `failed` sem responsável.
+- [ ] Desativação não deixa entrega `out` ou `failed` sem responsável (testes locais adicionados; falta validar a migration em banco isolado).
 - [x] Aviso acessível explica o bloqueio e identifica entregas pendentes.
 - [ ] Regressão real com contas Auth de cada papel em ambiente isolado.

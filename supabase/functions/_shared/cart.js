@@ -2152,6 +2152,13 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   : stored&&Array.isArray(stored.items)?{...empty(),...JSON.parse(JSON.stringify(stored))}:empty();
  if(settings.upsell===false)cart.offered=true;
  if(!cart.mode&&(cart.address||cart.zone))cart.mode="delivery";
+ // Short, unambiguous fulfillment answers must not spend a model round.
+ // This also keeps checkout moving when the provider returns an oversized response.
+ const requestedMode=cart.items.length?fulfillmentChoice(text):null;
+ if(requestedMode){
+  applyMode(cart,requestedMode);
+  return {...finishSelection(state,cart),rule:"deterministic_fulfillment_choice",fallback:false,modelUsed:false};
+ }
  const toolResults=[];
  const executedActions=new Set();
  const actionAttempts=new Map();
@@ -2159,7 +2166,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  const productId=value=>Number.isSafeInteger(value)?value:state.products.find(p=>norm(p.name)===norm(String(value||""))&&available(p))?.id??null;
  let lastDecision=null;
  for(let round=0;round<AI_AUTONOMY_LIMITS.maxModelRounds;round++){
-  const turnSettings={...settings,toolResults:toolResults.slice(-12),reasoningEffort:"high",agentRuntime:{
+  const turnSettings={...settings,toolResults:toolResults.slice(-12),reasoningEffort:selectReasoningEffort({cart,text,toolResults}),agentRuntime:{
    mode:"autonomous",modelRound:round+1,maxModelRounds:AI_AUTONOMY_LIMITS.maxModelRounds,
    toolActionsUsed:totalToolActions,maxToolActions:AI_AUTONOMY_LIMITS.maxToolActions
   }};

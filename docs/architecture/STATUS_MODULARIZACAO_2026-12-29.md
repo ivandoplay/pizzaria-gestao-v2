@@ -109,6 +109,7 @@ A modularização está em andamento e agora já possui nove páginas integradas
 - Migration `202612300003_kitchen_ticket_fulfillment_label.sql` criada na branch de desenvolvimento.
 - Tickets de novos lotes do salão passam a incluir `CONSUMO NO LOCAL`.
 - Tickets de pedidos WhatsApp passam a usar `ENTREGA · Endereço:` ou `RETIRADA · BALCÃO`.
+- Tickets de delivery criado manualmente pelo painel passam a incluir `ENTREGA`; o modo de demonstração também foi atualizado.
 - Teste de contrato incluído em `test/orders-origin.test.js`.
 - CI `Pizza Flow CI` (run 1904) e `Pizza Flow validation` (run 715) concluíram com sucesso; 452 testes Node passaram, 0 falhas. Type-check Deno, testes do webhook, isolamento do preview e build também passaram.
 - A migration foi validada em transação SQL revertida com ROLLBACK; não foi aplicada em produção. A impressão física ainda depende de homologação com impressora USB Windows.

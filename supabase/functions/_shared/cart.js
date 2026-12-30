@@ -418,7 +418,7 @@ function questionText(text){
 function ingredientAnswer(product){
  return Array.isArray(product.ingredients) && product.ingredients.length
   ? product.name+" leva "+product.ingredients.join(", ")+"."
-  : "A composição de "+product.name+" ainda não está cadastrada. A equipe pode confirmar os ingredientes.";
+  : "A composição de "+product.name+" ainda não está cadastrada, então não vou presumir os ingredientes.";
 }
 function ingredientTurn(state,c,text){
  const t=questionText(text);
@@ -460,7 +460,7 @@ function catalogFacts(state,text,c=null){
  const found=state.products.filter(p=>mentioned(p,t,state));
  if(found.length===1){
   const p=found[0];
-  if(composition)return Array.isArray(p.ingredients)&&p.ingredients.length?"Ingredientes cadastrados de "+p.name+": "+p.ingredients.join(", ")+".":"A composição de "+p.name+" ainda não está cadastrada. Posso pedir que a equipe confirme os ingredientes.";
+  if(composition)return Array.isArray(p.ingredients)&&p.ingredients.length?"Ingredientes cadastrados de "+p.name+": "+p.ingredients.join(", ")+".":"A composição de "+p.name+" ainda não está cadastrada, então não vou presumir os ingredientes.";
   if(!p.active)return p.name+" não está disponível no cardápio no momento.";
   if(!available(p))return p.name+" está sem estoque no momento.";
   if(p.category==="Pizza"&&!state.pizzaSizes.some(z=>z.active&&p.prices?.[z.code]>0))return p.name+" não tem tamanho disponível no momento.";
@@ -519,7 +519,7 @@ function characteristicQuery(state,c,text){
   }
   if(compare)facts.push("até "+z.maxFlavors+" sabor(es)");
   const label=z.name+" ("+z.code+")";
-  return label+": "+(facts.length?facts.join(" · ")+".":"")+(missing.length?(facts.length?" ":"")+"Ainda não temos esse dado cadastrado: "+missing.join(" e ")+". A equipe pode confirmar.":"");
+  return label+": "+(facts.length?facts.join(" · ")+".":"")+(missing.length?(facts.length?" ":"")+"Ainda não temos esse dado cadastrado: "+missing.join(" e ")+". Não vou presumir essa informação.":"");
  });
  return {reply:rows.join("\n")};
 }
@@ -693,7 +693,7 @@ function drinkSelection(state,c,t){
   if(listed.length!==pending.options.length)return choose(all,"As opções foram atualizadas. Qual bebida você prefere?");
   if(!listed.length){delete c.drinkList;c.offered=true;return finishSelection(state,c,"Não há bebidas disponíveis agora.");}
   const count=(Number(pending.clarifications)||0)+1;
-  if(count>=3){return {cart:{...c,drinkList:undefined,awaiting:"",phase:"collect",quote:null},reply:"Não consegui identificar qual bebida você quer. Vou pedir ajuda à equipe para continuar seu pedido.",handoff:true,repair:true};}
+  if(count>=3){return {cart:{...c,drinkList:undefined,awaiting:"drink",phase:"collect",quote:null},reply:"Ainda não consegui identificar a bebida. Pode me dizer o nome e o volume? Se preferir, seguimos sem bebida.",handoff:false,repair:true};}
   c.drinkList={...pending,clarifications:count};
   return {cart:c,reply:count===1?"Qual delas você quer? Pode mandar o nome ou o número da opção.":"Ainda não acrescentei nenhuma bebida. Escreva, por exemplo, "+listed[0].name+" ou diga que prefere ficar sem bebida.",preserveQuestion:true,sidePending:true,rule:"drink_options"};
  }
@@ -1097,7 +1097,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
    return finishSelection(state,fresh,ack);
   }catch{return {cart:c,reply:"Algum item do pedido anterior não está disponível nas condições atuais. Vamos montar um novo pedido com o cardápio atualizado?"}}
  }
- if(c.phase==="confirmed"&&settings.test_mode===false&&/^(?:cancelar pedido|cancela tudo|cancelar tudo)[.! ]*$/i.test(text.trim()))return {cart:c,reply:"Seu pedido já foi registrado. A equipe precisa verificar o cancelamento.",handoff:true};
+ if(c.phase==="confirmed"&&settings.test_mode===false&&/^(?:cancelar pedido|cancela tudo|cancelar tudo)[.! ]*$/i.test(text.trim()))return {cart:c,reply:"Seu pedido já foi registrado e não pode ser cancelado por esta conversa. Posso ajudar a montar um novo pedido.",handoff:false};
  if(/^(?:novo pedido|come[cç]ar de novo|cancelar pedido|cancela tudo|cancelar tudo)[.! ]*$/i.test(text.trim()))return {cart:empty(),reply:"Tudo certo. O carrinho anterior foi encerrado. O que deseja pedir?"};
  if(courtesy(text,c))return {cart:c,reply:"",silent:true};
  if(informationalCourtesy(text,c)){
@@ -1288,7 +1288,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  const browse=catalogBrowse(state,text);
  if(browse!==null){const named=sizeOf(state,norm(text));if(named.length===1&&/sabores de pizza/i.test(browse))c.catalogFocusSize={code:named[0].code,at:Date.now()};return {cart:c,reply:browse,rule:"catalog_browse",catalogAnswer:true,preserveQuestion:!!(c.items.length||c.pendingPizza||c.pendingDrink||c.phase==="review"||c.phase==="confirmed")};}
  if(c.phase==="collect"&&!c.items.length&&!c.pendingPizza&&!c.pendingDrink&&/^o[.! ]*$/i.test(String(text).trim()))return {cart:c,reply:"Oi! Posso mostrar os sabores, tamanhos ou o cardápio completo. O que você prefere?"};
- if(settings.test_mode===false&&c.phase==="confirmed")return {cart:c,reply:"Seu pedido #"+(c.orderId||"")+" já foi registrado. Para outro pedido, envie Novo pedido. Se precisar alterar o pedido confirmado, fale com nossa equipe."};
+ if(settings.test_mode===false&&c.phase==="confirmed")return {cart:c,reply:"Seu pedido #"+(c.orderId||"")+" já foi registrado. Para fazer outro pedido, é só me contar o que deseja."};
  if(c.phase==="review"&&reviewYes(text)&&!c.correction&&!c.needsReview){
   if(c.awaiting!=="review"){try{const m=missing(state,c);if(m)return {cart:{...c,phase:"collect",quote:null},reply:m};const q=quote(state,c);c.quote=q;return {cart:c,reply:render(q,c)}}catch{return {cart:{...c,phase:"collect",quote:null},reply:"Vamos revisar seu pedido antes de confirmar."}}}
   try{const q=quote(state,c);if(needsChange(c)&&c.changeFor>0&&c.changeFor<q.total){c.phase="collect";c.quote=null;c.changeFor=null;return {cart:c,reply:"O total atualizado é "+br(q.total)+". Para qual valor você precisa de troco?"}}if(!same(q,c.quote)||missing(state,c)){c.quote=q;c.phase="collect";const m=missing(state,c);if(m)return {cart:c,reply:m};c.phase="review";c.awaiting="review";return {cart:c,reply:"Os valores foram atualizados.\n\n"+render(q,c)}}c.phase="confirmed";return {cart:c,reply:"Pedido confirmado na simulação! Total: *"+br(q.total)+"*.\n\nNenhum pedido real foi enviado à cozinha."}}catch{return {cart:{...c,phase:"collect",quote:null},reply:"Um item do cardápio mudou. Vamos revisar seu pedido antes de confirmar."}}
@@ -1516,7 +1516,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  if(/^(?:cardapio|menu|quero ver o cardapio|mostre o cardapio)$/.test(ask)){
  return {cart:c,reply:fullMenu(state),preserveQuestion:!!(c.items.length||c.pendingPizza||c.pendingDrink)};
  }
- if(/^(?:quais bairros voces atendem|taxas de entrega)$/.test(ask)||(!c.items.length&&/^(?:entrega|delivery)$/.test(ask)))return {cart:c,reply:state.zones.length?["*Áreas de entrega*","",...state.zones.slice(0,20).map(z=>"• "+z.name+" — "+br(z.fee)),"","Qual é o seu bairro?"].join("\n"):"Consulte nossa equipe sobre as áreas de entrega."};
+ if(/^(?:quais bairros voces atendem|taxas de entrega)$/.test(ask)||(!c.items.length&&/^(?:entrega|delivery)$/.test(ask)))return {cart:c,reply:state.zones.length?["*Áreas de entrega*","",...state.zones.slice(0,20).map(z=>"• "+z.name+" — "+br(z.fee)),"","Qual é o seu bairro?"].join("\n"):"As áreas de entrega ainda não estão cadastradas. Posso ajudar com a opção de retirada."};
 
  if(/^(?:(?:quais|quais sao|quais os|quais sao os|tem|voces tem|me mostra os|me manda os) )?refrigerantes(?: (?:tem|voces tem|disponiveis))?$/.test(ask)){
  const soda=state.products.filter(p=>p.active&&p.category==="Bebida"&&(p.stock===null||p.stock>0)&&/coca|guarana|fanta|sprite|pepsi|refrigerante|soda|schweppes|kuat|sukita/i.test(norm(p.name)));
@@ -1601,11 +1601,9 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
       if(dp.method)c.method=dp.method;
     }
     const actions=decision.actions||[];
-   const handoff=actions.find(a=>a.name==="human.request");
    const confirm=actions.find(a=>a.name==="orders.confirm");
    const menu=actions.find(a=>a.name==="media.send_menu");
    const pendingPizzaAction=actions.find(a=>a.name==="cart.defer_pizza");
-   if(handoff)return {cart:c,reply:decision.reply||"Vou chamar nossa equipe para continuar seu atendimento.",handoff:true,handoffReason:handoff.arguments.reason,rule:"unified_handoff"};
    if(confirm){
     if(c.phase==="review"&&c.quote&&c.awaiting==="review"&&reviewYes(text))return {cart:{...c,phase:"confirmed"},reply:decision.reply||"Perfeito! Vou confirmar seu pedido.",rule:"unified_confirmation"};
     return {cart:c,reply:decision.clarification||"Só preciso que você confirme o resumo do pedido com um Sim.",preserveQuestion:true,sidePending:true,rule:"confirmation_not_authorized"};
@@ -2004,7 +2002,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   });
   if(!decision){
    console.warn("PF_AI_ONLY_UNAVAILABLE",JSON.stringify({round,tools:toolResults.length}));
-   return {cart,reply:"",silent:true,handoff:true,handoffReason:"O atendente de IA está temporariamente indisponível. É necessária intervenção humana.",rule:"ai_provider_unavailable",fallback:false};
+   return {cart,reply:"Tive uma instabilidade momentânea ao processar sua mensagem. Seu pedido continua salvo. Pode me mandar novamente o que deseja?",rule:"ai_provider_unavailable",fallback:true};
   }
   lastDecision=decision;
   const actions=decision.actions||[];
@@ -2015,9 +2013,6 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
    const a=action.arguments||{};
    let result={ok:true,action:action.name};
    try{
-   if(action.name==="human.request"){
-    return {cart,reply:decision.reply||"Vou chamar uma pessoa da nossa equipe para continuar com você.",handoff:true,handoffReason:a.reason,rule:"ai_only_handoff",fallback:false,provider:decision.provider,modelUsed:true};
-   }
    if(action.name==="orders.confirm"){
     if(settings.storeOpen===false){result={ok:false,action:action.name,error:"STORE_CLOSED",state:"A loja está fechada. Não confirme pedidos enquanto estiver fora do horário."};}
     else if(cart.phase==="review"&&cart.quote&&cart.awaiting==="review"&&reviewYes(text)){
@@ -2081,7 +2076,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   if(round===1){
    if(results.some(x=>x.ok===false)){
     console.warn("PF_AI_ONLY_TOOL_FAILURE",JSON.stringify({actions:results.filter(x=>x.ok===false).map(x=>x.action)}));
-    return {cart,reply:"",silent:true,handoff:true,handoffReason:"Uma operação não pôde ser validada com segurança. A equipe precisa continuar o atendimento.",rule:"ai_only_tool_failure",fallback:false};
+    return {cart,reply:"Não consegui concluir essa etapa com segurança agora. Seu pedido continua salvo e nada foi confirmado. Pode me dizer novamente o que deseja alterar?",preserveQuestion:true,rule:"ai_only_tool_failure",fallback:true};
    }
    const final=decision.reply||decision.clarification||"";
    return {cart,reply:final,preserveQuestion:true,rule:"ai_only_tool_limit",fallback:false,provider:decision.provider,modelUsed:true};

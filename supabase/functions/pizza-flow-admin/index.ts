@@ -1,4 +1,4 @@
-import {authenticate,createUser,configuration,serviceEvent,json,parse,cors,catalog,rpc} from "../_shared/common.js";
+import {authenticate,createUser,configuration,json,parse,cors,catalog,rpc} from "../_shared/common.js";
 import {evolution,chat,listModels,evolutionManage,evolutionWebhook,evolutionDiagnostic,connectPizzaFlow,PIZZA_FLOW_INSTANCE,proposeAdminEdit} from "../_shared/integrations.js";
 import {cartTurnAi as cartTurn} from "../_shared/cart.js";
 import {seed} from "../_shared/core.js";
@@ -19,17 +19,9 @@ Deno.serve(async req=>{
    const decisions: {provider:string,accepted:boolean|null,intent:string|null,reason:string|null}[]=[];
    const settings={...cfg.settings,agent_ops:true,test_mode:true,syntheticMemory:profile!=="none",customerMemory:syntheticCustomer(state,profile),history:(b.history||[]).slice(-12),onDecision:(entry:any)=>{if(decisions.length<6&&["gemini","nvidia","groq"].includes(entry?.provider))decisions.push({provider:entry.provider,accepted:typeof entry.accepted==="boolean"?entry.accepted:null,intent:["update","info","clarify","missing_or_invalid"].includes(entry.intent)?entry.intent:null,reason:typeof entry.reason==="string"?entry.reason.slice(0,100):null});}};
    const started=Date.now();const result=dialogueOutcome(await cartTurn(state,b.cart||null,b.text,settings,cfg),b.cart||null,settings);
-   return json({reply:result.reply||"",cart:result.cart,silent:!!result.silent,fallback:!!result.fallback,handoff:!!result.handoff,trace:{policyVersion:cfg.settings.ai_policy_version||1,rule:result.rule||"existing_engine",durationMs:Date.now()-started,decisions}},200,true);
+   return json({reply:result.reply||"",cart:result.cart,silent:!!result.silent,fallback:!!result.fallback,trace:{policyVersion:cfg.settings.ai_policy_version||1,rule:result.rule||"existing_engine",durationMs:Date.now()-started,decisions}},200,true);
   }
   if(b.operation==="create_user")return json({user:await createUser(actor,b)},200,true);
-  if(b.operation==="human_reply"){
-   if(!Number.isSafeInteger(b.id)||typeof b.text!=="string"||!b.text.trim()||b.text.length>1500)return json({error:"Mensagem inválida"},400,true);
-   const c=await serviceEvent("human_context",{id:b.id});
-   const cfg=await configuration();
-   await evolution(cfg,"message/sendText",{number:c.jid.split("@")[0],text:b.text});
-   await serviceEvent("human_sent",{id:b.id,text:b.text});
-   return json({ok:true},200,true);
-  }
   if(b.operation==="propose_edit"){
    const cfg=await configuration();try{return json(await proposeAdminEdit(await catalog(),cfg.settings,cfg,b.request),200,true)}catch{return json({error:"Não foi possível gerar uma proposta válida. Confira o provedor e descreva uma alteração de cada vez."},400,true)}
   }

@@ -1,4 +1,12 @@
 begin;
+alter table private.pf_config alter column provider set default 'nvidia';
+alter table private.pf_config alter column fallback set default '';
+alter table private.pf_config alter column fallback_routes set default '{}'::jsonb;
+update private.pf_config
+set provider=case when provider in ('nvidia','kilo','openrouter') then provider else 'nvidia' end,
+    fallback=case when fallback in ('nvidia','kilo','openrouter') and fallback<>case when provider in ('nvidia','kilo','openrouter') then provider else 'nvidia' end then fallback else '' end,
+    fallback_routes='{}'::jsonb
+where id;
 create or replace function private.pf_config_set(p_values jsonb) returns void language plpgsql security definer set search_path='' as $body$
 declare kv record; v_id uuid;
 begin

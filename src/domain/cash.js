@@ -22,7 +22,7 @@ export function validateCashMove(state, kind, value, reason) {
   if (!state.shift) throw Error("Caixa fechado");
   if (!Number.isSafeInteger(value) || value <= 0) throw Error("Informe valor e motivo");
   if (!["Sangria", "Reforço"].includes(kind)) throw Error("Informe valor e motivo");
-  if (!reason) throw Error("Informe valor e motivo");
+  if (!String(reason ?? "").trim()) throw Error("Informe valor e motivo");
 }
 
 export function cashMove(state, actor, kind, value, reason) {

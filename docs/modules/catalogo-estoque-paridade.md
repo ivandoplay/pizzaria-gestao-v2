@@ -63,4 +63,4 @@ Arquivo: `src/interface/pages/stock.js`
 
 - Concluir CI, auditoria visual e navegador mobile no head atual.
 - Validar cadastro/edição de produto, tamanhos, preços e movimentações em ambiente isolado.
-- Remover o renderizador legado `adminCatalog(isStock)` somente depois de confirmar que não existem referências e que a regressão completa permanece verde.
+- O renderizador legado `adminCatalog(isStock)` foi removido de `app.js`; a interface não mantém duas implementações concorrentes de Cardápio/Estoque.

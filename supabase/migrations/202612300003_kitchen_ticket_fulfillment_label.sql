@@ -85,7 +85,7 @@ end
 $$;
 
 -- Kitchen cancellation notices must carry the salon modality as well.
-do $
+do $cancel$
 declare
   definition text;
   needle text;
@@ -116,6 +116,6 @@ begin
   definition := replace(definition,needle,'''CONSUMO NO LOCAL'',''*** CANCELAR TODOS OS ITENS ABAIXO ***''');
   execute definition;
 end
-$;
+$cancel$;
 
 commit;

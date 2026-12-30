@@ -1,0 +1,72 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { render } from "../src/interface/pages/delivery.js";
+
+const state = {
+  deliveries: [
+    { id: 10, customer: "Ana", address: "Rua A, 10", zone: "Centro", amount: 4500, status: "confirmed", fulfillment: "delivery", items: [{ qty: 1, name: "Calabresa" }] },
+    { id: 11, customer: "Bruno", address: "Rua B, 20", zone: "Vila Nova", amount: 3000, status: "out", driver: 4, fulfillment: "delivery", items: [{ qty: 2, name: "Coca-Cola" }] },
+    { id: 12, customer: "Carla", address: "", zone: "", amount: 2500, status: "delivered", method: "Pix", fulfillment: "pickup", items: [{ qty: 1, name: "Pizza" }] },
+    { id: 13, customer: "Davi", address: "", zone: "", amount: 1800, status: "failed", reason: "Cliente ausente", fulfillment: "dine_in", items: [{ qty: 1, name: "Porção" }] },
+    { id: 14, customer: "Eva", address: "Rua C", zone: "Centro", amount: 2000, status: "cancelled", fulfillment: "delivery", items: [] },
+  ],
+  zones: [{ name: "Centro", fee: 500 }, { name: "Vila Nova", fee: 800 }],
+  users: [{ id: 4, name: "Entregador", role: "driver", active: true }],
+};
+
+const compact = (html) => html.replace(/\\s+/g, " ");
+
+test("delivery mostra indicadores, estados e modalidades do pedido", () => {
+  const html = compact(render(state, { role: "admin" }));
+  assert.match(html, /Confirmados/);
+  assert.match(html, /Em entrega/);
+  assert.match(html, /Entregues/);
+  assert.match(html, /Consumo no local/);
+  assert.match(html, /Retirada no balcão/);
+  assert.match(html, /Pagamento efetivado|Retirado|Entregue/);
+});
+
+test("delivery aplica filtro e busca sem misturar estados", () => {
+  const html = compact(render(state, { role: "admin" }, {}, { filter: "failed", search: "Davi" }));
+  assert.match(html, /Davi/);
+  assert.doesNotMatch(html, /Ana/);
+  const empty = compact(render(state, { role: "admin" }, {}, { filter: "out", search: "não existe" }));
+  assert.match(empty, /Nenhum pedido encontrado/);
+});
+
+test("entregador vê somente suas entregas e recebe ações de conclusão", () => {
+  const html = compact(render(state, { id: 4, role: "driver" }));
+  assert.match(html, /Bruno/);
+  assert.doesNotMatch(html, /Ana/);
+  assert.match(html, /data-action="delivered" data-id="11"/);
+  assert.match(html, /data-action="failed" data-id="11"/);
+  assert.doesNotMatch(html, /Taxas por bairro/);
+});
+
+test("admin e caixa recebem ações adequadas ao tipo e estado do pedido", () => {
+  const html = compact(render(state, { role: "admin" }, {}, { cloudMode: true }));
+  assert.match(html, /data-action="dispatch" data-id="10"/);
+  assert.match(html, /data-action="pickupPay" data-id="12"/);
+  assert.match(html, /data-action="cancelDelivery" data-id="12"/);
+  assert.match(html, /data-action="zoneEdit"/);
+  assert.match(html, /data-action="zone"/);
+});
+
+test("delivery escapa conteúdo dinâmico e preserva identificadores de ação", () => {
+  const unsafe = {
+    deliveries: [{ id: 99, customer: '<img src=x onerror="alert(1)">', address: "<script>", zone: "Centro", amount: 100, status: "confirmed", items: [{ qty: 1, name: "<svg>" }] }],
+    zones: [],
+  };
+  const html = render(unsafe, { role: "admin" });
+  assert.doesNotMatch(html, /<img src=x/);
+  assert.match(html, /&lt;img src=x/);
+  assert.match(html, /&lt;script&gt;/);
+  assert.match(html, /data-action="dispatch" data-id="99"/);
+});
+
+test("pedido cancelado permanece consultável sem ações de despacho", () => {
+  const html = compact(render(state, { role: "admin" }, {}, { filter: "cancelled" }));
+  assert.match(html, /Eva/);
+  assert.match(html, /Cancelado/);
+  assert.doesNotMatch(html, /data-action="dispatch" data-id="14"/);
+});

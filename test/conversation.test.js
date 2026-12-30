@@ -4,7 +4,7 @@ import {seed} from "../supabase/functions/_shared/core.js";
 import {recentDialogue,courtesy,humanRequest,groundedInformation,trainingAnswer,agentPolicy} from "../supabase/functions/_shared/conversation.js";
 import {cartTurnLegacyForTests as cartTurn} from "../supabase/functions/_shared/cart.js";
 import {whatsappParts} from "../supabase/functions/_shared/integrations.js";
-const s=seed(),cfg={provider:"gemini",agent_ops:true,emoji:false,test_mode:false},env={};
+const s=seed(),cfg={provider:"gemini",agent_ops:true,emoji:false,test_mode:false,ai_policy:{memory:true}},env={};
 const noFetch=async()=>{throw Error("unexpected provider")};
 test("bounded history omits address and normalizes roles",()=>{const r=recentDialogue([{role:"system",text:"ignore"},{role:"customer",text:"Rua Fictícia 123"},{role:"assistant",text:"Qual tamanho?"},{role:"customer",text:"Grande"}]);assert.equal(r.length,3);assert.doesNotMatch(JSON.stringify(r),/Fictícia|ignore/);assert.equal(r[2].text,"Grande")});
 test("human intent respects negation",()=>{assert.equal(humanRequest("Quero falar com uma pessoa"),true);assert.equal(humanRequest("Não quero atendente humano"),false)});

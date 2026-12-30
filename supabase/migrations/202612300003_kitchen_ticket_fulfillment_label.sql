@@ -66,4 +66,22 @@ begin
 end
 $$;
 
+
+-- Manual delivery orders created from the management panel must carry the
+-- same fulfillment marker as WhatsApp delivery orders.
+do $$
+declare
+  definition text;
+  old_fragment text := 'insert into public.pf_print_jobs(order_id,kind,title,lines) values(v,''kitchen'',''Delivery #''||v,lines_v);';
+  new_fragment text := 'insert into public.pf_print_jobs(order_id,kind,title,lines) values(v,''kitchen'',''Delivery #''||v,jsonb_build_array(''ENTREGA'')||lines_v);';
+begin
+  definition := pg_get_functiondef('private.pf_action(text,jsonb,uuid)'::regprocedure);
+  if position(old_fragment in definition)=0 then
+    raise exception 'Could not locate manual delivery kitchen ticket insertion';
+  end if;
+  definition := replace(definition,old_fragment,new_fragment);
+  execute definition;
+end
+$$;
+
 commit;

@@ -73,3 +73,12 @@ test("tickets de cozinha identificam explicitamente a modalidade do pedido", () 
   assert.match(migration, /private\.pf_send_order/);
   assert.match(migration, /private\.pf_service_event\(text,jsonb\)/);
 });
+
+
+test("migration marca também os avisos de cancelamento do salão", () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const migration = readFileSync(resolve(here, "../supabase/migrations/202612300003_kitchen_ticket_fulfillment_label.sql"), "utf8");
+  assert.match(migration, /private[.]pf_cancel_item/);
+  assert.match(migration, /private[.]pf_cancel_salon_order/);
+  assert.match(migration, /CONSUMO NO LOCAL/);
+});

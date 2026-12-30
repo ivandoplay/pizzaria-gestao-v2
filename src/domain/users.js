@@ -47,7 +47,7 @@ export function editUser(state, actor, p) {
     u.role !== p.role &&
     (u.role === "print_agent" || p.role === "print_agent" || (u.role === "driver" && getPendingDeliveriesForDriver(state, u.id).length > 0))
   ) {
-    throw Error("Perfil protegido ou com entrega em andamento");
+    throw Error("Perfil protegido ou com entrega pendente");
   }
   u.name = name;
   u.role = p.role;

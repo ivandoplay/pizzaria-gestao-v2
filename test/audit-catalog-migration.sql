@@ -56,7 +56,7 @@ do $$
 declare s jsonb; z jsonb; p jsonb; rid uuid:='f11c0000-0000-4000-8000-000000000011';
 begin
  perform public.pf_action('settings','{"provider":"kilo","fallback":"openrouter","fallback_routes":{"kilo":"openrouter"},"audio":"groq"}','f11c0000-0000-4000-8000-000000000010');
- s=public.pf_snapshot()->'settings';
+ s=public.pf_snapshot()->'state'->'settings';
  if s->>'provider' is distinct from 'kilo' or s->>'fallback' is distinct from 'openrouter' then raise exception 'Multi-provider settings RPC mismatch';end if;
  perform public.pf_action('pizzaSize','{"code":"AUDIT_X","name":"Teste isolado","maxFlavors":2,"active":true,"slices":8,"diameterCm":32,"servesMin":2,"servesMax":3}',rid);
  if not coalesce((public.pf_action('pizzaSize','{"code":"AUDIT_X","name":"Teste isolado","maxFlavors":2,"active":true,"slices":8,"diameterCm":32,"servesMin":2,"servesMax":3}',rid)->>'duplicate')::boolean,false) then raise exception 'Idempotency missing';end if;

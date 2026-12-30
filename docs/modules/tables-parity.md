@@ -60,6 +60,6 @@
 - [x] Itens WhatsApp permanecem protegidos.
 - [x] Pedido elegível pode ser vinculado à mesa por código no cloud.
 - [x] Preview demonstrativo não anuncia uma ação cloud indisponível.
-- [ ] Migration de vínculo e proteção validada novamente em banco isolado.
-- [ ] Fluxo cloud ponta a ponta validado com contas e pedidos de teste.
+- [x] Migration de vínculo e proteção aplicada no Supabase principal com autorização; fluxo SQL foi validado em transação com `ROLLBACK`. Banco isolado adicional não foi criado para evitar custo.
+- [ ] Fluxo cloud ponta a ponta validado com contas e pedidos de teste; depende de contas Auth dedicadas e janela de homologação.
 - [x] Auditoria visual e navegador mobile passaram no commit `76b9a5edbbbb7f1538f6d0203c4b17c23d993b95`; o commit `ee46a895fb860d3922c54b693f90b2abfbfe54c3` posterior alterou apenas uma expectativa de teste, sem mudar o código da interface.

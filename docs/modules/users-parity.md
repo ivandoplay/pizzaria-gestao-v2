@@ -1,49 +1,59 @@
 # Auditoria do módulo — Usuários e equipe
 
 **Branch:** `feat/ai-autonomous-tool-loop-20261228`  
-**Escopo:** runtime `app.js`, renderizador extraído, domínio e endpoint administrativo.
+**Escopo:** runtime, renderizador modular, domínio local, Supabase Auth, RPC administrativa e proteção de entregadores.
 
-## Runtime atual
+## Estado atual
 
-- Lista usuários com busca por nome, login e perfil.
-- Filtro por perfil: todos, administrador, caixa, garçom, entregador e agente de impressão.
-- Indicadores de ativos, inativos e administradores ativos.
-- Edição de nome/perfil e ativação/desativação para usuários não administradores.
-- Cadastro cloud cria usuário Auth com senha inicial e perfil associado; modo demo usa dados locais sem autenticação.
-- Conta administrativa é protegida na interface e no domínio.
+- O renderizador modular `src/interface/pages/users.js` está integrado à rota de Usuários em `app.js`.
+- A tela apresenta indicadores de ativos, inativos e administradores, busca por nome/login/perfil e filtro por papel.
+- O administrador pode criar acesso, editar nome/perfil e ativar/desativar usuários não administradores.
+- A criação cloud usa o endpoint autenticado `pizza-flow-admin/create_user`, que cria a conta no Supabase Auth e vincula o perfil. Senha inicial mínima: 12 caracteres.
+- O modo demo permanece local e não autentica nem persiste senhas.
+- O perfil `print_agent` pode ser criado no cloud; sua edição fica restrita à manutenção do próprio papel. O modo demo não cria esse perfil.
 
-## Achados confirmados
+## Regras de proteção
 
-1. O renderizador extraído era incompleto: não tinha busca, filtro, cadastro nem indicadores.
-2. Nome, login e papel eram interpolados sem escaping, criando risco de injeção de HTML ao renderizar dados dinâmicos.
-3. O domínio local aceitava nome contendo apenas espaços e não limitava seu tamanho, embora a interface e o backend cloud limitassem a 120 caracteres.
-4. O endpoint cloud `createUser` aceita `print_agent`; o domínio local `VALID_ROLES` não aceita esse papel. O formulário demo também omite esse papel. Essa diferença é intencional no caminho demo/cloud, mas deve permanecer documentada.
-5. A edição de perfil impede mudar de/para `print_agent` e impede mudar perfil de entregador com entrega em andamento.
-6. A desativação de entregador com entrega em andamento não tem proteção equivalente. Isso pode impedir o acesso do responsável à entrega; regra operacional precisa de validação do gerente antes de alterar.
+1. Administradores não podem ser editados ou desativados pelo painel.
+2. O administrador não pode editar ou desativar a própria conta por essa tela.
+3. Alterações de perfil usam nome e papel anteriores como precondição, evitando sobrescrever silenciosamente uma edição concorrente.
+4. Não é permitido mudar de/para `print_agent`.
+5. Não é permitido alterar o papel de entregador com pedido em andamento.
+6. Não é permitido desativar entregador enquanto houver pedido atribuído com status `out`.
+7. A proteção de desativação existe no domínio local e na transação SQL. A interface consulta o estado atual e apresenta aviso antes da mutação; se surgir uma entrega concorrente, o backend continua bloqueando e a interface orienta atualizar a tela.
 
-## Correções desta etapa
+## Segurança e persistência
 
-- Renderizador extraído ampliado e integrado ao router com indicadores, busca, filtro, cadastro e ações de editar/ativar/desativar.
-- Conteúdo dinâmico escapado.
-- IDs `adminSearch` e `userFilter` preservam os listeners existentes.
-- Domínio local normaliza nome e exige de 1 a 120 caracteres.
-- Testes dedicados cobrem renderização, filtros, escaping, perfil de impressão e validação de nome.
+- `private.pf_action` exige papel `admin` para `userEdit` e `toggleUser`.
+- O endpoint cloud autentica a sessão Supabase e valida papel administrativo ativo.
+- A criação de usuário cloud valida nome, login, senha e papel antes de criar a conta Auth; se a vinculação do perfil falhar, tenta remover a conta recém-criada.
+- O snapshot administrativo inclui login; outros papéis não recebem os logins de toda a equipe.
+- A conta `print_agent` não recebe snapshot operacional e usa somente as RPCs de claim/ack da fila de impressão.
 
-## Bloqueios antes da integração
+## Correções implementadas
 
-- Testar a política de desativação de entregador com pedido em andamento.
-- Integrar o renderizador ao router apenas depois de cobertura de fluxo e regressão.
-- Preservar o formulário cloud, que cria credenciais no Supabase Auth; a página não deve manipular senha diretamente.
-- Validar visual desktop/mobile após integração.
+- Renderizador modular integrado ao router.
+- Busca e filtro por papel preservados pelos listeners globais.
+- Conteúdo dinâmico escapado antes de renderizar HTML.
+- Nome local normalizado e validado entre 1 e 120 caracteres.
+- Modal de bloqueio de desativação informa o motivo, quantidade e IDs das entregas; confirma que nenhuma alteração foi aplicada.
+- Barreira transacional no banco protege contra corrida entre snapshot e mutação.
+
+## Testes
+
+- `test/users-page.test.js`: indicadores, ações, busca/filtro, escaping, perfil de impressão e ausência de ação administrativa para papel sem permissão.
+- `test/app.test.js`: integração da rota modular, preservação de busca/filtro e aviso de bloqueio.
+- `test/core.test.js`: nome obrigatório/tamanho máximo, bloqueio com duas entregas em andamento e liberação após conclusão/regularização.
+- CI no head anterior à integração de Impressão: 413 testes passaram; validação, build, auditoria visual e navegador mobile passaram. O head atual precisa concluir os workflows após a última alteração da fila de impressão.
 
 ## Critérios de aceite
 
-- [ ] Busca e filtro mantêm o estado ao re-renderizar.
-- [ ] Administrador protegido não pode ser editado/desativado.
-- [ ] Usuário atual não pode ser editado/desativado.
-- [ ] Agente de impressão mantém restrições de perfil.
-- [ ] Criação cloud continua usando endpoint autenticado e senha mínima de 12 caracteres.
-- [ ] Dados dinâmicos são escapados.
-- [x] Desativação não deixa entregas em andamento sem responsável; bloqueio no domínio local e na função SQL.
-- [x] Aviso acessível explica o bloqueio e identifica as entregas em andamento.
-- [ ] Regressão de autenticação, impressão, delivery e permissões aprovada.
+- [x] Busca e filtro mantêm estado ao re-renderizar.
+- [x] Administrador protegido não pode ser editado/desativado.
+- [x] Usuário atual não pode ser editado/desativado.
+- [x] Agente de impressão mantém restrições de perfil.
+- [x] Criação cloud continua usando endpoint autenticado e senha mínima de 12 caracteres.
+- [x] Dados dinâmicos são escapados.
+- [x] Desativação não deixa entrega em andamento sem responsável.
+- [x] Aviso acessível explica o bloqueio e identifica entregas pendentes.
+- [ ] Regressão real com contas Auth de cada papel em ambiente isolado.

@@ -26,7 +26,9 @@ export function selectConversationContext({message="",history=[],cart={},hasAudi
  const safeHistory=Array.isArray(history)?history.slice(-20).filter(x=>x&&typeof x.text==="string"&&["cliente","atendente","customer","assistant"].includes(x.role)).map(x=>({role:["atendente","assistant"].includes(x.role)?"assistant":"customer",text:clean(x.text,700)})):[];
  const questionFromHistory=[...safeHistory].reverse().find(x=>x.role==="assistant"&&/[?？]/.test(x.text))?.text||"";
  const questionCandidate=clean(cart?.lastQuestion,500)||questionFromHistory.slice(-500);
- const unsafeQuestion=/\b(?:cliente\s*:|nome completo|meu nome|me chamo|endereco|rua|avenida|travessa|cep|cpf|telefone|celular|bairro)\b/i.test(questionCandidate)||/(?:\+?55\s*)?\(?\d{2}\)?[\s-]*9?\d{4}[\s-]*\d{4}\b|\b\d{5}-?\d{3}\b|\b\d{8,16}\b/i.test(questionCandidate);
+ const knownValues=[cart?.customer,cart?.address,cart?.zone].map(value=>String(value||"").trim()).filter(value=>value.length>=3);
+ const containsKnownValue=knownValues.some(value=>questionCandidate.toLowerCase().includes(value.toLowerCase()));
+ const unsafeQuestion=containsKnownValue||/\b(?:cliente\s*:|nome completo|meu nome|me chamo|endereco|rua|avenida|travessa|cep|cpf|telefone|celular|bairro)\b/i.test(questionCandidate)||/(?:\+?55\s*)?\(?\d{2}\)?[\s-]*9?\d{4}[\s-]*\d{4}\b|\b\d{5}-?\d{3}\b|\b\d{8,16}\b|\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i.test(questionCandidate);
  const lastAssistantQuestion=unsafeQuestion?"":questionCandidate;
  const lastCustomer=[...safeHistory].reverse().find(x=>x.role==="customer")?.text||"";
  const shortReply=current.length<=64&&(SHORT_ACK.test(current)||SHORT_REFERENCE.test(current))&&!current.includes("?");

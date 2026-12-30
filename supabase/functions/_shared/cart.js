@@ -1,4 +1,4 @@
-import {chat,providerOrder,simpleCustomerReply} from "./integrations.js";
+import {chat,providerOrder,simpleCustomerReply,privacyOptionsFor} from "./integrations.js";
 import {interpretTurn} from "./orchestrator.js";
 import {catalogItem} from "./core.js";
 import {applyOperations,identifyLines} from "./agent.js";
@@ -1791,7 +1791,7 @@ if(c.phase!=="confirmed"&&!c.editPizza&&!c.correction){
     c.method = state.pendingMethod;
     state.pendingMethod = null;
   }
-  if(!answer&&!settings.agent_ops&&aiPolicy(settings).semantic)for(const p of providerOrder(settings).slice(0,aiPolicy(settings).provider_attempts)){const model=env[p.toUpperCase()+"_MODEL"]||(p==="nvidia"?settings.model:null),key=env[p.toUpperCase()+"_API_KEY"];if(!model||!key)continue;try{const candidate=await chat(p,model,key,prompt,fetcher,agentPolicy(settings),recentDialogue(settings.history));if(candidate.order&&!["info","update","new","cancel","checkout"].includes(candidate.order.intent))throw Error("INVALID_INTENT");answer=candidate;console.log("PF_CART_PROVIDER",p,candidate.resolvedModel||model);break}catch{console.warn("PF_CART_PROVIDER_FAILED",p)}}
+  if(!answer&&!settings.agent_ops&&aiPolicy(settings).semantic)for(const p of providerOrder(settings).slice(0,aiPolicy(settings).provider_attempts)){const model=env[p.toUpperCase()+"_MODEL"]||(p==="nvidia"?settings.model:null),key=env[p.toUpperCase()+"_API_KEY"];if(!model||!key)continue;try{const candidate=await chat(p,model,key,prompt,fetcher,agentPolicy(settings),recentDialogue(settings.history),0.2,BASIC_OUTPUT_SCHEMA,"low",privacyOptionsFor(env,text,settings.history,c));if(candidate.order&&!["info","update","new","cancel","checkout"].includes(candidate.order.intent))throw Error("INVALID_INTENT");answer=candidate;console.log("PF_CART_PROVIDER",p,candidate.resolvedModel||model);break}catch{console.warn("PF_CART_PROVIDER_FAILED",p)}}
  // Recover an elliptical half-and-half order when the customer omits the noun "pizza"
  // but both flavors and the size are explicit in the current conversational context.
  const halfAndHalf=/\b(?:meio a meio|metade)\b/.test(normalizeBR(short));

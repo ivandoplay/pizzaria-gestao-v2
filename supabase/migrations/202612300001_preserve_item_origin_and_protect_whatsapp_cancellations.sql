@@ -32,10 +32,10 @@ begin
 
   -- Protect WhatsApp-origin items even after their parent order is attached to a table.
   d := pg_get_functiondef('private.pf_cancel_item(bigint,text)'::regprocedure);
-  needle := 'if not found then raise exception ''Item inválido''; end if;'||E'\n\n  perform 1\n    from public.pf_products';
+  needle := 'if not found then raise exception ''Item inválido''; end if;';
   if strpos(d,needle)=0 then raise exception 'Could not locate pf_cancel_item locked item validation'; end if;
-  d := replace(d,needle,
-    'if not found then raise exception ''Item inválido''; end if; if item.source=''whatsapp'' then raise exception ''Itens de pedidos confirmados pelo WhatsApp não podem ser cancelados''; end if;'||E'\n\n  perform 1\n    from public.pf_products');
+  replacement := needle||' if item.source=''whatsapp'' then raise exception ''Itens de pedidos confirmados pelo WhatsApp não podem ser cancelados''; end if;';
+  d := replace(d,needle,replacement);
   execute d;
 
   -- Protect whole-tab cancellation through the dedicated function installed earlier.

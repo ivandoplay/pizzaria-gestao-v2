@@ -41,22 +41,17 @@ begin
   if (length(d)-length(replace(d,old_text,''))) <> length(old_text) then
     raise exception 'Unexpected pf_snapshot provider status block; migration aborted';
   end if;
-  d := replace(d, old_text, $new$select jsonb_build_object('nvidia',exists(select 1 from private.pf_secret_links where key='NVIDIA_API_KEY'),'openrouter',exists(select 1 from private.pf_secret_links where key='OPENROUTER_API_KEY'),'kilo',exists(select 1 from private.pf_secret_links where key='KILO_API_KEY'),'evolution',exists(select 1 from private.pf_secret_links where key='EVOLUTION_API_KEY'),'webhook',exists(select 1 from private.pf_secret_links where key='WEBHOOK_SECRET')) into provider_status;$new$);
+  d := replace(d, old_text, $new$select jsonb_build_object('nvidia',exists(select 1 from private.pf_secret_links where key='NVIDIA_API_KEY'),'openrouter',exists(select 1 from private.pf_secret_links where key='OPENROUTER_API_KEY'),'kilo',exists(select 1 from private.pf_secret_links where key='KILO_API_KEY'),'groq',exists(select 1 from private.pf_secret_links where key='GROQ_API_KEY'),'evolution',exists(select 1 from private.pf_secret_links where key='EVOLUTION_API_KEY'),'webhook',exists(select 1 from private.pf_secret_links where key='WEBHOOK_SECRET')) into provider_status;$new$);
 
-  old_text := $old$return jsonb_build_object('state',data,'actor',a,'revision',md5(data::text||provider_status::text),'live',true,'vaultAvailable',r='admin','providers',provider_status,'aiEnabled',coalesce((data->'settings'->>'enabled')::boolean,false));$old$;
+  -- The deployed snapshot already returns the models projection. Replace its
+  -- legacy provider list instead of inserting a second projection or rewriting
+  -- a return clause that is not present in the current database definition.
+  old_text := $old$if r='admin' then select coalesce(jsonb_object_agg(case l.key when 'GROQ_AUDIO_MODEL' then 'audio' else lower(replace(l.key,'_MODEL','')) end,d.decrypted_secret),'{}'::jsonb) into models from private.pf_secret_links l join vault.decrypted_secrets d on d.id=l.secret_id where l.key in ('GEMINI_MODEL','NVIDIA_MODEL','GROQ_MODEL','GROQ_AUDIO_MODEL');else models='{}'::jsonb;end if;$old$;
   if (length(d)-length(replace(d,old_text,''))) <> length(old_text) then
-    raise exception 'Unexpected pf_snapshot return block; migration aborted';
+    raise exception 'Unexpected pf_snapshot model projection; migration aborted';
   end if;
-  d := replace(d, old_text, $new$return jsonb_build_object('state',data,'actor',a,'revision',md5(data::text||provider_status::text||coalesce(models::text,'')),'live',true,'vaultAvailable',r='admin','providers',provider_status,'models',models,'aiEnabled',coalesce((data->'settings'->>'enabled')::boolean,false));$new$);
+  d := replace(d, old_text, $new$if r='admin' then select coalesce(jsonb_object_agg(case l.key when 'GROQ_AUDIO_MODEL' then 'audio' else lower(replace(l.key,'_MODEL','')) end,d.decrypted_secret),'{}'::jsonb) into models from private.pf_secret_links l join vault.decrypted_secrets d on d.id=l.secret_id where l.key in ('NVIDIA_MODEL','OPENROUTER_MODEL','KILO_MODEL','GROQ_AUDIO_MODEL');else models='{}'::jsonb;end if;$new$);
 
-  -- Insert the safe model-name projection immediately before the return.
-  if position('return jsonb_build_object(''state'',data' in d)=0 then
-    raise exception 'Unexpected pf_snapshot return anchor; migration aborted';
-  end if;
-  d := replace(d, 'return jsonb_build_object(''state'',data', $insert$if r='admin' then
- select jsonb_strip_nulls(jsonb_build_object('nvidia',(select d.decrypted_secret from private.pf_secret_links l join vault.decrypted_secrets d on d.id=l.secret_id where l.key='NVIDIA_MODEL'),'openrouter',(select d.decrypted_secret from private.pf_secret_links l join vault.decrypted_secrets d on d.id=l.secret_id where l.key='OPENROUTER_MODEL'),'kilo',(select d.decrypted_secret from private.pf_secret_links l join vault.decrypted_secrets d on d.id=l.secret_id where l.key='KILO_MODEL'),'audio',(select d.decrypted_secret from private.pf_secret_links l join vault.decrypted_secrets d on d.id=l.secret_id where l.key='GROQ_AUDIO_MODEL'))) into models;
- else models='{}'::jsonb;end if;
- return jsonb_build_object('state',data$insert$);
   execute d;
 end
 $migration$;

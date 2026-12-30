@@ -135,3 +135,13 @@ Não alterar esse comportamento sem confirmação do coordenador. A decisão pre
 - CI do commit `55ecad19cb9946c16c6eb5b15fcbd1fff44dadd2`: `Pizza Flow validation` e `Pizza Flow CI` concluídos com sucesso; type-check Deno, testes do webhook, testes unitários, suíte completa, build estático e isolamento do preview passaram.
 - Limite da homologação: ainda não foi feito pedido real, conversa real de cliente, teste de provedor NVIDIA em produção nem confirmação de resposta real no WhatsApp. A IA continua desligada intencionalmente até esses testes controlados e a homologação de ponta a ponta.
 - O frontend Cloudflare não foi publicado nesta etapa. Nenhum merge foi feito e a branch continua divergente de `main` (773 commits à frente, 4 atrás); integração de código permanece uma etapa separada.
+
+
+## Recuperação do roteamento administrativo e ações de delivery — 2026-12-30
+
+- Auditoria do banco identificou que `private.pf_action` referenciava helpers ausentes para alternar IA, pausar conversa, despachar entrega, confirmar entrega, registrar falha e receber retirada/consumo local. Isso fazia essas ações administrativas falharem mesmo com o restante da função disponível.
+- Migrations `202612300007_restore_ai_control_helpers.sql` e `202612300008_restore_delivery_action_helpers.sql` foram aplicadas no projeto principal. O toggle da IA agora preserva as validações de configuração Evolution, segredo, provedor/modelo principal e fallback antes de permitir ativação.
+- Helpers de entrega restaurados: despacho só para fulfillment delivery, driver ativo e caixa aberto; confirmação de entrega valida pagamento, recebimento e motorista atribuído; falha preserva atribuição para redispatch; retirada e consumo local recebem sem taxa residencial e podem emitir comprovante.
+- Teste SQL completo em transação revertida passou: ligar/desligar IA, pausar/retomar conversa, despachar, marcar falha, redispatch, confirmar pagamento de entrega, receber retirada e consumo local. Após rollback, nenhum pedido, pagamento, impressão, auditoria ou requisição sintética persistiu.
+- Verificação posterior confirmou todos os helpers referenciados por `private.pf_action` presentes, IA desligada e conversa de teste sem pausa residual.
+- O banco principal agora registra 58 migrations. Nenhum novo projeto, branch de banco ou compute foi criado.

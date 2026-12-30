@@ -253,7 +253,9 @@ try:
             expect(page.locator(".wa-nav button")).to_have_count(5)
             action(page,"aiTab","conexoes")
             check_width(page,"AI WhatsApp connection")
-            expect(page.locator(".pf-connect-card")).to_have_count(3)
+            expect(page.locator(".pf-connect-card")).to_have_count(5)
+            for provider_name in ["NVIDIA", "Kilo AI", "OpenRouter", "Groq", "Evolution"]:
+                expect(page.locator(".pf-connect-card").filter(has_text=provider_name)).to_have_count(1)
             check_width(page,"AI providers")
             action(page,"aiTab","personalidade")
             action(page,"settings")

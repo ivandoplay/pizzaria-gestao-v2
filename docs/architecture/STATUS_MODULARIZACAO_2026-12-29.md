@@ -27,10 +27,10 @@ A modularização está em andamento e agora já possui nove páginas integradas
 - `app.js` importa atualmente os renderizadores de dashboard, tables, cash, catalog, stock, delivery, users, print e reports.
 - As ações continuam delegadas aos handlers globais do app. Os módulos de página não devem criar mutações paralelas.
 - `src/domain/` contém regras extraídas para catálogo, pedidos, caixa, delivery, mesas, usuários, impressão, configurações, conversas e auditoria.
-- `src/application/cart.js` contém parte da lógica de aplicação; o carrinho de salão/delivery e seus estados de interação ainda dependem de `app.js`.
+- `src/application/cart.js` contém parte da lógica de aplicação. A apresentação do catálogo/carrinho de salão e delivery foi extraída para `src/interface/pages/order-builder.js`; o estado único do carrinho, validação de estoque, montagem de pizza, idempotência e handlers continuam em `app.js`.
 - A função de renderização de Impressão foi corrigida para usar o timestamp `at` do snapshot, escapar dados e preservar visualizar/segunda via.
 - Relatórios foram extraídos com paridade dos indicadores e ações existentes; o histórico agora inclui cancelamento de item, comanda inteira e delivery.
-- O renderizador de Delivery já está ativo na rota, mas a extração ainda não cobre o fluxo completo de criação/carrinho. A interface agora respeita a regra do banco: cancelamento só para retirada/consumo local; entrega por motoboy não pode ser cancelada e segue despacho/falha/nova tentativa.
+- O renderizador de Delivery está ativo e compartilha o construtor de pedido/carrinho extraído em `order-builder.js`. Estado e mutações permanecem centralizados para evitar duplicação. A interface respeita a regra do banco: cancelamento só para retirada/consumo local; entrega por motoboy segue despacho/falha/nova tentativa.
 - O renderizador de Caixa já está ativo; as ações de sangria/reforço usam `data-id`, conforme o contrato do listener global.
 - Os módulos de Mesas, Caixa, Cardápio e Estoque já estão integrados em rotas modulares; o modo de pedido/carrinho de Mesas e parte da criação de Delivery continuam no runtime central.
 

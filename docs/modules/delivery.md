@@ -104,8 +104,8 @@ Gerenciar pedidos de delivery: criação de pedidos de entrega, atribuição de 
 | Teste | Arquivo | Cobertura |
 |-------|---------|-----------|
 | `test/core.test.js` | `test/` | Testa `change()` incluindo cases `delivery`, `dispatch`, `delivered`, `remit`, `failed` |
-| GAP: Nenhum teste dedicado apenas para delivery | — | **GAP** |
-| GAP: Nenhum teste de fluxo completo delivery (criar → despachar → entregar → repassar) | — | **GAP** |
+| `tests/unit/delivery.test.js` | `tests/unit/` | Criação, taxa, permissões, zona inválida, limite de itens, despacho, entrega, falha e reenvio |
+| `tests/unit/delivery.test.js` | `tests/unit/` | Fluxos parciais de ponta a ponta em memória; repasse ainda precisa de cobertura dedicada |
 
 ---
 
@@ -140,7 +140,15 @@ Nenhum identificado neste módulo.
 
 ---
 
-## 12. Recomendações para FASE 4/5
+## 12. Achados e correções desta rodada
+
+- **Segurança:** o case `delivery` em `core.js` chamava `createDelivery()` sem passar pela autorização de papel, ao contrário das outras operações. O fluxo agora exige `admin` ou `cash`, com testes negativos para `waiter` e `driver`.
+- A criação é transacional na cópia de estado: zona ou item inválido não retorna estado parcialmente reservado. Teste cobre zona inexistente e ausência de reserva de estoque.
+- O limite de 30 linhas e o reenvio de uma entrega marcada como falha foram cobertos.
+- **Paridade de interface pendente:** `src/interface/pages/delivery.js` é apenas uma lista resumida e não oferece busca, filtros, ações de despacho/entrega/falha, confirmação de retirada/consumo local, cancelamento presencial ou gestão de taxas. Não integrar esse módulo ao router ainda.
+- O runtime atual em `app.js` também distingue delivery, retirada e consumo no local; o módulo extraído não modela `fulfillment`, `source`, `requestedChangeFor`, `method`, `reason` nem os estados `cancelled`.
+
+## 13. Recomendações para FASE 4/5
 
 1. Extrair lógica de delivery de `core.js` para `src/domain/delivery.js`
 2. Criar testes dedicados para delivery (criação, despacho, entrega, falha, repasse)

@@ -50,7 +50,7 @@ export function addItemToTable(state, actor, tableId, spec) {
   for (const pid of (x.flavors.length ? x.flavors : [x.product]).concat(x.extras)) {
     applyStockDelta(state.products.find((p) => p.id === pid), -x.qty, "Reserva salão");
   }
-  t.items.push({ ...x, id: state.next++, sent: false });
+  t.items.push({ ...x, id: state.next++, sent: false, source: "salon" });
   return state;
 }
 
@@ -137,7 +137,7 @@ export function cancelTableOrder(state, actor, tableId, reason = "") {
   }
 
   const sentItems = activeItems.filter((item) => item.sent);
-  const itemHistory = activeItems.map((item) => ({ id: item.id, name: item.name, qty: item.qty, price: item.price, sent: !!item.sent, note: item.note || "" }));
+  const itemHistory = activeItems.map((item) => ({ id: item.id, name: item.name, qty: item.qty, price: item.price, source: item.source || "salon", sent: !!item.sent, note: item.note || "" }));
   if (sentItems.length) {
     state.jobs.push({
       id: state.next++,

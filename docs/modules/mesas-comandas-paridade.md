@@ -133,10 +133,10 @@ O fluxo de pedido permanece acoplado ao `app.js` por decisão de segurança e pa
 ## Regra de modalidade e associação WhatsApp — esclarecimento do gerente (30/12/2026)
 
 - **Delivery:** entrega residencial; taxa de entrega aplicável conforme a regra comercial.
-- **Retirada:** cliente busca no estabelecimento; não cobra taxa de entrega e a preparação deve considerar embalagem para viagem.
-- **Consumo no local:** cliente consome no salão; não cobra taxa de entrega e a apresentação/recipiente deve ser própria para servir no estabelecimento.
-- A modalidade não é apenas um rótulo de cobrança: influencia a operação e a apresentação/preparação dos itens (por exemplo, batata frita em embalagem de viagem versus vasilha de serviço no salão).
+- **Retirada:** cliente busca no estabelecimento; não cobra taxa de entrega.
+- **Consumo no local:** cliente consome no salão; não cobra taxa de entrega.
+- A modalidade deve aparecer claramente no ticket impresso. A cozinha interpreta a modalidade e decide a forma adequada de preparar, embalar ou servir cada item. Não criar configuração de embalagem/apresentação por produto nem duplicar cadastro para esse fim.
 - A associação de pedido WhatsApp a uma mesa fica restrita a pedidos originalmente de **retirada** ou **consumo no local**. Pedidos originalmente de **delivery residencial** não podem ser convertidos em comanda de salão; devem continuar no fluxo de entrega, com endereço e taxa preservados.
 - Migration criada na branch: `202612300002_restrict_whatsapp_table_attachment_to_local_fulfillment.sql`. Ela restringe a allowlist do backend a `pickup` e `dine_in`; não foi aplicada em produção.
 - Teste automatizado de contrato da migration adicionado. A execução de CI ainda é necessária para confirmar.
-- Pendente de produto/implementação: configurar instruções de preparo/apresentação por modalidade no cadastro do produto ou em regra equivalente, para que itens como porções/batata frita indiquem embalagem de viagem versus recipiente do salão. Não inferir automaticamente recipientes ou custos sem cadastro explícito.
+- Decisão final do gerente: não haverá configuração por produto para embalagem/apresentação. O ticket deve identificar **ENTREGA**, **RETIRADA** ou **CONSUMO NO LOCAL**; a cozinha interpreta e executa a apresentação adequada. A taxa de entrega é exclusiva de entrega residencial.

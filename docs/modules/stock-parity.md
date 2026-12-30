@@ -43,5 +43,5 @@
 - [x] Quantidade inválida e saldo negativo são bloqueados.
 - [x] Ajuste de contagem rejeita saldo desatualizado.
 - [x] Preço de pizza não pode ser alterado pela movimentação de estoque.
-- [ ] Concorrência cloud validada em banco isolado.
-- [ ] Regressão visual/browser no head atual.
+- [ ] Concorrência cloud validada com sessões/contas de teste; não criar banco/branch adicional para este teste.
+- [x] Auditoria visual de todas as abas em light/dark e múltiplas larguras passou no commit `76b9a5edbbbb7f1538f6d0203c4b17c23d993b95`; não houve mudança posterior na UI deste módulo.

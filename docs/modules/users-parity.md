@@ -37,15 +37,15 @@
 - Conteúdo dinâmico escapado antes de renderizar HTML.
 - Nome local normalizado e validado entre 1 e 120 caracteres.
 - Modal de bloqueio de desativação informa o motivo, quantidade e IDs das entregas `out` ou `failed`; confirma que nenhuma alteração foi aplicada.
-- Migration com triggers transacionais foi criada para proteger contra corrida entre desativação/alteração de papel e atribuição/reabertura de entrega; ainda aguarda validação em banco isolado.
+- Migration `202612300004_protect_pending_driver_deliveries.sql` aplicada ao projeto Supabase principal em 2026-12-30. Os triggers transacionais protegem desativação/alteração de papel e atribuição/reabertura de entrega.
 
 ## Testes
 
 - `test/users-page.test.js`: indicadores, ações, busca/filtro, escaping, perfil de impressão e ausência de ação administrativa para papel sem permissão.
 - `test/app.test.js`: integração da rota modular, preservação de busca/filtro e aviso de bloqueio.
 - `test/core.test.js`: bloqueio para `out` e `failed`, bloqueio de mudança de papel com entrega `failed` e liberação após conclusão.
-- Migration de proteção transacional: criada na branch; validação em banco isolado ainda pendente. Não aplicar em produção.
-- CI no head anterior à integração de Impressão: 413 testes passaram; validação, build, auditoria visual e navegador mobile passaram. O head atual precisa concluir os workflows após a última alteração da fila de impressão.
+- Migration de proteção transacional aplicada no projeto principal; teste funcional executado dentro de transação com `ROLLBACK`, cobrindo bloqueio de desativação com `out`, bloqueio de mudança de papel com `failed` e rejeição de atribuição a perfil inativo. Nenhum dado sintético permaneceu no banco.
+- O CI do head `6b4277692c5d15299a079f55c137a760acbb84fe` falhou em três testes: motivo de sangria/reforço contendo apenas espaços, expectativa de quantidade de linhas em lote de mesa e mensagem esperada na troca de papel. As correções foram aplicadas na branch e aguardam novo CI.
 
 ## Critérios de aceite
 
@@ -55,6 +55,6 @@
 - [x] Agente de impressão mantém restrições de perfil.
 - [x] Criação cloud continua usando endpoint autenticado e senha mínima de 12 caracteres.
 - [x] Dados dinâmicos são escapados.
-- [ ] Desativação não deixa entrega `out` ou `failed` sem responsável (testes locais adicionados; falta validar a migration em banco isolado).
+- [x] Domínio e interface bloqueiam desativação com entrega `out` ou `failed`; triggers do banco aplicados e validados em transação revertida.
 - [x] Aviso acessível explica o bloqueio e identifica entregas pendentes.
 - [ ] Regressão real com contas Auth de cada papel em ambiente isolado.

@@ -20,6 +20,7 @@ import {render as renderTables} from "../src/interface/pages/tables.js";
 import {render as renderCash} from "../src/interface/pages/cash.js";
 import {render as renderCatalog} from "../src/interface/pages/catalog.js";
 import {render as renderStock} from "../src/interface/pages/stock.js";
+import {renderOrderBuilder} from "../src/interface/pages/order-builder.js";
 
 const moduleScope={
   ...catalogDomain,...tableDomain,...orderDomain,...cashDomain,...deliveryDomain,
@@ -35,6 +36,7 @@ const moduleScope={
   renderCash,
   renderCatalog,
   renderStock,
+  renderOrderBuilder,
 };
 const stripModules=source=>source
   .replace(/^import\s+[\s\S]*?;\s*/gm,"")
@@ -194,4 +196,13 @@ test("rotas de Cardápio e Estoque usam renderizadores modulares e preservam fil
   app.set("admin", "stock");
   assert.match(app.view(), /Estoque/);
   assert.match(app.view(), /id="stockFilter"/);
+});
+
+test("rotas de pedido usam o renderizador compartilhado do carrinho", () => {
+  const app = fixture();
+  app.set("waiter", "tables", "order");
+  assert.match(app.view(), /renderOrderBuilder/);
+  app.set("admin", "delivery", "order");
+  assert.match(app.view(), /Novo delivery/);
+  assert.match(app.view(), /Continuar para entrega/);
 });

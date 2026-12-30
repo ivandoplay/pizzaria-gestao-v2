@@ -172,6 +172,8 @@ export async function evolution(env,path,body,fetcher=fetch){
  return httpJson(base.href.replace(/\/$/,"")+"/"+path+"/"+encodeURIComponent(env.EVOLUTION_INSTANCE),body,{apikey:env.EVOLUTION_API_KEY},fetcher);
 }
 export async function transcribe(event,env,fetcher=fetch){
+ const privacy=providerPrivacyFlags(env);
+ if(!privacy.GROQ_PII_APPROVED&&!privacy.PF_SYNTHETIC_TEST_DATA)throw Error("PRIVACY_ROUTE_BLOCKED");
  if(!env.GROQ_API_KEY)throw Error("Groq não configurado");
  const media=await evolution(env,"chat/getBase64FromMediaMessage",{message:{key:event.raw.key},convertToMp4:false},fetcher);
  const base64=String(media.base64||"").replace(/^data:[^,]+,/,"");if(!base64||base64.length>14000000||!/^[A-Za-z0-9+/=\r\n]+$/.test(base64))throw Error("Áudio inválido ou muito grande");

@@ -286,3 +286,25 @@ Uma caixa marcada como `[x]` significa que o comportamento foi encontrado no có
 - Teste SQL sintético em transação confirmou preservação de cancelamento antigo diante de 305 eventos gerais; tudo foi revertido.
 - CI no head `1ce06feea70e6b8ef04b32c737266238cf5ab676`: 64 testes unitários e 480 testes completos aprovados; build e validações do frontend passaram. Visual audit e browser mobile passaram no commit `b790d63c89b6d4d3d98bc2117ad48d885b3f356b`; commits posteriores mexeram apenas nos testes.
 - A validação do arquivo efetivamente baixado em dispositivo/conta de teste e os cenários de reembolso continuam pendentes; nenhuma publicação de produção foi feita.
+
+
+## 20. Fechamento de homologação e bloqueios operacionais — 2026-12-30
+
+### Evidências aprovadas
+- 64 testes unitários e 480 testes completos aprovados no head de código `1ce06feea70e6b8ef04b32c737266238cf5ab676`; zero falhas.
+- Build do frontend, type-check Deno, testes do webhook, validação Python do print-agent e isolamento do preview passaram.
+- Auditoria visual: 320×568, 390×844, 768×1024 e 1280×800 sem overflow horizontal ou erros JavaScript.
+- Browser mobile: fluxos de mapa, pedido, carrinho, cancelamento e pagamento, além das telas administrativas, passaram nas resoluções testadas.
+- Snapshot de relatórios reconciliado com tabelas de origem; auditoria de cancelamentos ampliada por migration 56.
+- Testes SQL transacionais de caixa, impressão e cancelamentos executados com rollback; nenhum dado sintético ficou persistido.
+
+### Bloqueios que impedem declarar 100% operacional
+- A branch continua sem integração: 763 commits à frente e 4 atrás de `main`; PR #42 está fechado sem merge. Não promover nem fazer merge sem auditoria de integração e autorização.
+- Frontend e Edge Functions não foram publicados nesta etapa. `pizza-flow-whatsapp` permanece na versão 120. Não fazer deploy sem autorização explícita.
+- A fila de impressão no banco principal contém 11 trabalhos pendentes (10 cozinha, 1 pré-conta), criados entre 25 e 28/12/2026. Nenhum foi alterado. Não há perfil `print_agent` cadastrado.
+- Existe um recebimento em dinheiro de delivery sem repasse confirmado no turno aberto; o fechamento foi corretamente bloqueado. Nenhum repasse ou turno foi alterado.
+- Testes cloud ponta a ponta de caixa, catálogo, delivery, estoque, mesas e usuários dependem de contas Auth dedicadas; não criar contas nem mudar dados reais sem janela/credenciais autorizadas.
+- Impressão física depende de Windows e impressora USB disponíveis.
+- WhatsApp ainda exige smoke test real dos provedores sem PII e decisão do coordenador sobre manter ou remover handoff humano. A diretriz anterior de autonomia 100% conflita com a opção atual de atendimento humano; não alterar sem decisão.
+- Não provisionar projeto/branch/compute Supabase adicional. O projeto principal segue com 56 migrations.
+

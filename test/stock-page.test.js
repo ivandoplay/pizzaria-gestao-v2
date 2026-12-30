@@ -7,6 +7,7 @@ const state = {
     { id: 1, name: "Coca-Cola", category: "Bebida", active: true, stock: 2, min: 5 },
     { id: 2, name: "Água", category: "Bebida", active: true, stock: 0, min: 3 },
     { id: 3, name: "Calabresa", category: "Pizza", active: false, stock: 8, min: 2 },
+    { id: 5, name: "Produto inativo esgotado", category: "Bebida", active: false, stock: 0, min: 2 },
     { id: 4, name: "Pizza sem estoque", category: "Pizza", active: true, stock: null, min: 0 },
   ],
   stockLog: [
@@ -21,7 +22,7 @@ const productSection = (html) => html.slice(html.indexOf("Saldos por produto"), 
 test("estoque resume produtos controlados, baixos e esgotados", () => {
   const html = compact(render(state, { role: "admin" }));
   assert.match(html, /Produtos controlados/);
-  assert.match(html, /<strong class="value">3<\/strong>/);
+  assert.match(html, /<strong class="value">4<\/strong>/);
   assert.match(html, /Estoque baixo/);
   assert.match(html, /Esgotados/);
   assert.match(html, /Coca-Cola/);

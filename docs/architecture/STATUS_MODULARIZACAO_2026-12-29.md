@@ -36,8 +36,8 @@ A modularização está em andamento e agora já possui nove páginas integradas
 
 ## Validação atual
 
-- CI mais recente após a implementação dos rótulos de modalidade nos tickets: **452 testes Node aprovados, 0 falhas** (Pizza Flow CI, run 1904).
-- Pizza Flow validation (run 715) também concluiu com sucesso: type-check das Edge Functions, testes Deno do webhook, build e isolamento do preview.
+- CI mais recente após a implementação dos rótulos de modalidade nos tickets: **453 testes Node aprovados, 0 falhas** (Pizza Flow CI, run 1904).
+- Pizza Flow validation (run 747) também concluiu com sucesso: type-check das Edge Functions, testes Deno do webhook, build e isolamento do preview.
 - Auditoria visual: run 416 aprovado em 320×568, 390×844, 768×1024 e 1280×800; 33 capturas por viewport, sem overflow horizontal ou erros JS não tratados.
 - Smoke mobile browser: run 648 aprovado após as alterações do ticket; fluxo de navegador móvel concluído sem falhas.
 - A sequência `202612290003` + `202612300001` + `202612300002` + `202612300003` foi executada em uma única transação de validação no projeto Supabase conectado e revertida com `ROLLBACK`. A transação confirmou a proteção de origem, a associação WhatsApp, a restrição local-only, os rótulos `CONSUMO NO LOCAL`, `RETIRADA · BALCÃO`, `ENTREGA · Endereço:` e `ENTREGA` para delivery manual, além dos avisos de cancelamento de item e comanda. Nenhuma alteração persistiu.

@@ -68,3 +68,12 @@ Não alterar esse comportamento sem confirmação do coordenador. A decisão pre
 - OpenRouter Provider Logging: https://openrouter.ai/docs/guides/privacy/provider-logging
 - Kilo Auto Free: https://kilo.ai/docs/getting-started/using-kilo-for-free
 - Kilo Gateway API: https://kilo.ai/docs/gateway/api-reference
+
+
+## Correção de autenticação do webhook — 2026-12-30
+
+- A análise dos registros do gateway identificou rejeições HTTP 400 com `request.sb.apikey.authorization.error=invalid` na função ativa. A configuração antiga enviava o segredo próprio do webhook no cabeçalho `Authorization`, que o gateway tentava interpretar como credencial Supabase.
+- A configuração preparada na branch passa a enviar a chave pública Supabase no cabeçalho `apikey` e o segredo exclusivo no cabeçalho `x-pf-webhook-secret`. O handler valida o segredo próprio depois que o gateway aceita a chave pública. Não há segredo administrativo/service_role no webhook.
+- A configuração de Evolution é por instância e usa headers customizados suportados pela API; o código lê a configuração existente, só altera a instância exclusiva Pizza Flow e confirma o resultado após salvar.
+- Teste automatizado atualizado para exigir ambos os cabeçalhos e rejeitar uma configuração com Authorization customizado.
+- Ainda depende de publicar a Edge Function e aplicar a configuração na Evolution após homologação; nenhuma dessas ações foi executada nesta etapa.

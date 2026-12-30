@@ -59,7 +59,7 @@ No head de código validado em 30/12/2026 (`ed16e5cc0ed5a0c5704f9d566fe04835751b
 ## Segurança e produção
 
 - Alterações desta etapa estão na branch `feat/ai-autonomous-tool-loop-20261228`.
-- PR #42 permanece draft e sem merge.
+- PR #42 foi fechado sem merge em 30/12/2026; branch de desenvolvimento preservada.
 - Nenhuma migration nova foi aplicada em produção.
 - Nenhuma Edge Function nova foi publicada.
 - A configuração da Evolution não foi alterada.
@@ -77,3 +77,13 @@ No head de código validado em 30/12/2026 (`ed16e5cc0ed5a0c5704f9d566fe04835751b
 - A interface e os testes estão na branch feature. CI atual passou: 445 testes Node, 0 falhas; type-check Deno, testes do webhook, build e isolamento do preview aprovados. Teste SQL funcional transacional passou para associação, retry idempotente, origem dos itens, bloqueios de cancelamento, snapshot e cálculo sem taxa de entrega. Auditoria visual/mobile do head atual ainda pendente; migration e deploy continuam fora de produção.
 
 - Pedidos originalmente de delivery vinculados à mesa passam a ser contabilizados como consumo no local; a modalidade original fica preservada no snapshot para rastreabilidade. A taxa de entrega não entra no total da comanda de salão.
+
+
+## Continuidade após o encerramento do PR — 30/12/2026
+
+- O PR #42 está fechado e não foi integrado. O fechamento não significa que a homologação ou a publicação estejam concluídas.
+- Comparação consultada entre `main` e `feat/ai-autonomous-tool-loop-20261228`: branch divergente, 527 commits à frente e 4 atrás. Não executar merge automático; reconciliar e revisar o histórico antes de propor integração.
+- Os workflows `Pizza Flow CI` (run 1886) e `Pizza Flow validation` (run 697), no commit de código `8e753a9e763d7519011ea4a42f8bba525cba3c40`, concluíram com sucesso. Eles validaram sintaxe, testes, build, type-check Deno, testes do webhook e isolamento do preview.
+- Após essa validação, foi criado o commit `9d052d7e33b55e625a3498752b63cb700e7e9ac6`, contendo somente cinco novos testes de unidade da Visão Geral (limite do dia de São Paulo, alertas de estoque, divisão de recebimentos, valores em aberto e restrição por perfil). Nenhuma execução de CI foi retornada para esse commit no momento desta atualização; portanto, esses cinco testes ainda não devem ser contabilizados como aprovados.
+- A auditoria visual/mobile continua pendente no head atual. A homologação real NVIDIA/OpenRouter/Kilo também permanece pendente.
+- Nenhuma migration foi aplicada em produção e nenhuma Edge Function foi publicada nesta continuidade.

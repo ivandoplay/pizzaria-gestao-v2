@@ -65,7 +65,31 @@ declare
   if not found or nullif(trim(p_payload->>'reason'),'') is null then
    raise exception 'Pedidos de delivery por motoboy não podem ser cancelados';
   end if;
-  for item_row in select * from public.pf_items where order_id=o.id and cancelled_at is null loop
+  -- Lock active items by stable ID, then all affected products by stable ID.
+  perform 1
+    from public.pf_items
+   where order_id=o.id and cancelled_at is null
+   order by id
+   for update;
+
+  perform 1
+    from public.pf_products p
+   where p.id in (
+     select unnest(
+       array[i.product_id,i.second_id] || coalesce(i.flavor_ids,'{}'::bigint[]) || coalesce(i.extra_ids,'{}'::bigint[])
+     )
+       from public.pf_items i
+      where i.order_id=o.id and i.cancelled_at is null
+   )
+   order by p.id
+   for update;
+
+  for item_row in
+   select * from public.pf_items
+    where order_id=o.id and cancelled_at is null
+    order by id
+    for update
+  loop
    if cardinality(item_row.flavor_ids)>0 then
     foreach extra in array item_row.flavor_ids loop
      perform private.stock_delta(extra,item_row.qty,'Cancelamento pedido presencial');

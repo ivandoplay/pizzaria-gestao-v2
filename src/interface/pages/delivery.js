@@ -15,7 +15,7 @@ const money = (cents = 0) => (Number(cents || 0) / 100).toLocaleString("pt-BR", 
 const dateTime = (value) => {
   if (!value) return "Data indisponível";
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "Data indisponível" : date.toLocaleString("pt-BR");
+  return Number.isNaN(date.getTime()) ? "Data indisponível" : date.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
 };
 
 const statuses = [
@@ -39,13 +39,14 @@ const fulfillmentLabel = (delivery) => ({
   delivery: "Entrega",
   pickup: "Retirada no balcão",
   dine_in: "Consumo no local",
-})[delivery.fulfillment || "delivery"];
+})[delivery.fulfillment || "delivery"] || "Modalidade não informada";
 
 const button = (label, action, id = "", className = "") =>
   `<button type="button" data-action="${action}" data-id="${esc(id)}" class="${className}">${esc(label)}</button>`;
 
 const matches = (delivery, query) => {
-  const needle = String(query || "").trim().toLocaleLowerCase("pt-BR");
+  const normalize = (value) => String(value ?? "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLocaleLowerCase("pt-BR").trim();
+  const needle = normalize(query);
   if (!needle) return true;
   return [
     delivery.customer,
@@ -54,7 +55,7 @@ const matches = (delivery, query) => {
     delivery.id,
     fulfillmentLabel(delivery),
     ...(delivery.items || []).map((item) => item.name),
-  ].some((value) => String(value ?? "").toLocaleLowerCase("pt-BR").includes(needle));
+  ].some((value) => normalize(value).includes(needle));
 };
 
 function renderRecord(delivery, actor, cloudMode) {

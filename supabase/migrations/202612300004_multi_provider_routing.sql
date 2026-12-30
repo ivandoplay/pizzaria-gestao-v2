@@ -63,4 +63,21 @@ begin
 end
 $migration$;
 
+-- Preserve the hardened explicit-confirmation grammar after the autonomous recovery migration.
+do $migration$
+declare
+ d text:=pg_get_functiondef('private.pf_service_event(text,jsonb)'::regprocedure);
+ old_guard text:=$old$or lower(regexp_replace(trim(c.last_message),'[.! ]+
+,'','g')) !~ '^(sim|pode sim|sim pode|sim, pode|sim pode confirmar|sim, pode confirmar|confirmo|confirmar|pode confirmar|pode fechar|isso mesmo|correto|fechado|confirmado|pode fazer|pode mandar|pode finalizar|pode ser)
+$old$;
+ new_guard text:=$new$or translate(lower(regexp_replace(trim(c.last_message),'[.! ]+
+,'','g')),'áàâãäéèêëíìîïóòôõöúùûüç','aaaaaeeeeiiiiooooouuuuc') !~ '^((sim|si{2,4}m{1,3}|sim{2,4}|pode sim|sim pode|sim, pode|sim pode confirmar|sim, pode confirmar|confirmo|confirmar|comfirmar|quero confirmar|quero confirmar o pedido|confirmar pedido|pode confirmar|pode fechar|pode finalizar|pode seguir|isso mesmo|correto|fechado|confirmado|pode fazer|pode mandar|pode ser)|((sim[, ]+)?(esta tudo certo|ta tudo certo|tudo certo|esta correto|ta correto|esta tudo correto|tudo correto|esta tudo certinho|ta tudo certinho|tudo certinho)([, ]+(pode confirmar|pode fechar))?))
+$new$;
+begin
+ if (length(d)-length(replace(d,old_guard,'')))<>length(old_guard) then raise exception 'Unexpected explicit-confirmation guard';end if;
+ d:=replace(d,old_guard,new_guard);
+ execute d;
+end
+$migration$;
+
 commit;

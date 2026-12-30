@@ -320,3 +320,12 @@ Uma caixa marcada como `[x]` significa que o comportamento foi encontrado no có
 - CI no commit `55ecad19cb9946c16c6eb5b15fcbd1fff44dadd2`: Pizza Flow CI e Pizza Flow validation passaram, incluindo type-check Deno, testes webhook, testes completos e build estático.
 - A IA permanece desligada até teste controlado com provedor e conversa real autorizada. Não declarar WhatsApp homologado apenas pelo smoke test.
 - O frontend Cloudflare não foi publicado. Nenhum merge foi feito. Branch feature continua divergente de `main` (773 commits à frente, 4 atrás); não integrar sem auditoria e autorização específica.
+
+
+## 22. Restauração de ações administrativas e delivery — 2026-12-30
+
+- Auditoria estática do roteador SQL encontrou referências a helpers inexistentes: `pf_toggle_ai`, `pf_toggle_thread`, `pf_dispatch`, `pf_delivered`, `pf_failed` e `pf_pickup_pay`.
+- Migrations `202612300007_restore_ai_control_helpers.sql` e `202612300008_restore_delivery_action_helpers.sql` aplicadas no projeto Supabase principal. A ativação da IA valida Evolution, segredo, provedor/modelo principal e fallback.
+- Ações de delivery restauradas com validação de caixa, motorista, fulfillment, pagamento e redispatch. Retirada/consumo local não cobram taxa residencial.
+- Dry-run transacional passou para todas as ações. O rollback confirmou zero pedidos, pagamentos, jobs de impressão, eventos de auditoria ou requisições sintéticas persistidos; IA permaneceu desligada.
+- Auditoria final de referências SQL confirmou que todos os helpers chamados por `private.pf_action` existem. O projeto principal está saudável e registra 58 migrations.

@@ -241,7 +241,7 @@ function whatsappView(){
    <header class="pf-section-head"><div><h2>🧪 Laboratório</h2><p>Teste sem criar pedido real</p></div></header>
    <div class="pf-lab-grid">
      <article class="pf-lab-card"><span class="pf-lab-icon">💬</span><div><h3>Simulador manual</h3><p>Converse como cliente e veja o carrinho ao vivo</p></div><button data-action="aiSimulator" class="pf-btn-primary">Iniciar</button></article>
-     <article class="pf-lab-card"><span class="pf-lab-icon">📊</span><div><h3>Diagnóstico</h3><p>Fila, memória e intervenção</p></div><button data-action="aiDiagnostics" class="pf-btn-small">Consultar</button></article>
+     <article class="pf-lab-card"><span class="pf-lab-icon">📊</span><div><h3>Diagnóstico</h3><p>Fila, memória e intervenção</p></div><button data-action="aiDiagnostics" class="pf-btn-small">Consultar</button></article>\n     <article class="pf-lab-card"><span class="pf-lab-icon">🧠</span><div><h3>Benchmark conversacional</h3><p>Compare a consistência dos provedores com conversas sintéticas</p></div><button data-action="aiEval" class="pf-btn-small">Executar</button></article>
    </div>
  </section>`;
 

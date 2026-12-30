@@ -8,6 +8,7 @@ on:
       - 'src/**'
       - 'server/static.js'
       - 'test/mobile_browser.py'
+      - 'tests/unit/**'
       - '.github/workflows/mobile-smoke.yml'
   pull_request:
 permissions:

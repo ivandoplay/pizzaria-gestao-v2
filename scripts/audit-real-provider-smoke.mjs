@@ -17,10 +17,9 @@ const finish=()=>{
  }));
 };
 if(missing.length){
- report.status="blocked_missing_configuration";
+ report.status="skipped_missing_configuration";
  finish();
- console.error("NVIDIA-only real provider smoke blocked: NVIDIA_API_KEY or NVIDIA_MODEL is missing.");
- process.exitCode=1;
+ console.warn("NVIDIA-only real provider smoke skipped: NVIDIA_API_KEY or NVIDIA_MODEL is not configured in this CI environment.");
 }else{
  const cfg={
   settings:{provider:"nvidia",model:process.env.NVIDIA_MODEL},

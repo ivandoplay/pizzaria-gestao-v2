@@ -234,7 +234,7 @@ begin
   if not found then raise exception 'Treinamento alterado; atualize o painel e revise';end if;
  when 'settings' then
   perform private.require_role('admin');
-  if coalesce(p_payload->>'provider','') not in ('nvidia','kilo','openrouter') or coalesce(p_payload->>'fallback','') not in ('gemini','nvidia','groq') then raise exception 'Provedor inválido';end if;
+  if coalesce(p_payload->>'provider','') not in ('nvidia','kilo','openrouter') or coalesce(p_payload->>'fallback','') not in ('','nvidia','kilo','openrouter') then raise exception 'Provedor inválido';end if;
   if p_payload?'fallback_routes' and (jsonb_typeof(p_payload->'fallback_routes') is distinct from 'object' or exists(select 1 from jsonb_each_text(p_payload->'fallback_routes') r where r.key not in ('nvidia','kilo','openrouter') or r.value not in ('','nvidia','kilo','openrouter') or r.key=r.value)) then raise exception 'Contingência inválida';end if;
   update private.pf_config set provider=p_payload->>'provider',fallback=p_payload->>'fallback',model=left(coalesce(p_payload->>'model',''),150),instructions=left(coalesce(p_payload->>'instructions',''),4000),fallback_routes=coalesce(p_payload->'fallback_routes',fallback_routes),attendant_name=left(coalesce(p_payload->>'attendant_name',attendant_name),80),tone=left(coalesce(p_payload->>'tone',tone),40),emoji=coalesce((p_payload->>'emoji')::boolean,emoji),upsell=coalesce((p_payload->>'upsell')::boolean,upsell),enabled=false where id;
  when 'aiEdit' then

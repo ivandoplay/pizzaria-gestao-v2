@@ -39,6 +39,7 @@ test("filtros de estoque separam baixos, esgotados e inativos", () => {
 
   const zero = productSection(compact(render(state, {}, {}, { filter: "zero" })));
   assert.match(zero, /Água/);
+  assert.match(zero, /Produto inativo esgotado/);
   assert.doesNotMatch(zero, /Coca-Cola/);
 
   const inactive = productSection(compact(render(state, {}, {}, { filter: "inactive" })));

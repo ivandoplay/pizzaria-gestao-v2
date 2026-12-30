@@ -72,3 +72,22 @@ test("pedido cancelado permanece consultável sem ações de despacho", () => {
   assert.match(html, /Cancelado/);
   assert.doesNotMatch(html, /data-action="dispatch" data-id="14"/);
 });
+
+test("delivery mantém os IDs dos listeners legados para busca e filtro", () => {
+  const html = render(state, { role: "admin" }, {}, { filter: "all", search: "Ana" });
+  assert.match(html, /id="adminSearch"/);
+  assert.match(html, /id="deliveryFilter"/);
+  assert.match(html, /value="Ana"/);
+});
+
+test("caixa pode iniciar pedido, mas não administra taxas por bairro", () => {
+  const html = render(state, { role: "cash" }, {}, { cloudMode: true });
+  assert.match(html, /data-action="delivery"/);
+  assert.doesNotMatch(html, /Taxas por bairro/);
+});
+
+test("entregador sem pedidos atribuídos recebe estado vazio sem dados de outros motoristas", () => {
+  const html = render(state, { id: 999, role: "driver" });
+  assert.match(html, /Nenhum pedido encontrado/);
+  assert.doesNotMatch(html, /Ana|Bruno|Carla/);
+});

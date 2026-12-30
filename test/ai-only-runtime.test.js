@@ -107,7 +107,7 @@ test("NVIDIA builds a review without receiving stored customer identity or addre
  assert.ok(result.cart.quote);
  assert.match(prompt,/hasCustomer/);
  assert.doesNotMatch(prompt,/Rua das Flores 25|Ana/);
- assert.match(result.reply,/confira seu pedido/i);
+ assert.match(result.reply,/Resumo do pedido/i);assert.match(result.reply,/Posso confirmar esse pedido/i);
 });
 
 test("NVIDIA outage never falls through to deterministic chatbot replies",async()=>{

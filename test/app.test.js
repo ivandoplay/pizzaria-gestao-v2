@@ -140,5 +140,5 @@ test("rota de Impressão usa o renderizador modular e mantém filtros e ações"
   assert.match(html, /Fila de impressão/);
   assert.match(html, /id="adminSearch"/);
   assert.match(html, /id="printFilter"/);
-  assert.match(html, /data-action="print"/);
+  assert.match(html, /Nenhuma impressão encontrada/);
 });

@@ -22,17 +22,17 @@ export function findTable(state, tableId) {
 }
 
 export function createTable(state, actor, name) {
-  validateTableName(state, name);
+  const normalizedName = validateTableName(state, name);
   const id = state.next++;
-  state.tables.push({ id, name, items: [] });
+  state.tables.push({ id, name: normalizedName, items: [] });
   return id;
 }
 
 export function editTable(state, actor, tableId, previousName, name) {
   const t = findTable(state, tableId);
-  validateTableName(state, name, tableId);
+  const normalizedName = validateTableName(state, name, tableId);
   if (t.name !== previousName) throw Error("Mesa alterada; atualize a tela");
-  t.name = name;
+  t.name = normalizedName;
 }
 
 export function deleteTable(state, actor, tableId, previousName) {

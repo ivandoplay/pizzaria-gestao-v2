@@ -17,6 +17,7 @@ import {
   findActiveProducts,
   findLowStockProducts,
   findOutOfStockProducts,
+  validatePizzaSizeInput,
 } from "../../src/domain/catalog.js";
 
 test("core creates a stock-controlled catalog product with a generated id",()=>{
@@ -38,7 +39,13 @@ test("core stock movement accepts integer-cent price updates",()=>{
   assert.equal(updated.price,1000);
 });
 
-test("validatePizzaSizeInput normalizes code and trims the size name", () => {\n  const size = validatePizzaSizeInput({ code: " m ", name: "  Média família  ", maxFlavors: 3, active: true });\n  assert.equal(size.code, "M");\n  assert.equal(size.name, "Média família");\n});\n\ntest("defaultSizes returns 3 sizes", () => {
+test("validatePizzaSizeInput normalizes code and trims the size name", () => {\n  const size = validatePizzaSizeInput({ code: " m ", name: "  Média família  ", maxFlavors: 3, active: true });\n  assert.equal(size.code, "M");\n  assert.equal(size.name, "Média família");\n});\n\ntest("validatePizzaSizeInput normalizes code and trims the size name", () => {
+  const size = validatePizzaSizeInput({ code: " m ", name: "  Média família  ", maxFlavors: 3, active: true });
+  assert.equal(size.code, "M");
+  assert.equal(size.name, "Média família");
+});
+
+test("defaultSizes returns 3 sizes", () => {
   const sizes = defaultSizes();
   assert.equal(sizes.length, 3);
   assert.equal(sizes[0].code, "P");

@@ -9,11 +9,11 @@ const fixture = () => ({
     orderId: 90,
     items: [
       { id: 901, name: "Pizza WhatsApp", qty: 1, price: 5000, source: "whatsapp", sent: true },
-      { id: 902, name: "Refrigerante do salão", qty: 1, price: 800, source: "salon", sent: true },
+      { id: 902, name: "Refrigerante do salão", product: 6, qty: 1, price: 800, source: "salon", sent: true },
     ],
   }],
   orders: [{ id: 90, status: "open" }],
-  products: [],
+  products: [{ id: 6, name: "Refrigerante", stock: 10 }],
   jobs: [],
   next: 100,
 });

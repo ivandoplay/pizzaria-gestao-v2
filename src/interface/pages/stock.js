@@ -62,7 +62,7 @@ export function render(state, actor, actions = {}, ui = {}) {
       <div class="admin-toolbar"><div><h2>Saldos por produto</h2><small>${visible.length} de ${controlled.length} produtos controlados</small></div></div>
       <div class="admin-filters">
         <label class="search-field">Buscar produto ou categoria
-          <input type="search" data-field="stockSearch" id="adminSearch" value="${esc(query)}" placeholder="Digite para filtrar" />
+          <input type="search" id="adminSearch" value="${esc(query)}" placeholder="Digite para filtrar" />
         </label>
         <label> Situação
           <select id="stockFilter">

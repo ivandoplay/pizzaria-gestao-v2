@@ -291,11 +291,14 @@ Cada task na FASE 5 depende de T-028 (plano de migração) estar concluído.
 | Fase | Status | Progresso |
 |------|--------|-----------|
 | FASE 1 — Mapeamento completo | DONE | 100% |
-| FASE 2 — Auditoria de responsabilidades | DONE | 100% |
-| FASE 3 — Auditoria dos módulos | DONE | 100% |
-| FASE 4 — Arquitetura-alvo | DONE | 100% |
-| FASE 5 — Execução controlada | DONE | 95% |
-| FASE 6 — Governança e manutenção | DONE | 95% |
+| FASE 2 — Auditoria de responsabilidades | PENDENTE | Tasks T-008 a T-013 ainda precisam de aceite |
+| FASE 3 — Auditoria dos módulos | PENDENTE | Catálogo existe como rascunho; auditoria por módulo não concluída |
+| FASE 4 — Arquitetura-alvo | PENDENTE | Documentos-base existem; decisões e plano de migração precisam de validação |
+| FASE 5 — Execução controlada | PARCIAL / NÃO CONCLUÍDA | Dashboard integrado; demais módulos ainda não foram migrados para o runtime |
+| FASE 6 — Governança e manutenção | PARCIAL / NÃO CONCLUÍDA | Documentação inicial criada; inventário e revisão final pendentes |
+
+
+> **Nota de precisão (30/12/2026):** os módulos em `src/domain/`, `src/application/` e `src/interface/pages/` não representam uma migração completa do runtime. A entrada `app.js` importa atualmente `src/interface/pages/dashboard.js`; as demais páginas e serviços ainda precisam ser integrados e validados. O script de build copia `src/` para o bundle, mas copiar arquivos não significa que o runtime já os utiliza. Não contabilizar módulos preparados como funcionalidades migradas.
 
 ---
 
@@ -303,8 +306,8 @@ Cada task na FASE 5 depende de T-028 (plano de migração) estar concluído.
 
 | Problema | Evidência | Severidade |
 |----------|-----------|------------|
-| `app.js` é monolítico (~500+ linhas) | Arquivo único renderiza todas as 10 páginas | P1 |
-| `core.js change()` é uma switch gigante com 30+ cases | Linhas 29-64 de core.js | P1 |
+| `app.js` permanece monolítico e extenso | O runtime principal ainda renderiza a maior parte das páginas em `app.js`; somente a Visão Geral importa uma página de `src/interface/pages/` | P1 |
+| `core.js change()` concentra muitas operações | A função continua sendo um ponto central de roteamento; precisa de decomposição com testes de regressão | P1 |
 | Lógica duplicada entre frontend (app.js) e backend (server/gateway.js) | `montarPedidoDoCarrinho` em gateway.js duplica `change()` em core.js | P1 |
 | Módulos compartilhados do Supabase não têm fronteira clara | `_shared/` tem 12 arquivos com responsabilidades sobrepostas | P2 |
 | Testes não organizados por domínio | 35+ arquivos em `test/` sem subpastas | P2 |
@@ -319,15 +322,18 @@ Cada task na FASE 5 depende de T-028 (plano de migração) estar concluído.
 |---------|----------|------|
 | Manter Supabase como banco e Edge Functions | Já em produção, contratos estabelecidos | 29/12/2026 |
 | Não remover funcionalidades aparentemente desnecessárias | Regra inegociável do projeto | 29/12/2026 |
-| Manter branch `feat/ai-autonomous-tool-loop-20261228` | Não alterar main nem PR #42 | 29/12/2026 |
+| Manter o desenvolvimento isolado | A branch de feature pode receber alterações e sincronizações com `main`; não fazer merge do PR #42 para `main` nem publicar em produção sem auditoria, validação e autorização | 29/12/2026 |
 | Organização por camadas (domain/application/infrastructure/interface) | Adequada ao tamanho do projeto, não over-engineering | 29/12/2026 |
 
 ---
 
 ## 11. Próximos Passos Imediatos
 
-1. Criar `docs/architecture/mapa-arquitetural.md` (FASE 1 entregável)
-2. Criar `docs/architecture/relatorio-problemas-estruturais.md` (FASE 2 entregável)
+1. Concluir a auditoria de responsabilidades e reconciliar o status das tasks T-008 a T-013 com evidências atuais.
+2. Auditar os módulos por domínio, identificando quais arquivos em `src/` já estão integrados e quais ainda são apenas módulos preparados.
+3. Validar a arquitetura-alvo e fechar o plano de migração/rollback antes de ampliar a extração do monólito.
+4. Migrar uma página por vez, com critérios de aceite, testes de domínio, regressão e validação mobile.
+5. Manter o PR #42 em draft até resolver conflitos, revisar migrations e concluir homologação.
 3. Iniciar FASE 2 — Auditoria de responsabilidades (T-008 a T-013)
 
 ---

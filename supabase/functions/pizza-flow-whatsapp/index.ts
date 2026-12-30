@@ -17,16 +17,7 @@ async function trySendMenuImage(cfg,number,media,jid,before){
   return true;
  }catch(error){console.warn("PF_MENU_MEDIA_FAILURE",String(error?.message||error).slice(0,120));return false}
 }
-async function sendAlert(cfg){
- const a=await queue("alert_claim");if(a.status!=="ready")return;
- try{
-  const dest=a.destination,number=dest,body="*Pizza Flow — atendimento humano*\nMotivo: "+a.reason+"\nContato: https://wa.me/"+a.jid.split("@")[0]+"\nConfira a conversa no WhatsApp antes de responder.";
-  const jid=dest.endsWith("@g.us")?dest:dest+"@s.whatsapp.net";
-  if(jid===a.jid)throw Error("Destino igual ao cliente");
-  const r=await reserve(jid,body);const response=await evolution(cfg,"message/sendText",{number,text:body,linkPreview:false});await sent(r,response);
-  await queue("alert_complete",{id:a.id,result:"sent"});
- }catch{await queue("alert_complete",{id:a.id,result:"uncertain"});console.warn("PF_ALERT_UNCERTAIN")}
-}
+
 function outbound(body,data){
  const e=String(body.event||"").toLowerCase().replaceAll("_",".");if(!["messages.upsert","send.message"].includes(e)||!data?.key?.fromMe)return null;
  const k=data.key,jid=[k.remoteJid,k.remoteJidAlt].find(v=>/^\d{8,16}@s\.whatsapp\.net$/.test(v||""));
@@ -46,13 +37,12 @@ async function drain(cfg,jid){
   await queue("complete",{batch:b.batch,result:status});statuses.push(status);
   if(status==="busy")break;
  }
- try{await sendAlert(await configuration())}catch{console.warn("PF_ALERT_QUEUE")}
- return statuses;
+  return statuses;
 }
 async function process(ev,cfg){
  const init=await serviceEvent("begin",{event:ev.id,jid:ev.jid,name:ev.name,text:ev.audio?"[Áudio]":ev.text});
  if(init.status!=="ready")return init.status;
- const args={id:init.id,event:ev.id};let text=ev.text,reply="",stage="prepare",generationFallback=false,cart=null,handoff="",choice=null;
+ const args={id:init.id,event:ev.id};let text=ev.text,reply="",stage="prepare",generationFallback=false,cart=null;
  const number=ev.jid.split("@")[0],before=async()=> (await serviceEvent("check",args)).status==="ready";
  const send=async(value)=>{stage="send";const result=await sendWhatsAppText(cfg,number,value,{before,onSending:t=>reserve(ev.jid,t),onSent:sent});return result.status==="sent"};
  try{
@@ -66,15 +56,15 @@ async function process(ev,cfg){
      const settings={...cfg.settings,agent_ops:true,storeOpen:!closed,history:init.history||[],customerMemory:init.memory||null,instructions:String(cfg.settings.instructions||"")+(cfg.settings.test_mode?"\nMODO DE HOMOLOGAÇÃO: apenas simule o atendimento. Não confirme compra, pagamento ou entrega.":"\nATENDIMENTO REAL: Pix somente na entrega ou no estabelecimento. Pergunte forma de pagamento somente para entrega. Não solicite chave, comprovante ou pagamento antecipado. Confirmação e registro são exclusivos do servidor.")};
      if(!reply){
       stage="generation";
-       const started=Date.now(),result=dialogueOutcome(await cartTurn(state,init.cart,text,settings,cfg),init.cart,settings);cart=result.cart;reply=result.reply;if(result.silent){await serviceEvent("finish",{...args,text,reply:"",test_mode:!!cfg.settings.test_mode,cart});return "silent"}if(result.sendMenuImage){const media=cfg.settings.menu_media_available?await rpc("pf_menu_media_get"):null;stage="media_send";if(media&&await trySendMenuImage(cfg,number,media,ev.jid,before)){/* The NVIDIA-authored reply is preserved. */}else{const fallback=await cartTurn(state,cart,"cardápio completo",{...settings,menu_media_available:false},cfg);cart=fallback.cart;reply=fallback.reply||"";}}generationFallback=!!result.fallback||generationFallback;if(result.handoff)handoff=result.handoffReason||"Cliente solicitou atendimento humano.";console.log("PF_DIALOGUE_DECISION",JSON.stringify({thread:init.id,rule:result.rule||"existing_engine",before:init.cart?.phase||"new",after:cart?.phase||"none",providerConfigured:settings.provider,fallback:generationFallback,handoff:!!handoff,durationMs:Date.now()-started}));
+       const started=Date.now(),result=dialogueOutcome(await cartTurn(state,init.cart,text,settings,cfg),init.cart,settings);cart=result.cart;reply=result.reply;if(result.silent){await serviceEvent("finish",{...args,text,reply:"",test_mode:!!cfg.settings.test_mode,cart});return "silent"}if(result.sendMenuImage){const media=cfg.settings.menu_media_available?await rpc("pf_menu_media_get"):null;stage="media_send";if(media&&await trySendMenuImage(cfg,number,media,ev.jid,before)){/* The NVIDIA-authored reply is preserved. */}else{const fallback=await cartTurn(state,cart,"cardápio completo",{...settings,menu_media_available:false},cfg);cart=fallback.cart;reply=fallback.reply||"";}}generationFallback=!!result.fallback||generationFallback;console.log("PF_DIALOGUE_DECISION",JSON.stringify({thread:init.id,rule:result.rule||"existing_engine",before:init.cart?.phase||"new",after:cart?.phase||"none",providerConfigured:settings.provider,fallback:generationFallback,durationMs:Date.now()-started}));
        // Atendimento exclusivamente conversacional: nenhuma opção numerada ou botão.
        if(cart)cart={...cart,choice:null};
-       if(!cfg.settings.test_mode&&!handoff&&cart?.phase==="confirmed"){
+       if(!cfg.settings.test_mode&&cart?.phase==="confirmed"){
         if(init.cart?.phase==="confirmed"){if(!result.preserveQuestion&&/já foi registrado|já está confirmado/.test(reply))reply=init.cart.orderId?"Seu pedido #"+init.cart.orderId+" já está confirmado. Para outro pedido, envie Novo pedido.":"Seu pedido já está confirmado."}
         else if(ev.audio||ev.fragmentCount>1){cart={...init.cart,choice:null};reply="Para confirmar o orçamento, envie uma mensagem separada com Sim."}
         else{stage="commit_cart";const committed=await serviceEvent("commit_cart",{...args,text});
          if(committed.status==="closed"){cart=init.cart;reply=closedReply(cfg.settings.hours)}
-         else if(committed.status==="human"){cart=init.cart;reply="";handoff="Atendimento assumido pela equipe.";}else if(committed.status!=="ready"||!committed.orderId)throw Error("Registro não verificado");
+         else if(committed.status==="human"){await serviceEvent("finish",{...args,text,reply:""});return "paused";}else if(committed.status!=="ready"||!committed.orderId)throw Error("Registro não verificado");
          else{cart={...cart,orderId:committed.orderId};reply="*Pedido #"+committed.orderId+" confirmado!*\n\nTotal: "+(committed.amount/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})+"\n"+(cart.mode==="pickup"?"Retirada no balcão.":cart.mode==="dine_in"?"Consumo no local.":"Entrega no endereço informado.")+"\nSeu pedido foi enviado para a fila da cozinha."}
         }
        }
@@ -87,10 +77,10 @@ async function process(ev,cfg){
    // invalidate an earlier confirmation before sending a different question.
    if(!cart&&init.cart?.phase==="review")cart={...init.cart,awaiting:"",lastQuestion:"",choice:null,optionsContext:null};
    reply=whatsappText(reply);
-   if((await serviceEvent("check",args)).status!=="ready"){await serviceEvent("finish",{...args,text,reply:""});return "human"}
-   if(!await send(reply)){await serviceEvent("finish",{...args,text,reply:""});return "human"}
+   if((await serviceEvent("check",args)).status!=="ready"){await serviceEvent("finish",{...args,text,reply:""});return "paused"}
+   if(!await send(reply)){await serviceEvent("finish",{...args,text,reply:""});return "uncertain"}
 
-   stage="finish";await serviceEvent("finish",{...args,text,reply,test_mode:!!cfg.settings.test_mode,...(cart?{cart}:{}),...(handoff?{handoff}:{})});if(handoff)return "human";return cfg.settings.test_mode?(generationFallback?"test_fallback":"test_reply"):(generationFallback?"live_fallback":cart?.orderId?"order_confirmed":"live_reply");
+   stage="finish";await serviceEvent("finish",{...args,text,reply,test_mode:!!cfg.settings.test_mode,...(cart?{cart}:{})});return cfg.settings.test_mode?(generationFallback?"test_fallback":"test_reply"):(generationFallback?"live_fallback":cart?.orderId?"order_confirmed":"live_reply");
   }
  }catch{console.warn("PF_PROCESS_FAILURE",stage);try{await serviceEvent("fail",{...args,reason:"Atendimento pausado: falha na etapa "+stage+"; confira antes de reenviar."})}catch{}return "uncertain"}
 }

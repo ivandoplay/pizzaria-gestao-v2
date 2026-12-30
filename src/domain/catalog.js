@@ -230,15 +230,17 @@ export function validatePizzaSizeInput(p) {
       x <= max &&
       (!integer || Number.isInteger(x)));
   const meta = { ...p, code, name: String(p.name).trim(), maxFlavors: p.maxFlavors, active: p.active !== false };
+  const hasServesMin = meta.servesMin != null;
+  const hasServesMax = meta.servesMax != null;
+  const invalidServesRange =
+    hasServesMin !== hasServesMax ||
+    (hasServesMin && hasServesMax && meta.servesMin > meta.servesMax);
   if (
     !bounded(meta.slices, 64) ||
     !bounded(meta.diameterCm, 200, false) ||
     !bounded(meta.servesMin, 100) ||
     !bounded(meta.servesMax, 100) ||
-    (meta.servesMin == null && meta.servesMax == null ||
-      (meta.servesMin != null &&
-        meta.servesMax != null &&
-        meta.servesMin <= meta.servesMax) === false)
+    invalidServesRange
   ) {
     throw Error("Características do tamanho inválidas");
   }

@@ -27,7 +27,7 @@ test("provider failure preserves an existing review and never emits handoff",()=
 });
 
 test("database failure recovery keeps drafts and does not pause or alert a human",()=>{
- const fail=serviceMigration.match(/if p_operation='fail' then([\\s\\S]*?)elsif p_operation='finish' then/)?.[1]||"";
+ const fail=serviceMigration.match(/if p_operation='fail' then([\s\S]*?)elsif p_operation='finish' then/)?.[1]||"";
  assert.match(fail,/busy_event=null/);
  assert.doesNotMatch(fail,/paused=true|draft=null|pf_register_alert/);
  assert.match(serviceMigration,/Atendimento manual desativado/);

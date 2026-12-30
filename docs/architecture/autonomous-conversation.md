@@ -26,10 +26,10 @@ Se o provedor ou uma ferramenta falhar, o carrinho é preservado e o cliente rec
 
 ## Privacidade
 
-- Nome, endereço, bairro, telefone, e-mail, CEP e outros dados pessoais não são enviados à NVIDIA por padrão.
+- Nome, endereço, bairro, telefone, e-mail, CEP e outros dados pessoais não são enviados a NVIDIA, Kilo AI ou OpenRouter por padrão.
 - Os campos de pedido são capturados localmente quando reconhecíveis. Se a captura local não for segura, o sistema pede apenas o dado que falta.
-- A variável de ambiente `NVIDIA_PII_APPROVED=true` só deve ser definida se houver aprovação contratual e técnica explícita para processar dados pessoais nesse endpoint.
-- Áudio não é enviado ao Groq por padrão. `GROQ_PII_APPROVED=true` só deve ser definido quando o tratamento de dados pessoais pelo serviço de transcrição estiver aprovado.
+- NVIDIA, Kilo AI e OpenRouter são provedores conversacionais suportados. Configure um principal e, opcionalmente, um secundário; o fallback só é tentado após falha do principal e respeita a política de privacidade. As variáveis `NVIDIA_PII_APPROVED=true`, `KILO_PII_APPROVED=true` e `OPENROUTER_PII_APPROVED=true` devem ser habilitadas individualmente somente após aprovação contratual e técnica explícita para o respectivo serviço e modelo.
+- Groq é exclusivo para transcrição de áudio, nunca para conversa. Áudio não é enviado ao Groq por padrão. `GROQ_PII_APPROVED=true` só deve ser definido quando o tratamento de dados pessoais pelo serviço de transcrição estiver aprovado.
 - `PF_SYNTHETIC_TEST_DATA=true` é exclusivo para testes com dados sintéticos; não deve ser usado em produção.
 
 ## Persistência e recuperação
@@ -38,6 +38,7 @@ As migrations:
 - `202612300001_autonomous_conversation_recovery.sql`: libera leases expirados e falhas sem pausar a conversa, apagar o rascunho ou gerar alertas de takeover; bloqueia operações antigas de resposta humana.
 - `202612300002_remove_handoff_policy.sql`: remove o limite legado de transferência da política de IA.
 - `202612300003_queue_autonomous_recovery.sql`: remove takeover por mensagens manuais e por workers expirados.
+- `202612300004_multi_provider_routing.sql`: habilita credenciais seguras e roteamento de NVIDIA, Kilo AI e OpenRouter, preservando Groq apenas para transcrição.
 
 Mensagens externas de saída com resultado incerto não são reenviadas automaticamente, para evitar duplicar uma confirmação ou mensagem que talvez já tenha sido entregue. Uma nova mensagem do cliente permite retomar o atendimento com o estado persistido.
 

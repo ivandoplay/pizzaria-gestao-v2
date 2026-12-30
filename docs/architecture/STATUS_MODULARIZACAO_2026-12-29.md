@@ -16,7 +16,7 @@ A branch contém a primeira extração de regras de domínio e páginas para `sr
 - A suíte mobile do commit anterior concluiu com sucesso, incluindo a navegação da área WhatsApp redesenhada.
 - A suíte completa após as correções concluiu com sucesso: 364 testes aprovados, 0 falhas. Os workflows de validação e build também passaram.
 - A auditoria visual passou em 320×568, 390×844, 768×1024 e 1280×800: 33 capturas por resolução, sem overflow horizontal ou erros JavaScript não tratados.
-- O teste de navegador móvel está em execução nesta atualização.
+- O teste de navegador móvel concluiu com sucesso no commit de código `d5209fa8`; uma repetição foi iniciada após atualizações exclusivamente documentais.
 - O job de smoke real NVIDIA foi ignorado porque a credencial não estava disponível no ambiente CI; portanto, não há confirmação de chamada real aos provedores NVIDIA, OpenRouter ou Kilo.
 
 ## Estado por camada

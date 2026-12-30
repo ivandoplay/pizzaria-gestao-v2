@@ -92,7 +92,7 @@ function renderMap(state, actor, filter) {
   `;
 }
 
-function renderDetail(state, table, actor) {
+function renderDetail(state, table, actor, ui = {}) {
   const items = table.items || [];
   const pending = items.filter((item) => !item.sent).length;
   const total = totalTableItems(items);
@@ -175,7 +175,7 @@ export function render(state, actor, actions = {}, ui = {}) {
         ${button("Voltar às mesas", "backTables")}
       `;
     }
-    return renderDetail(state, table, actor);
+    return renderDetail(state, table, actor, ui);
   }
 
   // O modo de criação/edição do pedido continua pertencendo ao fluxo de

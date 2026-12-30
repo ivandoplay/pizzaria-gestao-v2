@@ -37,10 +37,10 @@ export function canProviderProcessPersonalData(provider,flags={}){
 export const groqTranscriptionOnly = true;
 export const methods=["Pix","Dinheiro","Cartão"];
 export function testSenderAllowed(settings={},jid=""){
-  const configured=settings?.ai_policy?.test_numbers;
+  const configured=settings?.test_numbers;
   if(!Array.isArray(configured)||configured.length===0)return false;
   const sender=String(jid).split("@")[0].replace(/\D/g,"");
-  return sender.length>=8&&configured.some(value=>String(value).replace(/\D/g,"")===sender);
+  return sender.length>=8&&configured.some(value=>String(value)===sender);
 }
 export function normalizeEvent(body){
  if(String(body?.event||"").toLowerCase().replaceAll("_",".")!=="messages.upsert")return null;

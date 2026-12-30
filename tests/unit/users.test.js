@@ -106,6 +106,6 @@ test("cannot change a driver role while a failed delivery remains assigned", () 
       previousName: driver.name,
       previousRole: "driver",
     }),
-    /Perfil protegido ou com entrega em andamento/
+    /Perfil protegido ou com entrega pendente/
   );
 });

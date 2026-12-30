@@ -122,3 +122,5 @@ O fluxo de pedido permanece acoplado ao `app.js` por decisão de segurança e pa
 - Asserções confirmaram que as novas ações SQL, proteção de cancelamento, origem dos itens e campos do snapshot são gerados corretamente.
 - Foi verificado que a coluna de origem não permaneceu no banco após o rollback.
 - A migration ainda não foi aplicada em produção; testes automatizados Node/CI e homologação funcional continuam pendentes.
+
+- Ao converter um pedido de delivery para consumo em mesa, a taxa de entrega deixa de compor o total da comanda; a taxa continua no registro original, mas a contabilização da mesa considera apenas os itens.

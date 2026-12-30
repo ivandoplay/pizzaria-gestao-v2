@@ -1649,8 +1649,8 @@ if(c.phase!=="confirmed"&&!c.editPizza&&!c.correction){
  if(c.phase==="review"&&/^(?:nao|ainda nao|vou alterar|quero alterar|alterar pedido)[.! ]*$/.test(norm(text)))return {cart:{...c,phase:"collect",quote:null},reply:"Sem problema. O que deseja alterar?"};
  const products=state.products.filter(p=>p.active&&(p.stock===null||p.stock>0)).map(p=>({id:p.id,name:p.name,category:p.category,price:p.price,prices:p.prices}));
  const modelCart={
-  items:(c.items||[]).map(item=>({product:item.product,qty:item.qty,size:item.size||null,flavors:item.flavors||[],extras:item.extras||[],note:item.note||""})),
-  phase:c.phase,awaiting:c.awaiting||"",lastQuestion:c.lastQuestion||"",
+  items:(c.items||[]).map(item=>({product:item.product,qty:item.qty,size:item.size||null,flavors:item.flavors||[],extras:item.extras||[],note:recentDialogue([{role:"customer",text:item.note||""}],c)[0]?.text||""})),
+  phase:c.phase,awaiting:c.awaiting||"",lastQuestion:recentDialogue([{role:"assistant",text:c.lastQuestion||""}],c)[0]?.text||"",
   mode:c.mode||null,method:c.method||null,changeFor:c.changeFor??null,
   hasCustomer:!!c.customer,hasAddress:!!c.address,hasZone:!!c.zone,
   pendingPizza:!!c.pendingPizza,pendingDrink:!!c.pendingDrink,
@@ -1799,7 +1799,7 @@ if(c.phase!=="confirmed"&&!c.editPizza&&!c.correction){
     c.method = state.pendingMethod;
     state.pendingMethod = null;
   }
-  if(!answer&&!settings.agent_ops&&aiPolicy(settings).semantic)for(const p of providerOrder(settings).slice(0,aiPolicy(settings).provider_attempts)){const model=env[p.toUpperCase()+"_MODEL"]||(p==="nvidia"?settings.model:null),key=env[p.toUpperCase()+"_API_KEY"];if(!model||!key)continue;try{const candidate=await chat(p,model,key,prompt,fetcher,agentPolicy(settings),recentDialogue(settings.history),0.2,undefined,"low",privacyOptionsFor(env,text,settings.history,c));if(candidate.order&&!["info","update","new","cancel","checkout"].includes(candidate.order.intent))throw Error("INVALID_INTENT");answer=candidate;console.log("PF_CART_PROVIDER",p,candidate.resolvedModel||model);break}catch{console.warn("PF_CART_PROVIDER_FAILED",p)}}
+  if(!answer&&!settings.agent_ops&&aiPolicy(settings).semantic)for(const p of providerOrder(settings).slice(0,aiPolicy(settings).provider_attempts)){const model=env[p.toUpperCase()+"_MODEL"]||(p==="nvidia"?settings.model:null),key=env[p.toUpperCase()+"_API_KEY"];if(!model||!key)continue;try{const candidate=await chat(p,model,key,prompt,fetcher,agentPolicy(settings),recentDialogue(settings.history,c),0.2,undefined,"low",privacyOptionsFor(env,text,settings.history,c));if(candidate.order&&!["info","update","new","cancel","checkout"].includes(candidate.order.intent))throw Error("INVALID_INTENT");answer=candidate;console.log("PF_CART_PROVIDER",p,candidate.resolvedModel||model);break}catch{console.warn("PF_CART_PROVIDER_FAILED",p)}}
  // Recover an elliptical half-and-half order when the customer omits the noun "pizza"
  // but both flavors and the size are explicit in the current conversational context.
  const halfAndHalf=/\b(?:meio a meio|metade)\b/.test(normalizeBR(short));

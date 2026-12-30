@@ -91,3 +91,9 @@ test("entregador sem pedidos atribuídos recebe estado vazio sem dados de outros
   assert.match(html, /Nenhum pedido encontrado/);
   assert.doesNotMatch(html, /Ana|Bruno|Carla/);
 });
+
+test("busca ignora diferenças de acentuação e caixa", () => {
+  const html = render(state, { role: "admin" }, {}, { search: "fabio" });
+  assert.match(html, /Fábio/);
+  assert.doesNotMatch(html, /Ana/);
+});

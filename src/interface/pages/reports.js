@@ -3,7 +3,7 @@
 // Página de relatórios
 // ============================================================================
 
-import { total } from "../domain/catalog.js";
+import { total } from "../../domain/catalog.js";
 
 export function render(state, actor, actions) {
   const sales = state.sales || [];

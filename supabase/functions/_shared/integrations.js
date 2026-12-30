@@ -13,7 +13,7 @@ const personalDataPatterns=[
 ];
 const truthy=value=>value===true||value==="true";
 export function containsPersonalData(value,history=[],existing={}){
-  if(existing?.customer||existing?.address)return true;
+  if(existing?.customer||existing?.address||existing?.items?.some(item=>/\\b(?:alergia|alergico|alérgico|doenca|doença|medicacao|medicação|remedio|remédio)\\b/i.test(String(item?.note||""))))return true;
   const current=String(value??"");
   const entries=Array.isArray(history)?history:[];
   const customerHistory=entries.filter(x=>["customer","cliente","user"].includes(String(x?.role||"").toLowerCase())).map(x=>String(x?.text||""));

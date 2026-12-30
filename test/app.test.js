@@ -201,8 +201,13 @@ test("rotas de Cardápio e Estoque usam renderizadores modulares e preservam fil
 test("rotas de pedido usam o renderizador compartilhado do carrinho", () => {
   const app = fixture();
   app.set("waiter", "tables", "order");
-  assert.match(app.view(), /renderOrderBuilder/);
-  app.set("admin", "delivery", "order");
-  assert.match(app.view(), /Novo delivery/);
-  assert.match(app.view(), /Continuar para entrega/);
+  const salon = app.view();
+  assert.match(salon, /Novo pedido/);
+  assert.match(salon, /Montar pizza/);
+  assert.match(salon, /Revisar e enviar/);
+  app.set("admin", "delivery");
+  app.startOrder("delivery");
+  const delivery = app.view();
+  assert.match(delivery, /Novo delivery/);
+  assert.match(delivery, /Continuar para entrega/);
 });

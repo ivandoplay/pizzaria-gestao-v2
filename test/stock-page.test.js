@@ -30,16 +30,16 @@ test("estoque resume produtos controlados, baixos e esgotados", () => {
 });
 
 test("filtros de estoque separam baixos, esgotados e inativos", () => {
-  const low = compact(render(state, {}, {}, { filter: "low" }));
+  const low = productSection(compact(render(state, {}, {}, { filter: "low" })));
   assert.match(low, /Coca-Cola/);
   assert.match(low, /Água/);
   assert.doesNotMatch(low, /Calabresa/);
 
-  const zero = compact(render(state, {}, {}, { filter: "zero" }));
+  const zero = productSection(compact(render(state, {}, {}, { filter: "zero" })));
   assert.match(zero, /Água/);
   assert.doesNotMatch(zero, /Coca-Cola/);
 
-  const inactive = compact(render(state, {}, {}, { filter: "inactive" }));
+  const inactive = productSection(compact(render(state, {}, {}, { filter: "inactive" })));
   assert.match(inactive, /Calabresa/);
   assert.doesNotMatch(inactive, /Coca-Cola/);
 });
@@ -51,7 +51,7 @@ test("estoque aplica busca e mostra histórico mais recente primeiro", () => {
   const historyStart = html.indexOf("Últimas movimentações");
   const newer = html.indexOf("Água", historyStart);
   const older = html.indexOf("Coca-Cola", historyStart);
-  assert.ok(newer > older, "a lista de movimentações deve começar pelo evento mais recente");
+  assert.ok(newer >= 0 && older > newer, "a lista de movimentações deve começar pelo evento mais recente");
   assert.match(html, /Compra/);
   assert.match(html, /Saída/);
 });

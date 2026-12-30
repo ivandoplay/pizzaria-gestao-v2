@@ -112,6 +112,13 @@ begin
     raise exception 'Target pf_action cases already exist; review migration';
   end if;
   d := replace(d,needle,addition||needle);
+  -- Protect WhatsApp orders in the delivery cancellation path as well.
+  needle := 'and channel=''delivery'' and status in (''confirmed'',''failed'') for update;';
+  if strpos(d,needle)=0 then raise exception 'Could not locate delivery cancellation guard'; end if;
+  d := replace(d,needle,'and channel=''delivery'' and source<>''whatsapp'' and status in (''confirmed'',''failed'') for update;');
+  -- Keep the cancellation reason and linked order in the audit trail.
+  d := replace(d,'''reason'',case when p_action in (''cancelDelivery'',''reprint'')',
+    '''orderId'',case when p_action in (''attachWhatsAppOrder'',''cancelSalonOrder'') then p_payload->''orderId'' else null end,''reason'',case when p_action in (''cancelDelivery'',''cancelSalonOrder'',''reprint'')');
   execute d;
 end
 $migration$;

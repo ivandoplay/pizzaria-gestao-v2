@@ -68,6 +68,8 @@ test("tickets de cozinha identificam explicitamente a modalidade do pedido", () 
   assert.match(migration, /CONSUMO NO LOCAL/);
   assert.match(migration, /RETIRADA · BALCÃO/);
   assert.match(migration, /ENTREGA · Endereço:/);
+  assert.match(migration, /pf_action\(text,jsonb,uuid\)/);
+  assert.match(migration, /jsonb_build_array\(\x27\x27ENTREGA\x27\x27\)\|\|lines_v/);
   assert.match(migration, /private\.pf_send_order/);
   assert.match(migration, /private\.pf_service_event\(text,jsonb\)/);
 });

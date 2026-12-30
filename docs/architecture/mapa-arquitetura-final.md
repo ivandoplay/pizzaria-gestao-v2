@@ -30,9 +30,9 @@
 ┌─────────────────────────┐   ┌─────────────────────────────────────────┐
 │  Integrações externas   │   │  Integrações externas                   │
 │  • Evolution API (WhatsApp)│ │  • Evolution API (WhatsApp)           │
-│  • NVIDIA API (IA)      │   │  • NVIDIA API (IA)                      │
-│  • Gemini API (IA)      │   │  • Gemini API (IA)                      │
-│  • Groq API (IA/áudio)  │   │  • Groq API (IA/áudio)                  │
+│  • NVIDIA (motor IA)    │   │  • NVIDIA (motor IA)                    │
+│  • OpenRouter (motor IA)│   │  • OpenRouter (motor IA)                │
+│  • Kilo (motor IA)      │   │  • Kilo (motor IA)                      │
 └─────────────────────────┘   └─────────────────────────────────────────┘
 ```
 

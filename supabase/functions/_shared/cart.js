@@ -1542,13 +1542,13 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  const street=!!streetMatch;
  const methodMatch=/\b(?:vou pagar|pago|pagarei|pagamento|prefiro|aceito)\s+(?:no|na|com)?\s*(pix|dinheiro|cart[aã]o)\b/i.exec(raw)||(!/\b(?:não|nao|sem)\b.{0,20}\b(?:pix|dinheiro|cart[aã]o)\b/i.test(raw)?/\b(pix|dinheiro|cart[aã]o)\b/i.exec(raw):null);
  const cash=/^(?:(?:troco )?(?:para|pra) )?(?:r\$\s*)?(\d{1,6})(?:[,.](\d{1,2}))?(?:\s*reais)?$/i.exec(raw);
+ const explicitProductRequest=/\b(?:pizza|coca(?:-cola)?|guarana|guaraná|refrigerante|batata frita|bebida)\b/i.test(raw)&&/\b(?:quero|queria|gostaria|adiciona|adicione|coloca|coloque|inclui|inclua|mais uma|mais um)\b/i.test(raw);
  if(c.phase!=="confirmed"&&!answer){
   const fields={};
   if(nameValue&&!fulfillmentChoice(short)&&!/\b(?:pagar|pago|pix|cartao|retirada|entrega|dinheiro|pizza|resumo|pode ser)\b/.test(norm(nameValue))&&(!zoneMatch||norm(nameValue)!==norm(zoneMatch.name))&&!state.products.some(p=>norm(p.name)===short)&&/^[\p{L}][\p{L} '-]{1,79}$/u.test(nameValue.trim()))fields.customer=nameValue.trim();
   if(streetMatch) {let addressText=streetMatch[0].trim();if(zoneMatch){const at=addressText.toLowerCase().lastIndexOf(zoneMatch.name.toLowerCase());if(at>=0&&at+zoneMatch.name.length===addressText.length)addressText=addressText.slice(0,at).trim();}fields.address=addressText;fields.mode="delivery";}
   if(zoneMatch) {fields.zone=zoneMatch.name;if(!fields.mode)fields.mode="delivery";}
   if(methodMatch)fields.method=({pix:"Pix",dinheiro:"Dinheiro",cartao:"Cartão"})[norm(methodMatch[1])];
-  const explicitProductRequest=/\b(?:pizza|coca(?:-cola)?|guarana|guaraná|refrigerante|batata frita|bebida)\b/i.test(raw)&&/\b(?:quero|queria|gostaria|adiciona|adicione|coloca|coloque|inclui|inclua|mais uma|mais um)\b/i.test(raw);
   if(Object.keys(fields).length){c={...c,...fields};if(!explicitProductRequest)answer={order:{intent:"update",...fields}};}
  }
  if(!answer&&!explicitProductRequest&&c.phase!=="confirmed"){

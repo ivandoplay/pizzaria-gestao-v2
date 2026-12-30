@@ -1,6 +1,35 @@
 import {agentPolicy,recentDialogue} from "./conversation.js";
 import {change} from "./core.js";
 export const providers=["nvidia"];
+const personalDataPatterns=[
+ /\\b(?:meu nome|me chamo|nome completo|nome\\s*:|sou o|sou a|moro em|moro no|resido em|alergia|alergico|alérgico|doenca|doença|medicacao|medicação|remedio|remédio)/i,
+ /(?:\\+?55\\s*)?\\(?\\d{2}\\)?[\\s.-]*9?\\d{4}[\\s.-]*\\d{4}\\b/,
+ /\\b\\d{3}[.\\s]?\\d{3}[.\\s]?\\d{3}[-\\s]?\\d{2}\\b/,
+ /\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b/i,
+ /\\b\\d{5}-?\\d{3}\\b/,
+ /\\b(?:rua|avenida|av\\.?|travessa|alameda|estrada|rodovia|praca|praça|bairro|endereco|endereço|cep|apartamento|apto|casa|numero|número|n[º°])\\b/i
+];
+const truthy=value=>value===true||value==="true"||value==="1";
+export function containsPersonalData(value,history=[],existing={}){
+ const current=String(value??"");
+ const entries=Array.isArray(history)?history:[];
+ const previousQuestion=[...entries].reverse().find(x=>["assistant","atendente"].includes(String(x?.role||"").toLowerCase()));
+ const likelyIdentityAnswer=current.trim().length>1&&current.trim().length<=120&&!/[?]/.test(current)&&!/\\b(?:quero|queria|gostaria|pizza|calabresa|portuguesa|margherita|coca|guarana|bebida|cardapio|preco|entrega|retirada|pix|cartao|dinheiro|confirmar|adicionar|adiciona|remover|trocar|alterar)\\b/i.test(current);
+ const awaitingPersonal=["name","address","zone","number"].includes(String(existing?.awaiting||""))&&current.trim().length>0;
+ const awaitingFromQuestion=!!previousQuestion&&/\\b(?:qual (?:(?:e|é) )?(?:o )?seu (?:nome|endereco|endereço|telefone|celular|bairro)|seu nome completo|seu endereco|seu endereço|seu telefone|seu celular|me informe (?:seu )?(?:nome|endereco|telefone|bairro)|me diga (?:seu )?(?:nome|endereco|telefone|bairro))\\b/i.test(String(previousQuestion.text||""))&&likelyIdentityAnswer;
+ const known=[existing?.customer,existing?.address,existing?.zone].map(v=>String(v||"").trim()).filter(v=>v.length>=3);
+ const noteSensitive=existing?.items?.some(item=>{const note=String(item?.note||"");return personalDataPatterns.some(p=>p.test(note))||known.some(v=>note.toLowerCase().includes(v.toLowerCase()));});
+ return awaitingPersonal||awaitingFromQuestion||noteSensitive||personalDataPatterns.some(p=>p.test(current));
+}
+export function providerPrivacyFlags(env={}){
+ return {NVIDIA_PII_APPROVED:truthy(env.NVIDIA_PII_APPROVED),GROQ_PII_APPROVED:truthy(env.GROQ_PII_APPROVED),PF_SYNTHETIC_TEST_DATA:truthy(env.PF_SYNTHETIC_TEST_DATA)||(globalThis.process?.env?.NODE_ENV==="test"&&globalThis.process?.env?.PF_TEST_SYNTHETIC_DATA==="true")};
+}
+export function privacyOptionsFor(env,text,history=[],existing={}){
+ return {sensitive:containsPersonalData(text,history,existing),flags:providerPrivacyFlags(env)};
+}
+export function canProviderProcessPersonalData(provider,flags={}){
+ return flags.PF_SYNTHETIC_TEST_DATA===true||(provider==="nvidia"&&flags.NVIDIA_PII_APPROVED===true);
+}
 export const groqTranscriptionOnly = true;
 export const methods=["Pix","Dinheiro","Cartão"];
 export function normalizeEvent(body){
@@ -52,7 +81,7 @@ export function parseModelObject(value){
  throw Error("MODEL_JSON");
 }
 const BASIC_OUTPUT_SCHEMA={type:"object",properties:{reply:{type:"string"},order:{type:["object","null"],additionalProperties:true}},required:["reply","order"],additionalProperties:true};
-export async function chat(provider,model,key,prompt,fetcher=fetch,policy="",history=[],temperature=0.2,outputSchema=BASIC_OUTPUT_SCHEMA){
+export async function chat(provider,model,key,prompt,fetcher=fetch,policy="",history=[],temperature=0.2,outputSchema=BASIC_OUTPUT_SCHEMA,reasoningEffort="low",privacyOptions={}){\n if(privacyOptions.sensitive===true&&!canProviderProcessPersonalData(provider,privacyOptions.flags||{}))throw Error("PRIVACY_ROUTE_BLOCKED");
  const generationTemperature=Number.isFinite(Number(temperature))?Math.max(0,Math.min(1,Number(temperature))):0.2;
  if(provider!=="nvidia"||!model||!key)throw Error("O motor conversacional aceita somente NVIDIA");
  const turns=history.map(({role,text})=>({role:["cliente","customer","user"].includes(String(role||"").toLowerCase())?"user":"assistant",content:text}));
@@ -67,7 +96,7 @@ export async function chat(provider,model,key,prompt,fetcher=fetch,policy="",his
  }else{
   const url=provider==="groq"?"https://api.groq.com/openai/v1/chat/completions":"https://integrate.api.nvidia.com/v1/chat/completions";
   const schema=outputSchema&&typeof outputSchema==="object"?outputSchema:BASIC_OUTPUT_SCHEMA;
-  const r=await httpJson(url,{model,messages:[{role:"system",content:"Responda somente no formato JSON exigido pelo esquema."+(policy?"\n"+policy:"")},...turns],temperature:1,top_p:0.95,max_tokens:8192,stream:false,response_format:{type:"json_schema",json_schema:{name:"pizza_flow_response",strict:false,schema}},...(provider==="nvidia"&&model==="nvidia/nemotron-3.5-super-vl-120b-a12b"?{reasoning_effort:"high",chat_template_kwargs:{enable_thinking:true}}:{})},{Authorization:"Bearer "+key},fetcher);
+  const r=await httpJson(url,{model,messages:[{role:"system",content:"Responda somente no formato JSON exigido pelo esquema."+(policy?"\n"+policy:"")},...turns],temperature:1,top_p:0.95,max_tokens:8192,stream:false,response_format:{type:"json_schema",json_schema:{name:"pizza_flow_response",strict:false,schema}},...(provider==="nvidia"&&model==="nvidia/nemotron-3.5-super-vl-120b-a12b"?{reasoning_effort:["low","medium","high"].includes(reasoningEffort)?reasoningEffort:"low",chat_template_kwargs:{enable_thinking:true}}:{})},{Authorization:"Bearer "+key},fetcher);
   const choice=r.choices?.[0],message=choice?.message;
   if(choice?.finish_reason==="length")throw Error("MODEL_LENGTH");
   if(message?.refusal)throw Error("MODEL_REFUSAL");

@@ -296,6 +296,21 @@ root.addEventListener("click",async e=>{const b=e.target.closest("[data-action]"
  f=>{const b=f.querySelector("#removeTable");if(b)b.onclick=()=>{if(busy||f.querySelector('button[type="submit"]').disabled)return;modal.close();form("Excluir "+esc(t.name),'<p>Retirar esta mesa do salão? O histórico de pedidos será mantido.</p>',async()=>{await commit("tableDelete",{table:t.id,previousName:t.name});tableMode="map";tableFilter="all";render();topOfPage()},null,"Excluir mesa")}},"Salvar alterações")
  }
  if(k==="newTable"){let n=s.tables.length+1;const used=new Set(s.tables.map(t=>t.name.trim().toLocaleLowerCase("pt-BR")));while(used.has(("Mesa "+String(n).padStart(2,"0")).toLocaleLowerCase("pt-BR"))||used.has(("Mesa "+n).toLocaleLowerCase("pt-BR")))n++;return form("Nova mesa",field("Identificação","name","text","Mesa "+String(n).padStart(2,"0"),"required maxlength=40"),async d=>{const name=d.name.trim();if(!name||used.has(name.toLocaleLowerCase("pt-BR")))throw Error("Informe uma identificação de mesa disponível");await commit("table",{name});tableFilter="all";render()},null,"Criar mesa")}
+  if(k==="attachWhatsAppOrder"){
+    const t=s.tables.find(x=>x.id===id);
+    if(!t)throw Error("Mesa inválida");
+    if(t.orderId||t.items.length)throw Error("A mesa já possui uma comanda; escolha uma mesa livre");
+    return form("Vincular pedido do WhatsApp",
+      '<p>Informe o código numérico do pedido já confirmado pelo WhatsApp. O pedido original será associado à mesa, sem duplicar itens ou impressão.</p>'+field("Código do pedido","orderId","number","","required min=1 step=1")+'<p class="hint">Somente pedidos confirmados, ainda não pagos e não despachados podem ser vinculados.</p>',
+      async d=>{
+        const orderId=Number(d.orderId);
+        if(!Number.isSafeInteger(orderId)||orderId<1)throw Error("Informe um código de pedido válido");
+        await commit("attachWhatsAppOrder",{table:t.id,orderId});
+        tableMode="detail";
+        render();
+        topOfPage();
+      },null,"Vincular pedido");
+  }
   if(k==="backTables"){tableMode="map";render();topOfPage();return}
   if(k==="newOrder"){const t=s.tables.find(x=>x.id===table);if(!t)throw Error("Mesa inválida");if(t.items.some(x=>!x.sent))throw Error("Envie ou cancele os itens pendentes antes de iniciar um novo pedido");startOrder("salon",t);return}
   if(k==="backOrder"){if(batchUncertain)throw Error("Confirme o envio pendente antes de abandonar o carrinho");if(cart.length&&!window.confirm("Descartar os itens ainda não enviados?"))return;cart=[];deliveryData=null;tableMode=orderChannel==="salon"?"detail":"map";saveSalon();render();topOfPage();return}

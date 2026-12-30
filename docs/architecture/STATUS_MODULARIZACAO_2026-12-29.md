@@ -105,3 +105,11 @@ No head de código validado em 30/12/2026 (`ed16e5cc0ed5a0c5704f9d566fe04835751b
 - CI após essa alteração: 451 testes Node aprovados, 0 falhas; Pizza Flow validation também passou em type-check Deno, testes do webhook, build e isolamento do preview.
 - A auditoria visual da branch passou nas quatro resoluções (33 capturas por resolução). O workflow mobile browser permanece em execução no job de instalação do Chromium; a etapa de teste mobile ainda não começou e não pode ser declarada aprovada.
 - Ainda não há configuração explícita no cadastro de produto para instruções de apresentação/preparo por modalidade. Essa é uma pendência real: não se deve assumir automaticamente embalagem ou recipiente sem regra cadastrada por produto.
+
+
+## Decisão do gerente — modalidade exibida no ticket (30/12/2026)
+
+- Não implementar instruções de embalagem/apresentação por produto. A modalidade no ticket é suficiente para orientar a cozinha.
+- Todo ticket deve exibir explicitamente **ENTREGA**, **RETIRADA** ou **CONSUMO NO LOCAL**.
+- A cozinha interpreta a modalidade e escolhe como preparar, embalar ou servir. Taxa de entrega somente para entrega residencial.
+- Próxima verificação técnica: auditar todos os pontos que geram jobs `kind='kitchen'` (salão, delivery, WhatsApp, associação à mesa) e cobrir a modalidade correta em testes de contrato/integração.

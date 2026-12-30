@@ -1,4 +1,4 @@
-import {chat,providerOrder,simpleCustomerReply} from "./integrations.js";
+import {chat,providerOrder,simpleCustomerReply,privacyOptionsFor,canProviderProcessPersonalData} from "./integrations.js";
 import {interpretTurn} from "./orchestrator.js";
 import {AI_AUTONOMY_LIMITS,actionFingerprint,canExecuteActions,selectReasoningEffort} from "./autonomy.js";
 import {catalogItem} from "./core.js";
@@ -1995,6 +1995,24 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   : stored&&Array.isArray(stored.items)?{...empty(),...JSON.parse(JSON.stringify(stored))}:empty();
  if(settings.upsell===false)cart.offered=true;
  if(!cart.mode&&(cart.address||cart.zone))cart.mode="delivery";
+ const privacy=privacyOptionsFor(env,text,settings.history||[],cart);
+ if(privacy.sensitive&&!canProviderProcessPersonalData(settings.provider||"nvidia",privacy.flags)){
+  let local=null;
+  try{
+   const blockedFetcher=async()=>{throw Error("PRIVACY_ROUTE_BLOCKED")};
+   local=await cartTurnInternal(state,cart,text,{...settings,agent_ops:false,customerMemory:null,syntheticMemory:false},env,blockedFetcher);
+  }catch{}
+  const localCart=local?.cart;
+  const changed=!!localCart&&(
+   localCart.customer!==cart.customer||localCart.address!==cart.address||localCart.zone!==cart.zone||
+   localCart.method!==cart.method||localCart.mode!==cart.mode||localCart.phase!==cart.phase||
+   localCart.awaiting!==cart.awaiting||JSON.stringify(localCart.items||[])!==JSON.stringify(cart.items||[])
+  );
+  if(localCart&&(changed||local.reply)&&local.fallback!==true&&local.rule!=="ai_provider_unavailable")
+   return {...local,rule:"local_private_data_capture",fallback:false,modelUsed:false};
+  const prompts={name:"Qual é o seu nome completo?",address:"Qual é a rua e o número do endereço?",zone:"Qual é o bairro da entrega?",number:"Qual é o número do endereço?"};
+  return {cart,reply:prompts[cart.awaiting]||"Pode me informar somente o dado que falta para eu continuar com seu pedido?",rule:"privacy_safe_clarification",fallback:false,modelUsed:false};
+ }
  const confirmationWasPending=cart.phase==="review"&&!!cart.quote&&cart.awaiting==="review";
  const toolResults=[];
  const executedActions=new Set();

@@ -98,7 +98,22 @@ export async function chat(provider,model,key,prompt,fetcher=fetch,policy="",his
  }else{
   const url=provider==="nvidia"?"https://integrate.api.nvidia.com/v1/chat/completions":provider==="kilo"?"https://ai-gateway.kilo.ai/api/v1/chat/completions":"https://openrouter.ai/api/v1/chat/completions";
   const schema=outputSchema&&typeof outputSchema==="object"?outputSchema:BASIC_OUTPUT_SCHEMA;
-  const r=await httpJson(url,{model,messages:[{role:"system",content:"Responda somente no formato JSON exigido pelo esquema."+(policy?"\n"+policy:"")},...turns],temperature:1,top_p:0.95,max_tokens:8192,stream:false,response_format:{type:"json_schema",json_schema:{name:"pizza_flow_response",strict:false,schema}},...(provider==="nvidia"&&model==="nvidia/nemotron-3.5-super-vl-120b-a12b"?{reasoning_effort:["low","medium","high"].includes(reasoningEffort)?reasoningEffort:"low",chat_template_kwargs:{enable_thinking:true}}:{})},{Authorization:"Bearer "+key},fetcher);
+  const systemContent=[
+   "Responda exclusivamente com um único objeto JSON válido, sem Markdown, cercas de código ou texto antes/depois.",
+   provider==="kilo"?"Contrato JSON obrigatório: "+JSON.stringify(schema):"",
+   policy
+  ].filter(Boolean).join("\n");
+  const request={
+   model,
+   messages:[{role:"system",content:systemContent},...turns],
+   temperature:generationTemperature,
+   top_p:0.95,
+   max_tokens:8192,
+   stream:false,
+   ...(provider==="kilo"?{}:{response_format:{type:"json_schema",json_schema:{name:"pizza_flow_response",strict:false,schema}}}),
+   ...(provider==="nvidia"&&model==="nvidia/nemotron-3.5-super-vl-120b-a12b"?{reasoning_effort:["low","medium","high"].includes(reasoningEffort)?reasoningEffort:"low"}:{})
+  };
+  const r=await httpJson(url,request,{Authorization:"Bearer "+key},fetcher,provider==="nvidia"?75000:60000);
   const choice=r.choices?.[0],message=choice?.message;
   if(choice?.finish_reason==="length")throw Error("MODEL_LENGTH");
   if(message?.refusal)throw Error("MODEL_REFUSAL");

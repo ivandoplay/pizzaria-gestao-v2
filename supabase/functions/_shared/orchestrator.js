@@ -1,4 +1,4 @@
-import {chat,providerOrder} from "./integrations.js";
+import {chat,providerOrder,privacyOptionsFor} from "./integrations.js";
 import {agentPolicy,recentDialogue,knowledgeCandidates} from "./conversation.js";
 import {AI_AUTONOMY_LIMITS} from "./autonomy.js";
 
@@ -47,7 +47,7 @@ function safeCart(cart) {
     lastQuestion: clean(cart.lastQuestion,400) || null,
     mode: cart.mode || null,
     method: cart.method || null,
-    zone: cart.zone || null,
+    hasZone: !!cart.zone,
     hasCustomer: !!cart.customer,
     hasAddress: !!cart.address,
     pendingPizza: !!cart.pendingPizza,
@@ -62,7 +62,7 @@ function safeCart(cart) {
 }
 
 /** Build the complete, bounded and trusted context for one model decision. */
-export function buildTurnContext(state, cart, text, settings={}) {
+export function buildTurnContext(state, cart, text, settings={}, personalDataPresent=false) {
   const products = (state?.products || []).filter(p => p.active && (p.stock === null || p.stock > 0)).slice(0,300).map(p => ({
     id:p.id,name:clean(p.name,120),category:clean(p.category,40),
     price:Number.isSafeInteger(p.price) ? p.price : null,
@@ -72,7 +72,7 @@ export function buildTurnContext(state, cart, text, settings={}) {
   if (history.at(-1)?.role === "customer" && norm(history.at(-1)?.text) === norm(text)) history.pop();
   const knowledge = knowledgeCandidates(text,settings).slice(0,5).map(({id,question})=>({id,question}));
   return {
-    message:clean(text,4000),
+    message:clean(text,4000),\n    personalDataPresent:personalDataPresent===true,
     history,
     cart:safeCart(cart),
     dadosParciais:{customer:cart?.customer||null,address:cart?.address||null,zone:cart?.zone||null,method:cart?.method||null},
@@ -205,14 +205,14 @@ const system = [
 
 /** One model interpretation for every conversational turn. No social-only side engine. */
 export async function interpretTurn(state, cart, text, settings, env, fetcher=fetch, audit=null) {
-  const context=buildTurnContext(state,cart,text,settings);
+  const privacy=privacyOptionsFor(env,text,settings.history,cart);\n  const context=buildTurnContext(state,cart,text,settings,privacy.sensitive);
   let prompt=system+"\n\nCONTEXTO CONFIÁVEL:\n"+JSON.stringify(context);
   const providers=providerOrder(settings).filter(p=>!!env[p.toUpperCase()+"_API_KEY"]&&!!(env[p.toUpperCase()+"_MODEL"]||(p==="nvidia"?settings.model:null))).slice(0,2);
   for(const provider of providers) {
     const model=env[provider.toUpperCase()+"_MODEL"]||(provider===settings.provider?settings.model:null);
     for(let attempt=0;attempt<2;attempt++) {
       try {
-        const result=await chat(provider,model,env[provider.toUpperCase()+"_API_KEY"],prompt,fetcher,agentPolicy(settings),[],settings.creativity??0.35,TURN_OUTPUT_SCHEMA,settings.reasoningEffort||"low");
+        const result=await chat(provider,model,env[provider.toUpperCase()+"_API_KEY"],prompt,fetcher,agentPolicy(settings),[],settings.creativity??0.35,TURN_OUTPUT_SCHEMA,settings.reasoningEffort||"low",privacy);
         const decision=validateTurnDecision(result.order,context);
         if(audit) audit({provider,model:result.resolvedModel||model,intent:decision.intent,actionCount:decision.actions.length,accepted:true,attempt:attempt+1});
         return {...decision,provider,model:result.resolvedModel||model,context};

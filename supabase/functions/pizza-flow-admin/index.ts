@@ -60,7 +60,7 @@ Deno.serve(async req=>{
    if(!["nvidia","openrouter","kilo"].includes(provider))return json({error:"Provedor inválido"},400,true);
    const model=cfg[provider.toUpperCase()+"_MODEL"]||(provider==="nvidia"?cfg.settings.model:null);
    const result=await chat(provider,model,cfg[provider.toUpperCase()+"_API_KEY"],'Retorne apenas {"reply":"OK","order":null}. Não processe nenhum pedido.');
-   return json({ok:!!result.reply},200,true);
+   return json({ok:!!result.reply,provider:result.provider,requestedModel:result.requestedModel,resolvedModel:result.resolvedModel},200,true);
   }
   return json({error:"Operação inválida"},400,true);
  }catch(e){return json({error:e.status===401?"Sessão inválida":e.status===403?"Acesso negado":"Operação não concluída; verifique configuração e logs do projeto."},e.status===401?401:e.status===403?403:400,true)}

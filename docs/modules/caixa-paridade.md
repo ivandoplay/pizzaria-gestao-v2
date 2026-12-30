@@ -32,3 +32,13 @@ O módulo ainda não está integrado ao router principal. A tela de produção/d
 - Reforços e sangrias devem compor o saldo esperado.
 - Histórico deve manter valor contado e diferença.
 - Ações de abrir, reforçar, sangrar e fechar turno devem continuar delegadas ao fluxo de ações existente.
+
+
+## Integração gradual ao router — 30/12/2026
+
+- O renderizador modular foi integrado à rota de Caixa.
+- Corrigido o contrato do listener: as ações de Sangria e Reforço agora passam o tipo por `data-id`, que é o campo lido pelo handler global. O atributo anterior `data-kind` não era consumido e faria a operação chegar sem o tipo correto.
+- Adicionado cabeçalho da página Caixa para manter hierarquia visual consistente.
+- Histórico usa fuso explícito `America/Sao_Paulo`.
+- Abertura, sangria, reforço e fechamento continuam delegados aos handlers centrais e às regras do domínio.
+- A integração mantém os valores em centavos e o cálculo de dinheiro de entregadores pendente de repasse.

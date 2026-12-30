@@ -1,0 +1,34 @@
+# Auditoria de paridade — Caixa
+
+**Data:** 29/12/2026  
+**Estado:** correções preventivas no módulo extraído; ainda não integrado ao router principal.
+
+## Problemas encontrados
+
+O módulo `src/interface/pages/cash.js` era mais simples que a tela de caixa em uso:
+- não apresentava histórico de turnos encerrados;
+- não mostrava a linha de dinheiro esperado no resumo do turno;
+- omitia a explicação de que dinheiro em posse dos entregadores é excluído até a confirmação do repasse;
+- formatava o saldo inicial sem converter centavos para reais: `(state.shift?.initial || 0 / 100).toFixed(2)`. Como os valores do domínio são centavos, o resultado poderia ficar 100 vezes maior.
+
+## Correções realizadas
+
+- Criado formatador único de moeda que recebe centavos e exibe BRL.
+- Saldo inicial agora é convertido corretamente.
+- Restaurados histórico de turnos, valor contado e diferença.
+- Histórico aparece do turno mais recente para o mais antigo.
+- Restaurada a linha de dinheiro esperado e a explicação sobre repasses de entregadores.
+- Adicionada proteção de escape para conteúdo textual do histórico.
+- Criados testes de renderização cobrindo moeda, resumo financeiro, ordem do histórico e estado vazio.
+
+## Limite atual
+
+O módulo ainda não está integrado ao router principal. A tela de produção/desenvolvimento continua sendo renderizada pelo bloco legado em `app.js`. Não considerar a migração concluída até haver integração controlada e teste de regressão.
+
+## Aceite
+
+- Valores em centavos devem aparecer corretamente em reais.
+- Dinheiro em posse dos entregadores não deve compor o dinheiro esperado até repasse confirmado.
+- Reforços e sangrias devem compor o saldo esperado.
+- Histórico deve manter valor contado e diferença.
+- Ações de abrir, reforçar, sangrar e fechar turno devem continuar delegadas ao fluxo de ações existente.

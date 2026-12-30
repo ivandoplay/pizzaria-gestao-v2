@@ -2161,7 +2161,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  }
  // Customer identity is sensitive data: capture it locally instead of sending it to an AI provider.
  if(cart.items.length&&cart.awaiting==="name"){
-  const candidate=String(text||"").trim().replace(/^(?:meu nome (?:é|e)|me chamo|nome(?:\s*(?:é|e|:))?)\s+/iu,"").trim();
+  const candidate=String(text||"").trim().replace(/^(?:meu nome (?:é|e)|me chamo|nome(?:\s*(?:é|e|:))?)\s+/iu,"").replace(/[,;]?\s*(?:por favor|obrigad[oa])$/iu,"").replace(/^[\s"'“”]+|[\s"'“”.,!?;:]+$/gu,"").trim();
   const valid=/^[\p{L}][\p{L}'-]*(?:\s+[\p{L}][\p{L}'-]*){0,4}$/u.test(candidate)&&candidate.length<=80&&!/\b(?:sim|nao|oi|ola|ok|pix|dinheiro|cartao|entrega|retirada|troco|pizza|pedido)\b/iu.test(candidate);
   if(valid){cart.customer=candidate;return {...finishSelection(state,cart),rule:"deterministic_customer_name",fallback:false,modelUsed:false};}
  }

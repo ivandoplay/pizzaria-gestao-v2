@@ -69,8 +69,10 @@ test("a new batch adds only new items to an existing table and prints once", () 
     table: table.id,
     items: [{ product: 6, qty: 2, expectedPrice: cola.price }],
   });
-  assert.equal(state.tables[0].items.length, originalItems + 2);
-  assert.equal(state.tables[0].items.slice(-2).every((item) => item.sent), true);
+  assert.equal(state.tables[0].items.length, originalItems + 1);
+  assert.equal(state.tables[0].items.at(-1).qty, 2);
+  assert.equal(state.tables[0].items.at(-1).sent, true);
   assert.equal(state.jobs.filter((job) => job.kind === "kitchen").length, 2);
   assert.equal(state.jobs.at(-1).lines[0], "CONSUMO NO LOCAL");
+  assert.match(state.jobs.at(-1).lines[1], /^2x Coca-Cola 350 ml/);
 });

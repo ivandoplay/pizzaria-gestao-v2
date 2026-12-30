@@ -78,7 +78,7 @@ try:
                 screens.append(capture(page,f"{width}-{tab}"))
             for tab in ["overview","conversas","galeria","personalidade","conexoes","laboratorio"]:
                 action(page,"aiTab",tab)
-                expect(page.locator('.wa-tabs button.wa-tab-active')).to_have_count(1)
+                expect(page.locator('.wa-nav button.active')).to_have_count(1)
                 if tab=="personalidade": expect(page.locator(".wa-profile-card")).to_have_count(4)
                 ai.append(capture(page,f"{width}-ai-{tab}"))
             action(page,"theme")

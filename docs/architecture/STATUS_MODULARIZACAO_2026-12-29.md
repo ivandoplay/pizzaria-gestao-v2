@@ -75,3 +75,5 @@ No head de código `ee8b54e60f3817c1cec57aee5d7a6d386fa52333`:
 - O pf_action recebe os casos attachWhatsAppOrder e cancelSalonOrder; o snapshot retorna origem da comanda e dos itens.
 - A migration passou por execução transacional de validação com rollback no schema Supabase conectado. Nenhuma alteração persistiu no banco.
 - A interface e os testes foram adicionados à branch feature. CI Node e homologação completa ainda precisam confirmar o comportamento antes de qualquer deploy.
+
+- Pedidos originalmente de delivery vinculados à mesa passam a ser contabilizados como consumo no local; a modalidade original fica preservada no snapshot para rastreabilidade. A taxa de entrega não entra no total da comanda de salão.

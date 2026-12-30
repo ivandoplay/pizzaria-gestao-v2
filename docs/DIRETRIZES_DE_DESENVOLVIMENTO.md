@@ -80,6 +80,7 @@ Não marcar uma aba como pronta apenas por estar visualmente bonita.
 - Ações financeiras e de estoque devem ser idempotentes ou protegidas contra duplicação quando aplicável.
 - Transações que alteram comandas, itens e estoque devem seguir uma ordem consistente de bloqueios: comanda/pedido primeiro, itens em ordem estável e produtos em ordem crescente de ID. Não inverter essa sequência entre cancelamento individual, cancelamento integral e inclusão de itens.
 - Logs nunca devem registrar mensagens completas de clientes, telefones, endereços, dados de pagamento, chaves ou corpos brutos de respostas dos provedores. Preferir IDs técnicos, contagens, status HTTP e códigos de erro sanitizados.
+- Previews do Cloudflare Pages devem operar em modo demonstração e nunca autenticar ou executar RPCs no Supabase de produção. Somente o build da branch `main` pode habilitar o backend de produção; builds de branches não principais devem falhar de forma segura para demo.
 - Acessibilidade básica: rótulos, foco visível, contraste, semântica e alvos de toque adequados.
 
 ## 8. Visão Geral — requisitos já aprovados

@@ -48,7 +48,7 @@ export function render(state, actor, actions = {}, ui = {}) {
   const tab = categories.some(([key]) => key === ui.filter) ? ui.filter : "all";
   const query = ui.search || "";
   const visible = products.filter((product) =>
-    product.active && (tab === "all" || product.category === tab) && matches(product, query)
+    (tab === "all" || product.category === tab) && matches(product, query)
   );
 
   const tabs = categories.map(([key, label]) => button(label, "catalogTab", key, tab === key)).join("");
@@ -66,7 +66,7 @@ export function render(state, actor, actions = {}, ui = {}) {
     ${sizeView ? renderSizes(state) : `
       <section class="panel section">
         <div class="admin-toolbar">
-          <div><h2>Produtos</h2><small>${visible.length} de ${products.filter((product) => product.active && (tab === "all" || product.category === tab)).length} registros ativos</small></div>
+          <div><h2>Produtos</h2><small>${visible.length} de ${products.filter((product) => tab === "all" || product.category === tab).length} registros ativos</small></div>
         </div>
         <div class="admin-filters">
           <label class="search-field">Buscar produto ou categoria
@@ -76,7 +76,7 @@ export function render(state, actor, actions = {}, ui = {}) {
         <div class="admin-cards">
           ${visible.length ? visible.map((product) => `
             <article class="admin-record">
-              <div class="row between"><small>${esc(labels[product.category] || product.category)}</small><span class="pill good">Ativo</span></div>
+              <div class="row between"><small>${esc(labels[product.category] || product.category)}</small><span class="pill ${product.active ? "good" : "warn"}">${product.active ? "Ativo" : "Inativo"}</span></div>
               <h3>${esc(product.name)}</h3>
               ${product.category === "Pizza" ? `
                 <div class="size-price-list">

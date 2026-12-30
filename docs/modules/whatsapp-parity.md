@@ -147,3 +147,12 @@ Não alterar esse comportamento sem confirmação do coordenador. A decisão pre
 - O banco principal agora registra 58 migrations. Nenhum novo projeto, branch de banco ou compute foi criado.
 
 - Avaliação sintética interna do motor NVIDIA: um turno em `pizza-flow-eval` respondeu HTTP 200 do provedor e retornou `modelUsed=true`, adicionando corretamente uma pizza média de calabresa ao carrinho de simulação e perguntando a modalidade. Nenhuma chamada Evolution de saída, pedido ou dado pessoal foi envolvido.
+
+
+## Homologação isolada por remetente — 2026-12-30
+
+- Modo de homologação agora exige allowlist explícita em `pf_config.test_numbers`; se a lista estiver vazia ou o remetente não corresponder, a mensagem é bloqueada antes de entrar na fila.
+- O número autorizado para esta sessão foi configurado fora do código-fonte. O valor integral não é registrado nesta documentação.
+- Edge Function `pizza-flow-whatsapp` publicada na versão 123. `enabled=true`, `test_mode=true`; pedidos reais permanecem bloqueados pelo fluxo de homologação.
+- Teste sintético de remetente não autorizado retornou HTTP 200 com status `test_sender_blocked`, sem envio de resposta nem criação de pedido.
+- CI e validação GitHub passaram no commit `8b0eaf6678ee6ddd407e2d44f39b77afadd48aa7`. O teste com o remetente autorizado ainda depende da mensagem enviada pelo usuário.

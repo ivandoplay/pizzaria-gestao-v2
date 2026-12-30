@@ -64,7 +64,7 @@ async function processEvent(ev){
   let text=ev.text,reply="";
   try{if(ev.audio)text=await transcribe(ev,env);if(!text.trim())return mutate(d=>{d.events[ev.id].status="ignored"});
   mutate(d=>{let t=d.threads[ev.jid];t.history.push({role:"customer",text});t.history=t.history.slice(-20);let c=d.state.conversations.find(x=>x.jid===ev.jid);if(!c){c={id:d.state.next++,jid:ev.jid,customer:ev.name,paused:false,message:text,at:new Date().toISOString()};d.state.conversations.push(c)}else{c.message=text;c.at=new Date().toISOString()}});
-  if(db.state.conversations.find(c=>c.jid===ev.jid)?.paused)return mutate(d=>{d.events[ev.id].status="human"});
+  if(db.state.conversations.find(c=>c.jid===ev.jid)?.paused)return mutate(d=>{d.events[ev.id].status="paused"});
   const t=db.threads[ev.jid];
 
   // --- Confirmação de pedido pendente (CONFIRMAR <código>) ---

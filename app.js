@@ -83,7 +83,19 @@ const aiRoutes=()=>({primary:s.settings.provider||"nvidia",secondary:s.settings.
 let aiSection="overview";
 function currentAiPolicy(){const p=s.settings.ai_policy||{};return {semantic:p.semantic!==false,knowledge:p.knowledge!==false,recommendations:p.recommendations!==false,memory:p.memory===true,handoff_after:[1,2,3].includes(p.handoff_after)?p.handoff_after:3,provider_attempts:[1,2,3].includes(p.provider_attempts)?p.provider_attempts:3}}
 function whatsappView(){
-  const aiTab = (id,label,icon) => btn(label,"aiTab",id,aiSection===id?"wa-tab-active":"")+" "+icon;
+  const tab = (id,label,icon) => `<button data-action="aiTab" data-id="${id}" class="${aiSection===id?'active':''}"><span class="wa-nav-icon">${icon}</span><span>${label}</span></button>`;
+  const tabs = `
+    <nav class="wa-nav" aria-label="Seções de WhatsApp e IA">
+      <span class="wa-nav-caption">ESPAÇO DE TRABALHO</span>
+      ${tab("overview","Visão geral","◉")}
+      ${tab("conversas","Conversas","💬")}
+      ${tab("galeria","Galeria e cardápio","▧")}
+      ${tab("personalidade","Personalidade","✦")}
+      ${tab("conexoes","Conexões","⌁")}
+      ${tab("motores","Motores","⚙️")}
+      ${tab("laboratorio","Laboratório","🧪")}
+      <span class="wa-nav-foot">PAINEL DE AUTOMAÇÃO</span>
+    </nav>`;
 
   const ready = aiEnabled;
   const commercial = s.settings.test_mode===false;
@@ -96,53 +108,48 @@ function whatsappView(){
   const tone = s.settings.tone || "cordial";
   const providerName = aiNames[primary] || "NVIDIA";
   const envText = commercial ? "Produção" : "Homologação";
+  const whatsappConnected = !!connections.evolution;
 
-  const subTabs = `
-  <div class="wa-tabs" role="tablist" aria-label="Abas do WhatsApp e IA">
-    ${aiTab("overview","Visão geral","◉")}
-    ${aiTab("conversas","Conversas","💬")}
-    ${aiTab("galeria","Galeria","🖼️")}
-    ${aiTab("personalidade","Personalidade","✨")}
-    ${aiTab("conexoes","Conexões","🔌")}
-    ${aiTab("motores","Motores","⚙️")}
-    ${aiTab("laboratorio","Laboratório","🧪")}
-  </div>`;
-
-  const pageHead = heading("WhatsApp e IA","Seu atendente virtual — inteligente, rápido e pronto pra vender",'',`<div class="wa-toolbar"><button data-action="aiSimulator" class="wa-btn-primary">▶ Simular conversa</button></div>`);
-
-  const readyText = ready ? "A IA está respondendo no WhatsApp agora." : "Novas mensagens ficarão na fila até você ligar a IA.";
-  const heroBody = `
-    <div class="wa-hero ${ready?'wa-hero-live':'wa-hero-idle'}">
-      <div class="wa-hero-badge">${ready?'🟢 Ao vivo':'⚪ Pausado'}</div>
-      <div class="wa-hero-main">
-        <div class="wa-hero-title">${ready?'IA ao vivo':'IA pausada'}</div>
-        <div class="wa-hero-sub">${readyText}</div>
+  const pageHead = `
+    <header class="wa-page-heading">
+      <div class="wa-heading-copy">
+        <div class="wa-breadcrumb">CANAIS <span>/</span> WHATSAPP E IA</div>
+        <h1>WhatsApp <span>&</span> Inteligência artificial</h1>
+        <p>Uma central para acompanhar conversas, automações e inteligência da sua pizzaria.</p>
       </div>
-      <div class="wa-hero-actions">
-        ${btn(ready?'⏸ Pausar IA':'▶ Ligar IA',"aiToggle","",ready?'wa-btn-danger':'wa-btn-primary')}
-        ${cloudMode?btn("Alterar ambiente","aiMode","","wa-btn-ghost"):""}
+      <div class="wa-heading-actions">
+        <button data-action="aiSimulator" class="wa-secondary-button">◉ Simular conversa</button>
+        <button data-action="settings" class="wa-primary-button">⚙ Configurar atendente</button>
       </div>
-    </div>
-    <div class="wa-meta-strip">
-      <div class="wa-meta-item"><span class="wa-meta-label">Provedor</span><span class="wa-meta-value">${esc(providerName)}</span></div>
-      <div class="wa-meta-item"><span class="wa-meta-label">Ambiente</span><span class="wa-meta-value">${envText}</span></div>
-      <div class="wa-meta-item"><span class="wa-meta-label">Último evento</span><span class="wa-meta-value">${esc(s.settings.last_webhook_status||"sem evento")}</span></div>
-    </div>
-  `;
+    </header>`;
 
-  const kpi = (title,value,icon,sub,accent=false)=>`<article class="wa-kpi ${accent?'wa-kpi-accent':''}"><div class="wa-kpi-icon">${icon}</div><div class="wa-kpi-body"><strong class="wa-kpi-value">${value}</strong><span class="wa-kpi-title">${esc(title)}</strong>${sub?'<span class="wa-kpi-sub">· '+esc(sub)+'</span>':""}</div></article>`;
-  const kpisBody = `<div class="wa-kpi-grid">${kpi("Contatos",(s.contacts||[]).length,"📨","total")}${kpi("Em intervenção manual",pausedCount,"🙋","fila",pausedCount>0)}${kpi("Conversas recentes",recent.length||0,"💬","últimas")}${kpi("Modelo principal",esc(providerName),"🤖","provedor")}</div>`;
+  const statusHero = `
+    <section class="wa-status-card ${ready?'is-live':''}">
+      <div class="wa-status-main">
+        <div class="wa-status-overline"><span class="wa-status-dot"></span>${ready?'AUTOMAÇÃO HABILITADA':'AUTOMAÇÃO PAUSADA'} <span class="wa-env">${envText.toUpperCase()}</span></div>
+        <div class="wa-status-title-row">
+          <div><h2>${ready?'Atendimento automático ligado':'Atendimento automático pausado'}</h2><p>${ready?'A automação está habilitada. A disponibilidade do WhatsApp é acompanhada separadamente.':'Ative a automação quando estiver pronto para atender.'}</p></div>
+          <div class="wa-status-actions">
+            <button data-action="aiToggle" class="wa-toggle-button ${ready?'is-on':''}">${ready?'Ⅱ Pausar atendimento':'▶ Ativar atendimento'}</button>
+            ${cloudMode?'<button data-action="aiMode" class="wa-secondary-button">Ambiente</button>':''}
+          </div>
+        </div>
+        <small class="wa-last-event">WhatsApp: ${whatsappConnected?'conexão identificada':'conexão não identificada'} · Último evento: ${esc(s.settings.last_webhook_status||'Nenhum evento registrado')}</small>
+      </div>
+      <div class="wa-status-metrics">
+        <div><span>Contatos</span><strong>${(s.contacts||[]).length}</strong></div>
+        <div><span>Conversas pausadas</span><strong>${pausedCount}</strong></div>
+        <div><span>Motor principal</span><strong>${esc(providerName)}</strong></div>
+      </div>
+    </section>`;
 
   const section = (title, body, actions="") => `<section class="wa-card"><div class="wa-card-head"><div class="wa-card-title">${esc(title)}</div>${actions}</div><div class="wa-card-body">${body}</div></section>`;
   const pill = (text,kind="")=>`<span class="wa-pill ${kind}">${esc(text)}</span>`;
   const btnSmall=(label,action,id="",cls="",accent=false)=>`<button type="button" class="wa-btn ${accent?'wa-btn-accent':''} ${cls}" data-action="${action}" data-id="${esc(id)}">${esc(label)}</button>`;
 
   const welcomePreviewBody = `<p class="wa-welcome-text">${esc(welcomeMsg)}</p><div class="wa-actions">${btnSmall("Editar mensagem","welcomeEdit","","wa-btn-small")}</div>`;
-
   const productsPreview = s.products.slice(0,6).map(p=>`<span class="wa-product-chip">${esc(p.name)} · ${br(p.price)}</span>`).join('')+(s.products.length>6?`<span class="wa-product-chip wa-product-chip-more">+${s.products.length-6} mais</span>`:'');
-
   const connectionsPreviewBody = `<div class="wa-conn-row">${Object.entries(aiNames).map(([k,n])=>`<span class="wa-conn-chip ${connections[k]?'wa-conn-on':'wa-conn-off'}">${esc(n)}</span>`).join('')}</div><div class="wa-actions">${btnSmall("Ver todas","aiTab","conexoes","wa-btn-small")}</div>`;
-
   const emptyState = (icon,title,sub)=>`<div class="wa-empty"><div class="wa-empty-icon">${icon}</div><div class="wa-empty-title">${esc(title)}</div><div class="wa-empty-sub">${esc(sub)}</div></div>`;
 
   const conversationsBody = recent.length ?
@@ -167,9 +174,25 @@ function whatsappView(){
   const labBody = `<div class="wa-lab-grid"><article class="wa-lab-card"><div class="wa-lab-icon">🎭</div><div class="wa-lab-body"><div class="wa-lab-title">Simulador manual</div><div class="wa-lab-sub">Converse como cliente e veja o carrinho ao vivo.</div></div>${btnSmall("Iniciar","aiSimulator","","wa-btn-primary")}</article><article class="wa-lab-card"><div class="wa-lab-icon">⚖️</div><div class="wa-lab-body"><div class="wa-lab-title">Comparar modelos</div><div class="wa-lab-sub">Compare os provedores configurados nos dois sentidos.</div></div>${btnSmall("Comparar","aiEval","","wa-btn-small")}</article><article class="wa-lab-card"><div class="wa-lab-icon">🔍</div><div class="wa-lab-body"><div class="wa-lab-title">Diagnóstico</div><div class="wa-lab-sub">Fila, memória e intervenção humana.</div></div>${btnSmall("Consultar","aiDiagnostics","","wa-btn-small")}</article></div>`;
   const laboratorioTab = section("🧪 Laboratório", labBody);
 
+  const sectionTitles = {
+    overview:["Visão geral","Acompanhe o atendimento, os contatos e a saúde da automação."],
+    conversas:["Central de conversas","Consulte os contatos e controle a automação de cada atendimento."],
+    galeria:["Galeria e cardápio","Organize as imagens que a atendente pode compartilhar."],
+    personalidade:["Personalidade da atendente","Defina o tom, as instruções e o conhecimento da atendente."],
+    conexoes:["Conexões","Gerencie a integração com o WhatsApp e a Evolution API."],
+    motores:["Motores de IA","Escolha os provedores, modelos e a ordem de contingência."],
+    laboratorio:["Laboratório","Simule conversas, avalie modelos e consulte diagnósticos."]
+  };
   let inner = "";
   if(aiSection==="overview") {
-    inner = kpisBody + `<div class="wa-two-col"><div class="wa-col-wide">${section("🟢 Status da IA", heroBody)}</div><div class="wa-col-narrow">${section("🌟 Mensagem inicial", welcomePreviewBody)}${section("🖼️ Galeria do cardápio", `<div id="pf-gallery-grid" class="wa-gallery"><div class="wa-empty"><div class="wa-empty-icon">🖼️</div><div class="wa-empty-title">Carregando galeria…</div><div class="wa-empty-sub">Buscando imagens no banco.</div></div></div>`)}${section("🔌 Conexões", connectionsPreviewBody)}</div></div>`;
+    inner = `<div class="wa-overview">
+      <div class="wa-overview-primary">${kpisBody}${conversationsTab}</div>
+      <aside class="wa-overview-aside">
+        ${section("Mensagem de boas-vindas",welcomePreviewBody)}
+        ${section("Galeria do cardápio",`<div id="pf-gallery-grid" class="wa-gallery"><div class="wa-empty"><div class="wa-empty-icon">🖼️</div><div class="wa-empty-title">Carregando galeria…</div><div class="wa-empty-sub">Buscando imagens no banco.</div></div></div>`)}
+        ${section("Conexões",connectionsPreviewBody)}
+      </aside>
+    </div>`;
   } else if(aiSection==="conversas") inner = conversationsTab;
   else if(aiSection==="galeria") inner = galleryTab;
   else if(aiSection==="personalidade") inner = personalityTab;
@@ -177,7 +200,21 @@ function whatsappView(){
   else if(aiSection==="motores") inner = providersTab;
   else if(aiSection==="laboratorio") inner = laboratorioTab;
 
-  return `<div class="ai-workspace">${pageHead}${subTabs}<div class="ai-workspace-content">${inner}</div></div>`;
+  return `<div class="wa-page">
+    ${pageHead}
+    ${statusHero}
+    <div class="wa-workspace">
+      <aside class="wa-sidebar">${tabs}</aside>
+      <main class="wa-content">
+        <header class="wa-content-heading">
+          <div><h2>${sectionTitles[aiSection]?.[0]||"WhatsApp e IA"}</h2><p>${sectionTitles[aiSection]?.[1]||""}</p></div>
+          <span class="wa-content-live"><i></i>${ready?"Automação habilitada":"Automação pausada"}</span>
+        </header>
+        <div class="wa-content-body">${inner}</div>
+      </main>
+    </div>
+  </div>`;
+
 }
 
 function auditTimeline(){const labels={table:"Mesa criada",tableEdit:"Mesa editada",tableDelete:"Mesa removida",sendBatch:"Pedido enviado",pay:"Conta recebida",product:"Produto atualizado",stock:"Estoque movimentado",cancel:"Item cancelado",cancelSalonOrder:"Comanda cancelada",cancel_salon_order:"Comanda cancelada",open:"Turno aberto",close:"Turno fechado",user_create:"Acesso criado",userEdit:"Acesso editado",toggleUser:"Acesso atualizado",config_update:"Credenciais atualizadas",ai_toggle:"Atendimento automático atualizado",aiPolicy:"Política da IA atualizada",aiMode:"Ambiente de atendimento alterado",aiEdit:"Alteração revisada com IA",settings:"Atendente configurada",menu_media:"Imagem do cardápio atualizada",delivery:"Pedido delivery",dispatch:"Entrega despachada",delivered:"Entrega confirmada",hours:"Horários atualizados",zone:"Taxa cadastrada",zoneEdit:"Taxa atualizada",reprint:"Reimpressão solicitada",print:"Impressão confirmada",remit:"Repasse confirmado",pizzaSize:"Tamanho atualizado",bill:"Pré-conta emitida",move:"Movimentação de caixa"};

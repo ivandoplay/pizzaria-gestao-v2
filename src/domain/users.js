@@ -29,6 +29,13 @@ export function createUser(state, actor, p) {
   return id;
 }
 
+export function getPendingDeliveriesForDriver(state, userId) {
+  return state.deliveries.filter((delivery) =>
+    String(delivery.driver) === String(userId) &&
+    ["out", "failed"].includes(delivery.status)
+  );
+}
+
 export function editUser(state, actor, p) {
   const u = state.users.find((x) => x.id === p.id);
   const name = String(p.name || "").trim();
@@ -38,7 +45,7 @@ export function editUser(state, actor, p) {
   if (!["cash", "waiter", "driver", "print_agent"].includes(p.role)) throw Error("Dados inválidos");
   if (
     u.role !== p.role &&
-    (u.role === "print_agent" || p.role === "print_agent" || state.deliveries.some((d) => d.driver === u.id && d.status === "out"))
+    (u.role === "print_agent" || p.role === "print_agent" || (u.role === "driver" && getPendingDeliveriesForDriver(state, u.id).length > 0))
   ) {
     throw Error("Perfil protegido ou com entrega em andamento");
   }
@@ -49,9 +56,11 @@ export function editUser(state, actor, p) {
 export function toggleUser(state, actor, userId) {
   const u = state.users.find((x) => x.id === userId);
   if (!u || u.id === actor.id || u.role === "admin") throw Error("Usuário protegido");
-  if (u.active && u.role === "driver" && state.deliveries.some((delivery) => String(delivery.driver) === String(u.id) && delivery.status === "out")) {
-    const count = state.deliveries.filter((delivery) => String(delivery.driver) === String(u.id) && delivery.status === "out").length;
-    throw Error(`Não é possível desativar ${u.name}: há ${count} entrega(s) em andamento. Conclua ou regularize as entregas antes de desativar este acesso.`);
+  if (u.active && u.role === "driver") {
+    const pending = getPendingDeliveriesForDriver(state, u.id);
+    if (pending.length) {
+      throw Error(`Não é possível desativar ${u.name}: há ${pending.length} entrega(s) pendente(s) (${pending.map((delivery) => "#" + delivery.id).join(", ")}). Conclua ou regularize as entregas antes de desativar este acesso.`);
+    }
   }
   u.active = !u.active;
 }

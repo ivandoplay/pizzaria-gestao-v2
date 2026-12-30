@@ -126,3 +126,5 @@ O fluxo de pedido permanece acoplado ao `app.js` por decisão de segurança e pa
 - Ao converter um pedido de delivery para consumo em mesa, a taxa de entrega deixa de compor o total da comanda; a taxa continua no registro original, mas a contabilização da mesa considera apenas os itens.
 
 - A validação SQL foi repetida com as migrations anteriores de cancelamento e aviso à cozinha aplicadas em sequência, seguida da nova migration, dentro de uma única transação revertida. Isso confirmou a compatibilidade com as funções dedicadas já existentes.
+
+- Na visualização da mesa, a modalidade operacional passa a ser consumo no local; a modalidade original do pedido WhatsApp continua registrada e é exibida separadamente para auditoria. O snapshot de vendas também mantém a origem WhatsApp.

@@ -20,6 +20,17 @@ test("clear pickup answer advances checkout without another model call",async()=
  assert.equal(result.rule,"deterministic_fulfillment_choice");
 });
 
+test("customer name is captured locally without sending PII to NVIDIA",async()=>{
+ const state=seed();let calls=0;
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],phase:"collect",mode:"pickup",offered:true,customer:"",address:"",zone:"",method:"",changeFor:null,awaiting:"name"};
+ const fetcher=async()=>{calls++;throw new Error("personal name must not be sent to a provider")};
+ const result=await cartTurn(state,stored,"Ivan",settings,env,fetcher);
+ assert.equal(calls,0);
+ assert.equal(result.cart.customer,"Ivan");
+ assert.equal(result.rule,"deterministic_customer_name");
+ assert.equal(result.cart.phase,"review");
+});
+
 test("every customer message reaches NVIDIA before any conversational answer",async()=>{
  const state=seed();let calls=0;
  const fetcher=async(url,init)=>{calls++;assert.match(url,/integrate\.api\.nvidia\.com/);return response(turn("conversation","Oi! Como posso te ajudar hoje?"));};

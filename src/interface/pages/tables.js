@@ -3,7 +3,7 @@
 // Página de mesas e comandas
 // ============================================================================
 
-import { tableOccupied, filterTables, totalTableItems } from "../domain/tables.js";
+import { tableOccupied, filterTables, totalTableItems } from "../../domain/tables.js";
 
 export function render(state, actor, actions) {
   const occupied = state.tables.filter(tableOccupied).length;

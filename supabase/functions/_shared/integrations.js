@@ -81,7 +81,8 @@ export function parseModelObject(value){
  throw Error("MODEL_JSON");
 }
 const BASIC_OUTPUT_SCHEMA={type:"object",properties:{reply:{type:"string"},order:{type:["object","null"],additionalProperties:true}},required:["reply","order"],additionalProperties:true};
-export async function chat(provider,model,key,prompt,fetcher=fetch,policy="",history=[],temperature=0.2,outputSchema=BASIC_OUTPUT_SCHEMA,reasoningEffort="low",privacyOptions={}){\n if(privacyOptions.sensitive===true&&!canProviderProcessPersonalData(provider,privacyOptions.flags||{}))throw Error("PRIVACY_ROUTE_BLOCKED");
+export async function chat(provider,model,key,prompt,fetcher=fetch,policy="",history=[],temperature=0.2,outputSchema=BASIC_OUTPUT_SCHEMA,reasoningEffort="low",privacyOptions={}){
+ if(privacyOptions.sensitive===true&&!canProviderProcessPersonalData(provider,privacyOptions.flags||{}))throw Error("PRIVACY_ROUTE_BLOCKED");
  const generationTemperature=Number.isFinite(Number(temperature))?Math.max(0,Math.min(1,Number(temperature))):0.2;
  if(provider!=="nvidia"||!model||!key)throw Error("O motor conversacional aceita somente NVIDIA");
  const turns=history.map(({role,text})=>({role:["cliente","customer","user"].includes(String(role||"").toLowerCase())?"user":"assistant",content:text}));

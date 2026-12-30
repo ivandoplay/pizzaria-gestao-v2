@@ -21,8 +21,9 @@ export function containsPersonalData(value,history=[],existing={}){
  const noteSensitive=existing?.items?.some(item=>{const note=String(item?.note||"");return personalDataPatterns.some(p=>p.test(note))||known.some(v=>note.toLowerCase().includes(v.toLowerCase()));});
  return awaitingPersonal||awaitingFromQuestion||noteSensitive||personalDataPatterns.some(p=>p.test(current));
 }
+const runtimeSecret=name=>globalThis.Deno?.env?.get?.(name)??globalThis.process?.env?.[name]??"";
 export function providerPrivacyFlags(env={}){
- return {NVIDIA_PII_APPROVED:truthy(env.NVIDIA_PII_APPROVED),KILO_PII_APPROVED:truthy(env.KILO_PII_APPROVED),OPENROUTER_PII_APPROVED:truthy(env.OPENROUTER_PII_APPROVED),GROQ_PII_APPROVED:truthy(env.GROQ_PII_APPROVED),PF_SYNTHETIC_TEST_DATA:truthy(env.PF_SYNTHETIC_TEST_DATA)||(globalThis.process?.env?.NODE_ENV==="test"&&globalThis.process?.env?.PF_TEST_SYNTHETIC_DATA==="true")};
+ return {NVIDIA_PII_APPROVED:truthy(env.NVIDIA_PII_APPROVED??runtimeSecret("NVIDIA_PII_APPROVED")),KILO_PII_APPROVED:truthy(env.KILO_PII_APPROVED??runtimeSecret("KILO_PII_APPROVED")),OPENROUTER_PII_APPROVED:truthy(env.OPENROUTER_PII_APPROVED??runtimeSecret("OPENROUTER_PII_APPROVED")),GROQ_PII_APPROVED:truthy(env.GROQ_PII_APPROVED??runtimeSecret("GROQ_PII_APPROVED")),PF_SYNTHETIC_TEST_DATA:truthy(env.PF_SYNTHETIC_TEST_DATA??runtimeSecret("PF_SYNTHETIC_TEST_DATA"))||(globalThis.process?.env?.NODE_ENV==="test"&&globalThis.process?.env?.PF_TEST_SYNTHETIC_DATA==="true")};
 }
 export function privacyOptionsFor(env,text,history=[],existing={}){
  return {sensitive:containsPersonalData(text,history,existing),flags:providerPrivacyFlags(env)};

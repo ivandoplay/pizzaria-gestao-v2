@@ -6,7 +6,7 @@
 ## Comportamento confirmado
 
 - A abertura registra saldo inicial em centavos e operador.
-- Sangria e reforço exigem turno aberto, valor positivo e motivo.
+- Sangria e reforço exigem turno aberto, valor positivo e motivo não vazio após remover espaços; motivos compostos apenas por espaços são rejeitados.
 - Recebimentos são agrupados por forma de pagamento (Pix, Dinheiro e Cartão).
 - O saldo esperado em dinheiro considera saldo inicial, recebimentos em dinheiro, reforços e sangrias.
 - Dinheiro recebido por entregador fica fora do dinheiro esperado no caixa até o repasse ser confirmado.
@@ -26,7 +26,7 @@
 
 - `test/cash-page.test.js`: formatação, indicadores, histórico e ações.
 - `tests/unit/cash.test.js`: abertura, fechamento, sangria, reforço, bloqueio com entrega em rota, repasse de dinheiro do entregador e validação de movimentos.
-- Os testes adicionados precisam ser confirmados no CI do head atual.
+- CI concluído com sucesso no head `ee46a895fb860d3922c54b693f90b2abfbfe54c3`: 61 testes focados e 472 testes completos passaram, sem falhas; build também passou.
 
 ## Pendências de validação
 

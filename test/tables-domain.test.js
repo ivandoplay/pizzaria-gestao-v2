@@ -19,7 +19,9 @@ test("criação e edição persistem nome normalizado", () => {
 test("nomes duplicados são rejeitados sem diferenciar maiúsculas", () => {
   const state = makeState();
   assert.throws(() => createTable(state, {}, "  MESA 01 "), /inválido ou duplicado/);
-  assert.throws(() => editTable(state, {}, 1, "Mesa 01", " mesa 01 "), /inválido ou duplicado/);
+  const otherId = createTable(state, {}, "Mesa 02");
+  assert.throws(() => editTable(state, {}, 1, "Mesa 01", " mesa 02 "), /inválido ou duplicado/);
+  assert.equal(state.tables.find((table) => table.id === otherId).name, "Mesa 02");
 });
 
 test("mesa ocupada não pode ser excluída e mesa livre pode", () => {

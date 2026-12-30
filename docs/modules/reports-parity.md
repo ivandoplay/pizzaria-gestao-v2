@@ -46,6 +46,6 @@ A auditoria encontrou uma divergência entre nomes de ação: o domínio e o bac
 - [x] Formas de pagamento e canais são separados.
 - [x] Repasses pendentes respeitam o turno aberto.
 - [x] Cancelamentos camelCase e snake_case são reconhecidos.
-- [ ] Conferência dos totais contra SQL em banco isolado.
+- [ ] Conferência dos totais contra SQL com massa sintética controlada; não foi criado banco isolado adicional.
 - [ ] CSV validado com dados reais de teste.
-- [ ] Regressão visual/browser no head atual.
+- [x] Auditoria visual de todas as abas em light/dark e múltiplas larguras passou no commit `76b9a5edbbbb7f1538f6d0203c4b17c23d993b95`; não houve mudança posterior na UI deste módulo.

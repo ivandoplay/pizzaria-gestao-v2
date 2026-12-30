@@ -55,7 +55,7 @@ begin
   d := replace(d,needle,'''price'',i.price,''note'',i.note,''source'',i.source,''sent'',i.sent_at is not null');
   needle := '''channel'',case when o.channel=''salon'' then ''salão'' else ''delivery'' end,''ref''';
   if strpos(d,needle)=0 then raise exception 'Could not locate sales snapshot fields'; end if;
-  d := replace(d,needle,'''channel'',case when o.channel=''salon'' then ''salão'' else ''delivery'' end,''source'',o.source,''ref''');
+  d := replace(d,needle,'''channel'',case when o.channel=''salon'' then ''salão'' else ''delivery'' end,''source'',o.source,''fulfillment'',case when o.channel=''salon'' then ''dine_in'' else o.fulfillment end,''originalFulfillment'',case when o.source=''whatsapp'' then o.fulfillment else null end,''ref''');
   -- An attached order is accounted as salon consumption; its former delivery fee
   -- must not inflate the table bill or today's salon order amount.
   d := replace(d,'),0)+o.fee', '),0)+case when o.channel=''delivery'' then o.fee else 0 end');
@@ -63,6 +63,8 @@ begin
   if strpos(d,needle)>0 then
     d := replace(d,needle,'''id'',o.id,''channel'',o.channel,''source'',o.source,''fulfillment''');
   end if;
+  d := replace(d,'''fulfillment'',o.fulfillment',
+    '''fulfillment'',case when o.channel=''salon'' then ''dine_in'' else o.fulfillment end,''originalFulfillment'',case when o.source=''whatsapp'' then o.fulfillment else null end');
   execute d;
 end
 $migration$;

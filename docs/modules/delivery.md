@@ -145,7 +145,7 @@ Nenhum identificado neste módulo.
 - **Segurança:** o case `delivery` em `core.js` chamava `createDelivery()` sem passar pela autorização de papel, ao contrário das outras operações. O fluxo agora exige `admin` ou `cash`, com testes negativos para `waiter` e `driver`.
 - A criação é transacional na cópia de estado: zona ou item inválido não retorna estado parcialmente reservado. Teste cobre zona inexistente e ausência de reserva de estoque.
 - O limite de 30 linhas e o reenvio de uma entrega marcada como falha foram cobertos.
-- **Paridade de interface pendente:** `src/interface/pages/delivery.js` é apenas uma lista resumida e não oferece busca, filtros, ações de despacho/entrega/falha, confirmação de retirada/consumo local, cancelamento presencial ou gestão de taxas. Não integrar esse módulo ao router ainda.
+- **Estado anterior da paridade:** o primeiro renderizador extraído era apenas uma lista resumida. A implementação atual foi ampliada e integrada ao router; os gaps restantes concentram-se em testes visuais e validação integrada dos fluxos completos.
 - O runtime atual em `app.js` também distingue delivery, retirada e consumo no local; o módulo extraído não modela `fulfillment`, `source`, `requestedChangeFor`, `method`, `reason` nem os estados `cancelled`.
 
 ## 13. Recomendações para FASE 4/5

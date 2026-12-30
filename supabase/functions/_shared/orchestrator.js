@@ -45,7 +45,6 @@ function safeCart(cart) {
       note:recentDialogue([{role:"customer",text:item.note||""}],cart)[0]?.text||""
     })),
     awaiting: clean(cart.awaiting,40) || null,
-    lastQuestion: clean(cart.lastQuestion,400) || null,
     mode: cart.mode || null,
     method: cart.method || null,
     hasZone: !!cart.zone,

@@ -229,7 +229,7 @@ export function validatePizzaSizeInput(p) {
       x >= 1 &&
       x <= max &&
       (!integer || Number.isInteger(x)));
-  const meta = { ...p, code, name: p.name, maxFlavors: p.maxFlavors, active: p.active !== false };
+  const meta = { ...p, code, name: String(p.name).trim(), maxFlavors: p.maxFlavors, active: p.active !== false };
   if (
     !bounded(meta.slices, 64) ||
     !bounded(meta.diameterCm, 200, false) ||

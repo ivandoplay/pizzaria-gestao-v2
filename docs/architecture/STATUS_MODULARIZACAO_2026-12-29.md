@@ -85,7 +85,7 @@ No head de código validado em 30/12/2026 (`ed16e5cc0ed5a0c5704f9d566fe04835751b
 - Comparação consultada entre `main` e `feat/ai-autonomous-tool-loop-20261228`: branch divergente, 527 commits à frente e 4 atrás. Não executar merge automático; reconciliar e revisar o histórico antes de propor integração.
 - Os workflows `Pizza Flow CI` (run 1886) e `Pizza Flow validation` (run 697), no commit de código `8e753a9e763d7519011ea4a42f8bba525cba3c40`, concluíram com sucesso. Eles validaram sintaxe, testes, build, type-check Deno, testes do webhook e isolamento do preview.
 - Após essa validação, o commit `9d052d7e33b55e625a3498752b63cb700e7e9ac6` acrescentou cinco testes de unidade da Visão Geral (limite do dia de São Paulo, alertas de estoque, divisão de recebimentos, valores em aberto e restrição por perfil). Os workflows 1891 (`Pizza Flow CI`) e 702 (`Pizza Flow validation`), executados na sequência de commits da branch, concluíram com sucesso. O log da suíte completa registrou 450 testes aprovados, 0 falhas; type-check Deno, testes do webhook, isolamento do preview e build também passaram.
-- A auditoria visual/mobile continua pendente no head atual. A homologação real NVIDIA/OpenRouter/Kilo também permanece pendente.
+- A auditoria visual passou; a execução anterior do navegador móvel não foi confirmada como concluída. A homologação real NVIDIA/OpenRouter/Kilo também permanece pendente.
 - Nenhuma migration foi aplicada em produção e nenhuma Edge Function foi publicada nesta continuidade. O head documental consultado é `a403faeb462dd0556338993cda484e0471a18051`.
 
 
@@ -104,7 +104,16 @@ No head de código validado em 30/12/2026 (`ed16e5cc0ed5a0c5704f9d566fe04835751b
 - Teste de contrato da migration adicionado em `test/orders-origin.test.js`.
 - CI após essa alteração: 451 testes Node aprovados, 0 falhas; Pizza Flow validation também passou em type-check Deno, testes do webhook, build e isolamento do preview.
 - A auditoria visual da branch passou nas quatro resoluções (33 capturas por resolução). O workflow mobile browser permanece em execução no job de instalação do Chromium; a etapa de teste mobile ainda não começou e não pode ser declarada aprovada.
-- Ainda não há configuração explícita no cadastro de produto para instruções de apresentação/preparo por modalidade. Essa é uma pendência real: não se deve assumir automaticamente embalagem ou recipiente sem regra cadastrada por produto.
+- Decisão final do gerente: não haverá configuração de embalagem/apresentação por produto. A modalidade deve estar explícita no ticket e a cozinha interpreta como preparar, embalar ou servir.
+
+## Ticket da cozinha — implementação na branch (30/12/2026)
+
+- Migration `202612300003_kitchen_ticket_fulfillment_label.sql` criada na branch de desenvolvimento.
+- Tickets de novos lotes do salão passam a incluir `CONSUMO NO LOCAL`.
+- Tickets de pedidos WhatsApp passam a usar `ENTREGA · Endereço:` ou `RETIRADA · BALCÃO`.
+- Teste de contrato incluído em `test/orders-origin.test.js`.
+- CI `Pizza Flow CI` (run 1904) e `Pizza Flow validation` (run 715) concluíram com sucesso; 452 testes Node passaram, 0 falhas. Type-check Deno, testes do webhook, isolamento do preview e build também passaram.
+- A migration ainda não foi validada por execução SQL funcional e não foi aplicada em produção. A impressão física ainda depende de homologação com impressora USB Windows.
 
 
 ## Decisão do gerente — modalidade exibida no ticket (30/12/2026)

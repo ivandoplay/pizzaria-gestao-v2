@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {buildTurnContext,validateTurnDecision,TURN_ACTIONS} from "../supabase/functions/_shared/orchestrator.js";
+import {buildTurnContext,validateTurnDecision,TURN_ACTIONS,interpretTurn} from "../supabase/functions/_shared/orchestrator.js";
 
 const state={
  products:[{id:1,name:"Calabresa",category:"Pizza",price:0,prices:{M:4200},active:true,stock:null},{id:2,name:"Coca-Cola 2L",category:"Bebida",price:1200,active:true,stock:4},{id:3,name:"Indisponível",category:"Pizza",active:false,stock:null}],
@@ -74,4 +74,29 @@ test("read-only and confirmation actions tolerate harmless model metadata",()=>{
   const result=validateTurnDecision({intent,reply:"Certo.",actions:[{name,arguments:{reasoning:"metadata ignored by executor"}}],clarification:null},context);
   assert.equal(result.actions[0].name,name);
  }
+});
+
+test("primary failure falls back to the configured secondary provider",async()=>{
+ const calls=[];
+ const result=await interpretTurn(state,null,"Vocês abrem hoje?",{...settings,provider:"nvidia",fallback:"kilo",history:[]},{
+  NVIDIA_API_KEY:"nvidia-test",NVIDIA_MODEL:"test-model",KILO_API_KEY:"kilo-test",KILO_MODEL:"test/model"
+ },async(url)=>{
+  const host=new URL(url).hostname;calls.push(host);
+  if(host==="integrate.api.nvidia.com")return {ok:false,status:503};
+  return {ok:true,json:async()=>({choices:[{message:{content:JSON.stringify({intent:"inquiry",reply:"Vou conferir isso para você.",actions:[],clarification:null,dadosParciais:null})}}]})};
+ });
+ assert.equal(result.provider,"kilo");
+ assert.deepEqual(calls,["integrate.api.nvidia.com","integrate.api.nvidia.com","ai-gateway.kilo.ai"]);
+});
+
+test("sensitive data skips an unapproved primary and uses only an approved secondary",async()=>{
+ const calls=[];
+ const result=await interpretTurn(state,null,"Meu nome é Ana, entrega na Rua das Flores 25.",{...settings,provider:"nvidia",fallback:"kilo",history:[]},{
+  NVIDIA_API_KEY:"nvidia-test",NVIDIA_MODEL:"test-model",KILO_API_KEY:"kilo-test",KILO_MODEL:"test/model",KILO_PII_APPROVED:"true"
+ },async(url)=>{
+  const host=new URL(url).hostname;calls.push(host);
+  return {ok:true,json:async()=>({choices:[{message:{content:JSON.stringify({intent:"inquiry",reply:"Vou continuar seu atendimento.",actions:[],clarification:null,dadosParciais:null})}}]})};
+ });
+ assert.equal(result.provider,"kilo");
+ assert.deepEqual(calls,["ai-gateway.kilo.ai"]);
 });

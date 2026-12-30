@@ -49,6 +49,10 @@ export function editUser(state, actor, p) {
 export function toggleUser(state, actor, userId) {
   const u = state.users.find((x) => x.id === userId);
   if (!u || u.id === actor.id || u.role === "admin") throw Error("Usuário protegido");
+  if (u.active && u.role === "driver" && state.deliveries.some((delivery) => String(delivery.driver) === String(u.id) && delivery.status === "out")) {
+    const count = state.deliveries.filter((delivery) => String(delivery.driver) === String(u.id) && delivery.status === "out").length;
+    throw Error(`Não é possível desativar ${u.name}: há ${count} entrega(s) em andamento. Conclua ou regularize as entregas antes de desativar este acesso.`);
+  }
   u.active = !u.active;
 }
 

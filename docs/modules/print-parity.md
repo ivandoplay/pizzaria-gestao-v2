@@ -27,13 +27,14 @@
 
 - `test/print-page.test.js`: estados, datas, filtros, escaping, visualização e segunda via.
 - `test/app.test.js`: integração do router e ações de impressão.
-- CI anterior validou sintaxe Python e integração das funções; o head atual ainda precisa de uma nova execução automatizada.
+- CI no head `1ce06feea70e6b8ef04b32c737266238cf5ab676` passou: 64 testes unitários, 480 testes completos, build e validação Python do agente.
+- Teste SQL transacional no Supabase principal cobriu claim, lease expirado → `uncertain`, ack de falha → `uncertain`, ack de sucesso → `spooled`; todos os dados foram revertidos.
 
 ## Pendências
 
 1. Validar agente em Windows real com a impressora USB configurada.
 2. Testar desconexão antes, durante e depois de `WritePrinter`; não duplicar impressão incerta.
-3. Testar lease expirado e recuperação de trabalho reivindicado.
+3. Testar lease expirado e recuperação de trabalho reivindicado em cenário físico integrado.
 4. Confirmar caracteres acentuados e cortes de papel em modelos suportados.
 5. Validar tickets de entrega, retirada, consumo local, cancelamento individual/integral e segunda via.
 6. Executar auditoria visual no desktop e celular.
@@ -46,5 +47,11 @@
 - [x] Agente não usa chave administrativa do banco.
 - [x] Modalidade aparece no ticket da cozinha.
 - [ ] Teste físico em Windows/impressora USB.
-- [ ] Recuperação de lease e falhas reais validada.
-- [x] Auditoria visual de todas as abas em light/dark e múltiplas larguras passou no commit `76b9a5edbbbb7f1538f6d0203c4b17c23d993b95`; não houve mudança posterior na UI deste módulo.
+- [x] Lógica SQL de lease expirado e ack de sucesso/falha validada em transação revertida; falha física real continua pendente.
+- [x] Auditoria visual e browser mobile passaram no commit `b790d63c89b6d4d3d98bc2117ad48d885b3f356b`; a UI de impressão não mudou depois desse commit.
+
+## Observação operacional no banco principal — 2026-12-30
+
+- Há 11 trabalhos em `pending` (10 de cozinha e 1 pré-conta), criados entre 25 e 28/12/2026. Não foram reivindicados, editados ou removidos.
+- Não existe atualmente perfil `print_agent` em `pf_profiles`; por isso não há identidade de agente registrada que possa usar `pf_print_claim`/`pf_print_ack`.
+- Não criar perfil nem alterar a fila sem credenciais, impressora e janela de homologação autorizadas pelo coordenador.

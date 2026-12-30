@@ -55,10 +55,10 @@ Não alterar esse comportamento sem confirmação do coordenador. A decisão pre
 - [x] Privacidade é fail-closed para roteadores gratuitos.
 - [x] Confirmação final é validada pelo servidor.
 - [x] Falhas preservam o carrinho.
-- [ ] Política de pausa/handoff confirmada pelo coordenador.
-- [ ] Privacidade dos provedores verificada com documentação vigente.
+- [ ] Política de pausa/handoff confirmada pelo coordenador; decisão de produto reservada para revisão antes de qualquer mudança.
+- [ ] Privacidade dos provedores revisada por documentação; falta revalidar condições de roteamento gratuito em uma janela de smoke test sem PII.
 - [ ] Smoke test real dos provedores executado sem PII.
-- [ ] Edge Function homologada e autorizada antes de publicação.
+- [ ] Edge Function requer smoke test cloud e autorização específica antes da publicação.
 
 
 ## Referências oficiais de privacidade (consultadas em 2026-12-30)

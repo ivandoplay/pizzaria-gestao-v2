@@ -150,10 +150,10 @@ export function render(state, actor, actions = {}, ui = {}) {
       </div>
       <div class="admin-filters">
         <label class="search-field">Cliente, bairro, pedido ou item
-          <input type="search" data-field="deliverySearch" value="${esc(search)}" placeholder="Digite para filtrar" />
+          <input id="adminSearch" type="search" data-field="deliverySearch" value="${esc(search)}" placeholder="Digite para filtrar" />
         </label>
         <label>Situação
-          <select data-field="deliveryFilter">
+          <select id="deliveryFilter" data-field="deliveryFilter">
             ${statuses.map(([value, label]) => `<option value="${value}" ${filter === value ? "selected" : ""}>${label}</option>`).join("")}
           </select>
         </label>

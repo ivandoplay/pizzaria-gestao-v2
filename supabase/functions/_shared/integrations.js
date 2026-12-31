@@ -266,8 +266,8 @@ export async function findPizzaFlow(env,fetcher=fetch){
  const res=await fetcher(base.href.replace(/\/$/,"")+"/instance/fetchInstances?instanceName="+PIZZA_FLOW_INSTANCE,{method:"GET",headers:{apikey:env.EVOLUTION_API_KEY},signal:AbortSignal.timeout(10000),redirect:"error"});
  let d;try{d=await res.json()}catch{throw Error("Resposta Evolution inválida")}
  if(!res.ok){const msg=JSON.stringify(d?.response?.message??d?.message??"");if(res.status===404&&/Instance.{0,4}["']?pizzaflow["']?\s+not found/i.test(msg.replace(/\\/g,"")))return null;throw Error("Consulta Evolution HTTP "+res.status)}
- const rows=Array.isArray(d)?d:Array.isArray(d?.instances)?d.instances:null;if(!rows)throw Error("Resposta Evolution inválida");
- const exact=rows.filter(r=>(r.name||r.instanceName||r.instance?.instanceName)===PIZZA_FLOW_INSTANCE);
+ const rows=Array.isArray(d)?d:Array.isArray(d?.instances)?d.instances:Array.isArray(d?.response)?d.response:null;if(!rows){const shape=d&&typeof d==="object"&&!Array.isArray(d)?Object.keys(d).slice(0,12).join(","):"tipo "+typeof d;throw Error("Resposta Evolution inválida (estrutura: "+shape+")")}
+ const exact=rows.filter(r=>(r.name||r.instanceName||r.instance?.instanceName||r.response?.instance?.instanceName)===PIZZA_FLOW_INSTANCE);
  if(exact.length>1)throw Error("Instância pizzaflow duplicada; operação bloqueada por segurança");
  if(!exact.length)return null;
  const row=exact[0];if(row.integration&&row.integration!=="WHATSAPP-BAILEYS")throw Error("Instância incompatível com pareamento");

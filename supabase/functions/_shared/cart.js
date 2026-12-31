@@ -2071,7 +2071,8 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  const pizzaCount=(String(text).match(/\bpizza\b/gi)||[]).length;
  const purchaseCue=/\b(?:quero|queria|gostaria|vou querer|adiciona|adicione|coloca|coloque|inclui|inclua|pedir|anota|anote)\b/.test(norm(text));
  const editOrInquiry=/\b(?:nao|não|sem|troca|troque|muda|mude|altera|altere|remove|retira|tira|cancela|quanto|preco|preço|valor|cardapio|cardápio)\b/.test(norm(text));
- if(!cart.items.length&&cart.phase!=="confirmed"&&pizzaCount===1&&purchaseCue&&!editOrInquiry){
+ const unresolvedCoca=/\\bcoca(?:[ -]?cola)?\\b/i.test(String(text))&&!/\\b(?:350\\s*ml|2\\s*l|2\\s*litros?)\\b/i.test(String(text));
+ if(!cart.items.length&&cart.phase!=="confirmed"&&pizzaCount===1&&purchaseCue&&!editOrInquiry&&unresolvedCoca){
   const parsed=parsePizzasDeterministic(state,text);
   if(parsed.length===1&&parsed[0].size&&parsed[0].flavors.length===1){
    const p=parsed[0],item={product:p.flavors[0],qty:1,size:p.size,flavors:p.flavors,extras:[],note:""};

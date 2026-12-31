@@ -34,3 +34,16 @@ test("AI2 operations atomic if one fails",()=>{const c=base();assert.throws(()=>
 test("AI2 multiple items and fields in one turn",async()=>{const t="quero duas pizzas grandes, uma calabresa e uma portuguesa, uma Coca-Cola 2 litros, retirada, Ana, cartão";const o=plan(add(pizza(1),"uma calabresa"),add(pizza(4),"uma portuguesa"),add(drink(10),"uma Coca-Cola 2 litros"),{op:"set",fields:{mode:"pickup",customer:"Ana",method:"Cartão"},evidence:"retirada, Ana, cartão"});o.ops[0].evidence="duas pizzas grandes, uma calabresa";o.ops[1].evidence="duas pizzas grandes, uma calabresa e uma portuguesa";const r=await cartTurn(s,null,t,cfg,env,mock(o));assert.equal(r.cart.items.length,3);assert.equal(r.cart.quote.total,12920);assert.equal(r.cart.phase,"review");const confirmed=await cartTurn(s,r.cart,"pode sim",cfg,env,noFetch);assert.equal(confirmed.cart.phase,"confirmed")});
 test("AI2 deferred Coca-Cola preserves multiple pizzas",async()=>{const t="quero pizza grande de calabresa e uma pizza grande de portuguesa e uma Coca-Cola";const o=plan(add(pizza(1),"pizza grande de calabresa"),add(pizza(4),"pizza grande de portuguesa"),{op:"defer_drink",evidence:"uma Coca-Cola"});const r=await cartTurn(s,null,t,cfg,env,mock(o));assert.equal(r.cart.items.length,2);assert.equal(r.cart.pendingDrink,true);const d=await cartTurn(s,r.cart,"8",cfg,env,noFetch);assert.equal(d.cart.items.length,3);assert.equal(d.cart.items[2].product,6)});
 test("AI2 provider plan refusal preserves draft and invalidates stale quote",async()=>{let c=null;for(const t of ["Quero uma pizza grande de calabresa","Não","Retirada","Ana","Dinheiro"]){const r=await cartTurn(s,c,t,cfg,env,noFetch);c=r.cart}assert.equal(c.phase,"review");const r=await cartTurn(s,c,"troque por uma opção que não existe",cfg,env,mock(plan(edit("i1",{flavors:[999]},"troque por uma opção que não existe"))));assert.equal(r.cart.items.length,1);assert.equal(r.cart.phase,"collect");assert.equal(r.cart.quote,null)});
+
+test("explicit half-and-half pizza collapses two model adds into one averaged-price pizza",()=>{
+ const c=identifyLines({items:[],phase:"collect"});
+ const text="Quero uma pizza grande metade calabresa e metade portuguesa";
+ const r=applyOperations(s,c,text,plan(
+  add(pizza(1,"G",[1]),"pizza grande metade calabresa"),
+  add(pizza(4,"G",[4]),"metade portuguesa")
+ ));
+ assert.equal(r.items.length,1);
+ assert.deepEqual(r.items[0].flavors,[1,4]);
+ assert.equal(r.items[0].product,1);
+ assert.equal(r.items[0].size,"G");
+});

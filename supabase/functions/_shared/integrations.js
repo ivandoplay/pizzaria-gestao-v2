@@ -300,7 +300,7 @@ export function whatsappText(value){
 export function whatsappParts(value){
  const text=whatsappText(value);if(!text)return [];
  // Quotes and menus are cohesive commercial documents: keep them together.
- if(/^\*(?:Resumo do pedido|Pedido atualizado|Cardápio|Sabores de pizza|Coca-Cola|Refrigerantes|Áreas de entrega|Horários de atendimento)\b/i.test(text)&&text.length<=4000)return [text];
+ if(/^\*(?:Resumo do pedido|Pedido atualizado|Confira seu pedido|Cardápio|Sabores de pizza|Coca-Cola|Refrigerantes|Áreas de entrega|Horários de atendimento)\b/i.test(text)&&text.length<=4000)return [text];
  const paragraphs=text.split(/\n\s*\n/).map(p=>p.trim()).filter(Boolean);
  if(paragraphs.length>3)return [paragraphs[0],paragraphs.slice(1,-1).join("\n\n"),paragraphs.at(-1)];
  if(paragraphs.length>1)return paragraphs;

@@ -200,3 +200,40 @@ test("repeated cart tool failures stop the model loop and ask for clarification"
  assert.equal(result.cart.items.length,0);
  assert.match(result.reply,/confirmar o produto/i);
 });
+
+
+test("payment details produce the server-calculated review without another model round",async()=>{
+ const state=seed();let calls=0;
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"",lineId:"i1"}],customer:"Ivan",address:"Avenida Manoel Divino 174",zone:"Centro",method:"",mode:"delivery",phase:"collect",quote:null,awaiting:"method",offered:true};
+ const fetcher=async()=>{calls++;return response(turn("checkout","",[{name:"checkout.set_details",arguments:{fields:{method:"Pix"},evidence:"Pix"}}]));};
+ const result=await cartTurn(state,stored,"Pix",settings,env,fetcher);
+ assert.equal(calls,1);
+ assert.equal(result.rule,"ai_only_checkout_review");
+ assert.equal(result.cart.phase,"review");
+ assert.equal(result.cart.awaiting,"review");
+ assert.match(result.reply,/Resumo do pedido/i);
+ assert.match(result.reply,/Posso confirmar esse pedido/i);
+ assert.match(result.reply,/Pix na entrega/i);
+});
+
+test("private name capture asks only the next checkout question, not the full repeated summary",async()=>{
+ const state=seed();
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"",lineId:"i1"}],customer:"",address:"Avenida Manoel Divino 174",zone:"Centro",method:"",mode:"delivery",phase:"collect",quote:null,awaiting:"name",offered:true};
+ const result=await cartTurn(state,stored,"Ivan",settings,env,async()=>{throw new Error("PII must not reach a model provider")});
+ assert.equal(result.rule,"local_private_data_capture");
+ assert.match(result.reply,/Como prefere pagar/i);
+ assert.doesNotMatch(result.reply,/Confira seu pedido|Subtotal|Total:/i);
+ assert.equal(result.cart.customer,"Ivan");
+ assert.equal(result.cart.awaiting,"method");
+});
+
+test("server-calculated cart totals are trusted during AI decision validation",async()=>{
+ const state=seed();let calls=0;
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"",lineId:"i1"}],customer:"Ivan",address:"Avenida Manoel Divino 174",zone:"Centro",method:"Pix",mode:"delivery",phase:"collect",quote:null,awaiting:"review",offered:true};
+ const fetcher=async()=>{calls++;return response(turn("checkout","O total do seu pedido é R$ 53,00.",[{name:"checkout.request_confirmation",arguments:{}}]));};
+ const result=await cartTurn(state,stored,"Pode preparar a confirmação?",settings,env,fetcher);
+ assert.equal(calls,1);
+ assert.equal(result.rule,"ai_only_checkout_review");
+ assert.equal(result.cart.phase,"review");
+ assert.match(result.reply,/Posso confirmar esse pedido/i);
+});

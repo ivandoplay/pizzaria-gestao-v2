@@ -131,8 +131,7 @@ export function applyOperations(state,cart,text,plan){
  let operations=[...plan.ops];
  const halfIntent=/\\b(?:meio a meio|metade|meia|meio)\\b/.test(t);
  if(halfIntent){
-  const named=state.products.filter(p=>p.active&&p.category==="Pizza"&&new RegExp("(?:^|[^a-z0-9])"+norm(p.name).replace(/[.*+?^${}()|[\\]\\\\]/g,"\\\\ const touched=new Set(),meta=new Set();
- for(const op of plan.ops){")+"(?:$|[^a-z0-9])").test(t));
+  const named=state.products.filter(p=>p.active&&p.category==="Pizza"&&t.includes(norm(p.name)));
   const ids=[...new Set(named.map(p=>p.id))];
   const adds=operations.filter(op=>op?.op==="add"&&state.products.find(p=>p.id===op.item?.product)?.category==="Pizza");
   if(ids.length===2&&adds.length>=1){

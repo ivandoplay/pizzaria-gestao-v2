@@ -253,3 +253,29 @@ test("provider retry policy is enforced per provider and still permits fallback"
  assert.equal(result.provider,"kilo");
  assert.equal(result.fallback,true);
 });
+
+
+test("fulfillment choice 'consumir no local' is captured locally without an AI round",async()=>{
+ const state=seed();let calls=0;
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"",address:"",zone:"",method:"",mode:"",phase:"collect",awaiting:"mode",offered:true};
+ const result=await cartTurn(state,stored,"Consumir no local",settings,env,async()=>{calls++;return response(turn("conversation",""))});
+ assert.equal(calls,0);
+ assert.equal(result.cart.mode,"dine_in");
+ assert.equal(result.cart.awaiting,"name");
+ assert.match(result.reply,/nome/i);
+ assert.equal(result.modelUsed,false);
+ assert.equal(result.rule,"deterministic_fulfillment_capture");
+});
+
+test("natural dine-in variants produce a zero-fee review without asking for delivery data",async()=>{
+ const state=seed();let calls=0;
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"Ivan",address:"",zone:"",method:"",mode:"",phase:"collect",awaiting:"mode",offered:true};
+ const result=await cartTurn(state,stored,"Quero comer aqui",settings,env,async()=>{calls++;return response(turn("conversation",""))});
+ assert.equal(calls,0);
+ assert.equal(result.cart.mode,"dine_in");
+ assert.equal(result.cart.phase,"review");
+ assert.equal(result.cart.quote.fee,0);
+ assert.equal(result.cart.quote.total,result.cart.quote.subtotal);
+ assert.match(result.reply,/Consumo no local/);
+ assert.doesNotMatch(result.reply,/Endereço|Taxa de entrega/);
+});

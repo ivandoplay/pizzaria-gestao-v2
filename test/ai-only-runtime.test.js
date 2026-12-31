@@ -381,3 +381,31 @@ test("pickup review omits payment when the customer did not choose a method",asy
  assert.match(result.reply,/Retirada no balcão/);
  assert.doesNotMatch(result.reply,/Pagamento/);
 });
+
+test("unqualified Coca-Cola request stores a grounded drink choice and price selection adds exactly once",async()=>{
+ const state=seed();let calls=0;
+ const first=await cartTurn(state,null,"Quero uma Coca-Cola",settings,env,async()=>{calls++;throw Error("drink options are deterministic")});
+ assert.equal(first.rule,"deterministic_drink_options");
+ assert.equal(first.cart.pendingDrink,true);
+ const second=await cartTurn(state,first.cart,"Coca-Cola 350 ml",settings,env,async()=>{calls++;throw Error("drink selection is deterministic")});
+ assert.equal(second.cart.items.length,1);
+ assert.equal(second.cart.items[0].product,6);
+ assert.equal(second.cart.pendingDrink,false);
+ assert.equal(second.rule,"deterministic_drink_selection");
+ assert.equal(calls,0);
+});
+
+test("a model-written review question is normalized to a trusted quote and deterministic confirmation",async()=>{
+ const state=seed();let calls=0;
+ const cart={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],phase:"collect",mode:"pickup",customer:"Ana Teste",offered:true};
+ const fetcher=async()=>{calls++;return response(turn("conversation","Seu pedido está assim. Está certo assim?"));};
+ const review=await cartTurn(state,cart,"Pode conferir meu pedido?",settings,env,fetcher);
+ assert.equal(review.cart.phase,"review");
+ assert.equal(review.cart.awaiting,"review");
+ assert.match(review.reply,/Resumo do pedido/);
+ assert.doesNotMatch(review.reply,/Pagamento/);
+ const confirmed=await cartTurn(state,review.cart,"Sim, pode confirmar.",settings,env,async()=>{calls++;throw Error("confirmation is deterministic")});
+ assert.equal(confirmed.cart.phase,"confirmed");
+ assert.equal(confirmed.rule,"deterministic_review_confirmation");
+ assert.equal(calls,1);
+});

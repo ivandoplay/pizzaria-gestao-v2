@@ -358,7 +358,7 @@ test("order complaints stay in an autonomous support flow and never ask for deli
 
 test("a successful cart addition returns immediately and clears the pending drink slot",async()=>{
  const state=seed();let calls=0;
- const cart={items:[],phase:"collect",pendingDrink:true,awaiting:"drink",offered:false,optionsContext:{kind:"drink",options:[{id:6,price:800}]}};
+ const cart={items:[],phase:"collect",pendingDrink:true,awaiting:"drink",offered:false,optionsContext:{kind:"drink",options:[{id:6,price:800},{id:10,price:1400}]}};
  const fetcher=async()=>{calls++;return response(turn("order_change","",[{name:"cart.add_items",arguments:{items:[{product:6,qty:1,size:null,flavors:[],extras:[],note:"",evidence:"Coca-Cola 350 ml"}]}}]));};
  const result=await cartTurn(state,cart,"Coca-Cola 350 ml, uma unidade",settings,env,fetcher);
  assert.equal(calls,1);

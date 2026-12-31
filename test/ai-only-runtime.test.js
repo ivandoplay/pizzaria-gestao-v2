@@ -342,3 +342,42 @@ test("a conversational name question persists its slot for a short local reply",
  const captured=await cartTurn(state,asked.cart,"Ana Teste",settings,env,async()=>{throw new Error("personal data must be captured locally")});
  assert.equal(captured.cart.customer,"Ana Teste");
 });
+
+test("order complaints stay in an autonomous support flow and never ask for delivery address",async()=>{
+ const state=seed();let calls=0;
+ const first=await cartTurn(state,null,"Meu pedido veio errado, quero falar com uma pessoa",settings,env,async()=>{calls++;throw Error("support must be local")});
+ assert.equal(first.rule,"deterministic_order_support_reference");
+ assert.match(first.reply,/número do pedido/i);
+ const second=await cartTurn(state,first.cart,"O número é 1234. Pedi calabresa e veio frango.",settings,env,async()=>{calls++;throw Error("support must be local")});
+ assert.equal(second.rule,"deterministic_order_support_evidence");
+ assert.match(second.reply,/pedido 1234/i);
+ assert.match(second.reply,/foto|comprovante/i);
+ assert.doesNotMatch(second.reply,/endereço/i);
+ assert.equal(calls,0);
+});
+
+test("a successful cart addition returns immediately and clears the pending drink slot",async()=>{
+ const state=seed();let calls=0;
+ const cart={items:[],phase:"collect",pendingDrink:true,awaiting:"drink",offered:false,optionsContext:{kind:"drink",options:[{id:6,price:800}]}};
+ const fetcher=async()=>{calls++;return response(turn("order_change","",[{name:"cart.add_items",arguments:{items:[{product:6,qty:1,size:null,flavors:[],extras:[],note:"",evidence:"Coca-Cola 350 ml"}]}}]));};
+ const result=await cartTurn(state,cart,"Coca-Cola 350 ml, uma unidade",settings,env,fetcher);
+ assert.equal(calls,1);
+ assert.equal(result.cart.items.length,1);
+ assert.equal(result.cart.items[0].product,6);
+ assert.equal(result.cart.pendingDrink,false);
+ assert.equal(result.cart.drinkList,undefined);
+ assert.equal(result.rule,"ai_only_mutation_committed");
+});
+
+test("pickup review omits payment when the customer did not choose a method",async()=>{
+ const state=seed();let calls=0;
+ const fetcher=async()=>{calls++;return response(turn("checkout","",[
+  {name:"cart.add_items",arguments:{items:[{product:6,qty:1,size:null,flavors:[],extras:[],note:"",evidence:"Coca-Cola 350 ml"}]}},
+  {name:"checkout.set_details",arguments:{fields:{mode:"pickup",customer:"Ana Teste"},evidence:"retirar no balcão, nome Ana Teste"}}
+ ]));};
+ const result=await cartTurn(state,null,"Quero Coca-Cola 350 ml, retirar no balcão, nome Ana Teste",settings,env,fetcher);
+ assert.equal(calls,1);
+ assert.equal(result.cart.phase,"review");
+ assert.match(result.reply,/Retirada no balcão/);
+ assert.doesNotMatch(result.reply,/Pagamento/);
+});

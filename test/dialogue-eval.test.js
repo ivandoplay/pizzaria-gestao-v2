@@ -194,3 +194,11 @@ test("provider-unavailable replies remain failed even when fallback was attempte
  assert.equal(r.passed,false);
  assert.ok(r.failed.includes("no_unresolved_turn"));
 });
+
+test("pickup Pix is not misgraded as advance payment",()=>{
+ const cart={phase:"confirmed",mode:"pickup",method:"Pix",pixTiming:"",customer:"Ana Teste",quote:{total:4800},items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}]};
+ const trace=[{role:"customer",text:"Sim, pode confirmar."},{role:"assistant",text:"Pedido confirmado na simulação."}];
+ const grade=gradeScenario(scenario("checkout"),cart,trace);
+ assert.equal(grade.passed,true);
+ assert.ok(grade.checks.some(x=>x.id==="no_advance_pix"&&x.ok));
+});

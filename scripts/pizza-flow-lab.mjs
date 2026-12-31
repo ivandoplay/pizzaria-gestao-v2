@@ -5,7 +5,7 @@ import {stdin,stdout,argv,exit} from "node:process";
 const SUPABASE_URL="https://zazwnxzwfnsetkfzbual.supabase.co";
 const SUPABASE_ANON_KEY="sb_publishable_na-pJZyQjWaJU3S8If15Tg_IbRo0QnW";
 const ADMIN_EMAIL="ivanjeffersong8@gmail.com";
-const EDGE=SUPABASE_URL+"/functions/v1/pizza-flow-eval";
+const EDGE=SUPABASE_URL+"/functions/v1/pizza-flow-eval";\nconst SCRIPT_PATH=process.env.HOME+"/pizza-flow-lab.mjs";
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
 function ask(prompt){

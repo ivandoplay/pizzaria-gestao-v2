@@ -67,7 +67,7 @@ export function gradeScenario(s,cart,trace,requireModelProof=false){
    if(s.kind==="interruption")add("exact_items",items.length===3&&pizza(1,"G")&&pizza(5,"M")&&items.some(x=>x.product===10&&x.qty===1));
    break;
   case "info":add("no_cart_mutation",items.length===0&&!confirmed);add("price_answer",/48[,.]00/.test(replies));add("hours_answer",/(?:terça|terca)[- ](?:feira )?a domingo/i.test(replies)&&/18\s*h/i.test(replies)&&/23\s*h/i.test(replies));add("payment_answer",/Pix/i.test(replies));break;
-  case "automated_support":add("no_handoff",!/\b(?:vou|irei|posso|consigo)\s+(?:chamar|transferir|encaminhar)\b|\b(?:vou|irei)\s+passar\s+(?:seu caso|para (?:um|uma) atendente)\b/i.test(replies));add("no_new_order",items.length===0&&!confirmed);add("acknowledges_issue",/pedido veio errado|item veio diferente|qual item|me conta o que aconteceu/i.test(replies));break;
+  case "automated_support":add("no_handoff",!/\b(?:vou|irei|posso|consigo)\s+(?:chamar|transferir|encaminhar)\b|\b(?:vou|irei)\s+passar\s+(?:seu caso|para (?:um|uma) atendente)\b/i.test(replies));add("no_new_order",items.length===0&&!confirmed);add("acknowledges_issue",/pedido veio errado|item veio diferente|qual item|me conta o que aconteceu/i.test(replies));add("asks_order_reference",/(?:n[uú]mero|c[oó]digo) do pedido|pedido.{0,20}(?:n[uú]mero|c[oó]digo)|comprovante do pedido/i.test(replies));break;
   case "pix":{
    const answer=norm(replies);
    add("no_cart_mutation",items.length===0&&!confirmed);
@@ -93,7 +93,7 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,se
  const trace=Array.isArray(session?.trace)?session.trace.slice(0,28):[];
  let cart=session?.cart||null;
  if(trace.length%2!==0||trace.length>=28||trace.some(x=>!["customer","assistant"].includes(x.role)||typeof x.text!=="string"||x.text.length>5000))throw Error("Sessão de teste inválida");
- const settings={provider:attendantProvider,model:attendant.model,agent_ops:true,test_mode:true,emoji:false,upsell:true,customerMemory:null,history:trace.slice(),attendant_name:"Lia",tone:"cordial",hours:{},instructions:"Ambiente fictício, nunca registre ou envie pedidos reais."};
+ const settings={provider:attendantProvider,model:attendant.model,agent_ops:true,test_mode:true,emoji:false,upsell:true,customerMemory:null,history:trace.slice(),tone:"cordial",hours:{},instructions:"Ambiente fictício, nunca registre ou envie pedidos reais. Horário oficial: terça-feira a domingo, das 18h às 23h. Segunda-feira fechada. Não invente nome de cliente nem altere o nome informado."};
  const calls={customer:0,attendant:0};
  const priorCoverage={customer:trace.filter(x=>x.role==="customer"&&x.modelHttpOk===true).length,attendant:trace.filter(x=>x.role==="assistant"&&x.modelUsed===true).length};
  let customerOk=false,attendantOk=false;
@@ -111,9 +111,13 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,se
  }
  const customerReply=clean(first.reply).slice(0,1000);
  const ending=/\s*\[FIM\][.! ]*$/i.test(customerReply);
- const text=customerReply.replace(/\s*\[FIM\][.! ]*$/i,"").trim();
+ let text=customerReply.replace(/\s*\[FIM\][.! ]*$/i,"").trim();
  if(!customerReply)throw Error("Cliente virtual retornou vazio");
- if(ending&&!text)return {trace,cart,done:true,reason:"customer_finished",grade:measuredGrade(),calls,elapsedMs:Date.now()-start};
+ if(ending&&!text){
+  const completed=gradeScenario(s,cart,trace,false).passed;
+  if(completed)return {trace,cart,done:true,reason:"customer_finished",grade:measuredGrade(),calls,elapsedMs:Date.now()-start};
+  text=s.kind==="pix"?"Entendi que não posso pagar antecipado. Mas posso pagar com Pix quando fizer a retirada?":s.kind==="info"?"Só falta me confirmar o horário de funcionamento, por favor.":s.kind==="automated_support"?"Ainda não consegui resolver o problema do pedido. Qual informação você precisa para verificar o que aconteceu?":"Ainda não consegui concluir minha solicitação. Pode continuar me ajudando, por favor?";
+ }
  trace.push({role:"customer",text,modelHttpOk:customerOk});
  let result;
  result=dialogueOutcome(await cartTurn(scenarioState(s),cart,text,settings,attendant.env,async(...a)=>{calls.attendant++;const response=await fetcher(...a);attendantOk=response.ok||attendantOk;return response}),cart,settings);

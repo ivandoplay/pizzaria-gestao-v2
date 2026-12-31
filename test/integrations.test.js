@@ -14,7 +14,7 @@ test("structured provider requests use a bounded output budget",async()=>{
   return {ok:true,json:async()=>({choices:[{message:{content:'{"reply":"OK","order":null}'}}]})};
  };
  await chat("nvidia","test-model","fake","teste",fake);
- assert.equal(request.max_tokens,4096);
+ assert.equal(request.max_tokens,8192);
  let kiloRequest;
  await chat("kilo","test-model","fake","teste",async(url,init)=>{
   kiloRequest=JSON.parse(init.body);

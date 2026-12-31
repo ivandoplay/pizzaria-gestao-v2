@@ -39,7 +39,7 @@ Deno.serve(async req=>{
   if(b.operation==="evolution_manage"){
    const cfg=await configuration();
    if(!["status","connect"].includes(b.action))return json({error:"Somente a instância pizzaflow é permitida."},400,true);
-   try{return json(await connectPizzaFlow(cfg,b.action,String(b.number||"")),200,true)}catch{return json({error:"Não foi possível concluir a conexão de pizzaflow. Confira a chave, a versão e o estado da instância; tente consultar o status antes de repetir."},400,true)}
+   try{return json(await connectPizzaFlow(cfg,b.action,String(b.number||"")),200,true)}catch(e){const reason=String(e?.message||"Falha desconhecida").replace(/[\r\n\t]/g," ").slice(0,140);console.warn("PF_EVOLUTION_ADMIN_FAILURE",JSON.stringify({operation:b.action==="status"?"status":"connect",reason}));return json({error:"Não foi possível concluir a operação da instância pizzaflow.",diagnostic:reason},400,true)}
   }
   if(b.operation==="test_provider"){
    const cfg=await configuration(),provider=b.provider;

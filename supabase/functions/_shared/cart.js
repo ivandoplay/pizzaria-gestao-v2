@@ -1641,7 +1641,14 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
    const ops=[];
    for(const action of actions){
     const a=action.arguments||{};
-    if(action.name==="cart.add_items")for(const item of a.items||[])ops.push({op:"add",item:{product:productId(item.product),qty:item.qty,size:item.size??null,flavors:(item.flavors||[]).map(productId),extras:(item.extras||[]).map(productId),note:item.note||""},evidence:item.evidence});
+    if(action.name==="cart.add_items")for(const item of a.items||[]){
+     const product=productId(item.product),record=state.products.find(p=>p.id===product);
+     const flavors=(Array.isArray(item.flavors)?item.flavors:[]).map(productId);
+     // A single explicitly named pizza is itself sufficient evidence for its one flavor.
+     // This repairs providers that omit flavors:[] without guessing a second flavor.
+     if(record?.category==="Pizza"&&!flavors.length)flavors.push(product);
+     ops.push({op:"add",item:{product,qty:item.qty,size:item.size??null,flavors,extras:(item.extras||[]).map(productId),note:item.note||""},evidence:item.evidence});
+    }
     else if(action.name==="cart.update_item"){const fields={...a.fields};if(fields.product!=null)fields.product=productId(fields.product);if(Array.isArray(fields.flavors))fields.flavors=fields.flavors.map(productId);if(Array.isArray(fields.extras))fields.extras=fields.extras.map(productId);ops.push({op:"edit",lineId:a.line_id,fields,evidence:a.evidence});}
     else if(action.name==="cart.remove_item")ops.push({op:"remove",lineId:a.line_id,evidence:a.evidence});
     else if(action.name==="checkout.set_details")ops.push({op:"set",fields:a.fields,evidence:a.evidence});
@@ -2046,6 +2053,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  const toolResults=[];
  const executedActions=new Set();
  const actionAttempts=new Map();
+ const failedActionCounts=new Map();
  let totalToolActions=0;
  const productId=value=>Number.isSafeInteger(value)?value:state.products.find(p=>norm(p.name)===norm(String(value||""))&&available(p))?.id??null;
  let lastDecision=null;
@@ -2094,7 +2102,14 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
     else return {cart,reply:decision.reply||"",sendMenuImage:true,preserveQuestion:true,rule:"ai_only_menu",fallback:false,provider:decision.provider,modelUsed:true};
    }else if(action.name==="cart.add_items"||action.name==="cart.update_item"||action.name==="cart.remove_item"||action.name==="checkout.set_details"||action.name==="cart.defer_drink"){
     const ops=[];
-    if(action.name==="cart.add_items")for(const item of a.items||[])ops.push({op:"add",item:{product:productId(item.product),qty:item.qty,size:item.size??null,flavors:(item.flavors||[]).map(productId),extras:(item.extras||[]).map(productId),note:item.note||""},evidence:item.evidence});
+    if(action.name==="cart.add_items")for(const item of a.items||[]){
+     const product=productId(item.product),record=state.products.find(p=>p.id===product);
+     const flavors=(Array.isArray(item.flavors)?item.flavors:[]).map(productId);
+     // A single explicitly named pizza is itself sufficient evidence for its one flavor.
+     // This repairs providers that omit flavors:[] without guessing a second flavor.
+     if(record?.category==="Pizza"&&!flavors.length)flavors.push(product);
+     ops.push({op:"add",item:{product,qty:item.qty,size:item.size??null,flavors,extras:(item.extras||[]).map(productId),note:item.note||""},evidence:item.evidence});
+    }
     if(action.name==="cart.update_item"){const fields={...a.fields};if(fields.product!=null)fields.product=productId(fields.product);if(Array.isArray(fields.flavors))fields.flavors=fields.flavors.map(productId);if(Array.isArray(fields.extras))fields.extras=fields.extras.map(productId);ops.push({op:"edit",lineId:a.line_id,fields,evidence:a.evidence});}
     if(action.name==="cart.remove_item")ops.push({op:"remove",lineId:a.line_id,evidence:a.evidence});
     if(action.name==="checkout.set_details")ops.push({op:"set",fields:a.fields,evidence:a.evidence});
@@ -2164,8 +2179,19 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   const pendingSummary=results.find(x=>x.action==="cart.get_summary"&&x.missing);
   if(pendingSummary)return {cart,reply:pendingSummary.summary||pendingSummary.missing,preserveQuestion:true,rule:"ai_only_summary_clarification",fallback:false,provider:decision.provider,modelUsed:true};
   if(actions.some(a=>a.name==="orders.confirm")&&cart.phase==="confirmed")return {cart,reply:decision.reply||"Pedido confirmado.",rule:"ai_only_confirmation",fallback:false,provider:decision.provider,modelUsed:true};
-  if(results.some(x=>x.ok===false)){
-   console.warn("PF_AI_ONLY_TOOL_FAILURE",JSON.stringify({round:round+1,actions:results.filter(x=>x.ok===false).map(x=>x.action)}));
+  const failures=results.filter(x=>x.ok===false);
+  if(failures.length){
+   const exhausted=failures.find(x=>{
+    const count=(failedActionCounts.get(x.action)||0)+1;failedActionCounts.set(x.action,count);return count>=2;
+   });
+   console.warn("PF_AI_ONLY_TOOL_FAILURE",JSON.stringify({round:round+1,failures:failures.map(x=>({action:x.action,error:String(x.error||"TOOL_FAILED").slice(0,100),attempts:failedActionCounts.get(x.action)||1}))}));
+   if(exhausted){
+    const prefix=cart.items.length?"Mantive os itens que já estavam no carrinho. ":"";
+    const reply=exhausted.action==="cart.add_items"
+     ?prefix+"Não consegui validar a inclusão com segurança. Pode me confirmar o produto, o tamanho e a quantidade que deseja?"
+     :prefix+"Não consegui concluir essa alteração com segurança. Pode me explicar novamente o que deseja mudar?";
+    return {cart,reply,preserveQuestion:true,silent:false,rule:"ai_only_tool_recovery_exhausted",fallback:false,provider:lastDecision?.provider||"nvidia",modelUsed:true};
+   }
   }
   // Every tool result is fed into the next NVIDIA decision. The model may
   // recover from validation errors, perform dependent operations, or finish.

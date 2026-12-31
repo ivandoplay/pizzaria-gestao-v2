@@ -93,6 +93,22 @@ test("NVIDIA may select catalog products by their exact names",async()=>{
  assert.equal(result.cart.items[0].flavors[0],1);
 });
 
+test("checkout request persists the next required field for local capture",async()=>{
+ const state=seed();let calls=0;
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"",address:"",zone:"",method:"",mode:"pickup",phase:"collect",awaiting:"",offered:true};
+ const fetcher=async(url,init)=>{
+  calls++;
+  return response(calls===1
+   ?turn("checkout","",[{name:"checkout.request_confirmation",arguments:{}}])
+   :turn("conversation","Seu pedido está quase pronto. Qual é o seu nome para anotar?"));
+ };
+ const result=await cartTurn(state,stored,"Pode preparar o resumo para finalizar?",settings,env,fetcher);
+ assert.equal(calls,2);
+ assert.equal(result.cart.awaiting,"name");
+ assert.match(result.cart.lastQuestion,/nome/i);
+ assert.match(result.reply,/nome/i);
+});
+
 test("NVIDIA builds a review without receiving stored customer identity or address",async()=>{
  const state=seed();let calls=0;let prompt="";
  const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"Ana",address:"Rua das Flores 25",zone:"Centro",method:"Pix",mode:"delivery",phase:"collect",quote:null,awaiting:""};

@@ -170,3 +170,33 @@ test("NVIDIA remains conversational while closed-store confirmation is rejected"
  assert.match(correctionPrompt,/STORE_CLOSED/);
  assert.match(result.reply,/fechados/i);
 });
+
+
+test("single-flavor pizza is normalized when the model omits the flavors array",async()=>{
+ const state=seed();let calls=0;
+ const fetcher=async()=>{
+  calls++;
+  return response(calls===1
+   ?turn("order_change","",[{name:"cart.add_items",arguments:{items:[{product:"Calabresa",qty:1,size:"G",evidence:"pizza grande de calabresa"}]}}])
+   :turn("conversation","Anotei sua pizza grande de calabresa. Você prefere entrega ou retirada?"));
+ };
+ const result=await cartTurn(state,null,"Quero uma pizza grande de calabresa",settings,env,fetcher);
+ assert.equal(calls,2);
+ assert.equal(result.cart.items.length,1);
+ assert.deepEqual(result.cart.items[0].flavors,[1]);
+});
+
+test("repeated cart tool failures stop the model loop and ask for clarification",async()=>{
+ const state=seed();let calls=0;
+ const fetcher=async()=>{
+  calls++;
+  if(calls===1)return response(turn("order_change","",[{name:"cart.add_items",arguments:{items:[{product:999,qty:1,size:"G",flavors:[999],evidence:"pizza grande de calabresa"}]}}]));
+  if(calls===2)return response(turn("order_change","",[{name:"cart.add_items",arguments:{items:[{product:998,qty:1,size:"G",flavors:[998],evidence:"pizza grande de calabresa"}]}}]));
+  throw new Error("model loop should stop after repeated tool failures");
+ };
+ const result=await cartTurn(state,null,"Quero uma pizza grande de calabresa",settings,env,fetcher);
+ assert.equal(calls,2);
+ assert.equal(result.rule,"ai_only_tool_recovery_exhausted");
+ assert.equal(result.cart.items.length,0);
+ assert.match(result.reply,/confirmar o produto/i);
+});

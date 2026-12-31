@@ -620,12 +620,9 @@ function beverageMatches(p,ref){
 function legacyDrinkReference(state,c,text){
  if(!c.pendingDrink||c.phase==="confirmed"||c.correction||c.editPizza||c.needsReview||c.infoPending)return null;
  const ref=beverageReference(text);if(!ref)return null;
- const active=state.products.filter(p=>available(p)&&p.category==="Bebida");
- const options=c.optionsContext?.kind==="drink"&&Array.isArray(c.optionsContext.options)
-  ?c.optionsContext.options.map(o=>active.find(p=>p.id===o.id&&p.price===o.price))
-  :active.filter(p=>/coca/i.test(p.name));
- const current=options.map(p=>p?({id:p.id,price:p.price}):null);
- if(options.some(p=>!p)||c.optionsContext?.kind==="drink"&&!same(current,c.optionsContext.options))return {cart:c,reply:"As opções foram atualizadas.\n\n"+drinkMenu(state)};
+ const options=state.products.filter(p=>available(p)&&p.category==="Bebida"&&/coca/i.test(p.name));
+ const current=options.map(p=>({id:p.id,price:p.price}));
+ if(c.optionsContext?.kind==="drink"&&!same(current,c.optionsContext.options))return {cart:c,reply:"As opções foram atualizadas.\n\n"+drinkMenu(state)};
  const chosen=options.filter(p=>beverageMatches(p,ref));
  if(chosen.length!==1)return {cart:c,reply:(chosen.length?"Mais de uma opção corresponde. Qual você prefere?":"Não encontrei uma Coca-Cola com esse volume e preço. Confira as opções atuais.")+"\n\n"+drinkMenu(state)};
  const p=chosen[0];const next={...c,items:[...c.items,{product:p.id,qty:1,size:null,note:"",extras:[]}],pendingDrink:false,offered:true,phase:"collect",quote:null,awaiting:"",optionsContext:null};
@@ -2129,7 +2126,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  const asksDrinkOptions=/\b(?:tem|quais|que)\s+(?:bebidas?|refrigerantes?|cocas?)\b|\bquais\s+(?:opcoes|opções)\s+(?:de )?(?:bebidas?|refrigerantes?)\b/.test(norm(text));
  const unqualifiedCoca=/\bcoca(?:[ -]?cola)?\b/.test(norm(text))&&!/\b(?:350\s*ml|2\s*l|2\s*litros?|dois\s*litros?|r\$\s*\d|\d+(?:[,.]\d{1,2})?\s*reais?)\b/.test(norm(text));
  if(cart.phase!=="confirmed"&&(asksDrinkOptions||unqualifiedCoca)){
-  const options=state.products.filter(p=>available(p)&&p.category==="Bebida");
+  const options=state.products.filter(p=>available(p)&&p.category==="Bebida"&&/coca/i.test(p.name));
   cart.pendingDrink=true;cart.awaiting="drink";cart.optionsContext={kind:"drink",options:options.map(p=>({id:p.id,price:p.price}))};
   return {cart,reply:drinkMenu(state),preserveQuestion:true,rule:"deterministic_drink_options",fallback:false,provider:null,modelUsed:false};
  }

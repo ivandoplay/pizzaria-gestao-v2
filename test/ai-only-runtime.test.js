@@ -409,3 +409,17 @@ test("a model-written review question is normalized to a trusted quote and deter
  assert.equal(confirmed.rule,"deterministic_review_confirmation");
  assert.equal(calls,1);
 });
+
+test("contextual drink price and delivery details are captured in one turn without duplicate beverage",async()=>{
+ const state=seed();state.products.find(p=>p.id===10).price=1800;let calls=0;
+ const cart={items:[{product:1,qty:1,size:"G",flavors:[1,4],extras:[],note:""}],phase:"collect",pendingDrink:true,awaiting:"drink",offered:true,optionsContext:{kind:"drink",options:[{id:6,price:800},{id:10,price:1800}]}};
+ const result=await cartTurn(state,cart,"Coca-Cola de 18 reais, entrega na Rua das Flores 25, Centro, nome Ana Teste, Pix na entrega",settings,env,async()=>{calls++;throw Error("checkout details must be captured locally")});
+ assert.equal(calls,0);
+ assert.equal(result.cart.items.length,2);
+ assert.equal(result.cart.items.filter(x=>x.product===10).length,1);
+ assert.equal(result.cart.mode,"delivery");
+ assert.match(result.cart.address,/Rua das Flores 25/i);
+ assert.equal(result.cart.zone,"Centro");
+ assert.equal(result.cart.customer,"Ana Teste");
+ assert.equal(result.cart.method,"Pix");
+});

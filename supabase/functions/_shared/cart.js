@@ -2039,6 +2039,21 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   : stored&&Array.isArray(stored.items)?{...empty(),...JSON.parse(JSON.stringify(stored))}:empty();
  if(settings.upsell===false)cart.offered=true;
  if(!cart.mode&&(cart.address||cart.zone))cart.mode="delivery";
+ // A short affirmative is authoritative only while a trusted, complete review is pending.
+ // Recompute the quote locally before confirming; never depend on an LLM to interpret "sim".
+ if(cart.phase==="review"&&cart.awaiting==="review"&&cart.quote&&reviewYes(text)){
+  try{
+   const verifiedQuote=quote(state,cart);
+   if(verifiedQuote.total===cart.quote.total&&verifiedQuote.subtotal===cart.quote.subtotal&&verifiedQuote.fee===cart.quote.fee){
+    cart.quote=verifiedQuote;cart.phase="confirmed";cart.awaiting="";cart.misses=0;
+    return {cart,reply:"Pedido confirmado! 🍕 Obrigado. Seu pedido ficou registrado no ambiente de teste.",preserveQuestion:true,rule:"deterministic_review_confirmation",fallback:false,provider:null,modelUsed:false};
+   }
+   cart.quote=verifiedQuote;
+   return {cart,reply:render(verifiedQuote,cart),preserveQuestion:true,rule:"deterministic_review_repriced",fallback:false,provider:null,modelUsed:false};
+  }catch{
+   return {cart,reply:"Preciso conferir o total antes de confirmar. Vou manter seu pedido sem alterações.",preserveQuestion:true,rule:"deterministic_review_validation",fallback:false,provider:null,modelUsed:false};
+  }
+ }
  // A pure menu request is a deterministic media operation; do not pay for an LLM turn.
  if(settings.menu_media_available!==false&&wantsMenuImage(text)){
   return {cart,reply:"Claro! Vou te mandar o cardápio.",sendMenuImage:true,preserveQuestion:true,rule:"deterministic_menu_request",fallback:false,provider:null,modelUsed:false};

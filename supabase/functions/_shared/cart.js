@@ -3,7 +3,7 @@ import {interpretTurn} from "./orchestrator.js";
 import {AI_AUTONOMY_LIMITS,actionFingerprint,canExecuteActions,selectReasoningEffort} from "./autonomy.js";
 import {catalogItem} from "./core.js";
 import {applyOperations,identifyLines} from "./agent.js";
-import {agentPolicy,recentDialogue,groundedInformation,courtesy,informationalCourtesy,trainingAnswer,optionReference,safeModelReply,retrievedKnowledge,groundedKnowledge,dialogueResponse,aiPolicy} from "./conversation.js";
+import {agentPolicy,recentDialogue,groundedInformation,courtesy,informationalCourtesy,trainingAnswer,optionReference,safeModelReply,retrievedKnowledge,groundedKnowledge,dialogueResponse,aiPolicy,humanRequest} from "./conversation.js";
 const norm=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
 const clean=(v,n=200)=>typeof v==="string"?v.trim().slice(0,n):"";
 const br=n=>(n/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
@@ -259,7 +259,7 @@ function quote(state,c){
  const subtotal=lines.reduce((n,x)=>n+x.qty*x.price,0);
  return {lines:lines.map(x=>({name:x.name,qty:x.qty,price:x.price,note:x.note})),subtotal,fee:fee??null,total:fee==null?null:subtotal+fee};
 }
-function render(q,c){const local=onsite(c),label=c.mode==="dine_in"?"Consumo no local":"Retirada no balcão";const payment=local?(c.method?"Pagamento: "+c.method+(c.mode==="pickup"?(c.method==="Pix"?" na retirada":""):" no estabelecimento"):"Pagamento no estabelecimento"):"Pagamento: "+c.method+(c.method==="Pix"?" na entrega":needsChange(c)?(c.changeFor?" · troco para "+br(c.changeFor)+" (troco: "+br(c.changeFor-q.total)+")":" · sem troco"):"");return ["*Resumo do pedido*","",...q.lines.map(x=>x.qty+"× "+x.name+" — "+br(x.qty*x.price)+(x.note?"\n   Obs.: "+x.note:"")),"",...(local?[label]:["Subtotal: "+br(q.subtotal),"Entrega: "+br(q.fee)]),"*Total: "+br(q.total)+"*","","Cliente: "+c.customer+(local?"":"\nEndereço: "+c.address+" — "+c.zone),payment,"","Posso confirmar esse pedido?"].join("\n")}
+function render(q,c){const local=onsite(c),label=c.mode==="dine_in"?"Consumo no local":"Retirada no balcão";const payment=local?(c.method?"Pagamento: "+c.method+(c.mode==="pickup"?(c.method==="Pix"?" na retirada":""):" no estabelecimento"):""):"Pagamento: "+c.method+(c.method==="Pix"?" na entrega":needsChange(c)?(c.changeFor?" · troco para "+br(c.changeFor)+" (troco: "+br(c.changeFor-q.total)+")":" · sem troco"):"");return ["*Resumo do pedido*","",...q.lines.map(x=>x.qty+"× "+x.name+" — "+br(x.qty*x.price)+(x.note?"\n   Obs.: "+x.note:"")),"",...(local?[label]:["Subtotal: "+br(q.subtotal),"Entrega: "+br(q.fee)]),"*Total: "+br(q.total)+"*","","Cliente: "+c.customer+(local?"":"\nEndereço: "+c.address+" — "+c.zone),...(payment?[payment]:[]),"","Posso confirmar esse pedido?"].join("\n")}
 function hasNumber(address){
  const a=norm(address);
  // Exige marcador de número do imóvel; número isolado no nome da rua não basta.
@@ -2058,6 +2058,21 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  if(settings.menu_media_available!==false&&wantsMenuImage(text)){
   return {cart,reply:"Claro! Vou te mandar o cardápio.",sendMenuImage:true,preserveQuestion:true,rule:"deterministic_menu_request",fallback:false,provider:null,modelUsed:false};
  }
+ // Complaints about an existing order are a separate support flow. They must never
+ // fall into delivery-address collection or be sent to a model with an order reference.
+ const supportActive=!!cart.support?.active||(humanRequest(text)&&/\\bpedido\\b/.test(norm(text)));
+ if(supportActive){
+  const raw=String(text||""),t=norm(raw),support={active:true,...(cart.support||{})};
+  const reference=t.match(/\\b(?:pedido\\s*(?:numero\\s*)?[#:]?\\s*|(?:numero|codigo)\\s+(?:do\\s+)?pedido\\s*(?:e|:)?\\s*)(\\d{3,})\\b/)||((cart.support?.awaiting==="reference")?t.match(/\\b(\\d{3,})\\b/):null);
+  if(reference)support.orderReference=reference[1];
+  const pizzaNames=state.products.filter(p=>p.active&&p.category==="Pizza"&&(t.includes(norm(p.name))||norm(p.name).split(" ")[0].length>=4&&new RegExp("(?:^|\\\\s)"+norm(p.name).split(" ")[0]+"(?:$|\\\\s)").test(t))).map(p=>p.name);
+  if(pizzaNames.length>=2)support.details=raw.slice(0,300);
+  else if(/\\b(?:pedi|solicitei|comprei)\\b/.test(t)&&/\\b(?:recebi|veio|chegou|entregaram)\\b/.test(t))support.details=raw.slice(0,300);
+  if(!support.orderReference){support.awaiting="reference";cart.support=support;return {cart,reply:"Sinto muito que seu pedido tenha vindo errado. Vou entender o que aconteceu e ajudar por aqui. Qual é o número do pedido?",preserveQuestion:true,rule:"deterministic_order_support_reference",fallback:false,provider:null,modelUsed:false};}
+  if(!support.details){support.awaiting="details";cart.support=support;return {cart,reply:"Encontrei o número "+support.orderReference+". O que você pediu e o que recebeu no lugar?",preserveQuestion:true,rule:"deterministic_order_support_details",fallback:false,provider:null,modelUsed:false};}
+  support.awaiting="evidence";cart.support=support;
+  return {cart,reply:"Entendi: no pedido "+support.orderReference+", você pediu um item e recebeu outro. Sinto muito pelo transtorno. Para verificar a divergência com segurança, você consegue enviar uma foto do item recebido ou do comprovante?",preserveQuestion:true,rule:"deterministic_order_support_evidence",fallback:false,provider:null,modelUsed:false};
+ }
  // Fulfillment is a deterministic checkout slot, not a language-model decision.
  // Resolve it locally so short answers cannot be dropped by a provider response.
  const selectedMode=cart.phase!=="confirmed"&&cart.items.length?fulfillmentChoice(text):null;
@@ -2131,6 +2146,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  const actionAttempts=new Map();
  const failedActionCounts=new Map();
  let totalToolActions=0;
+ const mutationActions=[];
  const productId=value=>Number.isSafeInteger(value)?value:state.products.find(p=>norm(p.name)===norm(String(value||""))&&available(p))?.id??null;
  let lastDecision=null;
  for(let round=0;round<AI_AUTONOMY_LIMITS.maxModelRounds;round++){
@@ -2203,6 +2219,11 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
     cart={...cart,...applied,quote:null,phase:"collect",awaiting:"",lastQuestion:"",misses:0};
     if(startsNewOrder)delete cart.orderId;
     result={...result,applied:{items:cart.items.length,hasCustomer:!!cart.customer,hasAddress:!!cart.address,hasZone:!!cart.zone,mode:cart.mode||null,method:cart.method||null}};
+    if(action.name==="cart.add_items"){
+     const addedBeverage=(a.items||[]).some(item=>state.products.find(p=>p.id===productId(item.product))?.category==="Bebida");
+     if(addedBeverage){cart.pendingDrink=false;delete cart.drinkList;cart.optionsContext=null;cart.offered=true;}
+    }
+    mutationActions.push(action.name);
     changed=true;
    }else if(action.name==="cart.defer_pizza"){
     const startsNewOrder=cart.phase==="confirmed";
@@ -2274,6 +2295,15 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
    }catch{
     return {cart,reply:"Preciso conferir um detalhe do pedido antes de apresentar a confirmação.",preserveQuestion:true,rule:"ai_only_checkout_incomplete",fallback:false,provider:decision.provider,modelUsed:true};
    }
+  }
+  // Once a validated cart mutation succeeds, answer from the committed server state.
+  // Do not spend another model round merely to phrase the acknowledgement: a provider
+  // failure after the mutation made customers retry and accidentally duplicate drinks.
+  if(mutationActions.length){
+   const lastMutation=mutationActions.at(-1);
+   const ack=lastMutation==="cart.add_items"?"Pronto, atualizei seu pedido.":lastMutation==="cart.remove_item"?"Pronto, removi o item solicitado.":"Pronto, atualizei o item do seu pedido.";
+   const finished=finishSelection(state,cart,ack);
+   return {...finished,preserveQuestion:true,rule:"ai_only_mutation_committed",fallback:false,provider:decision.provider,modelUsed:true};
   }
   const completedReview=results.find(x=>x.action==="checkout.request_confirmation"&&x.ready===true);
   if(completedReview)return {cart,reply:completedReview.summary||render(cart.quote,cart),preserveQuestion:true,rule:"ai_only_checkout_review",fallback:false,provider:decision.provider,modelUsed:true};

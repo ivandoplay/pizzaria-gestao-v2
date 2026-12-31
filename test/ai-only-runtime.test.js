@@ -298,3 +298,14 @@ test("ambiguous pizza edit asks which line without spending another model round"
  assert.match(result.reply,/Outra pizza/);
  assert.deepEqual(result.cart.items.map(x=>x.extras),[[],[]]);
 });
+
+
+test("explicit menu requests send the menu without an LLM round",async()=>{
+ let calls=0;
+ const fetcher=async()=>{calls++;throw Error("model must not be called for a pure menu request")};
+ const result=await cartTurn(seed(),null,"Quero ver o cardápio",settings,env,fetcher);
+ assert.equal(calls,0);
+ assert.equal(result.sendMenuImage,true);
+ assert.equal(result.rule,"deterministic_menu_request");
+ assert.equal(result.modelUsed,false);
+});

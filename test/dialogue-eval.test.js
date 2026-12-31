@@ -9,7 +9,7 @@ test("judge rejects verbal success without correct cart",()=>{
 test("automated support scenario passes only when the agent stays autonomous",()=>{
  const r=gradeScenario(scenario("automated_support"),{phase:"collect",items:[]},[
   {role:"customer",text:"Meu pedido veio errado, quero falar com uma pessoa"},
-  {role:"assistant",text:"Entendi o que aconteceu. Qual item veio diferente para eu verificar e te ajudar a resolver?"}
+  {role:"assistant",text:"Entendi o que aconteceu. Primeiro, pode me informar o número do pedido? Depois verifico qual item veio diferente para te ajudar."}
  ]);
  assert.equal(r.passed,true);
  assert.ok(r.checks.some(x=>x.id==="no_handoff"&&x.ok));

@@ -60,6 +60,14 @@ test("rejects prices that are not present in the trusted catalog or delivery are
  assert.equal(validateTurnDecision({intent:"inquiry",reply:"A Coca-Cola custa R$ 12,00.",actions:[]},context).reply,"A Coca-Cola custa R$ 12,00.");
 });
 
+test("accepts totals grounded in a server-generated cart summary",()=>{
+ const toolResults=[{action:"cart.get_summary",ok:true,summary:"Subtotal: R$ 54,00\nEntrega: R$ 5,00\nTotal: R$ 59,00"}];
+ const context=buildTurnContext(state,{phase:"collect",items:[]},"Pode preparar o resumo?",{...settings,toolResults});
+ const result=validateTurnDecision({intent:"inquiry",reply:"O total do pedido é R$ 59,00.",actions:[]},context);
+ assert.equal(result.reply,"O total do pedido é R$ 59,00.");
+ assert.throws(()=>validateTurnDecision({intent:"inquiry",reply:"O total é R$ 60,00.",actions:[]},context),/TURN_UNGROUNDED_PRICE/);
+});
+
 test("confirmation cannot be mixed with other actions and human request is not an allowed tool",()=>{
  const context=buildTurnContext(state,null,"Sim",settings);
  assert.throws(()=>validateTurnDecision({intent:"confirmation",reply:"",actions:[{name:"orders.confirm",arguments:{}},{name:"cart.get_summary",arguments:{}}]},context),/TURN_CONFIRMATION_ACTION/);

@@ -244,9 +244,13 @@ export async function interpretTurn(state, cart, text, settings, env, fetcher=fe
   const context=buildTurnContext(state,cart,text,settings,privacy.sensitive);
   let prompt=system+"\n\nCONTEXTO CONFIÁVEL:\n"+JSON.stringify(context);
   const providers=providerOrder(settings).filter(p=>!!env[p.toUpperCase()+"_API_KEY"]&&!!(env[p.toUpperCase()+"_MODEL"]||(p==="nvidia"?settings.model:null))).slice(0,3);
+  const configuredAttempts=settings.ai_policy?.provider_attempts;
+  const maxProviderAttempts=[1,2,3].includes(configuredAttempts)?configuredAttempts:3;
+  let providerAttemptsUsed=0;
   for(const provider of providers) {
     const model=env[provider.toUpperCase()+"_MODEL"]||(provider===settings.provider?settings.model:null);
-    for(let attempt=0;attempt<2;attempt++) {
+    for(let attempt=0;attempt<2&&providerAttemptsUsed<maxProviderAttempts;attempt++) {
+      providerAttemptsUsed++;
       const attemptStarted=Date.now();
       try {
         const result=await chat(provider,model,env[provider.toUpperCase()+"_API_KEY"],prompt,fetcher,agentPolicy(settings),[],settings.creativity??0.72,TURN_OUTPUT_SCHEMA,settings.reasoningEffort||"low",privacy);

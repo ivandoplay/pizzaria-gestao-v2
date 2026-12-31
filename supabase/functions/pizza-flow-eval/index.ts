@@ -1,7 +1,7 @@
 import {seed} from "../_shared/core.js";
 import {cartTurnAi as cartTurn} from "../_shared/cart.js";
 import {dialogueOutcome} from "../_shared/conversation.js";
-import {authenticate,configuration,equalSecret,json,parse,cors} from "../_shared/common.js";
+import {authenticate,configuration,equalSecret,json,parse,cors,rpc} from "../_shared/common.js";
 import {scenarios,configuredProviders,evalStep,runScenario,probe,probeIds} from "../_shared/dialogue-eval.js";
 // Internal synthetic audit uses a time-bound signature, not the raw webhook secret.
  // SQL pg_net serializes JSONB as text. Sign exactly those UTF-8 bytes, scoped to this endpoint.
@@ -53,7 +53,30 @@ Deno.serve(async req=>{
    });
    return json({...dialogueOutcome(result,b.cart,settings),statuses,audit},200,true);
   }
-  if(b.operation==="list")return json({providers:configuredProviders(cfg),probeIds,scenarios:scenarios.map(({id,persona})=>({id,persona}))},200,true);
+  if(b.operation==="list")return json({providers:configuredProviders(cfg),defaults:{customerProvider:cfg.settings?.fallback||cfg.settings?.provider||"nvidia",attendantProvider:cfg.settings?.provider||"nvidia"},probeIds,scenarios:scenarios.map(({id,persona})=>({id,persona}))},200,true);
+  if(b.operation==="start_run"){
+   const runId=await rpc("pf_test_start_run",{p_actor:actor.id,p_metadata:b.metadata||{}});
+   return json({ok:true,runId},200,true);
+  }
+  if(b.operation==="save_scenario"){
+   if(typeof b.runId!=="string"||typeof b.scenarioId!=="string"||!scenarios.some(s=>s.id===b.scenarioId)||!b.result||typeof b.result!=="object")return json({error:"Relatório de cenário inválido"},400,true);
+   await rpc("pf_test_save_scenario",{p_run:b.runId,p_actor:actor.id,p_scenario:b.scenarioId,p_result:b.result});
+   return json({ok:true},200,true);
+  }
+  if(b.operation==="create_test_order"){
+   if(typeof b.runId!=="string"||typeof b.scenarioId!=="string"||!scenarios.some(s=>s.id===b.scenarioId)||!b.cart||typeof b.cart!=="object")return json({error:"Pedido de teste inválido"},400,true);
+   const orderId=await rpc("pf_test_create_order",{p_run:b.runId,p_actor:actor.id,p_scenario:b.scenarioId,p_cart:b.cart});
+   return json({ok:true,orderId},200,true);
+  }
+  if(b.operation==="finish_run"){
+   if(typeof b.runId!=="string"||!["completed","failed"].includes(b.status))return json({error:"Finalização inválida"},400,true);
+   await rpc("pf_test_finish_run",{p_run:b.runId,p_actor:actor.id,p_status:b.status,p_summary:b.summary||{}});
+   return json({ok:true},200,true);
+  }
+  if(b.operation==="cleanup_run"){
+   if(typeof b.runId!=="string")return json({error:"Execução inválida"},400,true);
+   return json(await rpc("pf_test_cleanup_run",{p_run:b.runId,p_actor:actor.id}),200,true);
+  }
   if(!scenarios.some(s=>s.id===b.scenarioId)||!configuredProviders(cfg).includes(b.customerProvider)||!configuredProviders(cfg).includes(b.attendantProvider))return json({error:"Cenário ou provedores inválidos"},400,true);
   if(b.operation==="step")return json(await evalStep(b,cfg),200,true);
   if(b.operation==="probe"&&probeIds.includes(b.scenarioId))return json(await probe(b,cfg),200,true);

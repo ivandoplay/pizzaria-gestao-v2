@@ -237,3 +237,19 @@ test("server-calculated cart totals are trusted during AI decision validation",a
  assert.equal(result.cart.phase,"review");
  assert.match(result.reply,/Posso confirmar esse pedido/i);
 });
+
+
+test("provider retry policy is enforced per provider and still permits fallback",async()=>{
+ const state=seed();let nvidia=0,kilo=0;
+ const configured={...settings,fallback:"kilo",ai_policy:{provider_attempts:1}};
+ const keys={...env,KILO_API_KEY:"test-kilo-key",KILO_MODEL:"kilo-auto/free"};
+ const fetcher=async(url)=>{
+  if(url.includes("integrate.api.nvidia.com")){nvidia++;return {ok:false,status:503,json:async()=>({})};}
+  kilo++;return response(turn("conversation","Segui pelo provedor secundário."));
+ };
+ const result=await cartTurn(state,null,"Oi",configured,keys,fetcher);
+ assert.equal(nvidia,1);
+ assert.equal(kilo,1);
+ assert.equal(result.provider,"kilo");
+ assert.equal(result.fallback,true);
+});

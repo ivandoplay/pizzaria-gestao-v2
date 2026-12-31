@@ -423,3 +423,13 @@ test("contextual drink price and delivery details are captured in one turn witho
  assert.equal(result.cart.customer,"Ana Teste");
  assert.equal(result.cart.method,"Pix");
 });
+
+test("exact pending pizza size is captured locally without another provider call",async()=>{
+ const state=seed();let calls=0;
+ const cart={items:[{product:1,qty:1,size:null,flavors:[1],extras:[],note:""}],phase:"collect",pendingDrink:false,offered:true};
+ const result=await cartTurn(state,cart,"Média, por favor.",settings,env,async()=>{calls++;throw Error("size slot is deterministic")});
+ assert.equal(calls,0);
+ assert.equal(result.cart.items[0].size,"M");
+ assert.equal(result.rule,"deterministic_pending_pizza_size");
+ assert.match(result.reply,/retirada|entrega|resumo/i);
+});

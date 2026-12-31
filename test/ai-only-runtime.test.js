@@ -333,3 +333,12 @@ test("a standalone yes confirms a validated pending review without another model
  assert.equal(result.rule,"deterministic_review_confirmation");
  assert.match(result.reply,/Pedido confirmado/);
 });
+
+test("a conversational name question persists its slot for a short local reply",async()=>{
+ const state=seed();
+ const stored={items:[{lineId:"i1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"",address:"",zone:"",method:"",mode:"",phase:"collect",awaiting:""};
+ const asked=await cartTurn(state,stored,"Pode preparar o resumo?",settings,env,async()=>response(turn("conversation","Qual é o seu nome?")));
+ assert.equal(asked.cart.awaiting,"name");
+ const captured=await cartTurn(state,asked.cart,"Ana Teste",settings,env,async()=>{throw new Error("personal data must be captured locally")});
+ assert.equal(captured.cart.customer,"Ana Teste");
+});

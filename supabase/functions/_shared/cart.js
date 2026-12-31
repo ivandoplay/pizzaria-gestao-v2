@@ -2068,7 +2068,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   const pizzaNames=state.products.filter(p=>p.active&&p.category==="Pizza"&&(t.includes(norm(p.name))||norm(p.name).split(" ")[0].length>=4&&new RegExp("(?:^|\\s)"+norm(p.name).split(" ")[0]+"(?:$|\\s)").test(t))).map(p=>p.name);
   if(pizzaNames.length>=2)support.details=raw.slice(0,300);
   else if(/\b(?:pedi|solicitei|comprei)\b/.test(t)&&/\b(?:recebi|veio|chegou|entregaram)\b/.test(t))support.details=raw.slice(0,300);
-  if(!support.orderReference){support.awaiting="reference";cart.support=support;return {cart,reply:"Sinto muito que seu pedido tenha vindo errado. Vou entender o que aconteceu e ajudar por aqui. Qual é o número do pedido?",preserveQuestion:true,rule:"deterministic_order_support_reference",fallback:false,provider:null,modelUsed:false};}
+  if(!support.orderReference){support.awaiting="reference";cart.support=support;return {cart,reply:"Sinto muito que seu pedido tenha vindo errado. Vou verificar a divergência e ajudar por aqui. Qual é o número do pedido?",preserveQuestion:true,rule:"deterministic_order_support_reference",fallback:false,provider:null,modelUsed:false};}
   if(!support.details){support.awaiting="details";cart.support=support;return {cart,reply:"Encontrei o número "+support.orderReference+". O que você pediu e o que recebeu no lugar?",preserveQuestion:true,rule:"deterministic_order_support_details",fallback:false,provider:null,modelUsed:false};}
   support.awaiting="evidence";cart.support=support;
   return {cart,reply:"Entendi: no pedido "+support.orderReference+", você pediu um item e recebeu outro. Sinto muito pelo transtorno. Para verificar a divergência com segurança, você consegue enviar uma foto do item recebido ou do comprovante?",preserveQuestion:true,rule:"deterministic_order_support_evidence",fallback:false,provider:null,modelUsed:false};
@@ -2239,9 +2239,8 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
     result={...result,applied:{items:cart.items.length,hasCustomer:!!cart.customer,hasAddress:!!cart.address,hasZone:!!cart.zone,mode:cart.mode||null,method:cart.method||null}};
     if(action.name==="cart.add_items"){
      const addedBeverage=(a.items||[]).some(item=>state.products.find(p=>p.id===productId(item.product))?.category==="Bebida");
-     if(addedBeverage){cart.pendingDrink=false;delete cart.drinkList;cart.optionsContext=null;cart.offered=true;}
+     if(addedBeverage){cart.pendingDrink=false;delete cart.drinkList;cart.optionsContext=null;cart.offered=true;mutationActions.push(action.name);}
     }
-    mutationActions.push(action.name);
     changed=true;
    }else if(action.name==="cart.defer_pizza"){
     const startsNewOrder=cart.phase==="confirmed";

@@ -14,8 +14,8 @@ declare
      or jsonb_typeof(p_payload->'value'->'faq') is distinct from 'array' then
    raise exception 'Treinamento inválido';
   end if;
-  if case when jsonb_typeof(p_payload->'value'->'faq')='array'
-          then jsonb_array_length(p_payload->'value'->'faq') else 999 end>20
+  if (case when jsonb_typeof(p_payload->'value'->'faq')='array'
+          then jsonb_array_length(p_payload->'value'->'faq') else 999 end)>20
      or octet_length((p_payload->'value')::text)>48000 then
    raise exception 'Base de treinamento excede o limite';
   end if;

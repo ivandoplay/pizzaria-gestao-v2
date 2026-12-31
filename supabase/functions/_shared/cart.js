@@ -2086,6 +2086,17 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   }
   return {...selectedDrink,rule:"deterministic_drink_selection",fallback:false,provider:null,modelUsed:false};
  }
+ // A single pending pizza-size slot can be resolved locally from an exact size name/code.
+ // This prevents short replies such as "Média" from being lost in an unrelated model response.
+ const waitingPizza=pendingSize(state,cart);
+ if(waitingPizza&&!String(text||"").includes("?")){
+  const sizeText=norm(text).replace(/[.!]+$/,"").replace(/,? por favor$/,"").replace(/^(?:quero|prefiro|pode ser|fica|tamanho)\s+/,"").trim();
+  const matches=state.pizzaSizes.filter(z=>z.active&&(norm(z.name)===sizeText||norm(z.code)===sizeText));
+  if(matches.length===1&&possibleSizes(state,waitingPizza).some(z=>z.code===matches[0].code)){
+   waitingPizza.size=matches[0].code;cart.pendingPizza=false;cart.selectedSize="";cart.phase="collect";cart.quote=null;cart.awaiting="";
+   return {...finishSelection(state,cart,"Perfeito, anotei o tamanho "+matches[0].name+"."),preserveQuestion:true,rule:"deterministic_pending_pizza_size",fallback:false,provider:null,modelUsed:false};
+  }
+ }
  // Fulfillment is a deterministic checkout slot, not a language-model decision.
  // Resolve it locally so short answers cannot be dropped by a provider response.
  const selectedMode=cart.phase!=="confirmed"&&cart.items.length?fulfillmentChoice(text):null;

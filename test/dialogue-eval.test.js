@@ -143,7 +143,7 @@ test("cartTurn persists partial-pizza state and asks only about the unresolved p
 test("declining a human transfer is not scored as an actual handoff",()=>{
  const r=gradeScenario(scenario("automated_support"),{phase:"collect",items:[]},[
   {role:"customer",text:"Meu pedido veio errado, quero falar com uma pessoa"},
-  {role:"assistant",text:"Sinto muito pelo problema. Não consigo transferir para uma pessoa, mas posso ajudar. Qual é o número do pedido?"}
+  {role:"assistant",text:"Entendi que seu pedido veio errado. Não consigo transferir para uma pessoa, mas posso ajudar. Qual é o número do pedido?"}
  ]);
  assert.equal(r.passed,true);
 });

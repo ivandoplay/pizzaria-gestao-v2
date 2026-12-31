@@ -2039,6 +2039,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  const privacy=privacyOptionsFor(env,text,settings.history||[],cart);
  if(privacy.sensitive&&!providerOrder(settings).some(provider=>canProviderProcessPersonalData(provider,privacy.flags))){
   let local=null;
+  const originalCart=JSON.parse(JSON.stringify(cart));
   try{
    const blockedFetcher=async()=>{throw Error("PRIVACY_ROUTE_BLOCKED")};
    local=await cartTurnInternal(state,cart,text,{...settings,agent_ops:false,customerMemory:null,syntheticMemory:false},env,blockedFetcher);
@@ -2046,9 +2047,9 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   const localCart=local?.cart;
   const prompts={name:"Qual é o seu nome completo?",address:"Qual é a rua e o número do endereço?",zone:"Qual é o bairro da entrega?",number:"Qual é o número do endereço?"};
   const changed=!!localCart&&(
-   localCart.customer!==cart.customer||localCart.address!==cart.address||localCart.zone!==cart.zone||
-   localCart.method!==cart.method||localCart.mode!==cart.mode||localCart.phase!==cart.phase||
-   localCart.awaiting!==cart.awaiting||JSON.stringify(localCart.items||[])!==JSON.stringify(cart.items||[])
+   localCart.customer!==originalCart.customer||localCart.address!==originalCart.address||localCart.zone!==originalCart.zone||
+   localCart.method!==originalCart.method||localCart.mode!==originalCart.mode||localCart.phase!==originalCart.phase||
+   localCart.awaiting!==originalCart.awaiting||JSON.stringify(localCart.items||[])!==JSON.stringify(originalCart.items||[])
   );
   const genericPrompt="Pode me informar somente o dado que falta para eu continuar com seu pedido?";
   if(localCart&&changed){

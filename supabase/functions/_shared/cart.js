@@ -2075,8 +2075,17 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  }
  // Resolve a previously offered beverage choice locally from the live catalog.
  // Price/volume selections must not require another model round or risk duplicate adds.
- const selectedDrink=legacyDrinkReference(state,cart,text);
- if(selectedDrink)return {...selectedDrink,rule:"deterministic_drink_selection",fallback:false,provider:null,modelUsed:false};
+ const drinkSelectionText=String(text||"").split(/\\b(?:entrega|retirada|retirar|nome|me chamo|meu nome|bairro|rua|avenida|pix|dinheiro|cart[aã]o)\\b/i)[0].replace(/[,. ]+$/,"");
+ const selectedDrink=legacyDrinkReference(state,cart,drinkSelectionText);
+ if(selectedDrink){
+  const hasCheckoutDetails=/\\b(?:entrega|retirada|retirar|nome|me chamo|meu nome|bairro|rua|avenida|pix|dinheiro|cart[aã]o)\\b/i.test(String(text||""));
+  if(hasCheckoutDetails){
+   const blockedFetcher=async()=>{throw Error("LOCAL_CHECKOUT_CAPTURE_ONLY")};
+   const local=await cartTurnInternal(state,selectedDrink.cart,text,{...settings,agent_ops:false,customerMemory:null,syntheticMemory:false},env,blockedFetcher);
+   if(local?.cart)return {...local,rule:"deterministic_drink_checkout_capture",fallback:false,provider:null,modelUsed:false};
+  }
+  return {...selectedDrink,rule:"deterministic_drink_selection",fallback:false,provider:null,modelUsed:false};
+ }
  // Fulfillment is a deterministic checkout slot, not a language-model decision.
  // Resolve it locally so short answers cannot be dropped by a provider response.
  const selectedMode=cart.phase!=="confirmed"&&cart.items.length?fulfillmentChoice(text):null;

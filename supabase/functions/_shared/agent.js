@@ -129,7 +129,7 @@ export function applyOperations(state,cart,text,plan){
  // A clear half-and-half request is one pizza with two flavors, never two full pizzas.
  // Normalize only when the customer's own text names exactly two active pizza flavors.
  let operations=[...plan.ops];
- const halfIntent=/\\b(?:meio a meio|metade|meia|meio)\\b/.test(t);
+ const halfIntent=/\b(?:meio a meio|metade|meia|meio)\b/.test(t);
  if(halfIntent){
   const named=state.products.filter(p=>p.active&&p.category==="Pizza"&&t.includes(norm(p.name)));
   const ids=[...new Set(named.map(p=>p.id))];

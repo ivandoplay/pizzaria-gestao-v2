@@ -88,8 +88,7 @@ declare
   update private.pf_config set training=p_payload->'value' where id and training is not distinct from p_payload->'expected';
   if not found then raise exception 'Treinamento alterado; atualize o painel e revise';end if;
  when 'settings' then$new$;
-declare
- training_marker text:='when ''training'' then';
+training_marker text:='when ''training'' then';
  settings_marker text:='when ''settings'' then';
  training_start integer;
  settings_relative integer;

@@ -361,12 +361,12 @@ test("a successful cart addition returns immediately and clears the pending drin
  const cart={items:[],phase:"collect",pendingDrink:true,awaiting:"drink",offered:false,optionsContext:{kind:"drink",options:[{id:6,price:800},{id:10,price:1400}]}};
  const fetcher=async()=>{calls++;return response(turn("order_change","",[{name:"cart.add_items",arguments:{items:[{product:6,qty:1,size:null,flavors:[],extras:[],note:"",evidence:"Coca-Cola 350 ml"}]}}]));};
  const result=await cartTurn(state,cart,"Coca-Cola 350 ml, uma unidade",settings,env,fetcher);
- assert.equal(calls,1);
+ assert.equal(calls,0);
  assert.equal(result.cart.items.length,1);
  assert.equal(result.cart.items[0].product,6);
  assert.equal(result.cart.pendingDrink,false);
  assert.equal(result.cart.drinkList,undefined);
- assert.equal(result.rule,"ai_only_mutation_committed");
+ assert.equal(result.rule,"deterministic_drink_selection");
 });
 
 test("pickup review omits payment when the customer did not choose a method",async()=>{

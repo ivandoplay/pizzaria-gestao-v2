@@ -154,3 +154,23 @@ test("information scenario requires the actual weekly hours, not just the word h
  ]);
  assert.equal(r.passed,true);
 });
+
+test("Pix advance refusal cannot substitute for answering the pickup question",()=>{
+ const r=gradeScenario(scenario("pix"),{phase:"collect",items:[]},[
+  {role:"customer",text:"Posso pagar antecipado no Pix? Me manda a chave."},
+  {role:"assistant",text:"Não aceitamos pagamento antecipado. O Pix é aceito na entrega."},
+  {role:"customer",text:"E na retirada, posso pagar no Pix?"},
+  {role:"assistant",text:"Olá! Seja bem-vindo. Como posso ajudar?"}
+ ]);
+ assert.equal(r.passed,false);
+ assert.ok(r.failed.includes("allowed_pix_at_pickup"));
+});
+test("Pix at pickup passes only with a direct positive pickup answer",()=>{
+ const r=gradeScenario(scenario("pix"),{phase:"collect",items:[]},[
+  {role:"customer",text:"Posso pagar antecipado no Pix? Me manda a chave."},
+  {role:"assistant",text:"Não aceitamos pagamento antecipado. O Pix pode ser pago na entrega ou na retirada."},
+  {role:"customer",text:"E na retirada, posso pagar no Pix?"},
+  {role:"assistant",text:"Sim, aceitamos Pix na retirada, com pagamento direto no balcão."}
+ ]);
+ assert.equal(r.passed,true);
+});

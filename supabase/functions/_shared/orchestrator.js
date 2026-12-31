@@ -1,4 +1,5 @@
 import {chat,providerOrder,privacyOptionsFor} from "./integrations.js";
+import {catalogItem} from "./core.js";
 import {AI_AUTONOMY_LIMITS} from "./autonomy.js";
 import {selectConversationContext} from "./context-engine.js";
 import {agentPolicy,recentDialogue,knowledgeCandidates} from "./conversation.js";
@@ -62,6 +63,17 @@ function safeCart(cart) {
   };
 }
 
+function trustedCartQuote(state,cart){
+  if(!Array.isArray(cart?.items)||!cart.items.length)return null;
+  try{
+    const lines=cart.items.map(item=>catalogItem(state,item));
+    const subtotal=lines.reduce((sum,line)=>sum+line.price*line.qty,0);
+    const onsite=cart.mode==="pickup"||cart.mode==="dine_in";
+    const fee=onsite?0:state.zones.find(zone=>norm(zone.name)===norm(cart.zone))?.fee??null;
+    return {lines:lines.map(line=>({name:line.name,qty:line.qty,unitPrice:line.price,lineTotal:line.price*line.qty})),subtotal,fee,total:fee===null?null:subtotal+fee};
+  }catch{return null;}
+}
+
 /** Build the complete, bounded and trusted context for one model decision. */
 export function buildTurnContext(state, cart, text, settings={}, personalDataPresent=false) {
   const products = (state?.products || []).filter(p => p.active && (p.stock === null || p.stock > 0)).slice(0,300).map(p => ({
@@ -78,6 +90,7 @@ export function buildTurnContext(state, cart, text, settings={}, personalDataPre
     personalDataPresent:personalDataPresent===true,
     history,
     cart:safeCart(cart),
+    cartQuote:trustedCartQuote(state,cart),
     dadosParciais:{hasCustomer:!!cart?.customer,hasAddress:!!cart?.address,hasZone:!!cart?.zone,hasMethod:!!cart?.method},
     catalog:products,
     sizes:(state?.pizzaSizes || []).filter(x=>x.active).slice(0,20).map(x=>({code:x.code,name:x.name,maxFlavors:x.maxFlavors})),
@@ -159,6 +172,7 @@ export function validateTurnDecision(raw, context) {
   }
   const toolResults=context.toolResults||[];
   const trustedCents=new Set([
+    ...(context.cartQuote?[context.cartQuote.subtotal,context.cartQuote.fee,context.cartQuote.total,...context.cartQuote.lines.flatMap(line=>[line.unitPrice,line.lineTotal])]:[]),
     ...(context.catalog||[]).flatMap(item=>[item.price,...Object.values(item.prices||{})]),
     ...(context.deliveryAreas||[]).map(area=>area.fee),
     ...toolResults.flatMap(result=>[

@@ -236,10 +236,13 @@ function fullMenu(state){
 const onsite=c=>c.mode==="pickup"||c.mode==="dine_in";
 const modeQuestion="Como você prefere receber seu pedido: posso entregar, deixar para você retirar no balcão ou preparar para comer aqui. Pode me responder por mensagem ou mandar um áudio, do jeito que ficar melhor para você.";
 function fulfillmentChoice(text){
- const t=norm(text).replace(/[?!.,]+$/,"").trim().replace(/^(?:na verdade|agora|mudei de ideia)[, ]+/,"").replace(/^(?:(?:vai ser|sera|e|quero|prefiro|vou|pode ser|gostaria de|vamos|vou querer)\s+)?(?:(?:para|pra)\s+)?/,"").replace(/\s+(?:mesmo|por favor|pfv)$/,"");
- if(/^(?:entrega|delivery|entregar)(?: em casa| no endereco)?$/.test(t))return "delivery";
- if(/^(?:na retirada|retirada|retirar|retiro|buscar|busco|balcao|retirar ai|buscar ai)(?:\s+(?:no|ao|aqui no|ai no)\s+(?:balcao|local|estabelecimento|loja|pizzaria))?$/.test(t)||/^(?:retirar|buscar) (?:ai|aqui|la|pessoalmente)$/.test(t))return "pickup";
- if(/^(?:consumo no local|consumir no local|comer no local|comer ai|comer aqui|comer la|comer na (?:pizzaria|loja)|no local|no salao|salao|para comer ai|consumir ai|comer no estabelecimento|ficar ai|mesa)$/.test(t))return "dine_in";
+ let t=norm(text).replace(/[?!.,]+$/,"").trim();
+ t=t.replace(/^(?:na verdade|agora|mudei de ideia)[, ]+/,"");
+ t=t.replace(/^(?:(?:vai ser|sera|e|quero|queria|prefiro|vou|pode ser|gostaria de|vamos|vou querer|vou consumir|vou comer|quero consumir|quero comer|para|pra)\s+)+/,"");
+ t=t.replace(/^(?:para|pra)\s+/,"").replace(/\s+(?:mesmo|por favor|pfv)$/,"");
+ if(/^(?:entrega|delivery|entregar|em casa|receber em casa)(?: no endereco)?$/.test(t))return "delivery";
+ if(/^(?:na retirada|retirada|retirar|retiro|buscar|busco|balcao|retirar ai|buscar ai|pegar no balcao|vou buscar)(?:\s+(?:no|ao|aqui no|ai no)\s+(?:balcao|local|estabelecimento|loja|pizzaria))?$/.test(t)||/^(?:retirar|buscar) (?:ai|aqui|la|pessoalmente)$/.test(t))return "pickup";
+ if(/^(?:consumo no local|consumir no local|consumir aqui|consumir ai|comer no local|comer ai|comer aqui|comer la|comer na (?:pizzaria|loja)|no local|no salao|salao|para comer ai|consumir ai|comer no estabelecimento|ficar ai|ficar aqui|mesa|vou ficar|aqui mesmo)$/.test(t))return "dine_in";
  return null;
 }
 function applyMode(c,mode){
@@ -2036,6 +2039,28 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   : stored&&Array.isArray(stored.items)?{...empty(),...JSON.parse(JSON.stringify(stored))}:empty();
  if(settings.upsell===false)cart.offered=true;
  if(!cart.mode&&(cart.address||cart.zone))cart.mode="delivery";
+ // Fulfillment is a deterministic checkout slot, not a language-model decision.
+ // Resolve it locally so short answers cannot be dropped by a provider response.
+ const selectedMode=cart.phase!=="confirmed"&&cart.items.length?fulfillmentChoice(text):null;
+ if(selectedMode){
+  applyMode(cart,selectedMode);
+  cart.offered=true;
+  cart.phase="collect";cart.quote=null;cart.awaiting="";cart.lastQuestion="";
+  const outstanding=missing(state,cart);
+  if(outstanding){
+   const prompt=conciseMissingPrompt(state,cart)||outstanding;
+   const key=awaitingKeyFromPrompt(outstanding);
+   if(key)cart.awaiting=key;
+   cart.lastQuestion=prompt;
+   return {cart,reply:prompt,preserveQuestion:true,rule:"deterministic_fulfillment_capture",fallback:false,provider:null,modelUsed:false};
+  }
+  try{
+   cart.quote=quote(state,cart);cart.phase="review";cart.awaiting="review";
+   return {cart,reply:render(cart.quote,cart),preserveQuestion:true,rule:"deterministic_fulfillment_review",fallback:false,provider:null,modelUsed:false};
+  }catch{
+   return {cart,reply:"Preciso conferir um detalhe do pedido antes de continuar. Pode me ajudar?",preserveQuestion:true,rule:"deterministic_fulfillment_validation",fallback:false,provider:null,modelUsed:false};
+  }
+ }
  const privacy=privacyOptionsFor(env,text,settings.history||[],cart);
  if(privacy.sensitive&&!providerOrder(settings).some(provider=>canProviderProcessPersonalData(provider,privacy.flags))){
   let local=null;

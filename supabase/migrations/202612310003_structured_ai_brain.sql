@@ -31,7 +31,7 @@ $old$;
     ('reference_responses',80),('good_bad_pairs',40),('approved_messages',50)
    ) as limits(k,n) where p_payload->'value'->'brain_pack' ? limits.k
     and (jsonb_typeof(p_payload->'value'->'brain_pack'->limits.k) is distinct from 'array'
-     or jsonb_array_length(p_payload->'value'->'brain_pack'->limits.k)>limits.n)) then raise exception 'Uma lista do cérebro excede o limite permitido';end if;
+     or (case when jsonb_typeof(p_payload->'value'->'brain_pack'->limits.k)='array' then jsonb_array_length(p_payload->'value'->'brain_pack'->limits.k) else 0 end)>limits.n)) then raise exception 'Uma lista do cérebro excede o limite permitido';end if;
    if exists(select 1 from (values
     ('operational_skills'),('humanization_skills'),('objections'),('personas'),
     ('reference_responses'),('good_bad_pairs'),('approved_messages')

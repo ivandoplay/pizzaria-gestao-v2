@@ -108,3 +108,18 @@ test("sensitive data skips an unapproved primary and uses only an approved secon
  assert.equal(result.provider,"kilo");
  assert.deepEqual(calls,["ai-gateway.kilo.ai"]);
 });
+
+
+test("semantic intent/action mismatch fails over instead of repeating the primary model",async()=>{
+ const calls=[];
+ const env={NVIDIA_API_KEY:"nvidia-test",NVIDIA_MODEL:"test-model",KILO_API_KEY:"kilo-test",KILO_MODEL:"test/model"};
+ const result=await interpretTurn(state,null,"Quero adicionar uma Calabresa média",{...settings,provider:"nvidia",fallback:"kilo",history:[]},env,async(url)=>{
+  const host=new URL(url).hostname;calls.push(host);
+  const decision=host==="integrate.api.nvidia.com"
+   ?{intent:"conversation",reply:"Claro!",actions:[{name:"cart.add_items",arguments:{items:[{product:1,qty:1,size:"M",flavors:[1],extras:[],note:"",evidence:"Calabresa"}]}}],clarification:null,dadosParciais:null}
+   :{intent:"order_change",reply:"Anotei!",actions:[{name:"cart.add_items",arguments:{items:[{product:1,qty:1,size:"M",flavors:[1],extras:[],note:"",evidence:"Calabresa"}]}}],clarification:null,dadosParciais:null};
+  return {ok:true,json:async()=>({choices:[{message:{content:JSON.stringify(decision)}}]})};
+ });
+ assert.equal(result.provider,"kilo");
+ assert.deepEqual(calls,["integrate.api.nvidia.com","ai-gateway.kilo.ai"]);
+});

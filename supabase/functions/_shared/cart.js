@@ -2259,8 +2259,9 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
     result={...result,applied:{items:cart.items.length,hasCustomer:!!cart.customer,hasAddress:!!cart.address,hasZone:!!cart.zone,mode:cart.mode||null,method:cart.method||null}};
     if(action.name==="cart.add_items"){
      const addedBeverage=(a.items||[]).some(item=>state.products.find(p=>p.id===productId(item.product))?.category==="Bebida");
-     if(addedBeverage){cart.pendingDrink=false;delete cart.drinkList;cart.optionsContext=null;cart.offered=true;mutationActions.push(action.name);}
-    }
+     if(addedBeverage){cart.pendingDrink=false;delete cart.drinkList;cart.optionsContext=null;cart.offered=true;}
+     mutationActions.push(action.name);
+    }else if(action.name==="cart.update_item"||action.name==="cart.remove_item")mutationActions.push(action.name);
     changed=true;
    }else if(action.name==="cart.defer_pizza"){
     const startsNewOrder=cart.phase==="confirmed";

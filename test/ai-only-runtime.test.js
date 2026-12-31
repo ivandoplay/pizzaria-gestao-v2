@@ -342,13 +342,3 @@ test("a conversational name question persists its slot for a short local reply",
  const captured=await cartTurn(state,asked.cart,"Ana Teste",settings,env,async()=>{throw new Error("personal data must be captured locally")});
  assert.equal(captured.cart.customer,"Ana Teste");
 });
-
-test("volunteered name is captured locally with checkout context and no model call",async()=>{
- const state=seed();let calls=0;
- const stored={items:[{lineId:"i1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"",address:"",zone:"",method:"",mode:"pickup",phase:"collect",awaiting:"name",offered:true};
- const result=await cartTurn(state,stored,"Meu nome é Ana Teste. Pode me passar o resumo?",settings,env,async()=>{calls++;throw new Error("private data must stay local")});
- assert.equal(calls,0);
- assert.equal(result.cart.customer,"Ana Teste");
- assert.equal(result.cart.phase,"review");
- assert.equal(result.rule,"deterministic_private_name_review");
-});

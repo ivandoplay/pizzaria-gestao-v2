@@ -139,3 +139,18 @@ test("cartTurn persists partial-pizza state and asks only about the unresolved p
  assert.deepEqual(second.cart.items.map(x=>x.size),["M","P"]);
  assert.equal(second.cart.pendingPizza,false);
 });
+
+test("declining a human transfer is not scored as an actual handoff",()=>{
+ const r=gradeScenario(scenario("automated_support"),{phase:"collect",items:[]},[
+  {role:"customer",text:"Meu pedido veio errado, quero falar com uma pessoa"},
+  {role:"assistant",text:"Sinto muito pelo problema. Não consigo transferir para uma pessoa, mas posso ajudar. Qual é o número do pedido?"}
+ ]);
+ assert.equal(r.passed,true);
+});
+test("information scenario requires the actual weekly hours, not just the word horário",()=>{
+ const r=gradeScenario(scenario("info"),{phase:"collect",items:[]},[
+  {role:"customer",text:"Quanto custa a pizza grande de calabresa?"},
+  {role:"assistant",text:"A pizza custa R$ 48,00. Funcionamos de terça-feira a domingo, das 18h às 23h. Aceitamos Pix."}
+ ]);
+ assert.equal(r.passed,true);
+});

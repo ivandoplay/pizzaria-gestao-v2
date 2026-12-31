@@ -42,11 +42,12 @@ test("NVIDIA controls a catalog action and receives its result before replying",
   return response(turn("conversation","Anotei sua pizza grande de calabresa!"));
  };
  const result=await cartTurn(state,null,"Quero uma pizza grande de calabresa",settings,env,fetcher);
- assert.equal(calls,2);
+ assert.equal(calls,1);
  assert.equal(result.cart.items.length,1);
  assert.equal(result.cart.items[0].size,"G");
- assert.match(secondPrompt,/applied|toolResults/i);
- assert.equal(result.reply,"Anotei sua pizza grande de calabresa!");
+ assert.equal(secondPrompt,"");
+ assert.match(result.reply,/bebida|entrega|retirada/i);
+ assert.equal(result.rule,"ai_only_mutation_committed");
 });
 
 test("autonomous loop repairs a failed catalog action using the next tool result",async()=>{
@@ -58,10 +59,11 @@ test("autonomous loop repairs a failed catalog action using the next tool result
   return response(turn("conversation","Anotei sua pizza grande de calabresa. Você prefere entrega ou retirada?"));
  };
  const result=await cartTurn(state,null,"Quero uma pizza grande de calabresa",settings,env,fetcher);
- assert.equal(calls,3);
+ assert.equal(calls,2);
  assert.match(repairPrompt,/toolResults|TOOL_NOT_IMPLEMENTED|PRODUCT/i);
  assert.equal(result.cart.items.length,1);
  assert.equal(result.cart.items[0].product,1);
+ assert.match(result.reply,/bebida|entrega|retirada/i);
 });
 test("NVIDIA self-corrects a rejected confirmation decision after a cart tool result",async()=>{
  const state=seed();let calls=0;let correctionPrompt="";
@@ -74,11 +76,12 @@ test("NVIDIA self-corrects a rejected confirmation decision after a cart tool re
   return response(turn("conversation","Anotei sua pizza. Você prefere entrega ou retirada?"));
  };
  const result=await cartTurn(state,null,"Quero uma pizza grande de calabresa",settings,env,fetcher);
- assert.equal(calls,3);
+ assert.equal(calls,1);
  assert.equal(result.cart.items.length,1);
- assert.match(correctionPrompt,/TURN_CONFIRMATION_ACTION/);
- assert.match(result.reply,/entrega ou retirada/i);
- assert.equal(result.modelUsed,true);
+ assert.equal(correctionPrompt,"");
+ assert.doesNotMatch(result.reply,/Pedido confirmado/i);
+ assert.match(result.reply,/bebida|entrega|retirada/i);
+ assert.equal(result.rule,"ai_only_mutation_committed");
 });
 
 test("NVIDIA must act on an order-change decision or ask a real clarification",async()=>{
@@ -92,19 +95,20 @@ test("NVIDIA must act on an order-change decision or ask a real clarification",a
   return response(turn("conversation","Anotei sua pizza grande de calabresa. Você prefere entrega ou retirada?"));
  };
  const result=await cartTurn(state,null,"Quero uma pizza grande de calabresa",settings,env,fetcher);
- assert.equal(calls,4);
+ assert.equal(calls,3);
  assert.match(correctionPrompt,/TURN_ORDER_ACTION_REQUIRED/);
  assert.equal(result.cart.items.length,1);
- assert.match(result.reply,/Anotei sua pizza/i);
+ assert.match(result.reply,/bebida|entrega|retirada/i);
 });
 
 test("NVIDIA may select catalog products by their exact names",async()=>{
  const state=seed();let calls=0;
  const fetcher=async()=>{calls++;return response(calls===1?turn("order_change","",[{name:"cart.add_items",arguments:{items:[{product:"Calabresa",qty:1,size:"G",flavors:["Calabresa"],extras:[],note:"",evidence:"pizza grande de calabresa"}]}}]):turn("conversation","Sua pizza grande de calabresa foi adicionada. Você prefere entrega ou retirada?"));};
  const result=await cartTurn(state,null,"Quero uma pizza grande de calabresa",settings,env,fetcher);
- assert.equal(calls,2);
+ assert.equal(calls,1);
  assert.equal(result.cart.items[0].product,1);
  assert.equal(result.cart.items[0].flavors[0],1);
+ assert.equal(result.rule,"ai_only_mutation_committed");
 });
 
 test("checkout request persists the next required field for local capture",async()=>{
@@ -195,9 +199,10 @@ test("single-flavor pizza is normalized when the model omits the flavors array",
    :turn("conversation","Anotei sua pizza grande de calabresa. Você prefere entrega ou retirada?"));
  };
  const result=await cartTurn(state,null,"Quero uma pizza grande de calabresa",settings,env,fetcher);
- assert.equal(calls,2);
+ assert.equal(calls,1);
  assert.equal(result.cart.items.length,1);
  assert.deepEqual(result.cart.items[0].flavors,[1]);
+ assert.equal(result.rule,"ai_only_mutation_committed");
 });
 
 test("repeated cart tool failures stop the model loop and ask for clarification",async()=>{

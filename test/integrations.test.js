@@ -83,3 +83,16 @@ test("NVIDIA chat preserves the unified top-level decision contract",async()=>{
  assert.deepEqual(result.order.actions,[]);
  assert.equal(result.reply,"Vou conferir para você.");
 });
+
+
+test("Nemotron chat disables deep thinking and caps generated output for routine WhatsApp turns",async()=>{
+ let body=null;
+ const result=await chat("nvidia","nvidia/nemotron-3.5-super-vl-120b-a12b","test-key","Interprete esta mensagem.",async(url,init)=>{
+  body=JSON.parse(init.body);
+  return {ok:true,json:async()=>({choices:[{finish_reason:"stop",message:{content:'{"reply":"Certo.","order":null}'}}]})};
+ },"",[],0.2);
+ assert.equal(result.reply,"Certo.");
+ assert.equal(body.max_tokens,2048);
+ assert.deepEqual(body.chat_template_kwargs,{enable_thinking:false});
+ assert.equal(body.reasoning_effort,"low");
+});

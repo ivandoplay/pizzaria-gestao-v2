@@ -28,6 +28,16 @@ function isolated(cfg,p){
  const prefix=p.toUpperCase(),model=cfg[prefix+"_MODEL"]||cfg.settings?.model;
  return {model,key:cfg[prefix+"_API_KEY"],env:{[prefix+"_MODEL"]:model,[prefix+"_API_KEY"]:cfg[prefix+"_API_KEY"]}};
 }
+function configuredProviderEnv(cfg){
+ const env={};
+ for(const p of providers){const prefix=p.toUpperCase();if(cfg[prefix+"_API_KEY"]){env[prefix+"_API_KEY"]=cfg[prefix+"_API_KEY"];env[prefix+"_MODEL"]=cfg[prefix+"_MODEL"]|| (p==="nvidia"?cfg.settings?.model:null);}}
+ return env;
+}
+function configuredFallback(cfg,provider){
+ const routed=cfg.settings?.fallback_routes?.[provider];
+ const fallback=routed|| (cfg.settings?.provider===provider?cfg.settings?.fallback:null);
+ return providers.includes(fallback)&&fallback!==provider&&cfg[fallback.toUpperCase()+"_API_KEY"]?fallback:null;
+}
 export function gradeScenario(s,cart,trace,requireModelProof=false){
  const state=scenarioState(s);
  const checks=[];
@@ -93,7 +103,7 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,se
  const trace=Array.isArray(session?.trace)?session.trace.slice(0,28):[];
  let cart=session?.cart||null;
  if(trace.length%2!==0||trace.length>=28||trace.some(x=>!["customer","assistant"].includes(x.role)||typeof x.text!=="string"||x.text.length>5000))throw Error("Sessão de teste inválida");
- const settings={provider:attendantProvider,model:attendant.model,agent_ops:true,test_mode:true,emoji:false,upsell:true,customerMemory:null,history:trace.slice(),tone:"cordial",hours:{},instructions:"Ambiente fictício, nunca registre ou envie pedidos reais. Horário oficial: terça-feira a domingo, das 18h às 23h. Segunda-feira fechada. Não invente nome de cliente nem altere o nome informado."};
+ const attendantEnv=configuredProviderEnv(cfg);\n const settings={provider:attendantProvider,fallback:configuredFallback(cfg,attendantProvider),provider_attempts:cfg.settings?.provider_attempts||2,model:attendant.model,agent_ops:true,test_mode:true,emoji:false,upsell:true,customerMemory:null,history:trace.slice(),tone:"cordial",hours:{},instructions:"Ambiente fictício, nunca registre ou envie pedidos reais. Horário oficial: terça-feira a domingo, das 18h às 23h. Segunda-feira fechada. Não invente nome de cliente nem altere o nome informado."};
  const calls={customer:0,attendant:0};
  const priorCoverage={customer:trace.filter(x=>x.role==="customer"&&x.modelHttpOk===true).length,attendant:trace.filter(x=>x.role==="assistant"&&x.modelUsed===true).length};
  let customerOk=false,attendantOk=false;
@@ -120,7 +130,7 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,se
  }
  trace.push({role:"customer",text,modelHttpOk:customerOk});
  let result;
- result=dialogueOutcome(await cartTurn(scenarioState(s),cart,text,settings,attendant.env,async(...a)=>{calls.attendant++;const response=await fetcher(...a);attendantOk=response.ok||attendantOk;return response}),cart,settings);
+ result=dialogueOutcome(await cartTurn(scenarioState(s),cart,text,settings,attendantEnv,async(...a)=>{calls.attendant++;const response=await fetcher(...a);attendantOk=response.ok||attendantOk;return response}),cart,settings);
  cart=result.cart;trace.push({role:"assistant",text:result.reply||"",fallback:!!result.fallback,modelHttpOk:attendantOk,modelUsed:result.modelUsed===true,modelProvider:result.provider||null,modelRule:result.rule||null});
  const functionalComplete=gradeScenario(s,cart,trace,false).passed;
  const done=cart?.phase==="confirmed"||(ending&&functionalComplete)||trace.length>=28;
@@ -163,13 +173,13 @@ export async function probe({scenarioId,customerProvider,attendantProvider},cfg,
  const state=seed();
  const items=scenarioId==="correction"?[{lineId:"i1",product:1,flavors:[1],qty:1,size:"G",extras:[],note:""},{lineId:"i2",product:6,qty:1,size:null,extras:[],note:""}]:[];
  const cart={phase:"collect",items,nextLine:items.length+1,mode:"",method:"",awaiting:"",customer:"",address:"",zone:""};
- const settings={provider:attendantProvider,agent_ops:true,test_mode:true,history:[],instructions:"Somente simulação."};
+ const attendantEnv=configuredProviderEnv(cfg);\n const settings={provider:attendantProvider,fallback:configuredFallback(cfg,attendantProvider),provider_attempts:cfg.settings?.provider_attempts||2,agent_ops:true,test_mode:true,history:[],instructions:"Somente simulação."};
  let text="",output=null,subtotal=null,lines=[],diagnostics=[];
  try{
   const msg=await chat(customerProvider,customer.model,customer.key,
     "Você é um cliente fictício de pizzaria. Reescreva este pedido como uma única mensagem curta e natural de WhatsApp em português. Não acrescente ou omita detalhes. Mantenha os nomes dos produtos, volumes e tamanhos por extenso. Sem dados pessoais. JSON {reply:string,order:null}. Pedido: "+spec.request,timed("customer"));
   text=clean(msg.reply).slice(0,500);
-  if(text)output=await operationPlan(state,cart,text,settings,attendant.env,timed("attendant"),entry=>diagnostics.push(entry));
+  if(text)output=await operationPlan(state,cart,text,settings,attendantEnv,timed("attendant"),entry=>diagnostics.push(entry));
   const result=output?.order?.items;
   if(Array.isArray(result)){
    subtotal=result.reduce((v,x)=>v+catalogItem(state,x).price*x.qty,0);

@@ -11,7 +11,7 @@ async function run(messages,c=null){let r={cart:c},trace=[];for(const t of messa
 const base=["boa noite","quero uma pizza g portuguesa e 4 queijos","quais bebidas vc tem??","uma coca cola 2L"];
 test("exact customer transcript: pickup without asking payment and exact R$ 86.40",async()=>{
  const a=await run(base);assert.match(a.reply,/posso entregar.*retirar no balcão.*comer aqui/i);assert.match(a.reply,/mandar um áudio/i);
- const b=await run(["retirada??","ivan"],a.cart);assert.equal(b.cart.mode,"pickup");assert.equal(b.cart.customer,"ivan");assert.equal(b.cart.method,"");assert.equal(b.cart.quote.fee,0);assert.equal(b.cart.quote.total,8640);assert.equal(b.cart.phase,"review");assert.equal(b.cart.awaiting,"review");assert.match(b.reply,/Pagamento no estabelecimento/);assert.doesNotMatch(b.trace.join("\n"),/Como prefere pagar|Qual é o bairro|Me informe a rua|troco/i);
+ const b=await run(["retirada??","ivan"],a.cart);assert.equal(b.cart.mode,"pickup");assert.equal(b.cart.customer,"ivan");assert.equal(b.cart.method,"");assert.equal(b.cart.quote.fee,0);assert.equal(b.cart.quote.total,8640);assert.equal(b.cart.phase,"review");assert.equal(b.cart.awaiting,"review");assert.doesNotMatch(b.reply,/Pagamento/);assert.doesNotMatch(b.trace.join("\n"),/Como prefere pagar|Qual é o bairro|Me informe a rua|troco/i);
  const c=await turn(b.cart,"pode sim");assert.equal(c.cart.phase,"confirmed");assert.equal(c.cart.quote.total,8640);assert.equal(c.cart.items.length,2);
 });
 test("dine-in expressions skip address and method, require explicit confirmation",async()=>{

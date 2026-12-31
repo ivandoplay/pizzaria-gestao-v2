@@ -2148,7 +2148,14 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   }
   lastDecision=decision;
   const actions=decision.actions||[];
-  if(!actions.length)return {cart,reply:decision.reply||decision.clarification||"",preserveQuestion:true,rule:"ai_only_response",fallback:false,provider:decision.provider,modelUsed:true};
+  if(!actions.length){
+   const reply=decision.reply||decision.clarification||"";
+   // Persist the slot represented by an explicit question, even when the model
+   // chooses to answer conversationally instead of emitting a tool action.
+   const pendingKey=awaitingKeyFromPrompt(reply);
+   if(pendingKey){cart.awaiting=pendingKey;cart.lastQuestion=reply.split(/\n/).map(x=>x.trim()).filter(Boolean).at(-1)||reply;}
+   return {cart,reply,preserveQuestion:true,rule:"ai_only_response",fallback:false,provider:decision.provider,modelUsed:true};
+  }
   const budget=canExecuteActions(totalToolActions,actions.length);
   if(!budget.allowed){
    return {cart,reply:"Ainda não consegui concluir com segurança. Pode me confirmar se deseja continuar com o pedido atual?",silent:false,rule:"ai_only_action_budget",fallback:false,provider:decision.provider,modelUsed:true};

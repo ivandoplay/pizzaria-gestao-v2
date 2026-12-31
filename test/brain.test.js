@@ -4,7 +4,7 @@ import {selectTrainingBrain} from "../supabase/functions/_shared/brain.js";
 import {buildTurnContext} from "../supabase/functions/_shared/orchestrator.js";
 
 test("selects operational and humanization skills relevant to the current message",()=>{
- const brain=selectTrainingBrain("O pedido está demorando muito, pode verificar?",{
+ const brain=selectTrainingBrain("O cliente está frustrado com o atraso do pedido, pode verificar?",{
   brain_pack:{
    operational_skills:[{id:"delay",when:"atraso demora pedido",guidance:"Explique somente prazos cadastrados e consulte o estado do pedido."},{id:"refund",when:"reembolso",guidance:"Oriente sobre reembolso."}],
    humanization_skills:[{id:"empathy",trigger:"cliente frustrado atraso",goal:"Acolha a frustração sem prometer prazo."}]

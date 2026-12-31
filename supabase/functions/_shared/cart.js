@@ -620,7 +620,7 @@ function beverageMatches(p,ref){
 function legacyDrinkReference(state,c,text){
  if(!c.pendingDrink||c.phase==="confirmed"||c.correction||c.editPizza||c.needsReview||c.infoPending)return null;
  const ref=beverageReference(text);if(!ref)return null;
- const options=state.products.filter(p=>available(p)&&p.category==="Bebida"&&/coca/i.test(p.name));
+ const options=state.products.filter(p=>available(p)&&p.category==="Bebida");
  const current=options.map(p=>({id:p.id,price:p.price}));
  if(c.optionsContext?.kind==="drink"&&!same(current,c.optionsContext.options))return {cart:c,reply:"As opções foram atualizadas.\n\n"+drinkMenu(state)};
  const chosen=options.filter(p=>beverageMatches(p,ref));
@@ -2073,6 +2073,19 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   support.awaiting="evidence";cart.support=support;
   return {cart,reply:"Entendi: no pedido "+support.orderReference+", você pediu um item e recebeu outro. Sinto muito pelo transtorno. Para verificar a divergência com segurança, você consegue enviar uma foto do item recebido ou do comprovante?",preserveQuestion:true,rule:"deterministic_order_support_evidence",fallback:false,provider:null,modelUsed:false};
  }
+ // Resolve a previously offered beverage choice locally from the live catalog.
+ // Price/volume selections must not require another model round or risk duplicate adds.
+ const selectedDrink=legacyDrinkReference(state,cart,text);
+ if(selectedDrink)return {...selectedDrink,rule:"deterministic_drink_selection",fallback:false,provider:null,modelUsed:false};
+ // Asking for beverage options creates a grounded pending choice instead of relying
+ // on the model to remember that it just presented a list.
+ const asksDrinkOptions=/\\b(?:tem|quais|que)\\s+(?:bebidas?|refrigerantes?|cocas?)\\b|\\bquais\\s+(?:opcoes|opções)\\s+(?:de )?(?:bebidas?|refrigerantes?)\\b/.test(norm(text));
+ const unqualifiedCoca=/\\bcoca(?:[ -]?cola)?\\b/.test(norm(text))&&!/\\b(?:350\\s*ml|2\\s*l|2\\s*litros?|dois\\s*litros?|r\\$\\s*\\d|\\d+(?:[,.]\\d{1,2})?\\s*reais?)\\b/.test(norm(text));
+ if(cart.phase!=="confirmed"&&(asksDrinkOptions||unqualifiedCoca)){
+  const options=state.products.filter(p=>available(p)&&p.category==="Bebida");
+  cart.pendingDrink=true;cart.awaiting="drink";cart.optionsContext={kind:"drink",options:options.map(p=>({id:p.id,price:p.price}))};
+  return {cart,reply:drinkMenu(state),preserveQuestion:true,rule:"deterministic_drink_options",fallback:false,provider:null,modelUsed:false};
+ }
  // Fulfillment is a deterministic checkout slot, not a language-model decision.
  // Resolve it locally so short answers cannot be dropped by a provider response.
  const selectedMode=cart.phase!=="confirmed"&&cart.items.length?fulfillmentChoice(text):null;
@@ -2166,6 +2179,11 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   const actions=decision.actions||[];
   if(!actions.length){
    const reply=decision.reply||decision.clarification||"";
+   // A natural-language review question is not allowed to leave checkout state in
+   // collect. Rebuild the exact quote locally so the next "sim" is deterministic.
+   if(cart.phase!=="confirmed"&&cart.items.length&&!cart.correction&&!cart.needsReview&&!missing(state,cart)&&/(?:posso confirmar|quer confirmar|confirma(?:r)? (?:o )?pedido|est[aá] certo assim|tudo certo assim|pode confirmar)/i.test(reply)){
+    try{cart.quote=quote(state,cart);cart.phase="review";cart.awaiting="review";cart.lastQuestion="";return {cart,reply:render(cart.quote,cart),preserveQuestion:true,rule:"deterministic_review_normalization",fallback:false,provider:decision.provider,modelUsed:true};}catch{}
+   }
    // Persist the slot represented by an explicit question, even when the model
    // chooses to answer conversationally instead of emitting a tool action.
    const pendingKey=awaitingKeyFromPrompt(reply);

@@ -86,7 +86,7 @@ export function buildTurnContext(state, cart, text, settings={}, personalDataPre
   if (history.at(-1)?.role === "customer" && norm(history.at(-1)?.text) === norm(text)) history.pop();
   const knowledge = knowledgeCandidates(text,settings).slice(0,5).map(({id,question})=>({id,question}));
   const conversationContext=selectConversationContext({message:text,history,cart,hasAudio:settings.hasAudio===true,hasPhoto:settings.hasPhoto===true});
-  const trainingBrain=selectTrainingBrain(text,settings.training||{});
+  const trainingBrain=selectTrainingBrain(text,settings.training||{},{history,cart});
   return {
     message:clean(text,4000),
     personalDataPresent:personalDataPresent===true,

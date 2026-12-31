@@ -126,6 +126,22 @@ test("NVIDIA builds a review without receiving stored customer identity or addre
  assert.match(result.reply,/Resumo do pedido/i);assert.match(result.reply,/Posso confirmar esse pedido/i);
 });
 
+test("successful secondary provider is marked as a fallback",async()=>{
+ const state=seed();let nvidia=0,kilo=0;
+ const configured={...settings,fallback:"kilo"};
+ const keys={...env,KILO_API_KEY:"test-kilo-key",KILO_MODEL:"kilo-auto/free"};
+ const fetcher=async(url,init)=>{
+  if(url.includes("integrate.api.nvidia.com")){nvidia++;return {ok:false,status:503,json:async()=>({})};}
+  kilo++;return response(turn("conversation","Consegui continuar pelo provedor secundário."));
+ };
+ const result=await cartTurn(state,null,"Oi, tudo bem?",configured,keys,fetcher);
+ assert.equal(nvidia,2);
+ assert.equal(kilo,1);
+ assert.equal(result.provider,"kilo");
+ assert.equal(result.fallback,true);
+ assert.equal(result.modelUsed,true);
+});
+
 test("NVIDIA outage never falls through to deterministic chatbot replies",async()=>{
  const state=seed();let calls=0;
  const fetcher=async()=>{calls++;return {ok:false,status:503,json:async()=>({})};};

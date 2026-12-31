@@ -2259,7 +2259,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
    const exhausted=failures.find(x=>{
     const count=(failedActionCounts.get(x.action)||0)+1;failedActionCounts.set(x.action,count);return count>=2;
    });
-   console.warn("PF_AI_ONLY_TOOL_FAILURE",JSON.stringify({round:round+1,failures:failures.map(x=>({action:x.action,error:String(x.error||"TOOL_FAILED").slice(0,100),attempts:failedActionCounts.get(x.action)||1}))}));
+   console.warn("PF_AI_ONLY_TOOL_FAILURE",JSON.stringify({round:round+1,failures:failures.map(x=>({action:x.action,error:String(x.error||"TOOL_FAILED").slice(0,100),attempts:failedActionCounts.get(x.action)||1,durationMs:x.durationMs||null}))}));
    if(exhausted){
     const prefix=cart.items.length?"Mantive os itens que já estavam no carrinho. ":"";
     const reply=exhausted.action==="cart.add_items"

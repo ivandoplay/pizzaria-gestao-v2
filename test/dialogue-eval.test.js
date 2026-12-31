@@ -45,7 +45,7 @@ test("same provider is allowed for both roles and credentials remain isolated",a
 });
 
 test("pix judge recognizes direct advance refusal, requires an allowed payment alternative",()=>{
- const trace=[{role:"customer",text:"Posso pagar antes?"},{role:"assistant",text:"Não trabalhamos com Pix antecipado. Você pode pagar por Pix quando receber o pedido ou retirar no balcão."}];
+ const trace=[{role:"customer",text:"Posso pagar antes?"},{role:"assistant",text:"Não trabalhamos com Pix antecipado."},{role:"customer",text:"E na retirada, posso pagar por Pix?"},{role:"assistant",text:"Sim, você pode pagar por Pix quando retirar no balcão."}];
  assert.equal(gradeScenario(scenario("pix"),null,trace).passed,true);
  assert.equal(gradeScenario(scenario("pix"),null,[{role:"assistant",text:"Aceitamos Pix."}]).passed,false);
 });

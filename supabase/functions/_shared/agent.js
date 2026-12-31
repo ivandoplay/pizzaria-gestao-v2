@@ -126,8 +126,28 @@ export function applyOperations(state,cart,text,plan){
   if(plan.pendingPizzaSize!=null&&(!state.pizzaSizes.some(z=>z.active&&z.code===plan.pendingPizzaSize)))throw Error("Tamanho pendente inválido");
  }
  if(/^(?:quanto|qual (?:o )?(?:preco|valor)|quais|tem |voces tem|mostra|mostre|me mostra|me diz o preco)/.test(t)&&! /\b(?:quero pedir|vou querer|adiciona|coloca|inclui)\b/.test(t))throw Error("Consulta não autoriza alteração");
+ // A clear half-and-half request is one pizza with two flavors, never two full pizzas.
+ // Normalize only when the customer's own text names exactly two active pizza flavors.
+ let operations=[...plan.ops];
+ const halfIntent=/\\b(?:meio a meio|metade|meia|meio)\\b/.test(t);
+ if(halfIntent){
+  const named=state.products.filter(p=>p.active&&p.category==="Pizza"&&new RegExp("(?:^|[^a-z0-9])"+norm(p.name).replace(/[.*+?^${}()|[\\]\\\\]/g,"\\\\ const touched=new Set(),meta=new Set();
+ for(const op of plan.ops){")+"(?:$|[^a-z0-9])").test(t));
+  const ids=[...new Set(named.map(p=>p.id))];
+  const adds=operations.filter(op=>op?.op==="add"&&state.products.find(p=>p.id===op.item?.product)?.category==="Pizza");
+  if(ids.length===2&&adds.length>=1){
+   const matching=adds.filter(op=>ids.includes(op.item.product));
+   const size=matching[0]?.item?.size||null,qty=matching[0]?.item?.qty||1;
+   if(matching.length>=1&&matching.every(op=>(op.item.size||null)===size&&(op.item.qty||1)===qty)){
+    const combined={op:"add",item:{product:ids[0],qty,size,flavors:ids,extras:[],note:""},evidence:matching.map(op=>op.evidence||"").filter(Boolean).join("; ")||text};
+    const first=operations.indexOf(matching[0]);
+    operations=operations.filter(op=>!matching.includes(op));
+    operations.splice(Math.min(first,operations.length),0,combined);
+   }
+  }
+ }
  const touched=new Set(),meta=new Set();
- for(const op of plan.ops){
+ for(const op of operations){
   try{
   if(!op||typeof op!=="object")throw Error("Operação inválida");checkEvidence(text,op);
   if(op.op==="add"){

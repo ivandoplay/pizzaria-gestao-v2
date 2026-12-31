@@ -75,12 +75,12 @@ async function main(){
  for(let index=0;index<config.scenarios.length;index++){
   const scenario=config.scenarios[index];
   console.log("["+String(index+1).padStart(2,"0")+"/"+config.scenarios.length+"] "+scenario.id+" — "+scenario.persona);
-  let session=null,lastCount=0,scenarioError=null,orderId=null;
+  let session=null,lastCount=0,scenarioError=null,orderId=null;\n  const scenarioCalls={customer:0,attendant:0};let scenarioLatency=0;
   const scenarioStart=Date.now();
   for(let turn=0;turn<14;turn++){
    try{
     session=await call(token,{operation:"step",scenarioId:scenario.id,customerProvider,attendantProvider,session});
-    const trace=session.trace||[];
+    scenarioCalls.customer+=session.calls?.customer||0;scenarioCalls.attendant+=session.calls?.attendant||0;scenarioLatency+=session.elapsedMs||0;\n    const trace=session.trace||[];
     for(const message of trace.slice(lastCount)){
      const who=message.role==="customer"?"CLIENTE":"PIZZA FLOW";
      const line=String(message.text||"").replace(/\s+/g," ").slice(0,320);
@@ -103,7 +103,7 @@ async function main(){
   const grade=session?.grade||{passed:false,failed:["scenario_error"]};
   const passed=!scenarioError&&grade.passed===true;
   summary.completed++;if(passed)summary.passed++;else summary.failed++;
-  const result={scenarioId:scenario.id,persona:scenario.persona,passed,reason:session?.reason||"error",error:scenarioError,grade,trace:session?.trace||[],cart:session?.cart||null,calls,elapsedMs:session?.elapsedMs||Date.now()-scenarioStart,orderId,finishedAt:new Date().toISOString()};
+  const result={scenarioId:scenario.id,persona:scenario.persona,passed,reason:session?.reason||"error",error:scenarioError,grade,trace:session?.trace||[],cart:session?.cart||null,calls,elapsedMs,orderId,finishedAt:new Date().toISOString()};
   try{await call(token,{operation:"save_scenario",runId,scenarioId:scenario.id,result});}
   catch(error){fatal=true;console.log("  ERRO AO SALVAR RELATÓRIO: "+String(error.message||error));}
   console.log("  RESULTADO: "+(passed?"APROVADO":"FALHOU")+" | chamadas "+((calls.customer||0)+(calls.attendant||0))+" | "+Math.round(result.elapsedMs/1000)+"s"+(grade.failed?.length?" | "+grade.failed.join(", "):""));

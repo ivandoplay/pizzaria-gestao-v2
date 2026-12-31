@@ -135,7 +135,7 @@ test("successful secondary provider is marked as a fallback",async()=>{
   kilo++;return response(turn("conversation","Consegui continuar pelo provedor secundário."));
  };
  const result=await cartTurn(state,null,"Oi, tudo bem?",configured,keys,fetcher);
- assert.equal(nvidia,2);
+ assert.equal(nvidia,1);
  assert.equal(kilo,1);
  assert.equal(result.provider,"kilo");
  assert.equal(result.fallback,true);
@@ -146,7 +146,7 @@ test("NVIDIA outage never falls through to deterministic chatbot replies",async(
  const state=seed();let calls=0;
  const fetcher=async()=>{calls++;return {ok:false,status:503,json:async()=>({})};};
  const result=await cartTurn(state,null,"Quero uma pizza grande de calabresa",settings,env,fetcher);
- assert.equal(calls,2);
+ assert.equal(calls,1);
  assert.notEqual(result.silent,true);
  assert.equal(result.fallback,true);
  assert.equal(result.rule,"ai_provider_unavailable");

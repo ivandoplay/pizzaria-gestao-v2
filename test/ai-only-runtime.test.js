@@ -279,3 +279,22 @@ test("natural dine-in variants produce a zero-fee review without asking for deli
  assert.match(result.reply,/Consumo no local/);
  assert.doesNotMatch(result.reply,/Endereço|Taxa de entrega/);
 });
+
+
+test("ambiguous pizza edit asks which line without spending another model round",async()=>{
+ const state=seed();let calls=0;
+ const stored={items:[
+  {product:1,qty:1,size:"G",flavors:[1],extras:[],note:"",lineId:"i1"},
+  {product:4,qty:1,size:"G",flavors:[4],extras:[],note:"",lineId:"i2"}
+ ],phase:"collect",customer:"",address:"",zone:"",method:"",mode:"",awaiting:"",offered:true};
+ const fetcher=async()=>{
+  calls++;
+  return response(turn("order_change","",[{name:"cart.update_item",arguments:{line_id:"i1",fields:{extras:[11]},evidence:"borda de catupiry na pizza grande"}}]));
+ };
+ const result=await cartTurn(state,stored,"adiciona borda de catupiry na pizza grande",settings,env,fetcher);
+ assert.equal(calls,1);
+ assert.equal(result.rule,"ai_only_ambiguous_target");
+ assert.match(result.reply,/Primeira pizza/);
+ assert.match(result.reply,/Outra pizza/);
+ assert.deepEqual(result.cart.items.map(x=>x.extras),[[],[]]);
+});

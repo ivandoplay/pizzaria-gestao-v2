@@ -1,6 +1,6 @@
 -- Structured, contextual AI brain inspired by Ienvia Novo.
 -- The pack is optional and lives inside the existing admin-managed training JSON.
--- This migration intentionally patches the exact deployed function body and aborts on drift.
+-- This migration replaces the training CASE arm by stable case-boundary markers, independent of pg_get_functiondef formatting.
 begin;
 do $migration$
 declare
@@ -88,14 +88,25 @@ declare
   update private.pf_config set training=p_payload->'value' where id and training is not distinct from p_payload->'expected';
   if not found then raise exception 'Treinamento alterado; atualize o painel e revise';end if;
  when 'settings' then$new$;
+declare
+ training_marker text:='when ''training'' then';
+ settings_marker text:='when ''settings'' then';
+ training_start integer;
+ settings_relative integer;
+ settings_start integer;
 begin
- if position(old_block_live in definition)>0 then
-  definition:=replace(definition,old_block_live,new_block);
- elsif position(old_block_repo in definition)>0 then
-  definition:=replace(definition,old_block_repo,new_block);
- elsif position(new_block in definition)=0 then
-  raise exception 'Training action guard drift; migration aborted';
+ training_start:=position(training_marker in definition);
+ if training_start=0 then
+  raise exception 'Training action not found; migration aborted';
  end if;
+ settings_relative:=position(settings_marker in substring(definition from training_start+length(training_marker)));
+ if settings_relative=0 then
+  raise exception 'Settings action boundary not found; migration aborted';
+ end if;
+ settings_start:=training_start+length(training_marker)+settings_relative-1;
+ definition:=substring(definition from 1 for training_start-1)
+             ||new_block
+             ||substring(definition from settings_start+length(settings_marker));
  execute definition;
 end
 $migration$;

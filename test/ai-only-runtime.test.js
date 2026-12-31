@@ -323,3 +323,13 @@ test("explicit menu requests send the menu without an LLM round",async()=>{
  assert.equal(result.rule,"deterministic_menu_request");
  assert.equal(result.modelUsed,false);
 });
+
+test("a standalone yes confirms a validated pending review without another model round",async()=>{
+ const state=seed();let calls=0;
+ const stored={items:[{lineId:"i1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"Ana Teste",address:"",zone:"",method:"Pix",mode:"pickup",phase:"review",awaiting:"review",quote:{lines:[{qty:1,name:"Calabresa",price:4800}],subtotal:4800,fee:0,total:4800}};
+ const result=await cartTurn(state,stored,"Sim",settings,env,async()=>{calls++;throw new Error("model should not be called")});
+ assert.equal(calls,0);
+ assert.equal(result.cart.phase,"confirmed");
+ assert.equal(result.rule,"deterministic_review_confirmation");
+ assert.match(result.reply,/Pedido confirmado/);
+});

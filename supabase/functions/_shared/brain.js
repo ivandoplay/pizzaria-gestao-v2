@@ -11,12 +11,12 @@ function relevance(query,trigger){
  const q=tokens(query),t=tokens(trigger);
  if(!q.size||!t.size)return false;
  let shared=0;for(const word of t)if([...q].some(candidate=>candidate===word||(candidate.length>=5&&word.length>=5&&(candidate.startsWith(word)||word.startsWith(candidate)))))shared++;
- return shared>0&&(shared/Math.min(q.size,t.size)>=0.34||shared>=2);
+ return shared>0&&(shared/Math.min(q.size,t.size)>=0.3||shared>=2);
 }
 function enabled(item){return item?.enabled!==false&&item?.active!==false;}
 function normalizeSkill(item,index,kind){
  const d=object(item);
- const trigger=clean(d.when??d.trigger??d.gatilho??d.padraoDeEntrada??d.input_pattern,500);
+ const trigger=clean(d.when??d.trigger??d.gatilho??d.padraoDeEntrada??d.input_pattern??d.pattern,500);
  const body=clean(d.guidance??d.body??d.content??d.conteudoMd??d.bodyMd??d.body_md??d.objetivo??d.goal??d.strategy??d.estrategiaDeResposta??d.response_strategy??d.example_response??d.exemploDeResposta,1800);
  if(!enabled(d)||!body)return null;
  return {id:clean(d.id,60)||kind+"-"+(index+1),name:clean(d.name??d.nome??d.title,100),trigger,body,avoid:clean(d.avoid??d.evitar,800),kind};

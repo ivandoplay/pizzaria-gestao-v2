@@ -28,7 +28,7 @@ Deno.serve(async req=>{
   // Browser operations require the existing authenticated administrator role.
   const cfg=await configuration();
   const internal=req.headers.has("x-pf-audit-signature")&&await signedAudit(req.clone(),cfg.WEBHOOK_SECRET);
-  if(!internal)await authenticate(req);
+  const actor=internal?null:await authenticate(req);
   const b=await parse(req,64000);
   // Internal single-turn audit. No customer database, order commits or outbound messaging.
   if(internal&&b.operation==="turn"){

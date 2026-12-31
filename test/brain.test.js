@@ -65,3 +65,42 @@ test("accepts legacy camelCase Ienvia brain-pack fields",()=>{
  assert.equal(brain.canonicalRules,"Não invente.");
  assert.equal(brain.humanizationSkills[0].body,"Acolha o cliente.");
 });
+
+
+test("supports the Ienvia canonicalCore and Portuguese Studio field names",()=>{
+ const brain=selectTrainingBrain("cliente frustrado com atraso no pedido",{
+  brain_pack:{
+   modoDeContexto:"completo",
+   canonicalCore:{
+    playbookMd:"Atenda com acolhimento.",
+    canonicalRulesMd:"Não invente prazos.",
+    voiceFilters:["Não repita a saudação."]
+   },
+   operationalSkills:[{id:"delay",quando:"atraso pedido",conteudoMd:"Consulte o estado real do pedido."}],
+   humanizationSkills:[{id:"empathy",gatilho:"cliente frustrado atraso",objetivo:"Acolha sem prometer prazo."}],
+   personas:[{id:"upset",nome:"Cliente frustrado",sinais:"cliente frustrado atraso",conteudoMd:"Use tom calmo."}],
+   referenceResponses:[{id:"ref",quando:"atraso pedido",comportamento:"Acolha e explique o próximo passo."}]
+  }
+ });
+ assert.equal(brain.contextMode,"full");
+ assert.equal(brain.playbook,"Atenda com acolhimento.");
+ assert.equal(brain.canonicalRules,"Não invente prazos.");
+ assert.equal(brain.voiceFilters[0],"Não repita a saudação.");
+ assert.equal(brain.operationalSkills[0].body,"Consulte o estado real do pedido.");
+ assert.equal(brain.humanizationSkills[0].body,"Acolha sem prometer prazo.");
+ assert.equal(brain.personas[0].name,"Cliente frustrado");
+ assert.equal(brain.referenceResponses[0].behavior,"Acolha e explique o próximo passo.");
+});
+
+test("full context mode includes untriggered approved knowledge within strict limits",()=>{
+ const brain=selectTrainingBrain("oi",{
+  brain_pack:{
+   contextMode:"full",
+   operational_skills:Array.from({length:8},(_,i)=>({id:"skill-"+i,guidance:"Instrução "+i})),
+   approved_messages:Array.from({length:8},(_,i)=>({id:"msg-"+i,text:"Mensagem "+i}))
+  }
+ });
+ assert.equal(brain.contextMode,"full");
+ assert.equal(brain.operationalSkills.length,4);
+ assert.equal(brain.approvedMessages.length,2);
+});

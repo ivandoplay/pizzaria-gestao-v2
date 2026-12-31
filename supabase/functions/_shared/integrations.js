@@ -67,8 +67,9 @@ export function resumoCarrinho(draft){
   return linhas+"\nTotal acumulado: R$ "+(total/100).toFixed(2);
 }
 export function context(state,conversation){return {catalog:state.products.filter(x=>x.active&&(x.stock===null||x.stock>0)).map(({id,name,category,price,prices,stock})=>({id,name,category,priceCents:category==="Pizza"?undefined:price,pricesBySize:category==="Pizza"?prices:undefined,availableUnits:stock})),sizes:state.pizzaSizes.filter(z=>z.active),zones:state.zones,history:conversation.history.slice(-16).map(h=>h.role==="assistant"?{...h,text:stripTestPrefix(h.text)}:h),draft:conversation.draft?.payload||null,resumoCarrinho:conversation.draft?resumoCarrinho(conversation.draft):"Carrinho vazio.",totalCarrinho:conversation.draft?conversation.draft.itens.reduce((s,it)=>s+(it.qty*(it.preco||0)),0):0}}
-export async function httpJson(url,body,headers={},fetcher=fetch){
- const res=await fetcher(url,{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(body),signal:AbortSignal.timeout(35000),redirect:"error"});
+export export async function httpJson(url,body,headers={},fetcher=fetch,timeoutMs=35000){
+ const timeout=Number.isFinite(Number(timeoutMs))?Math.max(1000,Math.min(90000,Number(timeoutMs))):35000;
+ const res=await fetcher(url,{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(body),signal:AbortSignal.timeout(timeout),redirect:"error"});
  if(!res.ok)throw Error("Provedor HTTP "+res.status);
  return res.json();
 }

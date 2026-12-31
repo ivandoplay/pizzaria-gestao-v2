@@ -337,7 +337,7 @@ function missing(state,c){if(c.correction)return "Qual sabor você deseja coloca
 function conciseMissingPrompt(state,c){
  const value=missing(state,c);
  if(!value)return null;
- const lines=String(value).split(/\\n/).map(x=>x.trim()).filter(Boolean);
+ const lines=String(value).split(/\n/).map(x=>x.trim()).filter(Boolean);
  return lines.at(-1)||String(value).trim();
 }
 function awaitingKeyFromPrompt(value){

@@ -18,6 +18,20 @@ test("every customer message reaches NVIDIA before any conversational answer",as
  assert.equal(result.rule,"ai_only_response");
 });
 
+test("explicit single pizza plus Coca-Cola without a size is captured locally and asks only for the drink presentation",async()=>{
+ const state=seed();let calls=0;
+ const result=await cartTurn(state,null,"Quero uma pizza de calabresa G e uma coca-cola",settings,env,async()=>{calls++;throw new Error("simple explicit pizza order must not need an LLM round")});
+ assert.equal(calls,0);
+ assert.equal(result.rule,"deterministic_simple_pizza_purchase");
+ assert.equal(result.cart.items.length,1);
+ assert.equal(result.cart.items[0].product,1);
+ assert.equal(result.cart.items[0].size,"G");
+ assert.equal(result.cart.pendingDrink,true);
+ assert.match(result.reply,/Anotei sua pizza Calabresa G/i);
+ assert.match(result.reply,/Coca-Cola/i);
+ assert.match(result.reply,/qual opção você prefere/i);
+});
+
 test("NVIDIA controls a catalog action and receives its result before replying",async()=>{
  const state=seed();let calls=0;let secondPrompt="";
  const fetcher=async(url,init)=>{

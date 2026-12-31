@@ -242,7 +242,8 @@ export async function interpretTurn(state, cart, text, settings, env, fetcher=fe
         const invalidDecision=/^TURN_/.test(message);
         if(attempt===0&&invalidDecision){
           console.warn("PF_UNIFIED_ENGINE_REPLAN",provider,message.slice(0,100));
-          prompt+="\n\nCORREÇÃO OBRIGATÓRIA: sua decisão anterior foi rejeitada pelo validador: "+message+". Releia o contexto atualizado e produza uma nova decisão válida. Não repita a ação inválida. orders.confirm só pode ser usado quando o cliente responder afirmativamente ao resumo atual e o carrinho estiver aguardando confirmação. Se intent for order_change, execute uma ferramenta de carrinho ou preencha clarification com a pergunta necessária; não responda com saudação genérica.";
+          const priceCorrection=message==="TURN_UNGROUNDED_PRICE"?" Para dúvidas de preço, use catalog.search e aguarde os valores retornados. Não escreva nenhum valor monetário em reply sem fonte no catálogo ou em toolResults; se não conseguir consultar, faça uma pergunta objetiva sem preço.":"";
+          prompt+="\n\nCORREÇÃO OBRIGATÓRIA: sua decisão anterior foi rejeitada pelo validador: "+message+". Releia o contexto atualizado e produza uma nova decisão válida. Não repita a ação inválida. orders.confirm só pode ser usado quando o cliente responder afirmativamente ao resumo atual e o carrinho estiver aguardando confirmação. Se intent for order_change, execute uma ferramenta de carrinho ou preencha clarification com a pergunta necessária; não responda com saudação genérica."+priceCorrection;
           continue;
         }
         const transient=/^Provedor HTTP (?:408|425|429|5\d\d)$/.test(message)||/fetch failed|connection reset|network error/i.test(message);

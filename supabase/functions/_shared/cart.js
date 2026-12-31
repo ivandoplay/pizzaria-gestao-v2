@@ -2114,7 +2114,11 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
     try{
      result.summary=cart.items.length?orderPreview(state,cart):"Carrinho vazio.";
      const outstanding=missing(state,cart);
-     if(outstanding){const key=awaitingKeyFromPrompt(outstanding);if(key){cart.awaiting=key;cart.lastQuestion=outstanding.split(/\n/).map(x=>x.trim()).filter(Boolean).at(-1)||outstanding;}}
+     if(outstanding){
+      const key=awaitingKeyFromPrompt(outstanding);
+      if(key){cart.awaiting=key;cart.lastQuestion=outstanding.split(/\n/).map(x=>x.trim()).filter(Boolean).at(-1)||outstanding;}
+      result.summary=outstanding;result.missing=outstanding;result.ready=false;
+     }
     }catch{result.summary="Não foi possível calcular o resumo com os dados atuais.";}
    }else if(action.name==="checkout.request_confirmation"){
     try{
@@ -2124,7 +2128,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
       result.summary=render(cart.quote,cart);result.ready=true;
      }else{
       if(outstanding){const key=awaitingKeyFromPrompt(outstanding);if(key){cart.awaiting=key;cart.lastQuestion=outstanding.split(/\n/).map(x=>x.trim()).filter(Boolean).at(-1)||outstanding;}}
-      result.summary=cart.items.length?"Há dados pendentes: "+String(outstanding||"complete as informações do pedido"):"Carrinho vazio.";
+      result.summary=cart.items.length?String(outstanding||"Complete as informações do pedido."):"Carrinho vazio.";
       result.ready=false;result.missing=outstanding||"items";
      }
     }catch{result.summary="Há dados pendentes para completar o pedido.";result.ready=false;}
@@ -2155,6 +2159,10 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   toolResults.push(...results);
   const completedReview=results.find(x=>x.action==="checkout.request_confirmation"&&x.ready===true);
   if(completedReview)return {cart,reply:completedReview.summary||render(cart.quote,cart),preserveQuestion:true,rule:"ai_only_checkout_review",fallback:false,provider:decision.provider,modelUsed:true};
+  const pendingCheckout=results.find(x=>x.action==="checkout.request_confirmation"&&x.ready===false);
+  if(pendingCheckout)return {cart,reply:pendingCheckout.summary||"Para finalizar, preciso de mais uma informação.",preserveQuestion:true,rule:"ai_only_checkout_incomplete",fallback:false,provider:decision.provider,modelUsed:true};
+  const pendingSummary=results.find(x=>x.action==="cart.get_summary"&&x.missing);
+  if(pendingSummary)return {cart,reply:pendingSummary.summary||pendingSummary.missing,preserveQuestion:true,rule:"ai_only_summary_clarification",fallback:false,provider:decision.provider,modelUsed:true};
   if(actions.some(a=>a.name==="orders.confirm")&&cart.phase==="confirmed")return {cart,reply:decision.reply||"Pedido confirmado.",rule:"ai_only_confirmation",fallback:false,provider:decision.provider,modelUsed:true};
   if(results.some(x=>x.ok===false)){
    console.warn("PF_AI_ONLY_TOOL_FAILURE",JSON.stringify({round:round+1,actions:results.filter(x=>x.ok===false).map(x=>x.action)}));

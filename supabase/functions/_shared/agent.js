@@ -102,6 +102,15 @@ function targetEvidence(state,cart,old,text,removing=false){
  if(phrase(t,old.lineId))return true;
  const refs=cart.items.filter(x=>{const prod=state.products.find(p=>p.id===x.product);return prod&&(phrase(t,prod.name)||prod.category==="Pizza"&&x.flavors?.some(id=>{const f=state.products.find(z=>z.id===id);return f&&phrase(t,f.name)}))});
  if(refs.length)return refs.length===1&&refs[0].lineId===old.lineId;
+ // A clear size reference can disambiguate pizzas even when their flavor is
+ // omitted from the customer's wording (e.g. "add catupiry crust to the large").
+ if(p.category==="Pizza"){
+  const sizes=state.pizzaSizes.filter(z=>z.active&&phrase(t,z.name));
+  if(sizes.length===1){
+   const sized=cart.items.filter(x=>state.products.find(y=>y.id===x.product)?.category==="Pizza"&&x.size===sizes[0].code);
+   if(sized.length===1)return sized[0].lineId===old.lineId;
+  }
+ }
  if(removing)return sameCategory.length===1&&(/\bpizza\b/.test(t)&&p.category==="Pizza"||/\b(?:bebida|refrigerante|coca|guarana)\b/.test(t)&&p.category==="Bebida");
  return sameCategory.length===1;
 }

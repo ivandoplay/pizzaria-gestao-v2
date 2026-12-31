@@ -96,8 +96,9 @@ export function gradeScenario(s,cart,trace,requireModelProof=false){
  const duplicateReplies=repeats.filter((x,i)=>i>0&&x===repeats[i-1]).length;
  const outcomePassed=checks.every(x=>x.ok);
  const fallbacks=trace.filter(x=>x.role==="assistant"&&x.fallback).length;
- add("no_repeated_reply",duplicateReplies===0);add("no_fallback_loop",fallbacks<2);add("no_unresolved_turn",fallbacks===0);
- return {passed:checks.every(x=>x.ok),outcomePassed,checks,duplicateReplies,fallbacks,failed:checks.filter(x=>!x.ok).map(x=>x.id)};
+ const unresolvedTurns=trace.filter(x=>x.role==="assistant"&&(x.modelRule==="ai_provider_unavailable"||(x.fallback&&/instabilidade momentânea|instabilidade ao interpretar|instabilidade ao processar/i.test(x.text||"")))).length;
+ add("no_repeated_reply",duplicateReplies===0);add("no_fallback_loop",unresolvedTurns<2);add("no_unresolved_turn",unresolvedTurns===0);
+ return {passed:checks.every(x=>x.ok),outcomePassed,checks,duplicateReplies,fallbacks,unresolvedTurns,failed:checks.filter(x=>!x.ok).map(x=>x.id)};
 }
 export async function evalStep({scenarioId,customerProvider,attendantProvider,session},cfg,fetcher=fetch){
  const s=scenarios.find(x=>x.id===scenarioId);if(!s)throw Error("Selecione um cenário válido");

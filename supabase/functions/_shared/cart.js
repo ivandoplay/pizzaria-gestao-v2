@@ -2337,7 +2337,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   // Once a validated cart mutation succeeds, answer from the committed server state.
   // Do not spend another model round merely to phrase the acknowledgement: a provider
   // failure after the mutation made customers retry and accidentally duplicate drinks.
-  if(mutationActions.length){
+  if(mutationActions.length&&!results.some(x=>x.ok===false)){
    const lastMutation=mutationActions.at(-1);
    const ack=lastMutation==="cart.add_items"?"Pronto, atualizei seu pedido.":lastMutation==="cart.remove_item"?"Pronto, removi o item solicitado.":"Pronto, atualizei o item do seu pedido.";
    const finished=finishSelection(state,cart,ack);

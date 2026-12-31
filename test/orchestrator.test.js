@@ -94,7 +94,7 @@ test("primary failure falls back to the configured secondary provider",async()=>
   return {ok:true,json:async()=>({choices:[{message:{content:JSON.stringify({intent:"inquiry",reply:"Vou conferir isso para você.",actions:[],clarification:null,dadosParciais:null})}}]})};
  });
  assert.equal(result.provider,"kilo");
- assert.deepEqual(calls,["integrate.api.nvidia.com","integrate.api.nvidia.com","ai-gateway.kilo.ai"]);
+ assert.deepEqual(calls,["integrate.api.nvidia.com","ai-gateway.kilo.ai"]);
 });
 
 test("sensitive data skips an unapproved primary and uses only an approved secondary",async()=>{

@@ -2212,7 +2212,8 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
  if(!policy.memory){settings={...settings,customerMemory:null,syntheticMemory:false};if(stored?.awaiting==="savedAddress")stored={...stored,awaiting:"address",savedAddressDeclined:true};}
  if(!policy.recommendations&&stored?.dialogue?.lastAct==="recommend")stored={...stored,dialogue:null};
  try{
-  return await aiOnlyTurn(state,stored,text,{...settings,agent_ops:true},env,fetcher);
+  const result=await aiOnlyTurn(state,stored,text,{...settings,agent_ops:true},env,fetcher);
+  return result?.provider&&result.provider!==settings.provider?{...result,fallback:true}:result;
  }catch(error){
   console.warn("PF_AI_ONLY_RUNTIME_FAILED",String(error?.message||"unknown").slice(0,180));
   return {cart:stored||empty(),reply:"Tive uma instabilidade momentânea ao processar sua mensagem. Seu pedido continua salvo. Pode me mandar novamente o que deseja?",silent:false,rule:"ai_provider_unavailable",fallback:true,provider:"nvidia",modelUsed:false};

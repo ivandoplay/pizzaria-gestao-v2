@@ -245,7 +245,7 @@ export async function interpretTurn(state, cart, text, settings, env, fetcher=fe
   let prompt=system+"\n\nCONTEXTO CONFIÁVEL:\n"+JSON.stringify(context);
   const providers=providerOrder(settings).filter(p=>!!env[p.toUpperCase()+"_API_KEY"]&&!!(env[p.toUpperCase()+"_MODEL"]||(p==="nvidia"?settings.model:null))).slice(0,3);
   const configuredAttempts=settings.ai_policy?.provider_attempts;
-  const maxAttemptsPerProvider=[1,2,3].includes(configuredAttempts)?configuredAttempts:1;
+  const maxAttemptsPerProvider=[1,2,3].includes(configuredAttempts)?configuredAttempts:2;
   for(const provider of providers) {
     const model=env[provider.toUpperCase()+"_MODEL"]||(provider===settings.provider?settings.model:null);
     for(let attempt=0;attempt<maxAttemptsPerProvider;attempt++) {
@@ -265,10 +265,9 @@ export async function interpretTurn(state, cart, text, settings, env, fetcher=fe
           continue;
         }
         const transient=/^Provedor HTTP (?:408|425|429|5\d\d)$/.test(message)||/fetch failed|connection reset|network error/i.test(message);
-        if(attempt===0&&transient) {
-          console.warn("PF_UNIFIED_ENGINE_RETRY",provider,message.slice(0,80));
-          await new Promise(resolve=>setTimeout(resolve,500));
-          continue;
+        if(transient) {
+          console.warn("PF_UNIFIED_ENGINE_FAILOVER",provider,message.slice(0,80));
+          break;
         }
         if(audit) audit({provider,accepted:false,reason:/^TURN_/.test(message)?message:message.slice(0,120),attempt:attempt+1,durationMs:Date.now()-attemptStarted});
         console.warn("PF_UNIFIED_ENGINE_REJECT",provider,message.slice(0,120));

@@ -109,7 +109,7 @@ test("full context mode includes untriggered approved knowledge within strict li
 test("selects skills using recent dialogue and active checkout state, not only the latest words",()=>{
  const brain=selectTrainingBrain("sim",{
   brain_pack:{
-   operational_skills:[{id:"checkout",when:"checkout revisão confirmação",guidance:"Peça confirmação apenas após resumo completo."}]
+   operational_skills:[{id:"checkout",when:"resumo pedido confirmar",guidance:"Peça confirmação apenas após resumo completo."}]
   }
  },{
   history:[{role:"assistant",text:"Este é o resumo completo do seu pedido. Posso confirmar?"}],

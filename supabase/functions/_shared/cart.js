@@ -2060,8 +2060,8 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  }
  // Capture an explicitly volunteered customer name locally. Names are private data and
  // must not be sent to a model merely because the customer supplied them alongside checkout details.
- const explicitName=/\\b(?:meu nome (?:e|é)|me chamo|sou o|sou a)\\s+([\\p{L}][\\p{L}'-]*(?:\\s+[\\p{L}][\\p{L}'-]*){0,3})/iu.exec(source);
- const plainName=cart.awaiting==="name"&&/^[\\p{L}][\\p{L}'-]*(?:\\s+[\\p{L}][\\p{L}'-]*){0,3}[.! ]*$/u.test(source)?source.replace(/[.! ]+$/,"").trim():null;
+ const explicitName=/\b(?:meu nome (?:e|é)|me chamo|sou o|sou a)\s+([\\p{L}][\\p{L}'-]*(?:\\s+[\\p{L}][\\p{L}'-]*){0,3})/iu.exec(source);
+ const plainName=cart.awaiting==="name"&&/^[\p{L}][\p{L}'-]*(?:\s+[\p{L}][\p{L}'-]*){0,3}[.! ]*$/u.test(source)?source.replace(/[.! ]+$/,"").trim():null;
  const volunteeredName=(explicitName?.[1]||plainName||"").trim();
  if(cart.phase!=="confirmed"&&cart.items.length&&volunteeredName&&volunteeredName.length<=80&&!/\\b(?:pix|cartao|dinheiro|entrega|retirada|pedido|pizza|coca)\\b/i.test(norm(volunteeredName))){
   cart.customer=volunteeredName;cart.offered=true;cart.awaiting="";cart.lastQuestion="";

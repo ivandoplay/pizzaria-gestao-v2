@@ -109,7 +109,7 @@ export async function chat(provider,model,key,prompt,fetcher=fetch,policy="",his
    messages:[{role:"system",content:systemContent},...turns],
    temperature:generationTemperature,
    top_p:0.95,
-   max_tokens:2048,
+   max_tokens:provider==="nvidia"?4096:8192,
    stream:false,
    ...(provider==="kilo"?{}:{response_format:{type:"json_schema",json_schema:{name:"pizza_flow_response",strict:false,schema}}}),
    ...(provider==="nvidia"&&model==="nvidia/nemotron-3.5-super-vl-120b-a12b"?{reasoning_effort:["low","medium","high"].includes(reasoningEffort)?reasoningEffort:"low"}:{})

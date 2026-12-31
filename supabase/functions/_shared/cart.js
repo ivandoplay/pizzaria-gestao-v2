@@ -242,7 +242,7 @@ function fulfillmentChoice(text){
  t=t.replace(/^(?:para|pra)\s+/,"").replace(/\s+(?:mesmo|por favor|pfv)$/,"");
  if(/^(?:entrega|delivery|entregar|em casa|receber em casa)(?: no endereco)?$/.test(t))return "delivery";
  if(/^(?:na retirada|retirada|retirar|retiro|buscar|busco|balcao|retirar ai|buscar ai|pegar no balcao|vou buscar)(?:\s+(?:no|ao|aqui no|ai no)\s+(?:balcao|local|estabelecimento|loja|pizzaria))?$/.test(t)||/^(?:retirar|buscar) (?:ai|aqui|la|pessoalmente)$/.test(t))return "pickup";
- if(/^(?:consumo no local|consumir no local|consumir aqui|consumir ai|comer no local|comer ai|comer aqui|comer la|comer na (?:pizzaria|loja)|no local|no salao|salao|para comer ai|consumir ai|comer no estabelecimento|ficar ai|ficar aqui|mesa|vou ficar|aqui mesmo)$/.test(t))return "dine_in";
+ if(/^(?:consumo no local|consumir no local|consumir aqui|consumir ai|comer no local|comer ai|comer aqui|comer la|comer na (?:pizzaria|loja)|no local|no salao|salao|para comer ai|consumir ai|comer no estabelecimento|ficar ai|ficar aqui|mesa|vou ficar|aqui mesmo|aqui|ai)$/.test(t))return "dine_in";
  return null;
 }
 function applyMode(c,mode){

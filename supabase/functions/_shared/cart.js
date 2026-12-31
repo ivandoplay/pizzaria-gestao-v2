@@ -2060,14 +2060,14 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  }
  // Complaints about an existing order are a separate support flow. They must never
  // fall into delivery-address collection or be sent to a model with an order reference.
- const supportActive=!!cart.support?.active||(humanRequest(text)&&/\\bpedido\\b/.test(norm(text)));
+ const supportActive=!!cart.support?.active||(humanRequest(text)&&/\bpedido\b/.test(norm(text)));
  if(supportActive){
   const raw=String(text||""),t=norm(raw),support={active:true,...(cart.support||{})};
-  const reference=t.match(/\\b(?:pedido\\s*(?:numero\\s*)?[#:]?\\s*|(?:numero|codigo)\\s+(?:do\\s+)?pedido\\s*(?:e|:)?\\s*)(\\d{3,})\\b/)||((cart.support?.awaiting==="reference")?t.match(/\\b(\\d{3,})\\b/):null);
+  const reference=t.match(/\b(?:pedido\s*(?:numero\s*)?[#:]?\s*|(?:numero|codigo)\s+(?:do\s+)?pedido\s*(?:e|:)?\s*)(\d{3,})\b/)||((cart.support?.awaiting==="reference")?t.match(/\b(\d{3,})\b/):null);
   if(reference)support.orderReference=reference[1];
-  const pizzaNames=state.products.filter(p=>p.active&&p.category==="Pizza"&&(t.includes(norm(p.name))||norm(p.name).split(" ")[0].length>=4&&new RegExp("(?:^|\\\\s)"+norm(p.name).split(" ")[0]+"(?:$|\\\\s)").test(t))).map(p=>p.name);
+  const pizzaNames=state.products.filter(p=>p.active&&p.category==="Pizza"&&(t.includes(norm(p.name))||norm(p.name).split(" ")[0].length>=4&&new RegExp("(?:^|\\s)"+norm(p.name).split(" ")[0]+"(?:$|\\s)").test(t))).map(p=>p.name);
   if(pizzaNames.length>=2)support.details=raw.slice(0,300);
-  else if(/\\b(?:pedi|solicitei|comprei)\\b/.test(t)&&/\\b(?:recebi|veio|chegou|entregaram)\\b/.test(t))support.details=raw.slice(0,300);
+  else if(/\b(?:pedi|solicitei|comprei)\b/.test(t)&&/\b(?:recebi|veio|chegou|entregaram)\b/.test(t))support.details=raw.slice(0,300);
   if(!support.orderReference){support.awaiting="reference";cart.support=support;return {cart,reply:"Sinto muito que seu pedido tenha vindo errado. Vou entender o que aconteceu e ajudar por aqui. Qual é o número do pedido?",preserveQuestion:true,rule:"deterministic_order_support_reference",fallback:false,provider:null,modelUsed:false};}
   if(!support.details){support.awaiting="details";cart.support=support;return {cart,reply:"Encontrei o número "+support.orderReference+". O que você pediu e o que recebeu no lugar?",preserveQuestion:true,rule:"deterministic_order_support_details",fallback:false,provider:null,modelUsed:false};}
   support.awaiting="evidence";cart.support=support;

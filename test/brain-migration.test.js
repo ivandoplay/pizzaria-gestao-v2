@@ -9,4 +9,8 @@ test("structured brain migration matches the deployed pf_action training branch"
  assert.ok(sql.includes("octet_length((p_payload->'value')::text)>48000"));
  assert.ok(sql.includes("('operationalSkills',40)"));
  assert.ok(sql.includes("('referenceResponses',80)"));
+ assert.ok(sql.includes("training is not distinct from p_payload->'expected'"));
+ const guard=await readFile(new URL("../supabase/migrations/20261231223920_brain_training_optimistic_guard.sql",import.meta.url),"utf8");
+ assert.ok(guard.includes("Training concurrency guard drift"));
+ assert.ok(guard.includes("training is not distinct from p_payload->'expected'"));
 });

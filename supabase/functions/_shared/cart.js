@@ -607,7 +607,7 @@ function beverageReference(text){
  const ml=v?Number(v[1])*(v[2]==="l"||v[2].startsWith("litro")?1000:1):null;
  const price=m?Number(m[1]||m[3])*100+Number((m[2]||m[4]||"").padEnd(2,"0")):null;
  let rest=t.replace(/(?:^|\s)\d{1,4}\s*(?:ml|mililitros?|l|litros?)\b/g," ").replace(/(?:r\$\s*\d{1,5}(?:[,.]\d{1,2})?(?![\d,.])\s*(?:reais?)?|\d{1,5}(?:[,.]\d{1,2})?\s*reais?\b)/g," ");
- rest=rest.replace(/\b(?:de|do|da|por|a|o|e|mesmo|unidade|unidades|por favor|pfv)\b/g," ").replace(/[,\s]+/g," ").trim();
+ rest=rest.replace(/\b(?:de|do|da|por|a|o|e|um|uma|mesmo|unidade|unidades|por favor|pfv)\b/g," ").replace(/[,\s]+/g," ").trim();
  return {ml,price,brand:rest.replace(/coca[ -]cola/g,"coca")};
 }
 function beverageMatches(p,ref){

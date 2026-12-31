@@ -6,6 +6,8 @@ test("structured brain migration replaces the training branch using stable case 
  const sql=await readFile(new URL("../supabase/migrations/20261231223440_structured_ai_brain.sql",import.meta.url),"utf8");
  assert.ok(sql.includes("training_marker text:='when ''training'' then'"));
  assert.ok(sql.includes("settings_marker text:='when ''settings'' then'"));
+ assert.ok(sql.includes("position(lower(training_marker) in lower(definition))"));
+ assert.ok(sql.includes("position(lower(settings_marker) in lower(substring(definition"));
  assert.ok(sql.includes("Training action not found; migration aborted"));
  assert.ok(sql.includes("Settings action boundary not found; migration aborted"));
  assert.ok(sql.includes("octet_length((p_payload->'value')::text)>48000"));

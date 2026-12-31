@@ -66,7 +66,7 @@ async function main(){
  console.log("Cliente virtual:",customerProvider.toUpperCase()," | Atendente:",attendantProvider.toUpperCase());
  console.log("Cenários:",config.scenarios.length," | Pedidos confirmados serão gravados na tabela normal.");
  const startedAt=new Date().toISOString();
- const started=await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.0.0",customerProvider,attendantProvider,scenarioCount:config.scenarios.length,startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
+ const started=await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.1.0",customerProvider,attendantProvider,scenarioCount:config.scenarios.length,startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
  const runId=started.runId;
  if(!runId)throw new Error("Não foi possível abrir a execução no Supabase.");
  console.log("\nExecução:",runId,"\n");

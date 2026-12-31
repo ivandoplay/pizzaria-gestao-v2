@@ -10,7 +10,7 @@ const tokens=value=>new Set(norm(value).split(" ").filter(x=>x.length>=3));
 function relevance(query,trigger){
  const q=tokens(query),t=tokens(trigger);
  if(!q.size||!t.size)return false;
- let shared=0;for(const word of t)if(q.has(word))shared++;
+ let shared=0;for(const word of t)if([...q].some(candidate=>candidate===word||(candidate.length>=5&&word.length>=5&&(candidate.startsWith(word)||word.startsWith(candidate)))))shared++;
  return shared>0&&(shared/Math.min(q.size,t.size)>=0.34||shared>=2);
 }
 function enabled(item){return item?.enabled!==false&&item?.active!==false;}

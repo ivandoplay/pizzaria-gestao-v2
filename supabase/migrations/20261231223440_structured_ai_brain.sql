@@ -5,7 +5,16 @@ begin;
 do $migration$
 declare
  definition text:=pg_get_functiondef('private.pf_action(text,jsonb,uuid)'::regprocedure);
- old_block text:=$old$when 'training' then perform private.require_role('admin'); if octet_length((p_payload->'value')::text)>12000 then raise exception 'Treinamento muito grande';end if; update private.pf_config set training=p_payload->'value' where id;$old$;
+ old_block_live text:=$oldlive$when 'training' then perform private.require_role('admin'); if octet_length((p_payload->'value')::text)>12000 then raise exception 'Treinamento muito grande';end if; update private.pf_config set training=p_payload->'value' where id;$oldlive$;
+ old_block_repo text:=$oldrepo$when 'training' then
+  perform private.require_role('admin');
+  if jsonb_typeof(p_payload->'value') is distinct from 'object' or jsonb_typeof(p_payload->'value'->'about') is distinct from 'string' or length(p_payload->'value'->>'about')>1500 or jsonb_typeof(p_payload->'value'->'faq') is distinct from 'array' then raise exception 'Treinamento inválido';end if;
+  if jsonb_array_length(p_payload->'value'->'faq')>20 or octet_length((p_payload->'value')::text)>16000 then raise exception 'Base de treinamento excede o limite';end if;
+  if exists(select 1 from jsonb_array_elements(p_payload->'value'->'faq') f where jsonb_typeof(f) is distinct from 'object' or jsonb_typeof(f->'q') is distinct from 'string' or jsonb_typeof(f->'a') is distinct from 'string' or length(trim(f->>'q')) not between 1 and 180 or length(trim(f->>'a')) not between 1 and 600) then raise exception 'Pergunta ou resposta inválida';end if;
+  if exists(select 1 from jsonb_array_elements(p_payload->'value'->'faq') f group by lower(trim(f->>'q')) having count(*)>1) then raise exception 'Pergunta duplicada';end if;
+  update private.pf_config set training=p_payload->'value' where id and training is not distinct from p_payload->'expected';
+  if not found then raise exception 'Treinamento alterado; atualize o painel e revise';end if;
+ when 'settings' then$oldrepo$;
  new_block text:=$new$when 'training' then
   perform private.require_role('admin');
   if jsonb_typeof(p_payload->'value') is distinct from 'object'
@@ -76,12 +85,17 @@ declare
     where jsonb_typeof(item) is distinct from 'object'
    ) then raise exception 'Os elementos do cérebro precisam ser objetos';end if;
   end if;
-  update private.pf_config set training=p_payload->'value' where id;$new$;
+  update private.pf_config set training=p_payload->'value' where id and training is not distinct from p_payload->'expected';
+  if not found then raise exception 'Treinamento alterado; atualize o painel e revise';end if;
+ when 'settings' then$new$;
 begin
- if position(old_block in definition)=0 then
+ if position(old_block_live in definition)>0 then
+  definition:=replace(definition,old_block_live,new_block);
+ elsif position(old_block_repo in definition)>0 then
+  definition:=replace(definition,old_block_repo,new_block);
+ elsif position(new_block in definition)=0 then
   raise exception 'Training action guard drift; migration aborted';
  end if;
- definition:=replace(definition,old_block,new_block);
  execute definition;
 end
 $migration$;

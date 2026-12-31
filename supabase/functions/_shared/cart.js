@@ -2099,7 +2099,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   }};
   const decision=await interpretTurn(state,cart,text,turnSettings,env,fetcher,entry=>{
    if(typeof settings.onDecision==="function")settings.onDecision(entry);
-   console.log("PF_AI_ONLY_DECISION",JSON.stringify({provider:entry.provider||"nvidia",accepted:entry.accepted===true,intent:entry.intent||null,actions:entry.actionCount||0,reason:entry.reason||null,attempt:entry.attempt||null,round:round+1}));
+   console.log("PF_AI_ONLY_DECISION",JSON.stringify({provider:entry.provider||"nvidia",model:entry.model||null,accepted:entry.accepted===true,intent:entry.intent||null,actions:entry.actionCount||0,reason:entry.reason||null,attempt:entry.attempt||null,durationMs:entry.durationMs||null,round:round+1}));
   });
   if(!decision){
     console.warn("PF_AI_ONLY_UNAVAILABLE",JSON.stringify({round,tools:toolResults.length}));
@@ -2124,6 +2124,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
    }
    actionAttempts.set(fingerprint,attempts+1);
    totalToolActions++;
+   const toolStarted=Date.now();
    let result={ok:true,action:action.name};
    try{
    if(action.name==="orders.confirm"){
@@ -2204,6 +2205,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
    }catch(error){result={ok:false,action:action.name,error:String(error?.message||"TOOL_EXECUTION_FAILED").slice(0,180)};}
    if(result.ok!==false)executedActions.add(fingerprint);
    if(typeof settings.onToolEvent==="function")settings.onToolEvent({action:action.name,arguments:a,result});
+   result.durationMs=Date.now()-toolStarted;
    results.push(result);
   }
   toolResults.push(...results);
@@ -2234,6 +2236,26 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   if(actions.some(a=>a.name==="orders.confirm")&&cart.phase==="confirmed")return {cart,reply:decision.reply||"Pedido confirmado.",rule:"ai_only_confirmation",fallback:false,provider:decision.provider,modelUsed:true};
   const failures=results.filter(x=>x.ok===false);
   if(failures.length){
+   const ambiguous=failures.find(x=>/Item ambíguo|Identifique um item por vez/.test(String(x.error||"")));
+   if(ambiguous){
+    const pizzaLines=cart.items.filter(item=>state.products.find(p=>p.id===item.product)?.category==="Pizza");
+    const source=pizzaLines.length>1?pizzaLines:cart.items;
+    let pizzaNumber=0;
+    const options=source.map(item=>{
+     const product=state.products.find(p=>p.id===item.product);
+     if(!product)return null;
+     if(product.category==="Pizza"){
+      pizzaNumber++;
+      const flavors=(item.flavors?.length?item.flavors:[item.product]).map(id=>state.products.find(p=>p.id===id)?.name).filter(Boolean);
+      const size=state.pizzaSizes.find(z=>z.code===item.size)?.name;
+      return "• "+(pizzaLines.length>1?(pizzaNumber===1?"Primeira pizza: ":"Outra pizza: "):"")+(flavors.join(" com ")||product.name)+(size?" ("+size.toLowerCase()+")":"");
+     }
+     return "• "+product.name;
+    }).filter(Boolean);
+    const reply=options.length>1?"Só preciso confirmar uma coisa para não alterar o item errado. Qual deles você quer modificar?\\n\\n"+options.join("\\n"):"Não consegui identificar com segurança qual item você quer alterar. Pode me dizer o nome dele?";
+    console.warn("PF_AI_ONLY_AMBIGUOUS_TARGET",JSON.stringify({action:ambiguous.action,cartItems:cart.items.length,options:options.length}));
+    return {cart,reply,preserveQuestion:true,silent:false,rule:"ai_only_ambiguous_target",fallback:false,provider:decision.provider,modelUsed:true};
+   }
    const exhausted=failures.find(x=>{
     const count=(failedActionCounts.get(x.action)||0)+1;failedActionCounts.set(x.action,count);return count>=2;
    });

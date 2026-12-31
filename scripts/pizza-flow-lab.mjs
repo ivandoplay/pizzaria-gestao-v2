@@ -75,12 +75,14 @@ async function main(){
  for(let index=0;index<config.scenarios.length;index++){
   const scenario=config.scenarios[index];
   console.log("["+String(index+1).padStart(2,"0")+"/"+config.scenarios.length+"] "+scenario.id+" — "+scenario.persona);
-  let session=null,lastCount=0,scenarioError=null,orderId=null;\n  const scenarioCalls={customer:0,attendant:0};let scenarioLatency=0;
+  let session=null,lastCount=0,scenarioError=null,orderId=null;
+  const scenarioCalls={customer:0,attendant:0};let scenarioLatency=0;
   const scenarioStart=Date.now();
   for(let turn=0;turn<14;turn++){
    try{
     session=await call(token,{operation:"step",scenarioId:scenario.id,customerProvider,attendantProvider,session});
-    scenarioCalls.customer+=session.calls?.customer||0;scenarioCalls.attendant+=session.calls?.attendant||0;scenarioLatency+=session.elapsedMs||0;\n    const trace=session.trace||[];
+    scenarioCalls.customer+=session.calls?.customer||0;scenarioCalls.attendant+=session.calls?.attendant||0;scenarioLatency+=session.elapsedMs||0;
+    const trace=session.trace||[];
     for(const message of trace.slice(lastCount)){
      const who=message.role==="customer"?"CLIENTE":"PIZZA FLOW";
      const line=String(message.text||"").replace(/\s+/g," ").slice(0,320);
@@ -97,9 +99,10 @@ async function main(){
     if(orderId){summary.ordersCreated++;console.log("  PEDIDO NO PAINEL: #"+orderId);}
    }catch(error){summary.orderFailures++;scenarioError=(scenarioError?scenarioError+"; ":"")+"pedido não persistido: "+String(error.message||error).slice(0,180);console.log("  PEDIDO NÃO GRAVADO: "+String(error.message||error).slice(0,180));}
   }
-  const calls=session?.calls||{customer:0,attendant:0};
+  const calls=scenarioCalls;
+  const elapsedMs=scenarioLatency||Date.now()-scenarioStart;
   summary.totalModelCalls+=(calls.customer||0)+(calls.attendant||0);
-  summary.totalLatencyMs+=session?.elapsedMs||Date.now()-scenarioStart;
+  summary.totalLatencyMs+=elapsedMs;
   const grade=session?.grade||{passed:false,failed:["scenario_error"]};
   const passed=!scenarioError&&grade.passed===true;
   summary.completed++;if(passed)summary.passed++;else summary.failed++;

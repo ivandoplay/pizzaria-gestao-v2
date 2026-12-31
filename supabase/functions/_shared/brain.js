@@ -48,10 +48,10 @@ function selectPersona(query,items,full=false){
   return {id:clean(d.id,60)||"persona-"+(i+1),name,body};
  }).filter(Boolean).slice(0,1);
 }
-export function selectTrainingBrain(message="",training={}){
+export function selectTrainingBrain(message="",training={},conversation={}){
  const root=object(training),pack=object(root.brain_pack??root.brainPack??root.cerebroCompleto);
  const core=object(pack.canonicalCore??pack.canonical_core);
- const query=clean(message,1200);
+ const history=list(conversation.history).slice(-6).map(turn=>clean(turn?.text,500)).filter(Boolean);\n const state=[conversation.cart?.phase,conversation.cart?.awaiting].filter(Boolean).join(" ");\n const query=clean([message,...history,state].join(" "),2400);
  const full=pack.contextMode==="full"||pack.modoDeContexto==="completo";
  const operational=selectSkills(query,pack.operational_skills??pack.operationalSkills??root.operational_skills,"operational",4,full);
  const humanization=selectSkills(query,pack.humanization_skills??pack.humanizationSkills??root.humanization_skills,"humanization",3,full);

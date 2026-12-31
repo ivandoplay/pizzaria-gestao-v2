@@ -174,7 +174,8 @@ export async function probe({scenarioId,customerProvider,attendantProvider},cfg,
  const state=seed();
  const items=scenarioId==="correction"?[{lineId:"i1",product:1,flavors:[1],qty:1,size:"G",extras:[],note:""},{lineId:"i2",product:6,qty:1,size:null,extras:[],note:""}]:[];
  const cart={phase:"collect",items,nextLine:items.length+1,mode:"",method:"",awaiting:"",customer:"",address:"",zone:""};
- const attendantEnv=configuredProviderEnv(cfg);\n const settings={provider:attendantProvider,fallback:configuredFallback(cfg,attendantProvider),provider_attempts:cfg.settings?.provider_attempts||2,agent_ops:true,test_mode:true,history:[],instructions:"Somente simulação."};
+ const attendantEnv=configuredProviderEnv(cfg);
+ const settings={provider:attendantProvider,fallback:configuredFallback(cfg,attendantProvider),provider_attempts:cfg.settings?.provider_attempts||2,agent_ops:true,test_mode:true,history:[],instructions:"Somente simulação."};
  let text="",output=null,subtotal=null,lines=[],diagnostics=[];
  try{
   const msg=await chat(customerProvider,customer.model,customer.key,

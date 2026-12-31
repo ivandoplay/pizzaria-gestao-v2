@@ -334,6 +334,23 @@ function missing(state,c){if(c.correction)return "Qual sabor você deseja coloca
   }
  }
  return null}
+function awaitingKeyFromPrompt(value){
+ const lines=String(value||"").split(/\n/).map(x=>x.trim()).filter(Boolean);
+ const question=norm(lines.at(-1)||value||"");
+ if(/(?:rua|endereco)/.test(question))return "address";
+ if(/numero/.test(question))return "number";
+ if(/nome/.test(question))return "name";
+ if(/bairro/.test(question))return "zone";
+ if(/pagamento|pagar|pix|dinheiro|cartao/.test(question))return "method";
+ if(/troco/.test(question))return "change";
+ if(/entrega.*retirada|como.*receber|modalidade/.test(question))return "mode";
+ if(/tamanho/.test(question))return "size";
+ if(/sabor/.test(question))return "flavor";
+ if(/bebida/.test(question))return "drinkChoice";
+ if(/acrescentar/.test(question))return "upsell";
+ if(/produto|pedir/.test(question))return "items";
+ return "";
+}
 function explicitPizza(state,c,text){
  const t=norm(text).replace(/[.!?]+$/,"").replace(/\s+/g," ");
  if(c.items.length||c.phase==="confirmed"||! /^(?:(?:eu )?(?:quero(?: pedir)?|gostaria de(?: pedir)?|vou querer|pode ser|me ve|me manda) (?:uma |1 )?)?pizza\b/.test(t)||/\b(?:nao|sem|troque|mas|bebida|refrigerante|coca|endereco|pagar|entrega|mais|duas)\b/.test(t))return null;
@@ -2094,7 +2111,11 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
     if(startsNewOrder)delete cart.orderId;
     result.pendingPizza=true;result.clarification=a.clarification||null;changed=true;
    }else if(action.name==="cart.get_summary"){
-    try{result.summary=cart.items.length?orderPreview(state,cart):"Carrinho vazio.";}catch{result.summary="Não foi possível calcular o resumo com os dados atuais.";}
+    try{
+     result.summary=cart.items.length?orderPreview(state,cart):"Carrinho vazio.";
+     const outstanding=missing(state,cart);
+     if(outstanding){const key=awaitingKeyFromPrompt(outstanding);if(key){cart.awaiting=key;cart.lastQuestion=outstanding.split(/\n/).map(x=>x.trim()).filter(Boolean).at(-1)||outstanding;}}
+    }catch{result.summary="Não foi possível calcular o resumo com os dados atuais.";}
    }else if(action.name==="checkout.request_confirmation"){
     try{
      const outstanding=missing(state,cart);
@@ -2102,6 +2123,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
       cart.quote=quote(state,cart);cart.phase="review";cart.awaiting="review";
       result.summary=render(cart.quote,cart);result.ready=true;
      }else{
+      if(outstanding){const key=awaitingKeyFromPrompt(outstanding);if(key){cart.awaiting=key;cart.lastQuestion=outstanding.split(/\n/).map(x=>x.trim()).filter(Boolean).at(-1)||outstanding;}}
       result.summary=cart.items.length?"Há dados pendentes: "+String(outstanding||"complete as informações do pedido"):"Carrinho vazio.";
       result.ready=false;result.missing=outstanding||"items";
      }

@@ -245,7 +245,7 @@ export async function interpretTurn(state, cart, text, settings, env, fetcher=fe
   let prompt=system+"\n\nCONTEXTO CONFIÁVEL:\n"+JSON.stringify(context);
   const providers=providerOrder(settings).filter(p=>!!env[p.toUpperCase()+"_API_KEY"]&&!!(env[p.toUpperCase()+"_MODEL"]||(p==="nvidia"?settings.model:null))).slice(0,3);
   const configuredAttempts=settings.ai_policy?.provider_attempts;
-  const maxAttemptsPerProvider=[1,2,3].includes(configuredAttempts)?configuredAttempts:2;
+  const maxAttemptsPerProvider=[1,2,3].includes(configuredAttempts)?configuredAttempts:1;
   for(const provider of providers) {
     const model=env[provider.toUpperCase()+"_MODEL"]||(provider===settings.provider?settings.model:null);
     for(let attempt=0;attempt<maxAttemptsPerProvider;attempt++) {

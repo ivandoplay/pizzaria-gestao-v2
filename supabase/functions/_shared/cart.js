@@ -2041,7 +2041,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  if(!cart.mode&&(cart.address||cart.zone))cart.mode="delivery";
  // A short affirmative is authoritative only while a trusted, complete review is pending.
  // Recompute the quote locally before confirming; never depend on an LLM to interpret "sim".
- if(cart.phase==="review"&&cart.awaiting==="review"&&cart.quote&&reviewYes(text)){
+ if(settings.storeOpen!==false&&cart.phase==="review"&&cart.awaiting==="review"&&cart.quote&&reviewYes(text)){
   try{
    const verifiedQuote=quote(state,cart);
    if(verifiedQuote.total===cart.quote.total&&verifiedQuote.subtotal===cart.quote.subtotal&&verifiedQuote.fee===cart.quote.fee){

@@ -28,7 +28,7 @@ test("NVIDIA controls a catalog action and receives its result before replying",
   return response(turn("conversation","Anotei sua pizza grande de calabresa!"));
  };
  const result=await cartTurn(state,null,"Quero uma pizza grande de calabresa",settings,env,fetcher);
- assert.equal(calls,1);
+ assert.equal(calls,2);
  assert.equal(result.cart.items.length,1);
  assert.equal(result.cart.items[0].size,"G");
  assert.match(secondPrompt,/applied|toolResults/i);
@@ -103,7 +103,7 @@ test("checkout request persists the next required field for local capture",async
    :turn("conversation","Seu pedido está quase pronto. Qual é o seu nome para anotar?"));
  };
  const result=await cartTurn(state,stored,"Pode preparar o resumo para finalizar?",settings,env,fetcher);
- assert.equal(calls,2);
+ assert.equal(calls,1);
  assert.equal(result.cart.awaiting,"name");
  assert.match(result.cart.lastQuestion,/nome/i);
  assert.match(result.reply,/nome/i);

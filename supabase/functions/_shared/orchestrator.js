@@ -157,10 +157,25 @@ export function validateTurnDecision(raw, context) {
       if(!norm(context.message).includes(norm(item.evidence))) throw Error("TURN_EVIDENCE_MISMATCH");
     }
   }
+  const toolResults=context.toolResults||[];
   const trustedCents=new Set([
     ...(context.catalog||[]).flatMap(item=>[item.price,...Object.values(item.prices||{})]),
-    ...(context.deliveryAreas||[]).map(area=>area.fee)
+    ...(context.deliveryAreas||[]).map(area=>area.fee),
+    ...toolResults.flatMap(result=>[
+      ...(Array.isArray(result?.items)?result.items.flatMap(item=>[item.price,...Object.values(item.prices||{})]):[]),
+      ...(Array.isArray(result?.areas)?result.areas.map(area=>area.fee):[]),
+      result?.quote?.total,result?.quote?.subtotal,result?.quote?.fee,
+      ...(Array.isArray(result?.quote?.lines)?result.quote.lines.map(line=>line.total??line.price):[])
+    ])
   ].filter(Number.isSafeInteger));
+  const trustedToolText=toolResults.flatMap(result=>[
+    result?.summary,result?.text,
+    ...(Array.isArray(result?.knowledge)?result.knowledge.map(item=>item?.answer):[])
+  ]).filter(value=>typeof value==="string").join("\n");
+  for(const match of trustedToolText.matchAll(/R\$\s*(\d{1,3}(?:\.\d{3})*|\d+)(?:,(\d{2}))?/gi)){
+    const whole=Number(match[1].replace(/\./g,"")),fraction=Number((match[2]||"").padEnd(2,"0"));
+    trustedCents.add(whole*100+fraction);
+  }
   for(const match of reply.matchAll(/R\$\s*(\d{1,3}(?:\.\d{3})*|\d+)(?:,(\d{2}))?/gi)){
     const whole=Number(match[1].replace(/\./g,"")),fraction=Number((match[2]||"").padEnd(2,"0"));
     if(!trustedCents.has(whole*100+fraction))throw Error("TURN_UNGROUNDED_PRICE");

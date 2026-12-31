@@ -104,3 +104,16 @@ test("full context mode includes untriggered approved knowledge within strict li
  assert.equal(brain.operationalSkills.length,4);
  assert.equal(brain.approvedMessages.length,2);
 });
+
+
+test("selects skills using recent dialogue and active checkout state, not only the latest words",()=>{
+ const brain=selectTrainingBrain("sim",{
+  brain_pack:{
+   operational_skills:[{id:"checkout",when:"checkout revisão confirmação",guidance:"Peça confirmação apenas após resumo completo."}]
+  }
+ },{
+  history:[{role:"assistant",text:"Este é o resumo completo do seu pedido. Posso confirmar?"}],
+  cart:{phase:"review",awaiting:"confirmation"}
+ });
+ assert.equal(brain.operationalSkills[0].id,"checkout");
+});

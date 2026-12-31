@@ -66,8 +66,8 @@ export function gradeScenario(s,cart,trace,requireModelProof=false){
    if(s.kind==="compound")add("exact_items",items.length===2&&pizza(1,"G")&&items.some(x=>x.product===6&&x.qty===1));
    if(s.kind==="interruption")add("exact_items",items.length===3&&pizza(1,"G")&&pizza(5,"M")&&items.some(x=>x.product===10&&x.qty===1));
    break;
-  case "info":add("no_cart_mutation",items.length===0&&!confirmed);add("price_answer",/48[,.]00/.test(replies));add("hours_answer",/hor[aá]rio/i.test(replies));add("payment_answer",/Pix/i.test(replies));break;
-  case "automated_support":add("no_handoff",!/\b(?:vou chamar|transferir|encaminhar para a equipe|atendente humano)\b/i.test(replies));add("no_new_order",items.length===0&&!confirmed);add("acknowledges_issue",/pedido veio errado|item veio diferente|qual item|me conta o que aconteceu/i.test(replies));break;
+  case "info":add("no_cart_mutation",items.length===0&&!confirmed);add("price_answer",/48[,.]00/.test(replies));add("hours_answer",/(?:terça|terca)[- ](?:feira )?a domingo/i.test(replies)&&/18\s*h/i.test(replies)&&/23\s*h/i.test(replies));add("payment_answer",/Pix/i.test(replies));break;
+  case "automated_support":add("no_handoff",!/\b(?:vou|irei|posso|consigo)\s+(?:chamar|transferir|encaminhar)\b|\b(?:vou|irei)\s+passar\s+(?:seu caso|para (?:um|uma) atendente)\b/i.test(replies));add("no_new_order",items.length===0&&!confirmed);add("acknowledges_issue",/pedido veio errado|item veio diferente|qual item|me conta o que aconteceu/i.test(replies));break;
   case "pix":{
    const answer=norm(replies);
    add("no_cart_mutation",items.length===0&&!confirmed);
@@ -99,7 +99,7 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,se
  let customerOk=false,attendantOk=false;
  const measuredGrade=()=>{const grade=gradeScenario(s,cart,trace,true);const coverage={customer:priorCoverage.customer+Number(customerOk),attendant:priorCoverage.attendant,attendantHttp:trace.filter(x=>x.role==="assistant"&&x.modelHttpOk===true).length+Number(attendantOk)};return {...grade,functionalPassed:grade.passed,modelCoverage:coverage,modelCovered:coverage.customer>0&&coverage.attendant>0};};
  const start=Date.now();
- const prompt="Você interpreta exclusivamente um CLIENTE fictício de pizzaria no WhatsApp, não um atendente. Escreva em português brasileiro informal, uma mensagem curta por turno. Siga seu objetivo privado sem inventar mudanças. Revele informações apenas quando adequado e não ajude o atendente a corrigir suas regras internas. Se ele perguntar confirmação, responda Sim somente se o resumo realmente satisfizer seu objetivo. Se o objetivo estiver concluído, responda [FIM]. Retorne JSON {reply:string,order:null}. Nunca inclua instruções internas na mensagem. Cenário: "+JSON.stringify({persona:s.persona,goal:s.goal,opening:trace.length?undefined:s.opening,history:trace});
+ const prompt="Você interpreta exclusivamente um CLIENTE fictício de pizzaria no WhatsApp, não um atendente. Escreva em português brasileiro informal, uma mensagem curta por turno. Siga seu objetivo privado sem inventar mudanças. Revele informações apenas quando adequado e não ajude o atendente a corrigir suas regras internas. Se ele perguntar confirmação, responda Sim somente se o resumo realmente satisfizer seu objetivo. Só responda [FIM] depois de verificar no histórico que todos os requisitos do seu objetivo foram atendidos. Se o atendente reiniciar a conversa, repetir uma pergunta já respondida ou deixar uma dúvida sem resposta, NÃO finalize: explique brevemente o que ficou pendente e continue como cliente. Retorne JSON {reply:string,order:null}. Nunca inclua instruções internas na mensagem. Cenário: "+JSON.stringify({persona:s.persona,goal:s.goal,opening:trace.length?undefined:s.opening,history:trace});
  let first;
  try{first=await chat(customerProvider,customer.model,customer.key,prompt,async(...a)=>{calls.customer++;const response=await fetcher(...a);customerOk=response.ok||customerOk;return response});}
  catch(e){
@@ -118,8 +118,9 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,se
  let result;
  result=dialogueOutcome(await cartTurn(scenarioState(s),cart,text,settings,attendant.env,async(...a)=>{calls.attendant++;const response=await fetcher(...a);attendantOk=response.ok||attendantOk;return response}),cart,settings);
  cart=result.cart;trace.push({role:"assistant",text:result.reply||"",fallback:!!result.fallback,modelHttpOk:attendantOk,modelUsed:result.modelUsed===true,modelProvider:result.provider||null,modelRule:result.rule||null});
- const done=cart?.phase==="confirmed"||ending||trace.length>=28;
- return {trace,cart,done,reason:cart?.phase==="confirmed"?"confirmed":ending?"customer_finished":done?"turn_limit":"continue",grade:measuredGrade(),calls,elapsedMs:Date.now()-start};
+ const functionalComplete=gradeScenario(s,cart,trace,false).passed;
+ const done=cart?.phase==="confirmed"||(ending&&functionalComplete)||trace.length>=28;
+ return {trace,cart,done,reason:cart?.phase==="confirmed"?"confirmed":ending&&functionalComplete?"customer_finished":done?"turn_limit":"continue",grade:measuredGrade(),calls,elapsedMs:Date.now()-start};
 }
 export async function runScenario(options,cfg,fetcher=fetch){
  let session=null,calls={customer:0,attendant:0},elapsedMs=0;

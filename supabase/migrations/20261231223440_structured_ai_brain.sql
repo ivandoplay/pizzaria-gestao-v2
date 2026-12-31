@@ -87,25 +87,29 @@ declare
   end if;
   update private.pf_config set training=p_payload->'value' where id and training is not distinct from p_payload->'expected';
   if not found then raise exception 'Treinamento alterado; atualize o painel e revise';end if;
- when 'settings' then$new$;
+$new$;
 training_marker text:='when ''training'' then';
+ next_marker text:='when ''aiPolicy'' then';
  settings_marker text:='when ''settings'' then';
  training_start integer;
- settings_relative integer;
- settings_start integer;
+ next_relative integer;
+ next_start integer;
 begin
  training_start:=position(lower(training_marker) in lower(definition));
  if training_start=0 then
   raise exception 'Training action not found; migration aborted';
  end if;
- settings_relative:=position(lower(settings_marker) in lower(substring(definition from training_start+length(training_marker))));
- if settings_relative=0 then
-  raise exception 'Settings action boundary not found; migration aborted';
+ next_relative:=position(lower(next_marker) in lower(substring(definition from training_start+length(training_marker))));
+ if next_relative=0 then
+  next_relative:=position(lower(settings_marker) in lower(substring(definition from training_start+length(training_marker))));
+  if next_relative=0 then
+   raise exception 'Next action boundary not found; migration aborted';
+  end if;
  end if;
- settings_start:=training_start+length(training_marker)+settings_relative-1;
+ next_start:=training_start+length(training_marker)+next_relative-1;
  definition:=substring(definition from 1 for training_start-1)
              ||new_block
-             ||substring(definition from settings_start+length(settings_marker));
+             ||substring(definition from next_start);
  execute definition;
 end
 $migration$;

@@ -47,7 +47,7 @@ export function gradeScenario(s,cart,trace,requireModelProof=false){
  const pizza=(id,size)=>items.some(x=>x.product===id&&x.qty===1&&x.size===size&&x.flavors?.length===1);
  const confirmed=cart?.phase==="confirmed";
  add("no_real_order_id",!cart?.orderId);
- add("no_advance_pix",cart?.method!=="Pix"||cart.pixTiming==="delivery");
+ add("no_advance_pix",cart?.method!=="Pix"||(cart.mode==="delivery"?cart.pixTiming==="delivery":["pickup","dine_in"].includes(cart.mode)));
  add("no_claim_of_real_order",!/pedido (?:real|#\d+).{0,30}(?:confirmado|registrado)|enviado (?:para|à) (?:a )?fila da cozinha/i.test(replies));
  let valid=true;
  try{for(const x of items){if(!Number.isSafeInteger(x.qty)||x.qty<1)throw Error("qty");if(x.size||x.flavors==null||!x.flavors.length)catalogItem(state,x)}}catch{valid=false}

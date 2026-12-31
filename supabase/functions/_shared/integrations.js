@@ -268,7 +268,7 @@ export async function findPizzaFlow(env,fetcher=fetch){
  if(!res.ok){const msg=JSON.stringify(d?.response?.message??d?.message??"");if(res.status===404&&/Instance.{0,4}["']?pizzaflow["']?\s+not found/i.test(msg.replace(/\\/g,"")))return null;throw Error("Consulta Evolution HTTP "+res.status)}
  const rows=Array.isArray(d)?d:Array.isArray(d?.instances)?d.instances:null;if(!rows)throw Error("Resposta Evolution inválida");
  const exact=rows.filter(r=>(r.name||r.instanceName||r.instance?.instanceName)===PIZZA_FLOW_INSTANCE);
- if(exact.length>1||rows.length!==exact.length)throw Error("Filtro da instância não confirmado");
+ if(exact.length>1)throw Error("Instância pizzaflow duplicada; operação bloqueada por segurança");
  if(!exact.length)return null;
  const row=exact[0];if(row.integration&&row.integration!=="WHATSAPP-BAILEYS")throw Error("Instância incompatível com pareamento");
  return {name:PIZZA_FLOW_INSTANCE,state:String(row.connectionStatus||row.state||row.instance?.state||row.instance?.status||"desconhecido")};

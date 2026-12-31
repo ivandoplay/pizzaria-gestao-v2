@@ -109,12 +109,12 @@ export async function chat(provider,model,key,prompt,fetcher=fetch,policy="",his
    messages:[{role:"system",content:systemContent},...turns],
    temperature:generationTemperature,
    top_p:0.95,
-   max_tokens:8192,
+   max_tokens:2048,
    stream:false,
    ...(provider==="kilo"?{}:{response_format:{type:"json_schema",json_schema:{name:"pizza_flow_response",strict:false,schema}}}),
-   ...(provider==="nvidia"&&model==="nvidia/nemotron-3.5-super-vl-120b-a12b"?{reasoning_effort:["low","medium","high"].includes(reasoningEffort)?reasoningEffort:"low"}:{})
+   ...(provider==="nvidia"&&model==="nvidia/nemotron-3.5-super-vl-120b-a12b"?{chat_template_kwargs:{enable_thinking:false},reasoning_effort:"low"}:{})
   };
-  const r=await httpJson(url,request,{Authorization:"Bearer "+key},fetcher,provider==="nvidia"?75000:60000);
+  const r=await httpJson(url,request,{Authorization:"Bearer "+key},fetcher,provider==="nvidia"?20000:20000);
   const choice=r.choices?.[0],message=choice?.message;
   if(choice?.finish_reason==="length")throw Error("MODEL_LENGTH");
   if(message?.refusal)throw Error("MODEL_REFUSAL");

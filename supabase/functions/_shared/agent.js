@@ -138,7 +138,7 @@ export function applyOperations(state,cart,text,plan){
    const matching=adds.filter(op=>ids.includes(op.item.product));
    const size=matching[0]?.item?.size||null,qty=matching[0]?.item?.qty||1;
    if(matching.length>=1&&matching.every(op=>(op.item.size||null)===size&&(op.item.qty||1)===qty)){
-    const combined={op:"add",item:{product:ids[0],qty,size,flavors:ids,extras:[],note:""},evidence:matching.map(op=>op.evidence||"").filter(Boolean).join("; ")||text};
+    const combined={op:"add",item:{product:ids[0],qty,size,flavors:ids,extras:[],note:""},evidence:text};
     const first=operations.indexOf(matching[0]);
     operations=operations.filter(op=>!matching.includes(op));
     operations.splice(Math.min(first,operations.length),0,combined);

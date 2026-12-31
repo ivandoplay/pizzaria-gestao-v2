@@ -247,10 +247,11 @@ export async function interpretTurn(state, cart, text, settings, env, fetcher=fe
   for(const provider of providers) {
     const model=env[provider.toUpperCase()+"_MODEL"]||(provider===settings.provider?settings.model:null);
     for(let attempt=0;attempt<2;attempt++) {
+      const attemptStarted=Date.now();
       try {
         const result=await chat(provider,model,env[provider.toUpperCase()+"_API_KEY"],prompt,fetcher,agentPolicy(settings),[],settings.creativity??0.72,TURN_OUTPUT_SCHEMA,settings.reasoningEffort||"low",privacy);
         const decision=validateTurnDecision(result.order,context);
-        if(audit) audit({provider,model:result.resolvedModel||model,intent:decision.intent,actionCount:decision.actions.length,accepted:true,attempt:attempt+1});
+        if(audit) audit({provider,model:result.resolvedModel||model,intent:decision.intent,actionCount:decision.actions.length,accepted:true,attempt:attempt+1,durationMs:Date.now()-attemptStarted});
         return {...decision,provider,model:result.resolvedModel||model,context};
       } catch(error) {
         const message=String(error?.message||error);
@@ -267,7 +268,7 @@ export async function interpretTurn(state, cart, text, settings, env, fetcher=fe
           await new Promise(resolve=>setTimeout(resolve,500));
           continue;
         }
-        if(audit) audit({provider,accepted:false,reason:/^TURN_/.test(message)?message:message.slice(0,120),attempt:attempt+1});
+        if(audit) audit({provider,accepted:false,reason:/^TURN_/.test(message)?message:message.slice(0,120),attempt:attempt+1,durationMs:Date.now()-attemptStarted});
         console.warn("PF_UNIFIED_ENGINE_REJECT",provider,message.slice(0,120));
         break;
       }

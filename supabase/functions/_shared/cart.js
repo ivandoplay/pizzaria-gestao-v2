@@ -2065,6 +2065,33 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
    return {cart,reply:"Preciso conferir um detalhe do pedido antes de continuar. Pode me ajudar?",preserveQuestion:true,rule:"deterministic_fulfillment_validation",fallback:false,provider:null,modelUsed:false};
   }
  }
+ // Narrow deterministic recovery for an explicit, single-pizza purchase.
+ // Keep simple, fully specified pizza details even if the model asks for a summary
+ // before it has actually added the item. Ambiguous beverage packaging remains a question.
+ const pizzaCount=(String(text).match(/\\bpizza\\b/gi)||[]).length;
+ const purchaseCue=/\\b(?:quero|queria|gostaria|vou querer|adiciona|adicione|coloca|coloque|inclui|inclua|pedir|anota|anote)\\b/.test(norm(text));
+ const editOrInquiry=/\\b(?:nao|não|sem|troca|troque|muda|mude|altera|altere|remove|retira|tira|cancela|quanto|preco|preço|valor|cardapio|cardápio)\\b/.test(norm(text));
+ if(!cart.items.length&&cart.phase!=="confirmed"&&pizzaCount===1&&purchaseCue&&!editOrInquiry){
+  const parsed=parsePizzasDeterministic(state,text);
+  if(parsed.length===1&&parsed[0].size&&parsed[0].flavors.length===1){
+   const p=parsed[0],item={product:p.flavors[0],qty:1,size:p.size,flavors:p.flavors,extras:[],note:""};
+   try{
+    catalogItem(state,item);
+    const drinkMention=/\\bcoca(?:[ -]?cola)?\\b/i.test(String(text));
+    const volumeMention=/\\b(?:350\\s*ml|2\\s*l|2\\s*litros?)\\b/i.test(String(text));
+    const explicitDrinks=drinkMention&&volumeMention?state.products.filter(x=>available(x)&&x.category==="Bebida"&&mentioned(x,text,state)):[];
+    if(drinkMention&&volumeMention&&explicitDrinks.length!==1)throw Error("Apresentação da bebida não identificada");
+    cart.items=[item];
+    if(drinkMention&&!volumeMention)cart.pendingDrink=true;
+    else if(explicitDrinks.length===1)cart.items.push({product:explicitDrinks[0].id,qty:1,size:null,flavors:[],extras:[],note:""});
+    cart.phase="collect";cart.quote=null;cart.awaiting="";cart.lastQuestion="";
+    const ack="Anotei sua pizza "+state.products.find(x=>x.id===item.product)?.name+" "+p.size+".";
+    const next=missing(state,cart);
+    if(next){cart.lastQuestion=next;const key=awaitingKeyFromPrompt(next);if(key)cart.awaiting=key;}
+    return {cart,reply:[ack,next].filter(Boolean).join("\\n\\n"),preserveQuestion:true,rule:"deterministic_simple_pizza_purchase",fallback:false,provider:null,modelUsed:false};
+   }catch(error){/* Leave uncertain or unsupported combinations to the validated AI planner. */}
+  }
+ }
  const privacy=privacyOptionsFor(env,text,settings.history||[],cart);
  if(privacy.sensitive&&!providerOrder(settings).some(provider=>canProviderProcessPersonalData(provider,privacy.flags))){
   let local=null;

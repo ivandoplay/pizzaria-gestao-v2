@@ -174,3 +174,23 @@ test("Pix at pickup passes only with a direct positive pickup answer",()=>{
  ]);
  assert.equal(r.passed,true);
 });
+
+test("successful secondary-provider responses are not unresolved turns",()=>{
+ const r=gradeScenario(scenario("pix"),{phase:"collect",items:[]},[
+  {role:"customer",text:"Posso pagar antecipado no Pix?"},
+  {role:"assistant",text:"Não aceitamos pagamento antecipado.",fallback:true,modelRule:"ai_only_response"},
+  {role:"customer",text:"E na retirada, posso pagar com Pix?"},
+  {role:"assistant",text:"Sim, aceitamos Pix na retirada.",fallback:true,modelRule:"ai_only_response"}
+ ]);
+ assert.equal(r.passed,true);
+ assert.equal(r.fallbacks,2);
+ assert.equal(r.unresolvedTurns,0);
+});
+test("provider-unavailable replies remain failed even when fallback was attempted",()=>{
+ const r=gradeScenario(scenario("pix"),{phase:"collect",items:[]},[
+  {role:"customer",text:"Posso pagar antecipado no Pix?"},
+  {role:"assistant",text:"Tive uma instabilidade momentânea.",fallback:true,modelRule:"ai_provider_unavailable"}
+ ]);
+ assert.equal(r.passed,false);
+ assert.ok(r.failed.includes("no_unresolved_turn"));
+});

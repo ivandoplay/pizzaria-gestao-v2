@@ -51,7 +51,8 @@ function selectPersona(query,items,full=false){
 export function selectTrainingBrain(message="",training={}){
  const root=object(training),pack=object(root.brain_pack??root.brainPack??root.cerebroCompleto);
  const core=object(pack.canonicalCore??pack.canonical_core);
- const query=clean(message,1200);\n const full=pack.contextMode==="full"||pack.modoDeContexto==="completo";
+ const query=clean(message,1200);
+ const full=pack.contextMode==="full"||pack.modoDeContexto==="completo";
  const operational=selectSkills(query,pack.operational_skills??pack.operationalSkills??root.operational_skills,"operational",4,full);
  const humanization=selectSkills(query,pack.humanization_skills??pack.humanizationSkills??root.humanization_skills,"humanization",3,full);
  const objections=selectSkills(query,pack.objections??root.objections,"objection",2,full);

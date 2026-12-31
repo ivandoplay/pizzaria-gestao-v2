@@ -2058,18 +2058,6 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  if(settings.menu_media_available!==false&&wantsMenuImage(text)){
   return {cart,reply:"Claro! Vou te mandar o cardápio.",sendMenuImage:true,preserveQuestion:true,rule:"deterministic_menu_request",fallback:false,provider:null,modelUsed:false};
  }
- // Capture an explicitly volunteered customer name locally. Names are private data and
- // must not be sent to a model merely because the customer supplied them alongside checkout details.
- const explicitName=/\b(?:meu nome (?:e|é)|me chamo|sou o|sou a)\s+([\p{L}][\p{L}'-]*(?:\s+[\p{L}][\p{L}'-]*){0,3})/iu.exec(source);
- const plainName=cart.awaiting==="name"&&/^[\p{L}][\p{L}'-]*(?:\s+[\p{L}][\p{L}'-]*){0,3}[.! ]*$/u.test(source)?source.replace(/[.! ]+$/,"").trim():null;
- const volunteeredName=(explicitName?.[1]||plainName||"").trim();
- if(cart.phase!=="confirmed"&&cart.items.length&&volunteeredName&&volunteeredName.length<=80&&!/\\b(?:pix|cartao|dinheiro|entrega|retirada|pedido|pizza|coca)\\b/i.test(norm(volunteeredName))){
-  cart.customer=volunteeredName;cart.offered=true;cart.awaiting="";cart.lastQuestion="";
-  const next=missing(state,cart);
-  if(next){cart.awaiting=awaitingKeyFromPrompt(next);cart.lastQuestion=conciseMissingPrompt(state,cart)||next;return {cart,reply:next,preserveQuestion:true,rule:"deterministic_private_name_capture",fallback:false,modelUsed:false};}
-  try{cart.quote=quote(state,cart);cart.phase="review";cart.awaiting="review";return {cart,reply:render(cart.quote,cart),preserveQuestion:true,rule:"deterministic_private_name_review",fallback:false,modelUsed:false};}
-  catch{return {cart,reply:"Seu nome foi registrado. Só preciso conferir um detalhe do pedido antes de montar o resumo.",preserveQuestion:true,rule:"deterministic_private_name_validation",fallback:false,modelUsed:false};}
- }
  // Fulfillment is a deterministic checkout slot, not a language-model decision.
  // Resolve it locally so short answers cannot be dropped by a provider response.
  const selectedMode=cart.phase!=="confirmed"&&cart.items.length?fulfillmentChoice(text):null;

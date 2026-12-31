@@ -2079,8 +2079,8 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  if(selectedDrink)return {...selectedDrink,rule:"deterministic_drink_selection",fallback:false,provider:null,modelUsed:false};
  // Asking for beverage options creates a grounded pending choice instead of relying
  // on the model to remember that it just presented a list.
- const asksDrinkOptions=/\\b(?:tem|quais|que)\\s+(?:bebidas?|refrigerantes?|cocas?)\\b|\\bquais\\s+(?:opcoes|opções)\\s+(?:de )?(?:bebidas?|refrigerantes?)\\b/.test(norm(text));
- const unqualifiedCoca=/\\bcoca(?:[ -]?cola)?\\b/.test(norm(text))&&!/\\b(?:350\\s*ml|2\\s*l|2\\s*litros?|dois\\s*litros?|r\\$\\s*\\d|\\d+(?:[,.]\\d{1,2})?\\s*reais?)\\b/.test(norm(text));
+ const asksDrinkOptions=/\b(?:tem|quais|que)\s+(?:bebidas?|refrigerantes?|cocas?)\b|\bquais\s+(?:opcoes|opções)\s+(?:de )?(?:bebidas?|refrigerantes?)\b/.test(norm(text));
+ const unqualifiedCoca=/\bcoca(?:[ -]?cola)?\b/.test(norm(text))&&!/\b(?:350\s*ml|2\s*l|2\s*litros?|dois\s*litros?|r\$\s*\d|\d+(?:[,.]\d{1,2})?\s*reais?)\b/.test(norm(text));
  if(cart.phase!=="confirmed"&&(asksDrinkOptions||unqualifiedCoca)){
   const options=state.products.filter(p=>available(p)&&p.category==="Bebida");
   cart.pendingDrink=true;cart.awaiting="drink";cart.optionsContext={kind:"drink",options:options.map(p=>({id:p.id,price:p.price}))};

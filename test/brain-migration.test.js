@@ -7,9 +7,11 @@ test("structured brain migration replaces the training branch using stable case 
  assert.ok(sql.includes("training_marker text:='when ''training'' then'"));
  assert.ok(sql.includes("settings_marker text:='when ''settings'' then'"));
  assert.ok(sql.includes("position(lower(training_marker) in lower(definition))"));
- assert.ok(sql.includes("position(lower(settings_marker) in lower(substring(definition"));
+ assert.ok(sql.includes("next_marker text:='when ''aiPolicy'' then'"));
+ assert.ok(sql.includes("position(lower(next_marker) in lower(substring(definition"));
+ assert.ok(sql.includes("substring(definition from next_start)"));
  assert.ok(sql.includes("Training action not found; migration aborted"));
- assert.ok(sql.includes("Settings action boundary not found; migration aborted"));
+ assert.ok(sql.includes("Next action boundary not found; migration aborted"));
  assert.ok(sql.includes("octet_length((p_payload->'value')::text)>48000"));
  assert.ok(sql.includes("('operationalSkills',40)"));
  assert.ok(sql.includes("('referenceResponses',80)"));

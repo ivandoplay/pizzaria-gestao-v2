@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import {
   AI_AUTONOMY_LIMITS,
   actionFingerprint,
-  canExecuteActions
+  canExecuteActions,
+  selectReasoningEffort
 } from "../supabase/functions/_shared/autonomy.js";
 
 test("autonomous runtime has bounded multi-step capacity", () => {
@@ -35,4 +36,16 @@ test("tool action budget accepts the boundary and rejects overflow", () => {
 test("invalid budget inputs fail closed", () => {
   assert.equal(canExecuteActions(-1, 1).allowed, false);
   assert.equal(canExecuteActions(0, 0).allowed, false);
+});
+
+
+test("simple checkout answers stay on low reasoning effort even with a large cart",()=>{
+  const cart={phase:"collect",items:[{product:1},{product:2},{product:3}]};
+  assert.equal(selectReasoningEffort({cart,text:"Pix"}),"low");
+  assert.equal(selectReasoningEffort({cart,text:"Ivan"}),"low");
+});
+
+test("complex order changes still receive high reasoning effort",()=>{
+  assert.equal(selectReasoningEffort({cart:{phase:"collect",items:[]},text:"Quero duas pizzas meio a meio"}),"high");
+  assert.equal(selectReasoningEffort({cart:{phase:"collect",pendingPizza:true},text:"G"}),"high");
 });

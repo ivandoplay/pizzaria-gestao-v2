@@ -2,6 +2,7 @@ import {chat,providerOrder,privacyOptionsFor} from "./integrations.js";
 import {catalogItem} from "./core.js";
 import {AI_AUTONOMY_LIMITS} from "./autonomy.js";
 import {selectConversationContext} from "./context-engine.js";
+import {selectTrainingBrain} from "./brain.js";
 import {agentPolicy,recentDialogue,knowledgeCandidates} from "./conversation.js";
 
 export const TURN_INTENTS = Object.freeze([
@@ -85,6 +86,7 @@ export function buildTurnContext(state, cart, text, settings={}, personalDataPre
   if (history.at(-1)?.role === "customer" && norm(history.at(-1)?.text) === norm(text)) history.pop();
   const knowledge = knowledgeCandidates(text,settings).slice(0,5).map(({id,question})=>({id,question}));
   const conversationContext=selectConversationContext({message:text,history,cart,hasAudio:settings.hasAudio===true,hasPhoto:settings.hasPhoto===true});
+  const trainingBrain=selectTrainingBrain(text,settings.training||{});
   return {
     message:clean(text,4000),
     personalDataPresent:personalDataPresent===true,
@@ -100,6 +102,7 @@ export function buildTurnContext(state, cart, text, settings={}, personalDataPre
     menuMediaAvailable:settings.menu_media_available!==false,
     faqCandidates:knowledge,
     conversationContext,
+    trainingBrain,
     toolResults:Array.isArray(settings.toolResults)?settings.toolResults.slice(-12):[],
     agentRuntime:{
       mode:"autonomous",

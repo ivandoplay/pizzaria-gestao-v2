@@ -1,4 +1,4 @@
-import {chat,providerOrder,simpleCustomerReply,privacyOptionsFor,canProviderProcessPersonalData} from "./integrations.js";
+import {chat,providerOrder,simpleCustomerReply,privacyOptionsFor,canProviderProcessPersonalData,wantsMenuImage} from "./integrations.js";
 import {interpretTurn} from "./orchestrator.js";
 import {AI_AUTONOMY_LIMITS,actionFingerprint,canExecuteActions,selectReasoningEffort} from "./autonomy.js";
 import {catalogItem} from "./core.js";
@@ -2039,6 +2039,10 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   : stored&&Array.isArray(stored.items)?{...empty(),...JSON.parse(JSON.stringify(stored))}:empty();
  if(settings.upsell===false)cart.offered=true;
  if(!cart.mode&&(cart.address||cart.zone))cart.mode="delivery";
+ // A pure menu request is a deterministic media operation; do not pay for an LLM turn.
+ if(settings.menu_media_available!==false&&wantsMenuImage(text)){
+  return {cart,reply:"Claro! Vou te mandar o cardápio.",sendMenuImage:true,preserveQuestion:true,rule:"deterministic_menu_request",fallback:false,provider:null,modelUsed:false};
+ }
  // Fulfillment is a deterministic checkout slot, not a language-model decision.
  // Resolve it locally so short answers cannot be dropped by a provider response.
  const selectedMode=cart.phase!=="confirmed"&&cart.items.length?fulfillmentChoice(text):null;

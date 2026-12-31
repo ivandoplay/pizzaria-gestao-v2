@@ -103,7 +103,8 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,se
  const trace=Array.isArray(session?.trace)?session.trace.slice(0,28):[];
  let cart=session?.cart||null;
  if(trace.length%2!==0||trace.length>=28||trace.some(x=>!["customer","assistant"].includes(x.role)||typeof x.text!=="string"||x.text.length>5000))throw Error("Sessão de teste inválida");
- const attendantEnv=configuredProviderEnv(cfg);\n const settings={provider:attendantProvider,fallback:configuredFallback(cfg,attendantProvider),provider_attempts:cfg.settings?.provider_attempts||2,model:attendant.model,agent_ops:true,test_mode:true,emoji:false,upsell:true,customerMemory:null,history:trace.slice(),tone:"cordial",hours:{},instructions:"Ambiente fictício, nunca registre ou envie pedidos reais. Horário oficial: terça-feira a domingo, das 18h às 23h. Segunda-feira fechada. Não invente nome de cliente nem altere o nome informado."};
+ const attendantEnv=configuredProviderEnv(cfg);
+ const settings={provider:attendantProvider,fallback:configuredFallback(cfg,attendantProvider),provider_attempts:cfg.settings?.provider_attempts||2,model:attendant.model,agent_ops:true,test_mode:true,emoji:false,upsell:true,customerMemory:null,history:trace.slice(),tone:"cordial",hours:{},instructions:"Ambiente fictício, nunca registre ou envie pedidos reais. Horário oficial: terça-feira a domingo, das 18h às 23h. Segunda-feira fechada. Não invente nome de cliente nem altere o nome informado."};
  const calls={customer:0,attendant:0};
  const priorCoverage={customer:trace.filter(x=>x.role==="customer"&&x.modelHttpOk===true).length,attendant:trace.filter(x=>x.role==="assistant"&&x.modelUsed===true).length};
  let customerOk=false,attendantOk=false;

@@ -334,6 +334,12 @@ function missing(state,c){if(c.correction)return "Qual sabor você deseja coloca
   }
  }
  return null}
+function conciseMissingPrompt(state,c){
+ const value=missing(state,c);
+ if(!value)return null;
+ const lines=String(value).split(/\\n/).map(x=>x.trim()).filter(Boolean);
+ return lines.at(-1)||String(value).trim();
+}
 function awaitingKeyFromPrompt(value){
  const lines=String(value||"").split(/\n/).map(x=>x.trim()).filter(Boolean);
  const question=norm(lines.at(-1)||value||"");
@@ -2045,7 +2051,10 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
    localCart.awaiting!==cart.awaiting||JSON.stringify(localCart.items||[])!==JSON.stringify(cart.items||[])
   );
   const genericPrompt="Pode me informar somente o dado que falta para eu continuar com seu pedido?";
-  if(localCart&&changed)return {...local,cart:localCart,reply:local.fallback===true?prompts[localCart.awaiting]||genericPrompt:local.reply||prompts[localCart.awaiting]||genericPrompt,rule:"local_private_data_capture",fallback:false,modelUsed:false};
+  if(localCart&&changed){
+   const nextPrompt=localCart.phase==="review"?null:conciseMissingPrompt(state,localCart);
+   return {...local,cart:localCart,reply:local.fallback===true?prompts[localCart.awaiting]||nextPrompt||genericPrompt:nextPrompt||local.reply||prompts[localCart.awaiting]||genericPrompt,rule:"local_private_data_capture",fallback:false,modelUsed:false};
+  }
   if(localCart&&local.reply&&local.fallback!==true&&local.rule!=="ai_provider_unavailable")return {...local,rule:"local_private_data_capture",fallback:false,modelUsed:false};
   return {cart:localCart||cart,reply:prompts[(localCart||cart).awaiting]||genericPrompt,rule:"privacy_safe_clarification",fallback:false,modelUsed:false};
  }
@@ -2172,6 +2181,24 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
    results.push(result);
   }
   toolResults.push(...results);
+  // Checkout details are already validated and applied locally. Do not spend another
+  // model round asking the model to request a summary that the server can safely build.
+  const checkoutDetailsApplied=results.some(x=>x.action==="checkout.set_details"&&x.ok!==false);
+  if(checkoutDetailsApplied){
+   const outstanding=missing(state,cart);
+   if(outstanding){
+    const prompt=conciseMissingPrompt(state,cart)||outstanding;
+    const key=awaitingKeyFromPrompt(outstanding);
+    if(key){cart.awaiting=key;cart.lastQuestion=prompt;}
+    return {cart,reply:prompt,preserveQuestion:true,rule:"ai_only_checkout_incomplete",fallback:false,provider:decision.provider,modelUsed:true};
+   }
+   try{
+    cart.quote=quote(state,cart);cart.phase="review";cart.awaiting="review";cart.lastQuestion="";
+    return {cart,reply:render(cart.quote,cart),preserveQuestion:true,rule:"ai_only_checkout_review",fallback:false,provider:decision.provider,modelUsed:true};
+   }catch{
+    return {cart,reply:"Preciso conferir um detalhe do pedido antes de apresentar a confirmação.",preserveQuestion:true,rule:"ai_only_checkout_incomplete",fallback:false,provider:decision.provider,modelUsed:true};
+   }
+  }
   const completedReview=results.find(x=>x.action==="checkout.request_confirmation"&&x.ready===true);
   if(completedReview)return {cart,reply:completedReview.summary||render(cart.quote,cart),preserveQuestion:true,rule:"ai_only_checkout_review",fallback:false,provider:decision.provider,modelUsed:true};
   const pendingCheckout=results.find(x=>x.action==="checkout.request_confirmation"&&x.ready===false);

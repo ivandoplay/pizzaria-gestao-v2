@@ -7,6 +7,18 @@ test("dedução de dinheiro em trânsito",()=>{let s=seed();const a=s.users[0],c
 test("ignora grupos, mensagens próprias e eventos alheios",()=>{const event={event:"messages.upsert",instance:"test",data:{key:{id:"event-test",remoteJid:"0000000000@s.whatsapp.net",fromMe:false},message:{conversation:"oi"}}};assert.equal(normalizeEvent(event).text,"oi");assert.equal(normalizeEvent({...event,event:"connection.update"}),null);assert.equal(normalizeEvent({...event,data:{...event.data,key:{...event.data.key,fromMe:true}}}),null);assert.equal(normalizeEvent({...event,data:{...event.data,key:{...event.data.key,remoteJid:"123@g.us"}}}),null);});
 test("provedores conversacionais NVIDIA, Kilo e OpenRouter usam endpoints próprios",async()=>{for(const [provider,host] of [["nvidia","integrate.api.nvidia.com"],["kilo","ai-gateway.kilo.ai"],["openrouter","openrouter.ai"]]){const fake=async(url)=>{assert.equal(new URL(url).hostname,host);return {ok:true,json:async()=>({choices:[{message:{content:'{"reply":"OK","order":null}'}}]})}};assert.equal((await chat(provider,"modelo","fake","teste",fake)).reply,"OK")}await assert.rejects(()=>chat("groq","modelo","fake","teste",async()=>{throw Error("network must not be called")}),/Provedor ou modelo conversacional/) });
 
+test("structured provider requests use a bounded output budget",async()=>{
+ let request;
+ const fake=async(url,init)=>{
+  request=JSON.parse(init.body);
+  return {ok:true,json:async()=>({choices:[{message:{content:'{"reply":"OK","order":null}'}}]})};
+ };
+ await chat("nvidia","test-model","fake","teste",fake);
+ assert.equal(request.max_tokens,2048);
+ assert.equal(request.stream,false);
+ assert.equal(request.temperature,0.2);
+});
+
 test("HTTP JSON helper honors the provider-specific timeout",async()=>{
  let signal;
  const result=await httpJson("https://provider.invalid",{}, {}, async(url,init)=>{

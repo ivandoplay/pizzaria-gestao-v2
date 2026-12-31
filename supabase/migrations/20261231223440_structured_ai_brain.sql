@@ -95,11 +95,11 @@ declare
  settings_relative integer;
  settings_start integer;
 begin
- training_start:=position(training_marker in definition);
+ training_start:=position(lower(training_marker) in lower(definition));
  if training_start=0 then
   raise exception 'Training action not found; migration aborted';
  end if;
- settings_relative:=position(settings_marker in substring(definition from training_start+length(training_marker)));
+ settings_relative:=position(lower(settings_marker) in lower(substring(definition from training_start+length(training_marker))));
  if settings_relative=0 then
   raise exception 'Settings action boundary not found; migration aborted';
  end if;

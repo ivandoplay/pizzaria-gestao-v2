@@ -1,0 +1,132 @@
+#!/usr/bin/env node
+import readline from "node:readline";
+import {stdin,stdout,argv,exit} from "node:process";
+
+const SUPABASE_URL="https://zazwnxzwfnsetkfzbual.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable_na-pJZyQjWaJU3S8If15Tg_IbRo0QnW";
+const ADMIN_EMAIL="ivanjeffersong8@gmail.com";
+const EDGE=SUPABASE_URL+"/functions/v1/pizza-flow-eval";
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+function ask(prompt){
+ const rl=readline.createInterface({input:stdin,output:stdout});
+ return new Promise(resolve=>rl.question(prompt,v=>{rl.close();resolve(v.trim())}));
+}
+function secret(prompt){
+ return new Promise((resolve,reject)=>{
+  stdout.write(prompt);
+  const input=stdin;
+  if(!input.isTTY||typeof input.setRawMode!=="function"){ask("").then(resolve,reject);return;}
+  let value="";
+  const onData=buf=>{
+   for(const ch of buf.toString()){
+    if(ch==="\r"||ch==="\n"){input.setRawMode(false);input.pause();input.removeListener("data",onData);stdout.write("\n");resolve(value);return;}
+    if(ch==="\u0003"){input.setRawMode(false);input.pause();input.removeListener("data",onData);reject(new Error("Cancelado"));return;}
+    if(ch==="\u007f"||ch==="\b"){value=value.slice(0,-1);continue;}
+    if(ch>=" "&&ch<="~")value+=ch;
+   }
+  };
+  input.setRawMode(true);input.resume();input.on("data",onData);
+ });
+}
+async function request(url,body,token){
+ const headers={"apikey":SUPABASE_ANON_KEY,"Content-Type":"application/json","Accept":"application/json"};
+ if(token)headers.Authorization="Bearer "+token;
+ const response=await fetch(url,{method:"POST",headers,body:JSON.stringify(body),signal:AbortSignal.timeout(125000)});
+ const raw=await response.text();let data;try{data=raw?JSON.parse(raw):{}}catch{data={message:raw.slice(0,300)}}
+ if(!response.ok)throw new Error(data.error_description||data.msg||data.error||data.message||("HTTP "+response.status));
+ return data;
+}
+async function login(){
+ console.log("\nPizza Flow · Laboratório de conversas IA × IA");
+ console.log("Administrador: "+ADMIN_EMAIL);
+ const password=await secret("Senha do administrador: ");
+ if(!password)throw new Error("Senha vazia.");
+ const session=await request(SUPABASE_URL+"/auth/v1/token?grant_type=password",{email:ADMIN_EMAIL,password});
+ if(!session.access_token)throw new Error("O Supabase não retornou uma sessão.");
+ return session.access_token;
+}
+const call=(token,payload)=>request(EDGE,payload,token);
+async function cleanup(token,runId){
+ const result=await call(token,{operation:"cleanup_run",runId});
+ console.log("Limpeza concluída:",JSON.stringify(result));
+}
+async function main(){
+ const token=await login();
+ if(argv[2]==="--cleanup"){
+  if(!argv[3])throw new Error("Uso: node pizza-flow-lab.mjs --cleanup ID_DA_EXECUCAO");
+  await cleanup(token,argv[3]);return;
+ }
+ console.log("\nVerificando provedores e cenários...");
+ const config=await call(token,{operation:"list"});
+ if(!Array.isArray(config.scenarios)||!config.scenarios.length)throw new Error("Nenhum cenário disponível.");
+ const customerProvider=config.defaults?.customerProvider||config.providers?.[0];
+ const attendantProvider=config.defaults?.attendantProvider||config.providers?.[0];
+ if(!config.providers?.includes(customerProvider)||!config.providers?.includes(attendantProvider))throw new Error("Provedores padrão não estão configurados. Confira a aba de provedores.");
+ console.log("Cliente virtual:",customerProvider.toUpperCase()," | Atendente:",attendantProvider.toUpperCase());
+ console.log("Cenários:",config.scenarios.length," | Pedidos confirmados serão gravados na tabela normal.");
+ const startedAt=new Date().toISOString();
+ const started=await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.0.0",customerProvider,attendantProvider,scenarioCount:config.scenarios.length,startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
+ const runId=started.runId;
+ if(!runId)throw new Error("Não foi possível abrir a execução no Supabase.");
+ console.log("\nExecução:",runId,"\n");
+ const summary={total:config.scenarios.length,completed:0,passed:0,failed:0,ordersCreated:0,orderFailures:0,totalModelCalls:0,totalLatencyMs:0};
+ let fatal=false;
+ for(let index=0;index<config.scenarios.length;index++){
+  const scenario=config.scenarios[index];
+  console.log("["+String(index+1).padStart(2,"0")+"/"+config.scenarios.length+"] "+scenario.id+" — "+scenario.persona);
+  let session=null,lastCount=0,scenarioError=null,orderId=null;
+  const scenarioStart=Date.now();
+  for(let turn=0;turn<14;turn++){
+   try{
+    session=await call(token,{operation:"step",scenarioId:scenario.id,customerProvider,attendantProvider,session});
+    const trace=session.trace||[];
+    for(const message of trace.slice(lastCount)){
+     const who=message.role==="customer"?"CLIENTE":"PIZZA FLOW";
+     const line=String(message.text||"").replace(/\s+/g," ").slice(0,320);
+     console.log("  "+who+": "+line);
+    }
+    lastCount=trace.length;
+    if(session.done)break;
+   }catch(error){scenarioError=String(error.message||error).slice(0,220);break;}
+  }
+  if(session?.cart?.phase==="confirmed"){
+   try{
+    const created=await call(token,{operation:"create_test_order",runId,scenarioId:scenario.id,cart:session.cart});
+    orderId=created.orderId||null;
+    if(orderId){summary.ordersCreated++;console.log("  PEDIDO NO PAINEL: #"+orderId);}
+   }catch(error){summary.orderFailures++;scenarioError=(scenarioError?scenarioError+"; ":"")+"pedido não persistido: "+String(error.message||error).slice(0,180);console.log("  PEDIDO NÃO GRAVADO: "+String(error.message||error).slice(0,180));}
+  }
+  const calls=session?.calls||{customer:0,attendant:0};
+  summary.totalModelCalls+=(calls.customer||0)+(calls.attendant||0);
+  summary.totalLatencyMs+=session?.elapsedMs||Date.now()-scenarioStart;
+  const grade=session?.grade||{passed:false,failed:["scenario_error"]};
+  const passed=!scenarioError&&grade.passed===true;
+  summary.completed++;if(passed)summary.passed++;else summary.failed++;
+  const result={scenarioId:scenario.id,persona:scenario.persona,passed,reason:session?.reason||"error",error:scenarioError,grade,trace:session?.trace||[],cart:session?.cart||null,calls,elapsedMs:session?.elapsedMs||Date.now()-scenarioStart,orderId,finishedAt:new Date().toISOString()};
+  try{await call(token,{operation:"save_scenario",runId,scenarioId:scenario.id,result});}
+  catch(error){fatal=true;console.log("  ERRO AO SALVAR RELATÓRIO: "+String(error.message||error));}
+  console.log("  RESULTADO: "+(passed?"APROVADO":"FALHOU")+" | chamadas "+((calls.customer||0)+(calls.attendant||0))+" | "+Math.round(result.elapsedMs/1000)+"s"+(grade.failed?.length?" | "+grade.failed.join(", "):""));
+  if(fatal)break;
+  await sleep(350);
+ }
+ const finalStatus=fatal?"failed":"completed";
+ summary.finishedAt=new Date().toISOString();
+ summary.averageLatencyMs=summary.completed?Math.round(summary.totalLatencyMs/summary.completed):0;
+ summary.customerProvider=customerProvider;summary.attendantProvider=attendantProvider;
+ try{await call(token,{operation:"finish_run",runId,status:finalStatus,summary});}
+ catch(error){console.log("Aviso: não foi possível fechar o relatório: "+String(error.message||error));}
+ console.log("\n========== RELATÓRIO ==========");
+ console.log("Execução:",runId);
+ console.log("Cenários:",summary.completed+"/"+summary.total);
+ console.log("Aprovados:",summary.passed," | Falhas:",summary.failed);
+ console.log("Pedidos criados:",summary.ordersCreated," | Pedidos recusados:",summary.orderFailures);
+ console.log("Chamadas de IA:",summary.totalModelCalls);
+ console.log("Latência média por cenário:",Math.round(summary.averageLatencyMs/1000)+"s");
+ console.log("Relatório e transcrições salvos no Supabase.");
+ console.log("Pedidos de teste identificados internamente e visíveis no painel.");
+ console.log("Nenhuma mensagem WhatsApp enviada; estoque e impressão física não são acionados.");
+ console.log("\nPara apagar somente os pedidos e o relatório desta execução:");
+ console.log("node pizza-flow-lab.mjs --cleanup "+runId);
+}
+main().catch(error=>{console.error("\nERRO:",String(error.message||error));exit(1)});

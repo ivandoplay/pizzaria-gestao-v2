@@ -2102,20 +2102,22 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  // instruction. Do not reopen the cart or repeat the same operational question.
  // Deterministic removals take precedence over catalog browse or beverage upsell.
  const removalText=norm(text);
- const removalEvidence=(String(text||"").match(/\\b(?:tira|tire|retira|retire|remove|remova|cancela|cancele|nao quero mais|nao quero)\\b[^.!?]*/i)||[])[0]||removalText;\n const targetText=removalEvidence.replace(/[,;]\\s*(?:fica so|fica apenas|mantem|deixa so|somente)\\b.*$/i,"");\n const removalRequested=/\b(?:tira|tire|retira|retire|remove|remova|cancela|cancele|nao quero mais|nao quero)\b/.test(targetText);
- if(cart.phase!=="confirmed"&&cart.items.length&&removalRequested){
+ const removalMatch=String(text||"").match(/\b(?:tira|tire|tirar|retira|retire|remove|remova|cancela|cancele)\s+(?:(?:a|o|as|os)\s+)?(?:pizza|bebida|coca|refrigerante|calabresa|margherita|portuguesa|quatro queijos|media|grande|pequena)\b[^.!?]*/i)
+  ||String(text||"").match(/\bnao quero (?:mais )?(?:nenhuma )?(?:bebida|coca(?:-cola)?|refrigerante)\b[^.!?]*/i);
+ const targetText=norm((removalMatch?.[0]||"").replace(/[,;]\s*(?:fica so|fica apenas|mantem|deixa so|somente)\b.*$/i,""));
+ if(cart.phase!=="confirmed"&&cart.items.length&&removalMatch){
   const beverageItems=cart.items.filter(item=>state.products.find(p=>p.id===item.product)?.category==="Bebida");
   const pizzaItems=cart.items.filter(item=>state.products.find(p=>p.id===item.product)?.category==="Pizza");
-  const removeAllDrinks=/\b(?:nao quero (?:mais )?(?:nenhuma )?(?:bebida|coca)|sem bebidas?|tira(?:r)? (?:todas? as )?bebidas?|remove(?:r)? (?:todas? as )?bebidas?)\b/.test(removalText);
+  const removeAllDrinks=/\b(?:nao quero (?:mais )?(?:nenhuma )?(?:bebida|coca)|sem bebidas?|tira(?:r)? (?:todas? as )?bebidas?|remove(?:r)? (?:todas? as )?bebidas?)\b/.test(targetText);
   let targets=[];
-  if(beverageItems.length&&(/\b(?:coca|coca cola|bebida|refrigerante)\b/.test(removalText)||removeAllDrinks)){
+  if(beverageItems.length&&(/\b(?:coca|coca cola|bebida|refrigerante)\b/.test(targetText)||removeAllDrinks)){
    const named=beverageItems.filter(item=>{const product=state.products.find(p=>p.id===item.product);return product&&mentioned(product,targetText,state)});
    targets=removeAllDrinks?beverageItems:named.length===1?named:beverageItems.length===1?beverageItems:[];
   }
   if(!targets.length&&pizzaItems.length){
    const named=pizzaItems.filter(item=>{
     const flavors=(item.flavors?.length?item.flavors:[item.product]).map(id=>state.products.find(p=>p.id===id)).filter(Boolean);
-    const flavorMatch=flavors.some(p=>mentioned(p,removalText,state));
+    const flavorMatch=flavors.some(p=>mentioned(p,targetText,state));
     const size=state.pizzaSizes.find(z=>z.code===item.size);
     const sizeMatch=!size||new RegExp("\\b"+norm(size.name)+"\\b").test(targetText);
     return flavorMatch&&sizeMatch;
@@ -2126,18 +2128,14 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
    const ids=new Set(targets.map(item=>item.lineId));
    const next={...cart,items:cart.items.filter(item=>!ids.has(item.lineId)),pendingDrink:false,offered:true,awaiting:"",quote:null,phase:"collect",lastQuestion:""};
    delete next.drinkList;next.optionsContext=null;
-   const modeMatches=[...new Set([/\b(?:retirada|retirar|retiro|buscar|pegar|balcao|balc[aã]o)\b/i.test(removalText)?"pickup":null,/\b(?:entrega|entregar|delivery)\b/i.test(removalText)?"delivery":null,/\b(?:comer|consumir|consumo) (?:no local|aqui|na pizzaria|no estabelecimento)\b/i.test(removalText)?"dine_in":null].filter(Boolean))];
+   const fullText=norm(text);
+   const modeMatches=[...new Set([/\b(?:retirada|retirar|retiro|buscar|pegar|balcao|balc[aã]o)\b/.test(fullText)?"pickup":null,/\b(?:entrega|entregar|delivery)\b/.test(fullText)?"delivery":null,/\b(?:comer|consumir|consumo) (?:no local|aqui|na pizzaria|no estabelecimento)\b/.test(fullText)?"dine_in":null].filter(Boolean))];
    if(modeMatches.length===1)applyMode(next,modeMatches[0]);
-   const nameMatch=/(?:meu nome (?:e|é)|me chamo|nome(?:\\s*(?:e|é|:))?)\\s+([\\p{L}][\\p{L}'-]*(?:\\s+[\\p{L}][\\p{L}'-]*){0,4})/iu.exec(String(text||""));
+   const nameMatch=/(?:meu nome (?:e|é)|me chamo|nome(?:\s*(?:e|é|:))?)\s+([\p{L}][\p{L}'-]*(?:\s+[\p{L}][\p{L}'-]*){0,4})/iu.exec(String(text||""));
    if(nameMatch)next.customer=nameMatch[1].trim();
    return {...finishSelection(state,next,targets.length===1?"Removi o item solicitado do pedido.":"Removi os itens solicitados do pedido."),rule:"deterministic_cart_item_removal",fallback:false,provider:null,modelUsed:false};
   }
  }
- // A conversational close is terminal until the customer starts a genuinely new topic.
- const closeConversation=/\b(?:pode encerrar(?: por aqui)?|pode fechar(?: por aqui)?|pode finalizar por aqui|era isso|so isso|obrigad[oa](?:,? era isso)?|valeu,? era isso)\b/i.test(norm(text));
- const newConversationIntent=/\b(?:quanto|qual|quais|aceita|tem|horario|funcionamento|preco|valor|cardapio|entrega|retirada|pix|pedido|quero|queria|gostaria|vou pedir|adiciona|inclui)\b/i.test(norm(text));
- if(cart.closed){if(newConversationIntent||String(text||"").includes("?"))delete cart.closed;else return {cart,reply:"",silent:true,preserveQuestion:true,rule:"deterministic_conversation_closed",fallback:false,provider:null,modelUsed:false};}
- if(!cart.items.length&&!cart.support?.active&&closeConversation){cart.closed=true;return {cart,reply:"Tudo bem! Se precisar, é só chamar.",preserveQuestion:true,rule:"deterministic_conversation_close",fallback:false,provider:null,modelUsed:false};}
  const previousGoodbye=/\b(?:obrigado pelo contato|se precisar de algo mais.{0,30}chamar|pode encerrar por aqui mesmo)\b/i.test(norm(cart.lastReply||""));
  const shortAcknowledgement=/^(?:sim|ok|certo|beleza|obrigad[oa]|valeu|ta bom|tudo bem)[.! ]*$/i.test(norm(text));
  if(previousGoodbye&&shortAcknowledgement){

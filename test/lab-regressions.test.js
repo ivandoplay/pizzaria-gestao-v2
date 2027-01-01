@@ -312,3 +312,23 @@ test("info: encerramento informativo não reinicia a conversa",async()=>{
  assert.equal(second.rule,"deterministic_conversation_closed");
 });
 
+
+
+test("address_recovery: corrige o número depois de o cliente informar endereço sem número",async()=>{
+ const state=seed();
+ const cart={items:[{lineId:"i1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"Ana Teste",address:"Rua das Flores",zone:"Centro",method:"Pix",mode:"delivery",phase:"collect",quote:null,offered:true,awaiting:"number"};
+ const noNumber=await cartTurnAi(state,cart,"Não tem número ainda, mas é na Rua das Flores, Centro.",{provider:"kilo",test_mode:true,history:[]},{});
+ assert.match(noNumber.cart.address,/s\\/n/i);
+ const corrected=await cartTurnAi(state,noNumber.cart,"O número é 25.",{provider:"kilo",test_mode:true,history:[]},{});
+ assert.equal(corrected.cart.address,"Rua das Flores, 25");
+});
+
+test("remove_pizza: pedido para retirar item já removido não apaga o item restante",async()=>{
+ const state=seed();
+ const cart={items:[{lineId:"i1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"Ana Teste",address:"",zone:"",method:"",mode:"",phase:"collect",quote:null,offered:true,awaiting:"mode"};
+ const result=await cartTurnAi(state,cart,"Quero só a pizza grande de calabresa, por favor. Retira a média de quatro queijos.",{provider:"kilo",test_mode:true,history:[]},{});
+ assert.equal(result.cart.items.length,1);
+ assert.equal(result.cart.items[0].lineId,"i1");
+ assert.equal(result.cart.items[0].product,1);
+});
+

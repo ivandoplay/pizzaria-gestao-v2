@@ -2078,6 +2078,36 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   try{cart.quote=quote(state,cart);cart.phase="review";cart.awaiting="review";return {cart,reply:render(cart.quote,cart),preserveQuestion:true,rule:"local_private_data_capture",fallback:false,provider:null,modelUsed:false};}
   catch{return {cart,reply:"Seu nome ficou salvo. Preciso conferir um detalhe do pedido antes de montar o resumo.",preserveQuestion:true,rule:"local_private_data_capture",fallback:false,provider:null,modelUsed:false};}
  }
+ // Ground explicit half-and-half requests before model planning, including elliptical phrasing.
+ const rawOrderText=String(text||""),normalizedOrderText=norm(rawOrderText);
+ const purchaseCue=/\b(?:quero|queria|gostaria|vou querer|adiciona|adicione|coloca|coloque|inclui|inclua|pedir|anota|anote)\b/.test(normalizedOrderText);
+ const halfAndHalf=/\b(?:meio a meio|metade)\b/.test(normalizedOrderText);
+ if(!cart.items.length&&cart.phase!=="confirmed"&&purchaseCue&&halfAndHalf&&!/[?]/.test(rawOrderText)){
+  const flavors=state.products.filter(p=>available(p)&&p.category==="Pizza"&&mentioned(p,rawOrderText,state))
+   .map(p=>({p,at:normalizedOrderText.indexOf(norm(p.name))})).filter(x=>x.at>=0).sort((a,b)=>a.at-b.at);
+  const sizes=sizeOf(state,rawOrderText);
+  if(flavors.length===2&&sizes.length===1){
+   const item={product:flavors[0].p.id,qty:1,size:sizes[0].code,flavors:flavors.map(x=>x.p.id),extras:[],note:""};
+   try{
+    catalogItem(state,item);cart.items=[item];cart.phase="collect";cart.quote=null;cart.pendingPizza=false;cart.selectedSize="";cart.awaiting="";
+    const ack="Anotei sua pizza meio a meio: "+flavors.map(x=>x.p.name).join(" + ")+".";
+    return {...finishSelection(state,cart,ack),rule:"deterministic_half_and_half_capture",fallback:false,provider:null,modelUsed:false};
+   }catch{/* Invalid combinations continue through the validated planner. */}
+  }
+ }
+ // A clear single-pizza request is a catalog action, not a model guess.
+ const simplePizzaRequest=!cart.items.length&&cart.phase!=="confirmed"&&purchaseCue&&/\bpizza\b/.test(normalizedOrderText)&&
+  !/[?]/.test(rawOrderText)&&!halfAndHalf&&!/\b(?:nao|não|sem|troca|troque|substitui|retira|tira|quanto|preco|preço|valor|cardapio|cardápio|coca|refrigerante|bebida)\b/.test(normalizedOrderText);
+ if(simplePizzaRequest){
+  const parsed=pizzaRequest(state,rawOrderText);
+  if(parsed?.item?.flavors?.length===1){
+   try{
+    catalogItem(state,parsed.item);cart.items=[parsed.item];cart.phase="collect";cart.quote=null;cart.pendingPizza=false;cart.selectedSize="";cart.awaiting="";
+    const ack=parsed.item.size?"Anotei sua pizza "+catalogItem(state,parsed.item).name+".":"";
+    return {...finishSelection(state,cart,ack),rule:"deterministic_explicit_pizza_capture",fallback:false,provider:null,modelUsed:false};
+   }catch{/* Leave uncertain catalog cases to the validated planner. */}
+  }
+ }
  // For pickup and dine-in, "pago lá mesmo" describes payment timing, not a
  // payment method. Keep method empty and advance to the server-calculated review.
  if(onsite(cart)&&cart.items.length&&cart.customer&&/^(?:pago (?:la|lá|ai|aí) mesmo|vou pagar (?:la|lá|ai|aí)|pagamento (?:no estabelecimento|na retirada|no balcao|no balc[aã]o)|pago no estabelecimento|pago na retirada|pago no balcao|pago no balc[aã]o|pago quando (?:buscar|retirar))(?:[, ]+(?:ta bom|ok|beleza|certo))?[.! ]*$/i.test(norm(text).replace(/[.!]+$/,"").trim())){
@@ -2106,7 +2136,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   const pizzaNames=state.products.filter(p=>p.active&&p.category==="Pizza"&&(t.includes(norm(p.name))||norm(p.name).split(" ")[0].length>=4&&new RegExp("(?:^|\\s)"+norm(p.name).split(" ")[0]+"(?:$|\\s)").test(t))).map(p=>p.name);
   if(pizzaNames.length>=2)support.details=raw.slice(0,300);
   else if(/\b(?:pedi|solicitei|comprei)\b/.test(t)&&/\b(?:recebi|veio|chegou|entregaram)\b/.test(t))support.details=raw.slice(0,300);
-  if(!support.orderReference){support.awaiting="reference";cart.support=support;return {cart,reply:"Sinto muito que seu pedido tenha vindo errado. Vou verificar a divergência e ajudar por aqui. Qual é o número do pedido?",preserveQuestion:true,rule:"deterministic_order_support_reference",fallback:false,provider:null,modelUsed:false};}
+  if(!support.orderReference){support.awaiting="reference";cart.support=support;return {cart,reply:"Sinto muito que seu pedido tenha vindo errado. Posso entender o que aconteceu e orientar por aqui. Qual é o número do pedido?",preserveQuestion:true,rule:"deterministic_order_support_reference",fallback:false,provider:null,modelUsed:false};}
   if(!support.details){support.awaiting="details";cart.support=support;return {cart,reply:"Encontrei o número "+support.orderReference+". O que você pediu e o que recebeu no lugar?",preserveQuestion:true,rule:"deterministic_order_support_details",fallback:false,provider:null,modelUsed:false};}
   support.awaiting="resolution";cart.support=support;
   // The customer already supplied the order reference and described the mismatch.
@@ -2227,7 +2257,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  const explicitPizzaRequest=cart.phase!=="confirmed"&&!cart.items.length&&explicitPizzaCue&&!/[?]/.test(String(text||""))?pizzaRequest(state,text):null;
  if(explicitPizzaRequest?.item?.flavors?.length>=2&&!explicitPizzaRequest.item.size){
   const item=explicitPizzaRequest.item,next={...cart,items:[item],phase:"collect",quote:null,awaiting:"",pendingPizza:false,selectedSize:""};
-  try{return {...finishSelection(state,next,"Anotei "+(item.size?catalogItem(state,item).name:"sua pizza com "+item.flavors.map(id=>state.products.find(p=>p.id===id)?.name).join(" e "))+"."),rule:"deterministic_explicit_pizza_capture",fallback:false,provider:null,modelUsed:false};}
+  try{return {...finishSelection(state,next,item.size?"Anotei "+catalogItem(state,item).name+".":""),rule:"deterministic_explicit_pizza_capture",fallback:false,provider:null,modelUsed:false};}
   catch{return {cart,reply:"Não consegui validar essa combinação no cardápio. Quais sabores e tamanho você deseja?",preserveQuestion:true,rule:"deterministic_explicit_pizza_clarify",fallback:false,provider:null,modelUsed:false};}
  }
  // Asking for beverage options creates a grounded pending choice instead of relying

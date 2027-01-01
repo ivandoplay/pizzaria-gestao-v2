@@ -446,9 +446,46 @@ test("a false model stock refusal is corrected only when the live catalog confir
  const fetcher=async()=>{calls++;return response(turn("conversation","Não consegui adicionar a pizza grande de calabresa porque o produto está indisponível no momento."));};
  const result=await cartTurn(state,null,"Quero uma pizza grande de calabresa",settings,env,fetcher);
  assert.equal(calls,1);
- assert.equal(result.cart.items.length,1);
- assert.equal(result.cart.items[0].product,1);
- assert.equal(result.cart.items[0].size,"G");
- assert.equal(result.rule,"deterministic_catalog_recovery_after_false_unavailability");
+ assert.equal(result.cart.items.length,0);
+ assert.match(result.reply,/Calabresa.*disponível/i);
+ assert.match(result.reply,/prefere outra opção/i);
+ assert.equal(result.rule,"deterministic_catalog_availability_correction");
  assert.equal(result.modelUsed,true);
+});
+
+
+test("size slice questions are answered from catalog metadata without a provider",async()=>{
+ const result=await cartTurn(seed(),null,"A pizza grande tem quantos pedaços?",settings,env,async()=>{throw new Error("catalog slice answer must not call a provider")});
+ assert.equal(result.reply,"A pizza grande tem 8 pedaços.");
+ assert.equal(result.rule,"deterministic_size_information");
+});
+test("information-only replies do not leave a stale checkout slot on an empty cart",async()=>{
+ const result=await cartTurn(seed(),null,"Aceitam Pix?",settings,env,async()=>response(turn("conversation","Sim, aceitamos Pix. Se quiser fazer um pedido, é só me dizer o que deseja.")));
+ assert.equal(result.cart.items.length,0);
+ assert.equal(result.cart.awaiting,"");
+});
+test("asking about drinks preserves a direct payment choice stated in the same message",async()=>{
+ const state=seed();state.products.find(p=>p.id===10).price=1800;
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"Ana Teste",address:"Rua das Flores, 25",zone:"Centro",method:"",mode:"delivery",phase:"collect",awaiting:"",offered:true};
+ const menu=await cartTurn(state,stored,"Pix na entrega. Tem bebida? Quais opções vocês têm?",settings,env,async()=>{throw new Error("drink menu should be local")});
+ assert.equal(menu.cart.method,"Pix");
+ assert.equal(menu.cart.pendingDrink,true);
+ const chosen=await cartTurn(state,menu.cart,"Coca-Cola 2 L",settings,env,async()=>{throw new Error("drink choice should be local")});
+ assert.equal(chosen.cart.method,"Pix");
+ assert.equal(chosen.cart.phase,"review");
+ assert.match(chosen.reply,/Posso confirmar/i);
+ assert.doesNotMatch(chosen.reply,/Como prefere pagar/i);
+});
+test("support follow-up does not imply an unavailable return or resolution",async()=>{
+ const stored={items:[],phase:"collect",support:{active:true,orderReference:"1234",details:"Pedi calabresa, mas veio frango.",awaiting:"resolution"}};
+ const result=await cartTurn(seed(),stored,"Obrigado por reconhecer. Fico por aqui aguardando o retorno.",settings,env,async()=>{throw new Error("support limit clarification should be local")});
+ assert.equal(result.rule,"deterministic_order_support_limit_clarification");
+ assert.match(result.reply,/não consigo.*acompanhar um retorno/i);
+});
+test("fulfillment and customer name are asked in separate turns",async()=>{
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"",address:"",zone:"",method:"",mode:"",phase:"collect",awaiting:"",offered:true};
+ const result=await cartTurn(seed(),stored,"Quero uma pizza grande de calabresa",settings,env,async()=>response(turn("conversation","Perfeito! Vai ser entrega, retirada ou consumo no local? E qual seu nome?")));
+ assert.equal(result.rule,"deterministic_single_slot_prompt");
+ assert.match(result.reply,/entrega.*retirada.*consumo no local/i);
+ assert.doesNotMatch(result.reply,/nome/i);
 });

@@ -393,7 +393,8 @@ test("pickup review omits payment when the customer did not choose a method",asy
   {name:"checkout.set_details",arguments:{fields:{mode:"pickup",customer:"Ana Teste"},evidence:"retirar no balcão, nome Ana Teste"}}
  ]));};
  const result=await cartTurn(state,null,"Quero Coca-Cola 350 ml, retirar no balcão, nome Ana Teste",settings,env,fetcher);
- assert.equal(calls,1);
+ assert.equal(calls,0);
+ assert.equal(result.rule,"deterministic_compound_checkout_capture");
  assert.equal(result.cart.phase,"review");
  assert.match(result.reply,/Retirada no balcão/);
  assert.doesNotMatch(result.reply,/Pagamento/);

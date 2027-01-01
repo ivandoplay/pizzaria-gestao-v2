@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { cartTurnAi as cartTurn } from "../supabase/functions/_shared/cart.js";
 import { seed } from "../supabase/functions/_shared/core.js";
+import { buildTurnContext } from "../supabase/functions/_shared/orchestrator.js";
 
 const settings={provider:"nvidia",model:"nvidia/nemotron-3.5-super-vl-120b-a12b",agent_ops:true,test_mode:true,upsell:true,history:[],hours:{},instructions:"Somente simulação."};
 const env={NVIDIA_API_KEY:"test-key",NVIDIA_MODEL:settings.model};
@@ -622,4 +623,36 @@ test("an incomplete two-flavor pizza is acknowledged only once before asking its
  assert.equal(result.cart.items[0].size,null);
  assert.equal((result.reply.match(/Anotei/gi)||[]).length,1);
  assert.match(result.reply,/Qual tamanho da pizza você prefere/i);
+});
+
+
+test("delivery address parsing does not mistake the final r of entregar for a street abbreviation",async()=>{
+ const state=seed();
+ const stored={items:[{lineId:"i1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"",address:"",zone:"",method:"",mode:"",phase:"collect",awaiting:"mode",offered:true};
+ const result=await cartTurn(state,stored,"Quero entregar. Rua das Flores 25, Centro. Nome Jefferson Teste. Pagamento Pix na entrega.",settings,env,async()=>{throw Error("checkout details should be captured locally")});
+ assert.equal(result.cart.address,"Rua das Flores 25");
+ assert.equal(result.cart.zone,"Centro");
+ assert.equal(result.cart.customer,"Jefferson Teste");
+ assert.equal(result.cart.method,"Pix");
+ assert.equal(result.cart.mode,"delivery");
+ assert.equal(result.cart.phase,"review");
+});
+
+test("a side question about Pix does not repeat the pending pizza-size question",async()=>{
+ const state=seed();
+ const stored={items:[{lineId:"i1",product:1,qty:1,size:null,flavors:[1],extras:[],note:""}],customer:"",address:"",zone:"",method:"",mode:"",phase:"collect",awaiting:"size",offered:true,lastQuestion:"Qual tamanho da pizza você prefere?"};
+ const result=await cartTurn(state,stored,"Aceita Pix?",settings,env,async()=>{throw Error("grounded side question should not need a model")});
+ assert.equal(result.rule,"deterministic_side_question");
+ assert.match(result.reply,/Pix/);
+ assert.doesNotMatch(result.reply,/Qual tamanho/i);
+ assert.equal(result.cart.items[0].size,null);
+ assert.equal(result.cart.awaiting,"size");
+});
+
+test("support details are included in the bounded model context without exposing unrelated identity data",()=>{
+ const context=buildTurnContext(seed(),{items:[],phase:"collect",support:{active:true,awaiting:"resolution",orderReference:"1234",details:"Pedi calabresa, mas veio frango",closed:false},customer:"Ana Teste",address:"Rua das Flores 25"},"Já expliquei a divergência.",{history:[]});
+ assert.deepEqual(context.cart.support,{active:true,awaiting:"resolution",orderReference:"1234",details:"Pedi calabresa, mas veio frango",closed:false});
+ assert.equal(context.cart.hasCustomer,true);
+ assert.equal(context.cart.hasAddress,true);
+ assert.doesNotMatch(JSON.stringify(context.cart),/Ana Teste|Rua das Flores 25/);
 });

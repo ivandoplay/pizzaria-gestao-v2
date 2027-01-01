@@ -2936,6 +2936,31 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
  const checkoutContinuation=currentCart.items.length&&/\b(?:retirar|retirada|entrega|nome|confirmar|confirma|cancelar|tira|remove|troco|pix|dinheiro|sem bebida|nao obrigado|obrigad[oa])\b/.test(norm(text));
  const browse=checkoutContinuation?null:catalogBrowse(state,text);
  if(browse!==null){const menuImage=/\bcard[aá]pio\b/.test(norm(text));return {cart:currentCart,reply:browse,catalogAnswer:true,sendMenuImage:menuImage,preserveQuestion:!!(currentCart.items.length||currentCart.pendingPizza||currentCart.pendingDrink||currentCart.phase==="review"||currentCart.phase==="confirmed"),rule:menuImage?"deterministic_menu_request":"catalog_browse",fallback:false,provider:null,modelUsed:false};}
+ // Capture only fully specified, unambiguous first-turn catalog items locally.
+ // This is order parsing, not a conversational fallback: social turns still require AI.
+ const rawInitial=String(text||"");
+ if(!currentCart.items.length&&currentCart.phase!=="confirmed"&&!rawInitial.includes("?")){
+  const requestedMode=/\b(?:comer|consumir|consumo) (?:no local|aqui|na pizzaria|no estabelecimento)\b/i.test(norm(rawInitial))?"dine_in":/\b(?:retirada|retirar|retiro|buscar|pegar|balcao|balc[aã]o)\b/i.test(norm(rawInitial))?"pickup":/\b(?:entrega|entregar|delivery)\b/i.test(norm(rawInitial))?"delivery":null;
+  const pizzaClause=rawInitial.split(/\s+(?:e\s+)?(?:quero|para|vou)\s+(?:comer|consumir)\b/i)[0].trim();
+  const parsedPizza=pizzaRequest(state,pizzaClause);
+  if(parsedPizza?.item?.size&&parsedPizza.item.flavors?.length===1){
+   const next={...currentCart,items:[parsedPizza.item],mode:requestedMode||"",phase:"collect",quote:null,offered:false};
+   return {...finishSelection(state,next,"Anotei "+catalogItem(state,parsedPizza.item).name+"."),rule:"deterministic_explicit_pizza_capture",fallback:false,provider:null,modelUsed:false};
+  }
+  const t=norm(rawInitial);
+  const drinkCue=/\b(?:quero|queria|gostaria|vou querer|me ve|me manda|adiciona|adicione|coloca|inclui|anota|anote)\b/.test(t);
+  const coca=/\bcoca(?:[ -]?cola)?\b/.test(t);
+  const volume=t.match(/\b(350)\s*ml\b|\b(2)\s*(?:l|litros?)\b|\bdois\s*litros?\b/);
+  if(drinkCue&&coca&&volume){
+   const ml=volume[1]?350:2000;
+   const matches=state.products.filter(p=>available(p)&&p.category==="Bebida"&&/coca/i.test(p.name)&&((ml===350&&/\b350\s*ml\b/i.test(p.name))||(ml===2000&&/\b2\s*l\b/i.test(p.name))));
+   if(matches.length===1){
+    const next={...currentCart,items:[{product:matches[0].id,qty:1,size:null,extras:[]}],mode:requestedMode||"",phase:"collect",quote:null,offered:true};
+    return {...finishSelection(state,next,"Adicionei "+matches[0].name+" — "+br(matches[0].price)+"."),rule:"deterministic_explicit_drink_capture",fallback:false,provider:null,modelUsed:false};
+   }
+  }
+ }
+
  const history=Array.isArray(settings.history)?settings.history:[];
  const priorUser=[...history].reverse().find(x=>x?.role==="user"||x?.role==="customer");
  if(priorUser&&norm(priorUser.text||priorUser.content||"")===norm(text)&&currentCart.items.length&&currentCart.phase!=="confirmed"&&!(currentCart.phase==="review"&&currentCart.quote&&reviewYes(text))&&!currentCart.correction&&!currentCart.editPizza){
@@ -2951,15 +2976,6 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
  try{
   const result=await aiOnlyTurn(state,stored,text,{...settings,agent_ops:true},env,fetcher);
   if(result?.rule==="deterministic_fulfillment_capture"&&norm(text).includes("obrigado")&&norm(text).includes("local")){result.rule="deterministic_fulfillment_clause_capture";if(result.cart?.mode==="dine_in"&&!/consumo no local/i.test(result.reply||""))result.reply="Perfeito, anotei o consumo no local. "+(result.reply||"Qual é o seu nome?");}
-  if(result?.rule==="ai_provider_unavailable"){
-   try{
-    const local=await cartTurnInternal(state,stored,text,{...settings,agent_ops:false,ai_policy:{...(settings.ai_policy||{}),semantic:false},customerMemory:null,syntheticMemory:false},env,async()=>{throw Error("LOCAL_PROVIDER_OUTAGE_RECOVERY")});
-    const before=JSON.stringify(stored||empty()),after=JSON.stringify(local?.cart||stored||empty());
-    if(local&&local.fallback!==true&&local.rule!=="ai_provider_unavailable"&&local.reply&&after!==before){
-     return {...local,rule:"deterministic_provider_outage_recovery",fallback:false,provider:null,modelUsed:false};
-    }
-   }catch{}
-  }
   return result?.provider&&result.provider!==settings.provider?{...result,fallback:true}:result;
  }catch(error){
   console.warn("PF_AI_ONLY_RUNTIME_FAILED",String(error?.message||"unknown").slice(0,180));

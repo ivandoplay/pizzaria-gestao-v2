@@ -2222,7 +2222,6 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   }else if(!support.details&&(ordered||received)){
    support.detailContext=detailContext;
   }
-  console.warn("PF_SUPPORT_SLOT_STATE",JSON.stringify({active:supportActive,hasSupport:!!cart.support,hasReference:!!support.orderReference,hasDetails:!!support.details,hasFragment:!!support.detailContext,awaiting:support.awaiting||null}));
   if(!support.orderReference){support.awaiting="reference";cart.support=support;return {cart,reply:"Sinto muito que seu pedido tenha vindo errado. Vou entender o que aconteceu e explicar com clareza o que consigo orientar por aqui. Qual é o número do pedido?",preserveQuestion:true,rule:"deterministic_order_support_reference",fallback:false,provider:null,modelUsed:false};}
   if(!support.details){
    support.awaiting="details";
@@ -2244,6 +2243,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
    support.awaiting="resolution";cart.support=support;
    return {cart,reply:"Só para não te deixar esperando: não consigo consultar o pedido nem acompanhar um retorno por aqui. Também não consigo confirmar ou executar uma correção. Posso orientar com base nas informações que você me passar.",preserveQuestion:true,rule:"deterministic_order_support_limit_clarification",fallback:false,provider:null,modelUsed:false};
   }
+  support.awaiting="resolution";cart.support=support;
   const supportSettings={...settings,instructions:String(settings.instructions||"")+"\nSUPORTE DE PEDIDO: o cliente já informou o número e descreveu a divergência. Não solicite foto, comprovante ou transferência humana. Não afirme que consultou, registrou ou resolveu algo. Reconheça o relato, seja transparente sobre limitações e faça no máximo uma pergunta útil, se realmente necessária."};
   let supportDecision=null;
   try{supportDecision=await interpretTurn(state,cart,text,supportSettings,env,fetcher);}catch{}

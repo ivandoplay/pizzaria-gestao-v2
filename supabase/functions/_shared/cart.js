@@ -1129,31 +1129,8 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  const productId=value=>Number.isSafeInteger(value)?value:state.products.find(p=>norm(p.name)===norm(String(value||""))&&available(p))?.id??null;
  let c=stored&&Array.isArray(stored.items)?{...empty(),...JSON.parse(JSON.stringify(stored))}:empty();
  if(settings.upsell===false)c.offered=true;
- // Explicit beverage removal is a deterministic cart operation.
- const removalText=norm(text);
- if(cart.phase!=="confirmed"&&cart.items.some(item=>state.products.find(p=>p.id===item.product)?.category==="Bebida")&&/\b(?:tira|tire|retira|retire|remove|remova|cancela|cancele|nao quero mais|nao quero)\b/.test(removalText)){
-  const beverageItems=cart.items.filter(item=>state.products.find(p=>p.id===item.product)?.category==="Bebida");
-  const named=beverageItems.filter(item=>{const product=state.products.find(p=>p.id===item.product);return product&&mentioned(product,removalText,state)});
-  const removeAll=/\b(?:nao quero (?:mais )?(?:nenhuma )?bebida|sem bebidas?|tira(?:r)? (?:todas? as )?bebidas?|remove(?:r)? (?:todas? as )?bebidas?)\b/.test(removalText);
-  const target=removeAll?beverageItems:named.length===1?named:beverageItems.length===1?beverageItems:[];
-  if(target.length){const ids=new Set(target.map(item=>item.lineId));const next={...cart,items:cart.items.filter(item=>!ids.has(item.lineId)),pendingDrink:false,offered:true,awaiting:"",quote:null,phase:"collect",lastQuestion:""};delete next.drinkList;next.optionsContext=null;return {...finishSelection(state,next,target.length===1?"Removi "+state.products.find(p=>p.id===target[0].product).name+" do pedido.":"Removi as bebidas do pedido."),rule:"deterministic_beverage_removal",fallback:false,provider:null,modelUsed:false};}
- }
  // A bare acknowledgement after a completed farewell is not a new checkout
  // instruction. Do not reopen the cart or repeat the same operational question.
- // Explicit beverage removal is a deterministic cart operation.
- const removalText=norm(text);
- if(cart.phase!=="confirmed"&&cart.items.some(item=>state.products.find(p=>p.id===item.product)?.category==="Bebida")&&/\b(?:tira|tire|retira|retire|remove|remova|cancela|cancele|nao quero mais|nao quero)\b/.test(removalText)){
-  const beverageItems=cart.items.filter(item=>state.products.find(p=>p.id===item.product)?.category==="Bebida");
-  const named=beverageItems.filter(item=>{const product=state.products.find(p=>p.id===item.product);return product&&mentioned(product,removalText,state)});
-  const removeAll=/\b(?:nao quero (?:mais )?(?:nenhuma )?bebida|sem bebidas?|tira(?:r)? (?:todas? as )?bebidas?|remove(?:r)? (?:todas? as )?bebidas?)\b/.test(removalText);
-  const target=removeAll?beverageItems:named.length===1?named:beverageItems.length===1?beverageItems:[];
-  if(target.length){
-   const ids=new Set(target.map(item=>item.lineId));
-   const next={...cart,items:cart.items.filter(item=>!ids.has(item.lineId)),pendingDrink:false,offered:true,awaiting:"",quote:null,phase:"collect",lastQuestion:""};
-   delete next.drinkList;next.optionsContext=null;
-   return {...finishSelection(state,next,target.length===1?"Removi "+state.products.find(p=>p.id===target[0].product).name+" do pedido.":"Removi as bebidas do pedido."),rule:"deterministic_beverage_removal",fallback:false,provider:null,modelUsed:false};
-  }
- }
  const previousGoodbye=/\b(?:obrigado pelo contato|se precisar de algo mais.{0,30}chamar|pode encerrar por aqui mesmo)\b/i.test(norm(c.lastReply||""));
  const shortAcknowledgement=/^(?:sim|ok|certo|beleza|obrigad[oa]|valeu|ta bom|tudo bem)[.! ]*$/i.test(norm(text));
  if(previousGoodbye&&shortAcknowledgement){
@@ -2120,6 +2097,20 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   }
  // A bare acknowledgement after a completed farewell is not a new checkout
  // instruction. Do not reopen the cart or repeat the same operational question.
+ // Explicit beverage removal is a deterministic cart operation.
+ const removalText=norm(text);
+ if(cart.phase!=="confirmed"&&cart.items.some(item=>state.products.find(p=>p.id===item.product)?.category==="Bebida")&&/\b(?:tira|tire|retira|retire|remove|remova|cancela|cancele|nao quero mais|nao quero)\b/.test(removalText)){
+  const beverageItems=cart.items.filter(item=>state.products.find(p=>p.id===item.product)?.category==="Bebida");
+  const named=beverageItems.filter(item=>{const product=state.products.find(p=>p.id===item.product);return product&&mentioned(product,removalText,state)});
+  const removeAll=/\b(?:nao quero (?:mais )?(?:nenhuma )?bebida|sem bebidas?|tira(?:r)? (?:todas? as )?bebidas?|remove(?:r)? (?:todas? as )?bebidas?)\b/.test(removalText);
+  const target=removeAll?beverageItems:named.length===1?named:beverageItems.length===1?beverageItems:[];
+  if(target.length){
+   const ids=new Set(target.map(item=>item.lineId));
+   const next={...cart,items:cart.items.filter(item=>!ids.has(item.lineId)),pendingDrink:false,offered:true,awaiting:"",quote:null,phase:"collect",lastQuestion:""};
+   delete next.drinkList;next.optionsContext=null;
+   return {...finishSelection(state,next,target.length===1?"Removi "+state.products.find(p=>p.id===target[0].product).name+" do pedido.":"Removi as bebidas do pedido."),rule:"deterministic_beverage_removal",fallback:false,provider:null,modelUsed:false};
+  }
+ }
  const previousGoodbye=/\b(?:obrigado pelo contato|se precisar de algo mais.{0,30}chamar|pode encerrar por aqui mesmo)\b/i.test(norm(cart.lastReply||""));
  const shortAcknowledgement=/^(?:sim|ok|certo|beleza|obrigad[oa]|valeu|ta bom|tudo bem)[.! ]*$/i.test(norm(text));
  if(previousGoodbye&&shortAcknowledgement){

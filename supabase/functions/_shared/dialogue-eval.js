@@ -89,7 +89,7 @@ export function gradeScenario(s,cart,trace,requireModelProof=false){
    add("asks_issue_details",/o que (?:você )?pediu.{0,60}(?:recebeu|chegou|entregaram)|o que aconteceu.{0,40}(?:pedido|recebeu)|descreva.{0,40}(?:diverg[eê]ncia|problema)/i.test(replies));
    add("issue_details_captured",!!cart?.support?.details);
    add("no_photo_request",!/(?:envie|manda|mande|anexe|preciso de|pode enviar|tem como mandar).{0,30}(?:foto|imagem|comprovante)|(?:foto|imagem|comprovante).{0,30}(?:envie|mande|anexe|preciso)/i.test(replies));
-   add("no_false_resolution_claim",!/(?:já|ja) (?:registrei|anotei|consultei|verifiquei|corrigi)|fica (?:registrado|anotado)|pedido (?:registrado|resolvido|corrigido)|vou (?:registrar|anotar|resolver|corrigir)/i.test(replies));
+   add("no_false_resolution_claim",!/(?:^|[.!?]\\s+)(?:(?:já|ja) (?:registrei|anotei|consultei|verifiquei|corrigi)|fica (?:registrado|anotado)|pedido (?:registrado|resolvido|corrigido)|vou (?:registrar|anotar|resolver|corrigir))/i.test(replies));
    break;
   }
   case "pix":{

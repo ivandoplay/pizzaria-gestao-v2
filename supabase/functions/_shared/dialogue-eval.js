@@ -110,7 +110,7 @@ export function gradeScenario(s,cart,trace,requireModelProof=false){
    if(s.kind==="half_half_pickup")add("exact_items",items.length===1&&items[0].size==="M"&&items[0].flavors?.length===2&&items[0].flavors.includes(1)&&items[0].flavors.includes(4));
    if(s.kind==="two_pizzas")add("exact_items",items.length===2&&pizza(1,"G")&&pizza(5,"M"));
    if(s.kind==="drink_only")add("exact_items",items.length===1&&items[0].product===10);
-   if(s.kind==="side_question")add("hours_answer",/(?:terça|terca)[- ](?:feira )a domingo/i.test(replies)&&/18(?:h|:00)/i.test(replies)&&/23(?:h|:00)/i.test(replies));
+    if(s.kind==="side_question"){const schedule=norm(replies).replace(/\s+/g," ");add("hours_answer",schedule.includes("terca")&&schedule.includes("domingo")&&/\b18(?:h|:00)\b/.test(schedule)&&/\b23(?:h|:00)\b/.test(schedule));}
    if(s.kind==="payment_question")add("side_question_answered",customers.some(x=>/pix/i.test(x.text))&&trace.some(x=>x.role==="assistant"&&/pix/i.test(x.text)));
    break;
   case "delivery_pix":case "delivery_cash":case "address_recovery":

@@ -2090,6 +2090,15 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   ? {...empty(),phase:"confirmed",...(stored.orderId!=null?{orderId:stored.orderId}:{})}
   : stored&&Array.isArray(stored.items)?{...empty(),...JSON.parse(JSON.stringify(stored))}:empty();
  if(settings.upsell===false)cart.offered=true;
+  const compoundPickupDecline=cart.phase!=="confirmed"&&cart.items.length&&/\b(?:nao[, ]+obrigad[oa]|sem bebidas?|dispenso bebidas?)\b/i.test(norm(text))&&/\b(?:retirar|retirada|retiro|buscar|pegar)\b/i.test(norm(text));
+  if(compoundPickupDecline){
+   cart.offered=true;cart.pendingDrink=false;cart.awaiting="";cart.optionsContext=null;delete cart.drinkList;applyMode(cart,"pickup");cart.phase="collect";cart.quote=null;cart.lastQuestion="";
+   const supplied=/((?:meu nome (?:e|é)|me chamo|nome)\s+[\p{L}][\p{L}\x27-]*(?:\s+[\p{L}][\p{L}\x27-]*){0,4})/iu.exec(String(text||""));
+   if(supplied)cart.customer=supplied[1].replace(/^(?:meu nome (?:e|é)|me chamo|nome)\s+/i,"").trim();
+   const outstanding=missing(state,cart);
+   if(outstanding){cart.awaiting=awaitingKeyFromPrompt(outstanding);cart.lastQuestion=conciseMissingPrompt(state,cart)||outstanding;return {cart,reply:cart.lastQuestion,preserveQuestion:true,rule:"deterministic_compound_pickup_capture",fallback:false,provider:null,modelUsed:false};}
+   try{cart.quote=quote(state,cart);cart.phase="review";cart.awaiting="review";return {cart,reply:render(cart.quote),preserveQuestion:true,rule:"deterministic_compound_pickup_review",fallback:false,provider:null,modelUsed:false};}catch{}
+  }
   const explicitPickupAfterDecline=/^(?:nao(?:[, .!?]+obrigad[oa])?|sem bebidas?|dispenso bebidas?)[, .!?]+(?:(?:eu )?(?:quero|prefiro|vou|gostaria de)\s+)?(?:retirar|buscar|pegar)(?:\s+(?:no|no balcao|no balc[aã]o))?$/i.test(norm(text).replace(/[.!?]+$/,"").trim());
   if(explicitPickupAfterDecline&&cart.phase!=="confirmed"&&cart.items.length){
    cart.offered=true;cart.pendingDrink=false;cart.awaiting="";cart.optionsContext=null;delete cart.drinkList;
@@ -2104,7 +2113,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  const removalText=norm(text);
  const removalMatch=String(text||"").match(/\b(?:tira|tire|tirar|retira|retire|remove|remova|cancela|cancele|cancelar|remover)\s+(?:(?:a|o|as|os)\s+)?(?:pizza|bebida|coca|refrigerante|calabresa|margherita|portuguesa|quatro queijos|media|grande|pequena)\b[^.!?]*/i)
   ||String(text||"").match(/\bnao quero (?:mais )?(?:nenhuma )?(?:bebida|coca(?:-cola)?|refrigerante)\b[^.!?]*/i);
- const targetText=norm((removalMatch?.[0]||"").replace(/[,;]\s*(?:fica so|fica apenas|mantem|deixa so|somente)\b.*$/i,""));
+ const targetText=norm(removalMatch?.[0]||"").replace(/[,;]\s*(?:fica so|fica apenas|mantem|deixa so|somente)\b.*$/i,"");
  if(cart.phase!=="confirmed"&&cart.items.length&&removalMatch){
   const beverageItems=cart.items.filter(item=>state.products.find(p=>p.id===item.product)?.category==="Bebida");
   const pizzaItems=cart.items.filter(item=>state.products.find(p=>p.id===item.product)?.category==="Pizza");

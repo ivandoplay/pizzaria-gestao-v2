@@ -2222,6 +2222,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   }else if(!support.details&&(ordered||received)){
    support.detailContext=detailContext;
   }
+  console.warn("PF_SUPPORT_SLOT_STATE",JSON.stringify({active:supportActive,hasSupport:!!cart.support,hasReference:!!support.orderReference,hasDetails:!!support.details,hasFragment:!!support.detailContext,awaiting:support.awaiting||null}));
   if(!support.orderReference){support.awaiting="reference";cart.support=support;return {cart,reply:"Sinto muito que seu pedido tenha vindo errado. Vou entender o que aconteceu e explicar com clareza o que consigo orientar por aqui. Qual é o número do pedido?",preserveQuestion:true,rule:"deterministic_order_support_reference",fallback:false,provider:null,modelUsed:false};}
   if(!support.details){
    support.awaiting="details";

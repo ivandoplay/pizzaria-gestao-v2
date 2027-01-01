@@ -203,3 +203,62 @@ test("avaliador aprova encerramento curto e transparente no suporte",()=>{
   assert.equal(grade.checks.find(x=>x.id==="respects_customer_close").ok,true);
   assert.equal(grade.checks.find(x=>x.id==="concise_support_close").ok,true);
 });
+
+
+test("remove_drink: pedido explícito remove a bebida sem tocar na pizza",async()=>{
+ const state=seed();
+ const cart={items:[
+  {lineId:"pizza-1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:""},
+  {lineId:"drink-1",product:6,qty:1,size:null,flavors:[],extras:[],note:""}
+ ],customer:"Ana Teste",address:"",zone:"",method:"",mode:"pickup",phase:"collect",quote:null,offered:true,awaiting:""};
+ const result=await cartTurnAi(state,cart,"Tira a Coca-Cola do pedido, por favor.",{provider:"kilo",test_mode:true,history:[]},{});
+ assert.deepEqual(result.cart.items.map(x=>x.lineId),["pizza-1"]);
+ assert.equal(result.cart.items.some(x=>x.product===6),false);
+ assert.match(result.reply,/Removi.*Coca-Cola/i);
+});
+
+test("address_recovery: número do imóvel é capturado como slot separado",async()=>{
+ const state=seed();
+ const cart={items:[{lineId:"i1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"Ana Teste",address:"Rua das Flores",zone:"Centro",method:"Pix",mode:"delivery",phase:"collect",quote:null,offered:true,awaiting:"number"};
+ const result=await cartTurnAi(state,cart,"O número é 25.",{provider:"kilo",test_mode:true,history:[]},{});
+ assert.equal(result.cart.address,"Rua das Flores, 25");
+ assert.equal(result.cart.phase,"review");
+ assert.equal(result.cart.quote.total,5300);
+});
+
+test("address_recovery: endereço sem número é aceito quando o cliente informa isso",async()=>{
+ const state=seed();
+ const cart={items:[{lineId:"i1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"Ana Teste",address:"Rua das Flores",zone:"Centro",method:"Pix",mode:"delivery",phase:"collect",quote:null,offered:true,awaiting:"number"};
+ const result=await cartTurnAi(state,cart,"Não tem número ainda.",{provider:"kilo",test_mode:true,history:[]},{});
+ assert.match(result.cart.address,/s\\/n/i);
+ assert.equal(result.cart.phase,"review");
+});
+
+test("size_change: prefixo 'Meu nome é' não é salvo junto ao nome",async()=>{
+ const state=seed();
+ const cart={items:[{lineId:"i1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"",address:"",zone:"",method:"",mode:"pickup",phase:"collect",quote:null,offered:true,awaiting:"name"};
+ const result=await cartTurnAi(state,cart,"Meu nome é Ana Teste.",{provider:"kilo",test_mode:true,history:[]},{});
+ assert.equal(result.cart.customer,"Ana Teste");
+ assert.equal(result.cart.phase,"review");
+});
+
+test("automated_support: encerramento no fim de mensagem composta é respeitado",async()=>{
+ const state=seed();
+ const cart={items:[],phase:"collect",support:{active:true,orderReference:"1234",details:"Pedi calabresa, mas veio frango.",awaiting:"resolution"}};
+ const result=await cartTurnAi(state,cart,"Não, não veio com catupiry. Veio só frango mesmo. Pode encerrar por aqui, obrigado.",{provider:"kilo",test_mode:true,history:[]},{});
+ assert.equal(result.cart.support.closed,true);
+ assert.equal(result.rule,"deterministic_order_support_close");
+ assert.match(result.reply,/encerrar por aqui/i);
+});
+
+test("half_half_pickup: recusa de bebida, retirada e nome na mesma mensagem chegam ao resumo",async()=>{
+ const state=seed();
+ const cart={items:[{lineId:"i1",product:1,qty:1,size:"M",flavors:[1,4],extras:[],note:""}],customer:"",address:"",zone:"",method:"",mode:"",phase:"collect",quote:null,offered:false,awaiting:"upsell",lastQuestion:"Gostaria de acrescentar alguma bebida?"};
+ const result=await cartTurnAi(state,cart,"Não, obrigado. Quero retirar no balcão, nome Ana Teste. Pode confirmar?",{provider:"kilo",test_mode:true,history:[]},{});
+ assert.equal(result.cart.mode,"pickup");
+ assert.equal(result.cart.customer,"Ana Teste");
+ assert.equal(result.cart.phase,"review");
+ assert.equal(result.cart.quote.total,4800);
+ assert.equal(result.cart.items.length,1);
+});
+

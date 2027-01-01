@@ -48,7 +48,7 @@ test("evaluation does not imply attendee model coverage when rules do all work",
  const providers={settings:{provider:"nvidia",model:"fake"},NVIDIA_API_KEY:"fake",NVIDIA_MODEL:"fake"};
  const fake=async(url)=>{assert.match(url,/integrate\.api\.nvidia/);return {ok:true,json:async()=>({choices:[{message:{content:JSON.stringify({reply:"Quero uma pizza grande de calabresa",order:null})}}]})}};
  const r=await evalStep({scenarioId:"checkout",customerProvider:"nvidia",attendantProvider:"nvidia"},providers,fake);
- assert.equal(r.calls.attendant,2);assert.equal(r.grade.modelCovered,false);assert.deepEqual(r.grade.modelCoverage,{customer:1,attendant:0,attendantHttp:2});
+ assert.equal(r.calls.attendant,3);assert.equal(r.grade.modelCovered,false);assert.deepEqual(r.grade.modelCoverage,{customer:1,attendant:0,attendantHttp:3});
 });
 
 test("multiple factual questions answer both topics without adding items",async()=>{

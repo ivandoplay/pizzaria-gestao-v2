@@ -96,3 +96,19 @@ test("Nemotron chat disables deep thinking and caps generated output for routine
  assert.deepEqual(body.chat_template_kwargs,{enable_thinking:false});
  assert.equal(body.reasoning_effort,"low");
 });
+
+
+test("HTTP JSON helper preserves Retry-After for bounded upstream backoff",async()=>{
+ await assert.rejects(
+  ()=>httpJson("https://provider.invalid",{}, {},async()=>({
+   ok:false,status:429,
+   headers:{get:name=>name.toLowerCase()==="retry-after"?"37":null}
+  })),
+  error=>{
+   assert.equal(error.message,"Provedor HTTP 429");
+   assert.equal(error.status,429);
+   assert.equal(error.retryAfter,"37");
+   return true;
+  }
+ );
+});

@@ -136,7 +136,7 @@ async function main(){
   }
   return 3;
  })();
- if(!Number.isSafeInteger(providerConcurrencyArg)||providerConcurrencyArg<1)throw new Error("Use --provider-concurrency com um inteiro positivo. Padrão: 1.");
+ if(!Number.isSafeInteger(providerConcurrencyArg)||providerConcurrencyArg<1)throw new Error("Use --provider-concurrency com um inteiro positivo. Padrão: 3.");
  const providerIntervalArg=(()=>{
   for(let i=2;i<argv.length;i++){
    if(argv[i]==="--provider-interval-ms")return Number(argv[i+1]);
@@ -144,12 +144,12 @@ async function main(){
   }
   return 1000;
  })();
- if(!Number.isSafeInteger(providerIntervalArg)||providerIntervalArg<0)throw new Error("Use --provider-interval-ms com um inteiro não negativo. Padrão: 8000.");
+ if(!Number.isSafeInteger(providerIntervalArg)||providerIntervalArg<0)throw new Error("Use --provider-interval-ms com um inteiro não negativo. Padrão: 1000.");
  const runProviderLimited=createSemaphore(providerConcurrencyArg,providerIntervalArg);
  console.log("Execução paralela:",concurrency,"cenários ativos; máximo de",providerConcurrencyArg,"chamadas simultâneas e intervalo mínimo de",providerIntervalArg,"ms entre chamadas.");
  if(parallelArg>config.scenarios.length)console.log("Aviso: foram solicitados",parallelArg,"paralelos, mas há apenas",config.scenarios.length,"cenários nesta bateria.");
  const startedAt=new Date().toISOString();
- const started=await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.4.5",customerProvider,attendantProvider,providerChain:{customer:activeCustomerChain,attendant:activeAttendantChain},scenarioCount:config.scenarios.length,parallelism:concurrency,providerConcurrency:providerConcurrencyArg,providerIntervalMs:providerIntervalArg,startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
+ const started=await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.4.6",customerProvider,attendantProvider,providerChain:{customer:activeCustomerChain,attendant:activeAttendantChain},scenarioCount:config.scenarios.length,parallelism:concurrency,providerConcurrency:providerConcurrencyArg,providerIntervalMs:providerIntervalArg,startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
  const runId=started.runId;
  if(!runId)throw new Error("Não foi possível abrir a execução no Supabase.");
  console.log("\nExecução:",runId,"\n");

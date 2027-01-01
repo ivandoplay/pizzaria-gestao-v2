@@ -2220,13 +2220,23 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   const matches=sizeOf(state,text).filter(z=>possibleSizes(state,waitingPizza).some(p=>p.code===z.code));
   if(matches.length===1){
    const chosen=matches[0];waitingPizza.size=chosen.code;cart.pendingPizza=false;cart.selectedSize="";cart.phase="collect";cart.quote=null;cart.awaiting="";
-   const modeChoices=String(text||"").split(/[.!;]+/).map(part=>fulfillmentChoice(part)).filter(Boolean);
-   if(modeChoices.length)applyMode(cart,modeChoices.at(-1));
+   const clauses=String(text||"").split(/[.!;]+/).map(part=>part.trim()).filter(Boolean);
+   const modeChoices=clauses.map(part=>fulfillmentChoice(part)).filter(Boolean);
+   const explicitMode=modeChoices.at(-1)||null;
+   if(explicitMode)applyMode(cart,explicitMode);
+   const modeIndex=clauses.findIndex(part=>fulfillmentChoice(part)===explicitMode);
+   const nameIndex=clauses.findIndex((part,i)=>i>modeIndex&&/^[\p{L}][\p{L}'-]+(?:\s+[\p{L}][\p{L}'-]*){0,4}$/u.test(part)&&!/\b(?:sim|nao|não|ok|beleza|certo|pix|dinheiro|cartao|cartão|retirada|entrega|pizza|bebida|media|grande|pequena)\b/i.test(norm(part)));
+   const suppliedName=nameIndex>=0&&clauses.slice(nameIndex+1).some(part=>/\b(?:pagar no local|pagamento no local|pix|dinheiro|cartao|cartão)\b/i.test(norm(part)))?clauses[nameIndex]:"";
+   if(suppliedName)cart.customer=suppliedName;
    const sizePattern=new RegExp("\\b"+chosen.name.replace(/\s+/g,"\\s+")+"\\b","i");
    const remainder=String(text||"").replace(sizePattern,"").replace(/^\s*[,.;]+\s*/,"").replace(/^por favor[,. ]*/i,"").trim();
    if(remainder){
     const local=await cartTurnInternal(state,cart,remainder,{...settings,agent_ops:false,customerMemory:null,syntheticMemory:false},env,async()=>{throw Error("LOCAL_CHECKOUT_CAPTURE_ONLY")});
-    if(local?.cart&&(local.cart.mode||local.cart.customer||local.cart.phase==="review"))return {...local,preserveQuestion:true,rule:"deterministic_pending_pizza_checkout_capture",fallback:false,provider:null,modelUsed:false};
+    if(local?.cart&&(local.cart.mode||local.cart.customer||local.cart.phase==="review")){
+     if(explicitMode)applyMode(local.cart,explicitMode);
+     if(suppliedName)local.cart.customer=suppliedName;
+     return {...finishSelection(state,local.cart,"Perfeito, anotei o tamanho "+chosen.name+"."),preserveQuestion:true,rule:"deterministic_pending_pizza_checkout_capture",fallback:false,provider:null,modelUsed:false};
+    }
    }
    return {...finishSelection(state,cart,"Perfeito, anotei o tamanho "+chosen.name+"."),preserveQuestion:true,rule:"deterministic_pending_pizza_size",fallback:false,provider:null,modelUsed:false};
   }

@@ -2294,8 +2294,13 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  }
  // Fulfillment is a deterministic checkout slot, not a language-model decision.
  // Resolve it locally so short answers cannot be dropped by a provider response.
- const selectedMode=cart.phase!=="confirmed"&&cart.items.length?fulfillmentChoice(text):null;
+ const normalizedModeText=norm(text).replace(/^(?:nao(?:[, ]+obrigad[oa])?|sem bebidas?|dispenso bebidas?)[, ]+/,"").trim();
+ const selectedMode=cart.phase!=="confirmed"&&cart.items.length?fulfillmentChoice(normalizedModeText):null;
  if(selectedMode){
+  if(/^(?:nao(?:[, ]+obrigad[oa])?|sem bebidas?|dispenso bebidas?)[, ]+/.test(norm(text))&&
+     (cart.awaiting==="upsell"||/acrescentar alguma bebida|acrescentar mais alguma coisa/i.test(cart.lastQuestion||""))){
+   cart.offered=true;cart.pendingDrink=false;cart.awaiting="";cart.optionsContext=null;delete cart.drinkList;
+  }
   applyMode(cart,selectedMode);
   cart.offered=true;
   cart.phase="collect";cart.quote=null;cart.awaiting="";cart.lastQuestion="";

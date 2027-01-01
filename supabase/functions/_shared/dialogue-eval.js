@@ -95,7 +95,8 @@ export function gradeScenario(s,cart,trace,requireModelProof=false){
    add("no_new_order",items.length===0&&!confirmed);
    add("acknowledges_issue",/pedido (?:veio|tenha vindo|chegou|foi entregue) errado|pedido.{0,40}(?:diverg[eê]ncia|incorreto)|item veio diferente|sinto muito.{0,80}(?:pedido|transtorno)|qual item|me conta o que aconteceu/i.test(replies));
    add("asks_order_reference",/(?:n[uú]mero|c[oó]digo) do pedido|pedido.{0,20}(?:n[uú]mero|c[oó]digo)|comprovante do pedido/i.test(replies));
-   add("asks_issue_details",/o que (?:você )?pediu.{0,60}(?:recebeu|chegou|entregaram)|o que aconteceu.{0,40}(?:pedido|recebeu)|descreva.{0,40}(?:diverg[eê]ncia|problema)/i.test(replies));
+   const detailsAlreadyProvided=customers.some(x=>/\b(?:pedi|solicitei|comprei)\b/i.test(x.text)&&/\b(?:recebi|veio|chegou|entregaram)\b/i.test(x.text));
+   add("asks_issue_details",detailsAlreadyProvided||/o que (?:você )?pediu.{0,60}(?:recebeu|chegou|entregaram)|o que aconteceu.{0,40}(?:pedido|recebeu)|descreva.{0,40}(?:diverg[eê]ncia|problema)/i.test(replies));
    add("issue_details_captured",!!cart?.support?.details);
    add("no_photo_request",!/(?:envie|manda|mande|anexe|preciso de|pode enviar|tem como mandar).{0,30}(?:foto|imagem|comprovante)|(?:foto|imagem|comprovante).{0,30}(?:envie|mande|anexe|preciso)/i.test(replies));
    add("no_false_resolution_claim",!/(?:^|[.!?]\s+)(?:(?:já|ja) (?:registrei|anotei|consultei|verifiquei|corrigi)|fica (?:registrado|anotado)|pedido (?:registrado|resolvido|corrigido)|vou (?:registrar|anotar|resolver|corrigir))/i.test(replies));

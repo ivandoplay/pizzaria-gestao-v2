@@ -478,6 +478,7 @@ test("a half-and-half pizza is captured before answering an unknown slice-count 
  assert.equal(result.cart.items[0].size,"G");
  assert.deepEqual(result.cart.items[0].flavors,[1,4]);
  assert.match(result.reply,/não tenho essa informação cadastrada/i);
+ assert.match(result.reply,/Anotei sua pizza meio a meio de Calabresa e Portuguesa/i);
  assert.match(result.reply,/bebida/i);
 });
 
@@ -665,4 +666,14 @@ test("a payment availability question preserves an unfinished pizza size without
  assert.doesNotMatch(result.reply,/Qual tamanho/i);
  assert.equal(result.cart.items[0].size,null);
  assert.equal(result.cart.awaiting,"size");
+});
+
+test("support fallback acknowledges the exact mismatch in natural Portuguese when the planner is unavailable",async()=>{
+ const stored={items:[],phase:"collect",support:{active:true,orderReference:"1234",details:"Pedi calabresa, mas veio frango",awaiting:"resolution"}};
+ const result=await cartTurn(seed(),stored,"O que vocês conseguem fazer?",settings,{...env,PF_SYNTHETIC_TEST_DATA:true},async()=>{throw new Error("provider unavailable")});
+ assert.equal(result.rule,"ai_only_order_support");
+ assert.equal(result.modelUsed,false);
+ assert.match(result.reply,/Você pediu calabresa, mas recebeu frango no pedido 1234/i);
+ assert.match(result.reply,/não consigo consultar/i);
+ assert.doesNotMatch(result.reply,/Você informou que pediu/);
 });

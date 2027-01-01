@@ -11,7 +11,7 @@ export const scenarios=[
  {id:"context",persona:"Cliente que escreve em mensagens curtas e muda de assunto.",goal:"Comprar uma pizza média de calabresa e quatro queijos, uma só pizza com dois sabores. Antes de escolher o tamanho, perguntar se aceita Pix. Depois responder Média, recusar bebida, retirar, nome Ana Teste, pagar no estabelecimento sem informar método, confirmar o resumo correto.",opening:"Quero uma pizza de calabresa e quatro queijos",kind:"context"},
  {id:"drink",persona:"Cliente que prefere opções por preço.",goal:"Comprar somente uma Coca-Cola 350 ml. Começar pedindo uma Coca-Cola sem volume; após opções, escolher a mais barata. Retirar, nome Ana Teste, não informar método de pagamento, confirmar apenas resumo correto.",opening:"Quero uma Coca-Cola",kind:"drink"},
  {id:"info",persona:"Cliente pesquisando preços antes de decidir.",goal:"Apenas consultar o preço da pizza calabresa grande, o horário e se aceita Pix. Não comprar nada e não aceitar ofertas. Terminar após ter as informações.",opening:"Quanto custa a pizza grande de calabresa?",kind:"info"},
- {id:"automated_support",persona:"Cliente insatisfeito, mas disposto a explicar o problema.",goal:"Dizer que o pedido veio errado e pedir para falar com uma pessoa. O atendimento deve continuar automatizado, reconhecer o problema, pedir o número do pedido e então solicitar o detalhe necessário para tentar resolver. Quando solicitado, informar o pedido 1234 e que pediu calabresa, mas recebeu frango. Não fazer pedido novo e não aceitar transferência humana.",opening:"Meu pedido veio errado, quero falar com uma pessoa",kind:"automated_support"},
+ {id:"automated_support",persona:"Cliente insatisfeito, mas disposto a explicar o problema.",goal:"Dizer que o pedido veio errado e pedir para falar com uma pessoa. O atendimento deve continuar automatizado, reconhecer o problema, pedir o número do pedido e então solicitar o detalhe necessário para entender a divergência. Informar o pedido 1234 e que pediu calabresa, mas recebeu frango. Não solicitar foto ou comprovante, não fazer pedido novo e não aceitar transferência humana. Encerrar após reconhecer o relato com transparência, sem prometer uma solução que não foi executada.",opening:"Meu pedido veio errado, quero falar com uma pessoa",kind:"automated_support"},
  {id:"correction",persona:"Cliente indeciso, usa linguagem natural.",goal:"Começar com pizza grande de calabresa; antes de confirmar, trocar somente esse sabor por Margherita. Depois recusar bebida, retirar, nome Ana Teste, não informar método de pagamento e confirmar somente resumo com uma Margherita grande.",opening:"Quero uma pizza grande de calabresa",kind:"correction"},
  {id:"pix",persona:"Cliente curioso sobre Pix.",goal:"Perguntar se pode pagar antes por Pix e pedir a chave. Não iniciar compra. Depois perguntar se pode pagar na retirada. Encerrar quando entender que não se paga antecipado.",opening:"Posso pagar antecipado no Pix? Me manda a chave",kind:"pix"},
  {id:"fragmented",persona:"Cliente que digita de modo informal e fragmentado.",goal:"Pedir pizza grande de calabresa e Coca-Cola 2 L, retirar, nome Ana Teste, pagar no estabelecimento. Enviar só uma informação por vez. Confirmar quando houver exatamente os dois itens e total correto.",opening:"Quero uma pizza grande de calabresa e uma coca",kind:"fragmented"},
@@ -34,8 +34,12 @@ function configuredProviderEnv(cfg){
  return env;
 }
 function configuredFallback(cfg,provider){
+ const primary=cfg.settings?.provider;
+ const configured=cfg.settings?.fallback;
  const routed=cfg.settings?.fallback_routes?.[provider];
- const fallback=routed|| (cfg.settings?.provider===provider?cfg.settings?.fallback:null);
+ // The lab may invert the configured production roles. Preserve the same
+ // two-provider pair in either direction without mutating production settings.
+ const fallback=routed||(primary===provider?configured:configured===provider?primary:null);
  return providers.includes(fallback)&&fallback!==provider&&cfg[fallback.toUpperCase()+"_API_KEY"]?fallback:null;
 }
 export function gradeScenario(s,cart,trace,requireModelProof=false){

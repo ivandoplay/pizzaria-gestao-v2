@@ -2305,6 +2305,20 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   const actions=decision.actions||[];
   if(!actions.length){
    const reply=decision.reply||decision.clarification||"";
+   // Correct a false stock refusal only when the live catalog independently proves
+   // that the explicitly requested single-flavor pizza is active and sellable.
+   const falseUnavailable=/\b(?:indispon[ií]vel|(?:não|nao)\s+(?:está|esta)\s+disponível|sem estoque|esgotad[oa]s?)\b/i.test(reply);
+   if(falseUnavailable&&!cart.items.length&&cart.phase!=="confirmed"){
+    const explicit=pizzaRequest(state,text);
+    if(explicit?.item?.flavors?.length===1){
+     try{
+      catalogItem(state,explicit.item);
+      const next={...cart,items:[explicit.item],phase:"collect",quote:null,awaiting:"",pendingPizza:false,selectedSize:""};
+      const ack=explicit.item.size?"Anotei sua pizza "+catalogItem(state,explicit.item).name+".":"";
+      return {...finishSelection(state,next,ack),rule:"deterministic_catalog_recovery_after_false_unavailability",fallback:false,provider:decision.provider,modelUsed:true};
+     }catch{/* Never override a genuine catalog or stock validation failure. */}
+    }
+   }
    // A natural-language review question is not allowed to leave checkout state in
    // collect. Rebuild the exact quote locally so the next "sim" is deterministic.
    if(cart.phase!=="confirmed"&&cart.items.length&&!cart.correction&&!cart.needsReview&&!missing(state,cart)&&/(?:posso confirmar|quer confirmar|confirma(?:r)? (?:o )?pedido|est[aá] certo assim|tudo certo assim|pode confirmar)/i.test(reply)){

@@ -2078,6 +2078,18 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   try{cart.quote=quote(state,cart);cart.phase="review";cart.awaiting="review";return {cart,reply:render(cart.quote,cart),preserveQuestion:true,rule:"local_private_data_capture",fallback:false,provider:null,modelUsed:false};}
   catch{return {cart,reply:"Seu nome ficou salvo. Preciso conferir um detalhe do pedido antes de montar o resumo.",preserveQuestion:true,rule:"local_private_data_capture",fallback:false,provider:null,modelUsed:false};}
  }
+ // Answer slice-count questions from configured size metadata; never guess.
+ const asksSlices=/\b(?:quantos|quantas)\b.{0,40}\b(?:peda[cç]os|fatias)\b/i.test(rawOrderText);
+ if(asksSlices){
+  const requestedSizes=sizeOf(state,rawOrderText);
+  const known=requestedSizes.length===1&&Number.isInteger(requestedSizes[0].slices)&&requestedSizes[0].slices>0
+   ?requestedSizes
+   :requestedSizes.length===0?state.pizzaSizes.filter(z=>z.active&&Number.isInteger(z.slices)&&z.slices>0):[];
+  if(known.length){
+   const answer=known.length===1?"A pizza "+known[0].name.toLowerCase()+" tem "+known[0].slices+" pedaços.":known.map(z=>z.name+": "+z.slices+" pedaços").join("\n");
+   return {cart,reply:answer,preserveQuestion:!!cart.items.length,rule:"deterministic_size_information",fallback:false,provider:null,modelUsed:false};
+  }
+ }
  // Ground explicit half-and-half requests before model planning, including elliptical phrasing.
  const rawOrderText=String(text||""),normalizedOrderText=norm(rawOrderText);
  const explicitPurchaseCue=/\b(?:quero|queria|gostaria|vou querer|adiciona|adicione|coloca|coloque|inclui|inclua|pedir|anota|anote)\b/.test(normalizedOrderText);
@@ -2125,6 +2137,11 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   else if(/\b(?:pedi|solicitei|comprei)\b/.test(t)&&/\b(?:recebi|veio|chegou|entregaram)\b/.test(t))support.details=raw.slice(0,300);
   if(!support.orderReference){support.awaiting="reference";cart.support=support;return {cart,reply:"Sinto muito que seu pedido tenha vindo errado. Vou entender o que aconteceu e verificar quais orientações consigo te passar por aqui. Qual é o número do pedido?",preserveQuestion:true,rule:"deterministic_order_support_reference",fallback:false,provider:null,modelUsed:false};}
   if(!support.details){support.awaiting="details";cart.support=support;return {cart,reply:"Encontrei o número "+support.orderReference+". O que você pediu e o que recebeu no lugar?",preserveQuestion:true,rule:"deterministic_order_support_details",fallback:false,provider:null,modelUsed:false};}
+  const waitingForReturn=/\b(?:aguardando(?:\s+o)?\s+retorno|aguardo(?:\s+um)?\s+retorno|fico aguardando|me avisa|me atualiza)\b/.test(t);
+  if(waitingForReturn){
+   support.awaiting="resolution";cart.support=support;
+   return {cart,reply:"Só para não te deixar esperando: não consigo consultar o pedido nem acompanhar um retorno por aqui. Também não consigo confirmar ou executar uma correção. Posso orientar com base nas informações que você me passar.",preserveQuestion:true,rule:"deterministic_order_support_limit_clarification",fallback:false,provider:null,modelUsed:false};
+  }
   support.awaiting="resolution";cart.support=support;
   // The customer already supplied the order reference and described the mismatch.
   // Avoid a repetitive photo/evidence loop. Use the unified model for a grounded
@@ -2252,6 +2269,17 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  const asksDrinkOptions=/\b(?:tem|quais|que)\s+(?:bebidas?|refrigerantes?|cocas?)\b|\bquais\s+(?:opcoes|opções)\s+(?:de )?(?:bebidas?|refrigerantes?)\b/.test(norm(text));
  const unqualifiedCoca=/\bcoca(?:[ -]?cola)?\b/.test(norm(text))&&!/\b(?:350\s*ml|2\s*l|2\s*litros?|dois\s*litros?|r\$\s*\d|\d+(?:[,.]\d{1,2})?\s*reais?)\b/.test(norm(text));
  if(cart.phase!=="confirmed"&&(asksDrinkOptions||unqualifiedCoca)){
+  const rawDrinkContext=String(text||"");
+  const directPayment=/\b(pix|dinheiro|cart[aã]o)\s+na\s+(entrega|retirada)\b/i.exec(rawDrinkContext);
+  const verbPayment=!/[?]/.test(rawDrinkContext)?/\b(?:vou pagar|pago|pagarei|pagamento|prefiro)\s+(?:(?:no|na|em|com)\s+)?(pix|dinheiro|cartao)\b/i.exec(norm(rawDrinkContext)):null;
+  const paymentWord=directPayment?.[1]||verbPayment?.[1];
+  const negativePayment=/\b(?:nao|sem)\s+(?:aceito|quero|prefiro)?\s*(?:o\s+)?(?:pix|dinheiro|cartao)\b/i.test(norm(rawDrinkContext));
+  if(cart.items.length&&paymentWord&&!negativePayment){
+   cart.method=({pix:"Pix",dinheiro:"Dinheiro",cartao:"Cartão"})[norm(paymentWord)];
+   if(directPayment?.[2]==="entrega")cart.mode="delivery";
+   else if(directPayment?.[2]==="retirada")cart.mode="pickup";
+   cart.quote=null;
+  }
   const options=state.products.filter(p=>available(p)&&p.category==="Bebida"&&/coca/i.test(p.name));
   cart.pendingDrink=true;cart.awaiting="drink";cart.optionsContext={kind:"drink",options:options.map(p=>({id:p.id,price:p.price}))};
   return {cart,reply:drinkMenu(state),preserveQuestion:true,rule:"deterministic_drink_options",fallback:false,provider:null,modelUsed:false};
@@ -2313,9 +2341,10 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
     if(explicit?.item?.flavors?.length===1){
      try{
       catalogItem(state,explicit.item);
-      const next={...cart,items:[explicit.item],phase:"collect",quote:null,awaiting:"",pendingPizza:false,selectedSize:""};
-      const ack=explicit.item.size?"Anotei sua pizza "+catalogItem(state,explicit.item).name+".":"";
-      return {...finishSelection(state,next,ack),rule:"deterministic_catalog_recovery_after_false_unavailability",fallback:false,provider:decision.provider,modelUsed:true};
+      const product=state.products.find(p=>p.id===explicit.item.product);
+      const size=state.pizzaSizes.find(z=>z.code===explicit.item.size);
+      const sizeName=size?.name?size.name.toLowerCase()+" ":"";
+      return {cart,reply:"A pizza "+sizeName+"de "+(product?.name||"sabor solicitado")+" está disponível no cardápio, sim. Você quer seguir com ela ou prefere outra opção?",preserveQuestion:true,rule:"deterministic_catalog_availability_correction",fallback:false,provider:decision.provider,modelUsed:true};
      }catch{/* Never override a genuine catalog or stock validation failure. */}
     }
    }
@@ -2324,10 +2353,18 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
    if(cart.phase!=="confirmed"&&cart.items.length&&!cart.correction&&!cart.needsReview&&!missing(state,cart)&&/(?:posso confirmar|quer confirmar|confirma(?:r)? (?:o )?pedido|est[aá] certo assim|tudo certo assim|pode confirmar)/i.test(reply)){
     try{cart.quote=quote(state,cart);cart.phase="review";cart.awaiting="review";cart.lastQuestion="";return {cart,reply:render(cart.quote,cart),preserveQuestion:true,rule:"deterministic_review_normalization",fallback:false,provider:decision.provider,modelUsed:true};}catch{}
    }
+   // Fulfillment and customer name are separate slots; ask only for the first missing one.
+   const asksModeAndName=cart.items.length&&!cart.mode&&/\b(?:entrega|retirada|consumo no local)\b/i.test(reply)&&/\b(?:qual|como)\b.{0,35}\b(?:nome|seu nome)\b/i.test(reply);
+   if(asksModeAndName){
+    const prompt=conciseMissingPrompt(state,cart)||missing(state,cart)||"Como prefere receber: entrega, retirada ou consumo no local?";
+    const key=awaitingKeyFromPrompt(prompt);
+    if(key){cart.awaiting=key;cart.lastQuestion=prompt;}
+    return {cart,reply:prompt,preserveQuestion:true,rule:"deterministic_single_slot_prompt",fallback:false,provider:decision.provider,modelUsed:true};
+   }
    // Persist the slot represented by an explicit question, even when the model
    // chooses to answer conversationally instead of emitting a tool action.
    const pendingKey=awaitingKeyFromPrompt(reply);
-   if(pendingKey){cart.awaiting=pendingKey;cart.lastQuestion=reply.split(/\n/).map(x=>x.trim()).filter(Boolean).at(-1)||reply;}
+   if(pendingKey&&(cart.items.length||cart.pendingPizza||cart.pendingDrink)){cart.awaiting=pendingKey;cart.lastQuestion=reply.split(/\n/).map(x=>x.trim()).filter(Boolean).at(-1)||reply;}
    return {cart,reply,preserveQuestion:true,rule:"ai_only_response",fallback:false,provider:decision.provider,modelUsed:true};
   }
   const budget=canExecuteActions(totalToolActions,actions.length);

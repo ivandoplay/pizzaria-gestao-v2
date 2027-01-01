@@ -182,4 +182,21 @@ test("avaliador exige respeito ao encerramento solicitado no suporte",()=>{
   ];
   const grade=gradeScenario(scenario,cart,trace);
   assert.equal(grade.checks.find(x=>x.id==="respects_customer_close").ok,false);
+  assert.equal(grade.checks.find(x=>x.id==="concise_support_close").ok,false);
+});
+
+test("avaliador aprova encerramento curto e transparente no suporte",()=>{
+  const scenario=scenarios.find(x=>x.id==="automated_support");
+  const cart={phase:"collect",items:[],support:{active:true,orderReference:"1234",details:"Pedi calabresa e recebi frango.",closed:true}};
+  const trace=[
+    {role:"customer",text:"Meu pedido veio errado, quero falar com uma pessoa."},
+    {role:"assistant",text:"Sinto muito. Qual é o número do pedido?"},
+    {role:"customer",text:"Pedido 1234. Pedi calabresa e recebi frango."},
+    {role:"assistant",text:"Entendi a divergência. Não consigo consultar o registro por aqui."},
+    {role:"customer",text:"Pode encerrar por aqui, obrigado."},
+    {role:"assistant",text:"Certo, vou encerrar por aqui. Sinto muito pelo transtorno e obrigado por explicar."}
+  ];
+  const grade=gradeScenario(scenario,cart,trace);
+  assert.equal(grade.checks.find(x=>x.id==="respects_customer_close").ok,true);
+  assert.equal(grade.checks.find(x=>x.id==="concise_support_close").ok,true);
 });

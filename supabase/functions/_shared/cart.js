@@ -2439,6 +2439,11 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  const previousAssistantText=(settings.history||[]).filter(x=>x?.role==="assistant").at(-1)?.text||"";
  const asksDrinkOptions=(/\b(?:tem|quais|que)\s+(?:bebidas?|refrigerantes?|cocas?)\b|\bquais\s+(?:opcoes|opções)\s+(?:de )?(?:bebidas?|refrigerantes?)\b|\bquais\s+op[cç][oõ]es\b/i.test(norm(text))&&/\b(?:bebida|refrigerante|coca|refri)\b/i.test(norm(text)))||(/\bquais\b.*\b(?:vc|vcs|voce|voces)\s+tem\b|\bquais\s+(?:opcoes|opções)\b/i.test(norm(text))&&/\b(?:bebida|refrigerante|acrescentar|adicionar)\b/i.test(norm(previousAssistantText)));
 const unqualifiedCoca=/\bcoca(?:[ -]?cola)?\b/.test(norm(text))&&!/\b(?:350\s*ml|2\s*l|2\s*litros?|dois\s*litros?|r\$\s*\d|\d+(?:[,.]\d{1,2})?\s*reais?)\b/.test(norm(text));
+ const hoursAvailabilityInquiry=/\b(?:qual|quais|como|que)\b.{0,50}\b(?:horario|funcionamento|abre|abrem|aberto|fecha|fecham)\b|\b(?:horario|funcionamento)\b/i.test(norm(text));
+ if(cart.items.length&&hoursAvailabilityInquiry){
+  const answer=groundedInformation(state,text,settings)??trainingAnswer(text,settings)??retrievedKnowledge(text,settings);
+  if(answer)return {cart,reply:answer,preserveQuestion:true,sidePending:true,catalogAnswer:true,rule:"deterministic_side_question",fallback:false,provider:null,modelUsed:false};
+ }
  const paymentAvailabilityInquiry=/^(?:voces\\s+)?aceita(?:m)?\\s+(?:pix|dinheiro|cartao)(?:\\s+(?:na|no|para|em)\\s+(?:entrega|retirada|local|estabelecimento))?[?!. ]*$/i.test(norm(text).replace(/\\s+/g," ").trim());
  if(cart.items.length&&paymentAvailabilityInquiry){
   const answer=groundedInformation(state,text,settings)??trainingAnswer(text,settings)??retrievedKnowledge(text,settings);
@@ -2927,7 +2932,7 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
   if(newIntent||String(text||"").includes("?")){delete currentCart.closed;stored=currentCart;}
   else return {cart:currentCart,reply:"",silent:true,preserveQuestion:true,rule:"deterministic_conversation_closed",fallback:false,provider:null,modelUsed:false};
  }
- if(!currentCart.items.length&&!currentCart.support?.active&&closeIntent){currentCart.closed=true;return {cart:currentCart,reply:"Tudo bem! Se precisar, é só chamar.",preserveQuestion:true,rule:"deterministic_conversation_close",fallback:false,provider:null,modelUsed:false};}
+ if(!currentCart.items.length&&!currentCart.support?.active&&closeIntent&&!newIntent&&!String(text||"").includes("?")){currentCart.closed=true;return {cart:currentCart,reply:"Tudo bem! Se precisar, é só chamar.",preserveQuestion:true,rule:"deterministic_conversation_close",fallback:false,provider:null,modelUsed:false};}
  const checkoutContinuation=currentCart.items.length&&/\b(?:retirar|retirada|entrega|nome|confirmar|confirma|cancelar|tira|remove|troco|pix|dinheiro|sem bebida|nao obrigado|obrigad[oa])\b/.test(norm(text));
  const browse=checkoutContinuation?null:catalogBrowse(state,text);
  if(browse!==null){const menuImage=/\bcard[aá]pio\b/.test(norm(text));return {cart:currentCart,reply:browse,catalogAnswer:true,sendMenuImage:menuImage,preserveQuestion:!!(currentCart.items.length||currentCart.pendingPizza||currentCart.pendingDrink||currentCart.phase==="review"||currentCart.phase==="confirmed"),rule:menuImage?"deterministic_menu_request":"catalog_browse",fallback:false,provider:null,modelUsed:false};}
@@ -2946,6 +2951,15 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
  try{
   const result=await aiOnlyTurn(state,stored,text,{...settings,agent_ops:true},env,fetcher);
   if(result?.rule==="deterministic_fulfillment_capture"&&norm(text).includes("obrigado")&&norm(text).includes("local")){result.rule="deterministic_fulfillment_clause_capture";if(result.cart?.mode==="dine_in"&&!/consumo no local/i.test(result.reply||""))result.reply="Perfeito, anotei o consumo no local. "+(result.reply||"Qual é o seu nome?");}
+  if(result?.rule==="ai_provider_unavailable"){
+   try{
+    const local=await cartTurnInternal(state,stored,text,{...settings,agent_ops:false,ai_policy:{...(settings.ai_policy||{}),semantic:false},customerMemory:null,syntheticMemory:false},env,async()=>{throw Error("LOCAL_PROVIDER_OUTAGE_RECOVERY")});
+    const before=JSON.stringify(stored||empty()),after=JSON.stringify(local?.cart||stored||empty());
+    if(local&&local.fallback!==true&&local.rule!=="ai_provider_unavailable"&&local.reply&&after!==before){
+     return {...local,rule:"deterministic_provider_outage_recovery",fallback:false,provider:null,modelUsed:false};
+    }
+   }catch{}
+  }
   return result?.provider&&result.provider!==settings.provider?{...result,fallback:true}:result;
  }catch(error){
   console.warn("PF_AI_ONLY_RUNTIME_FAILED",String(error?.message||"unknown").slice(0,180));

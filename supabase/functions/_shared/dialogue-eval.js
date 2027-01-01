@@ -155,7 +155,7 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,se
   // Retry once only for transient transport/rate-limit failures. Never change provider roles.
   if(!/^(?:Provedor HTTP (?:429|5\d\d)|MODEL_EMPTY|MODEL_JSON|MODEL_SCHEMA)$/.test(reason)&&!["TimeoutError","AbortError"].includes(e?.name))throw Object.assign(e,{evalCalls:calls});
   await new Promise(resolve=>setTimeout(resolve,/429/.test(reason)?2200:700));
-  try{first=await chat(customerProvider,customer.model,customer.key,prompt,async(...a)=>{calls.customer++;const response=await fetcher(...a);customerOk=response.ok||customerOk;return response});}catch(err){throw Object.assign(err,{evalCalls:calls});}
+  try{first=await chat(customerProvider,customer.model,customer.key,prompt,async(...a)=>{calls.customer++;const response=await fetcher(...a);customerOk=response.ok||customerOk;if(response.ok)customerHttpOk++;return response});}catch(err){throw Object.assign(err,{evalCalls:calls});}
  }
  const customerReply=clean(first.reply).slice(0,1000);
  const ending=/\s*\[FIM\][.! ]*$/i.test(customerReply);

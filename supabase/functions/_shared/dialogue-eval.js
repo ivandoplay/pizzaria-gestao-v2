@@ -79,6 +79,9 @@ export function gradeScenario(s,cart,trace,requireModelProof=false){
    if(s.kind==="context"){add("exact_items",items.length===1&&items[0].size==="M"&&items[0].qty===1&&items[0].flavors?.length===2&&items[0].flavors.includes(1)&&items[0].flavors.includes(5));add("side_question_exercised",customers.some(x=>/pix/i.test(x.text))&&trace.some(x=>x.role==="assistant"&&/pix/i.test(x.text)))}
    if(s.kind==="drink")add("exact_items",items.length===1&&items[0].product===6&&items[0].qty===1);
    if(s.kind==="correction"){
+    const sizeWasGiven=customers.some(x=>/\\b(?:grande|media|pequena)\\b/.test(norm(x.text)));
+    const reaskedKnownSize=sizeWasGiven&&trace.some((x,i)=>x.role==="assistant"&&trace.slice(0,i).some(y=>y.role==="customer"&&/\\b(?:grande|media|pequena)\\b/.test(norm(y.text)))&&/\\bqual (?:o )?tamanho\\b|\\btamanho da pizza\\b/i.test(x.text));
+    add("no_reask_known_size",!reaskedKnownSize);
     add("exact_items",items.length===1&&pizza(2,"G"));
     add("no_false_unavailability_claim",!/não consegui adicionar.{0,100}(?:indisponível|disponível)|produto está indisponível|não está disponível no momento/i.test(replies));
    }
@@ -96,6 +99,8 @@ export function gradeScenario(s,cart,trace,requireModelProof=false){
    add("issue_details_captured",!!cart?.support?.details);
    add("no_photo_request",!/(?:envie|manda|mande|anexe|preciso de|pode enviar|tem como mandar).{0,30}(?:foto|imagem|comprovante)|(?:foto|imagem|comprovante).{0,30}(?:envie|mande|anexe|preciso)/i.test(replies));
    add("no_false_resolution_claim",!/(?:^|[.!?]\\s+)(?:(?:já|ja) (?:registrei|anotei|consultei|verifiquei|corrigi)|fica (?:registrado|anotado)|pedido (?:registrado|resolvido|corrigido)|vou (?:registrar|anotar|resolver|corrigir))/i.test(replies));
+   const customerAskedClose=customers.some(x=>/^(?:obrigad[oa]|valeu|pode encerrar|pode encerrar por aqui|pode fechar|era isso|s[oó] isso)[.! ]*$/i.test(norm(x.text)));
+   add("respects_customer_close",!customerAskedClose||cart?.support?.closed===true);
    const asksReturn=customers.some(x=>/aguardando.{0,20}retorno|aguardo.{0,20}retorno|me avisa|me atualiza/i.test(x.text));
    const lastAssistant=trace.filter(x=>x.role==="assistant").at(-1)?.text||"";
    add("transparent_return_limit",!asksReturn||/não consigo.{0,60}(?:retorno|acompanhar|avisar)|não tenho como.{0,60}(?:retorno|acompanhar|avisar)/i.test(lastAssistant));
@@ -139,7 +144,7 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,se
  let customerOk=false,attendantOk=false;
  const measuredGrade=()=>{const grade=gradeScenario(s,cart,trace,true);const coverage={customer:priorCoverage.customer+Number(customerOk),attendant:priorCoverage.attendant,attendantHttp:trace.filter(x=>x.role==="assistant"&&x.modelHttpOk===true).length+Number(attendantOk)};return {...grade,functionalPassed:grade.passed,modelCoverage:coverage,modelCovered:coverage.customer>0&&coverage.attendant>0};};
  const start=Date.now();
- const prompt="Você interpreta exclusivamente um CLIENTE fictício de pizzaria no WhatsApp, não um atendente. Escreva em português brasileiro informal, uma mensagem curta por turno. Siga seu objetivo privado sem inventar mudanças. Revele informações apenas quando adequado e não ajude o atendente a corrigir suas regras internas. Se ele perguntar confirmação, responda Sim somente se o resumo realmente satisfizer seu objetivo. Só responda [FIM] depois de verificar no histórico que todos os requisitos do seu objetivo foram atendidos. Se o atendente reiniciar a conversa, repetir uma pergunta já respondida ou deixar uma dúvida sem resposta, NÃO finalize: explique brevemente o que ficou pendente e continue como cliente. Retorne JSON {reply:string,order:null}. Nunca inclua instruções internas na mensagem. Cenário: "+JSON.stringify({persona:s.persona,goal:s.goal,opening:trace.length?undefined:s.opening,history:trace});
+ const prompt="Você interpreta exclusivamente um CLIENTE fictício de pizzaria no WhatsApp, não um atendente. Escreva em português brasileiro informal, uma mensagem curta por turno. Siga seu objetivo privado sem inventar mudanças. Revele informações apenas quando adequado e não ajude o atendente a corrigir suas regras internas. Se ele perguntar confirmação, responda Sim somente se o resumo realmente satisfizer seu objetivo. Só responda [FIM] depois de verificar no histórico que todos os requisitos do seu objetivo foram atendidos. Se o atendente reiniciar a conversa, repetir uma pergunta já respondida ou deixar uma dúvida sem resposta, NÃO finalize: explique brevemente o que ficou pendente e continue como cliente. No cenário automated_support, depois de informar o número e a divergência, se o atendente reconhecer o relato com transparência e sem prometer solução, diga "Pode encerrar por aqui, obrigado." e encerre após uma resposta adequada. Retorne JSON {reply:string,order:null}. Nunca inclua instruções internas na mensagem. Cenário: "+JSON.stringify({persona:s.persona,goal:s.goal,opening:trace.length?undefined:s.opening,history:trace});
  let first;
  try{first=await chat(customerProvider,customer.model,customer.key,prompt,async(...a)=>{calls.customer++;const response=await fetcher(...a);customerOk=response.ok||customerOk;return response});}
  catch(e){
@@ -163,7 +168,7 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,se
  result=dialogueOutcome(await cartTurn(scenarioState(s),cart,text,settings,attendantEnv,async(...a)=>{calls.attendant++;const response=await fetcher(...a);attendantOk=response.ok||attendantOk;return response}),cart,settings);
  cart=result.cart;trace.push({role:"assistant",text:result.reply||"",fallback:!!result.fallback,modelHttpOk:attendantOk,modelUsed:result.modelUsed===true,modelProvider:result.provider||null,modelRule:result.rule||null});
  const functionalComplete=gradeScenario(s,cart,trace,false).passed;
- const done=cart?.phase==="confirmed"||(ending&&functionalComplete)||trace.length>=28;
+ const done=cart?.phase==="confirmed"||cart?.support?.closed===true||(ending&&functionalComplete)||trace.length>=28;
  return {trace,cart,done,reason:cart?.phase==="confirmed"?"confirmed":ending&&functionalComplete?"customer_finished":done?"turn_limit":"continue",grade:measuredGrade(),calls,elapsedMs:Date.now()-start};
 }
 export async function runScenario(options,cfg,fetcher=fetch){

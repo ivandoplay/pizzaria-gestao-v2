@@ -2248,7 +2248,15 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   const reply=candidate&&!unsafe&&!repeatsKnownReference&&!repeatsKnownDetails&&!asksAddress&&!copiesCustomerText&&candidate.length<=700?candidate:"Entendi: no pedido "+support.orderReference+", "+issueSummary+". Sinto muito pelo transtorno. Não consigo consultar o registro nem executar uma correção por aqui, então não vou afirmar que o pedido já foi verificado ou resolvido.";
   return {cart,reply,preserveQuestion:true,rule:"ai_only_order_support",fallback:false,provider:supportDecision?.provider||null,modelUsed:!!supportDecision?.provider};
  }
- // Resolve a previously offered beverage choice locally from the live catalog.
+ // Resolve a pending drink and an explicit pizza/checkout request as one
+  // transaction before the single-item beverage shortcut can intercept it.
+  const pendingDrinkCompound=!!(cart.pendingDrink||cart.drinkList)&&/\bpizza\b/i.test(String(text||""))&&
+   /\b(?:retirada|retirar|entrega|entregar|nome|me chamo|bairro|rua|pix|dinheiro|cart[aã]o)\b/i.test(String(text||""));
+  if(pendingDrinkCompound){
+   const compound=compoundCheckout(state,cart,text);
+   if(compound)return {...compound,rule:"deterministic_compound_checkout_capture",fallback:false,provider:null,modelUsed:false};
+  }
+// Resolve a previously offered beverage choice locally from the live catalog.
  // Price/volume selections must not require another model round or risk duplicate adds.
  const drinkSelectionText=String(text||"").split(/\b(?:entrega|retirada|retirar|nome|me chamo|meu nome|bairro|rua|avenida|pix|dinheiro|cart[aã]o)\b/i)[0].replace(/[,. ]+$/,"");
  const selectedDrink=legacyDrinkReference(state,cart,drinkSelectionText);
@@ -2292,7 +2300,8 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  // Fulfillment is a deterministic checkout slot, not a language-model decision.
  // Resolve it locally so short answers cannot be dropped by a provider response.
  const normalizedModeText=norm(text).replace(/^(?:nao(?:[, ]+obrigad[oa])?|sem bebidas?|dispenso bebidas?)[, ]+/,"").trim();
- const selectedMode=cart.phase!=="confirmed"&&cart.items.length?fulfillmentChoice(normalizedModeText):null;
+ const declineThenPickup=/^(?:nao(?:[, ]+obrigad[oa])?|sem bebidas?|dispenso bebidas?)[, ]+(?:(?:eu )?(?:quero|prefiro|vou|gostaria de)\s+)?(?:retirar|buscar|pegar)(?:\s+(?:no|no balcao|no balc[aã]o))?$/i.test(norm(text));
+ const selectedMode=cart.phase!=="confirmed"&&cart.items.length?(declineThenPickup?"pickup":fulfillmentChoice(normalizedModeText)):null;
  if(selectedMode){
   if(/^(?:nao(?:[, ]+obrigad[oa])?|sem bebidas?|dispenso bebidas?)[, ]+/.test(norm(text))&&
      (cart.awaiting==="upsell"||/acrescentar alguma bebida|acrescentar mais alguma coisa/i.test(cart.lastQuestion||""))){

@@ -656,3 +656,13 @@ test("support details are included in the bounded model context without exposing
  assert.equal(context.cart.hasAddress,true);
  assert.doesNotMatch(JSON.stringify(context.cart),/Ana Teste|Rua das Flores 25/);
 });
+
+test("a payment availability question preserves an unfinished pizza size without replaying the pending question",async()=>{
+ const stored={items:[{lineId:"i1",product:1,qty:1,size:null,flavors:[1],extras:[],note:""}],phase:"collect",awaiting:"size",pendingPizza:true,offered:true,lastQuestion:"Qual tamanho da pizza você prefere?"};
+ const result=await cartTurn(seed(),stored,"Aceita Pix?",settings,env,async()=>{throw new Error("payment availability is a grounded side question")});
+ assert.equal(result.rule,"deterministic_side_question");
+ assert.match(result.reply,/Pix/i);
+ assert.doesNotMatch(result.reply,/Qual tamanho/i);
+ assert.equal(result.cart.items[0].size,null);
+ assert.equal(result.cart.awaiting,"size");
+});

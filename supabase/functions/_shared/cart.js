@@ -1629,24 +1629,6 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
    }
   }
  }
- // Apply an unambiguous shorthand flavor correction locally before model planning.
- // This retains the existing line identity, size, quantity, extras and notes.
- const shorthandSwap=/^(?:(?:na verdade|isso|quero|pode|prefiro)[, ]+)?(?:trocar?|troque|mudar?|mude|substituir?|substitua)\s+(?:s[oó]|somente|apenas)\s+(?:(?:o|esse|este)\s+)?sabor\s+(?:por|para|pra)\s+(?:a\s+)?(.+)$/i.exec(norm(text).replace(/[.!?]+$/,"").trim());
- if(shorthandSwap&&cart.phase!=="confirmed"&&!cart.correction){
-  const lines=cart.items.filter(x=>x.flavors?.length);
-  const replacements=state.products.filter(p=>available(p)&&p.category==="Pizza"&&mentioned(p,shorthandSwap[1],state));
-  if(lines.length===1&&lines[0].qty===1&&lines[0].flavors.length===1&&replacements.length===1){
-   const target=lines[0],replacement=replacements[0];
-   if(!target.flavors.includes(replacement.id)){
-    const updated={...target,product:replacement.id,flavors:[replacement.id]};
-    try{
-     if(updated.size)catalogItem(state,updated);
-     else if(!possibleSizes(state,updated).length)throw Error("Tamanho");
-     return {...finishSelection(state,{...cart,items:cart.items.map(item=>item===target?updated:item),phase:"collect",quote:null,awaiting:""},"Troquei "+state.products.find(p=>p.id===target.flavors[0]).name+" por "+replacement.name+", mantendo o tamanho e os demais detalhes."),rule:"deterministic_shorthand_flavor_swap",fallback:false,provider:null,modelUsed:false};
-    }catch{return {cart,reply:"Esse sabor não está disponível no tamanho escolhido. Qual outro sabor prefere?",repair:true};}
-   }
-  }
- }
  if(!answer&&settings.agent_ops){
   const decision=await interpretTurn(state,c,text,settings,env,fetcher,entry=>{
    console.log("PF_UNIFIED_TURN_AUDIT",JSON.stringify({provider:entry.provider||"nvidia",intent:entry.intent||"unknown",accepted:entry.accepted===true,actionCount:entry.actionCount||0,reason:entry.reason||null}));
@@ -2339,6 +2321,24 @@ const unqualifiedCoca=/\bcoca(?:[ -]?cola)?\b/.test(norm(text))&&!/\b(?:350\s*ml
   }
   if(localCart&&local.reply&&local.fallback!==true&&local.rule!=="ai_provider_unavailable")return {...local,rule:"local_private_data_capture",fallback:false,modelUsed:false};
   return {cart:localCart||cart,reply:prompts[(localCart||cart).awaiting]||genericPrompt,rule:"privacy_safe_clarification",fallback:false,modelUsed:false};
+ }
+ // Apply an unambiguous shorthand flavor correction locally before model planning.
+ // This retains the existing line identity, size, quantity, extras and notes.
+ const shorthandSwap=/^(?:(?:na verdade|isso|quero|pode|prefiro)[, ]+)?(?:trocar?|troque|mudar?|mude|substituir?|substitua)\s+(?:s[oó]|somente|apenas)\s+(?:(?:o|esse|este)\s+)?sabor\s+(?:por|para|pra)\s+(?:a\s+)?(.+)$/i.exec(norm(text).replace(/[.!?]+$/,"").trim());
+ if(shorthandSwap&&cart.phase!=="confirmed"&&!cart.correction){
+  const lines=cart.items.filter(x=>x.flavors?.length);
+  const replacements=state.products.filter(p=>available(p)&&p.category==="Pizza"&&mentioned(p,shorthandSwap[1],state));
+  if(lines.length===1&&lines[0].qty===1&&lines[0].flavors.length===1&&replacements.length===1){
+   const target=lines[0],replacement=replacements[0];
+   if(!target.flavors.includes(replacement.id)){
+    const updated={...target,product:replacement.id,flavors:[replacement.id]};
+    try{
+     if(updated.size)catalogItem(state,updated);
+     else if(!possibleSizes(state,updated).length)throw Error("Tamanho");
+     return {...finishSelection(state,{...cart,items:cart.items.map(item=>item===target?updated:item),phase:"collect",quote:null,awaiting:""},"Troquei "+state.products.find(p=>p.id===target.flavors[0]).name+" por "+replacement.name+", mantendo o tamanho e os demais detalhes."),rule:"deterministic_shorthand_flavor_swap",fallback:false,provider:null,modelUsed:false};
+    }catch{return {cart,reply:"Esse sabor não está disponível no tamanho escolhido. Qual outro sabor prefere?",repair:true};}
+   }
+  }
  }
  const confirmationWasPending=cart.phase==="review"&&!!cart.quote&&cart.awaiting==="review";
  const toolResults=[];

@@ -2136,9 +2136,9 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   const pizzaNames=state.products.filter(p=>p.active&&p.category==="Pizza"&&(t.includes(norm(p.name))||norm(p.name).split(" ")[0].length>=4&&new RegExp("(?:^|\\s)"+norm(p.name).split(" ")[0]+"(?:$|\\s)").test(t))).map(p=>p.name);
   if(pizzaNames.length>=2)support.details=raw.slice(0,300);
   else if(/\b(?:pedi|solicitei|comprei)\b/.test(t)&&/\b(?:recebi|veio|chegou|entregaram)\b/.test(t))support.details=raw.slice(0,300);
-  if(!support.orderReference){support.awaiting="reference";cart.support=support;return {cart,reply:"Sinto muito que seu pedido tenha vindo errado. Vou entender o que aconteceu e verificar quais orientações consigo te passar por aqui. Qual é o número do pedido?",preserveQuestion:true,rule:"deterministic_order_support_reference",fallback:false,provider:null,modelUsed:false};}
+  if(!support.orderReference){support.awaiting="reference";cart.support=support;return {cart,reply:"Sinto muito que seu pedido tenha vindo errado. Vou entender o que aconteceu e explicar com clareza o que consigo orientar por aqui. Qual é o número do pedido?",preserveQuestion:true,rule:"deterministic_order_support_reference",fallback:false,provider:null,modelUsed:false};}
   if(!support.details){support.awaiting="details";cart.support=support;return {cart,reply:"Encontrei o número "+support.orderReference+". O que você pediu e o que recebeu no lugar?",preserveQuestion:true,rule:"deterministic_order_support_details",fallback:false,provider:null,modelUsed:false};}
-  const waitingForReturn=/\b(?:aguardando(?:\s+o)?\s+retorno|aguardo(?:\s+um)?\s+retorno|fico aguardando|me avisa|me atualiza)\b/.test(t);
+  const waitingForReturn=/\b(?:aguardando(?:\s+o)?\s+retorno|aguardo(?:\s+um)?\s+retorno|fico(?:\s+por\s+aqui)?\s+aguardando(?:\s+o)?(?:\s+retorno)?|me avisa|me atualiza)\b/.test(t);
   if(waitingForReturn){
    support.awaiting="resolution";cart.support=support;
    return {cart,reply:"Só para não te deixar esperando: não consigo consultar o pedido nem acompanhar um retorno por aqui. Também não consigo confirmar ou executar uma correção. Posso orientar com base nas informações que você me passar.",preserveQuestion:true,rule:"deterministic_order_support_limit_clarification",fallback:false,provider:null,modelUsed:false};

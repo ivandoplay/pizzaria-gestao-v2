@@ -2898,20 +2898,7 @@ export async function cartTurn(state,stored,text,settings,env,fetcher=fetch){
  if(input?.items?.length&&new Set(explicitModes).size>1)return {cart:input,reply:"Vi duas modalidades diferentes na sua mensagem. Você prefere entrega, retirada ou consumo no local?",preserveQuestion:true,rule:"deterministic_conflicting_fulfillment",fallback:false,provider:null,modelUsed:false};
  // Idempotency guard: repeating the same customer message must not append
  // the same purchase again if the previous reply failed to acknowledge it.
- // Capture name, fulfillment and payment slots locally before model planning.
- const explicitName=extractCustomerName(text),modeParts=String(text||"").split(/[.!?;,]+/).map(x=>x.trim().replace(/^(?:sim|ok|certo)[, ]+/i,"")).filter(Boolean),explicitModes=[...new Set(modeParts.map(fulfillmentChoice).filter(Boolean))];
- if(explicitName&&!currentCart.customer&&currentCart.items.length&&currentCart.phase!=="confirmed")currentCart.customer=explicitName;
- const removalResult=deterministicCartRemoval(state,currentCart,text);if(removalResult)return removalResult;
- if(currentCart.items.length&&currentCart.phase!=="confirmed"&&!currentCart.correction&&!currentCart.editPizza){
-  const next=JSON.parse(JSON.stringify(currentCart));let changed=false;
-  if(explicitName&&next.customer!==explicitName){next.customer=explicitName;changed=true;}
-  if(explicitModes.length===1&&next.mode!==explicitModes[0]){applyMode(next,explicitModes[0]);changed=true;}
-  const pay=/^(?:pix|dinheiro|cart[aã]o)(?:,?\\s+por favor)?$/i.exec(norm(text).trim());
-  if(pay){const method=({pix:"Pix",dinheiro:"Dinheiro",cartao:"Cartão"})[pay[1]];if(next.method!==method){next.method=method;next.pixTiming=method==="Pix"?(next.mode==="pickup"?"pickup":next.mode==="delivery"?"delivery":""):"";next.changeFor=null;changed=true;}}
-  if(/\\b(?:nao[, ]+obrigad[oa]|sem bebidas?|dispenso bebidas?)\\b/i.test(norm(text))&&next.awaiting==="upsell"){next.offered=true;next.pendingDrink=false;next.awaiting="";next.optionsContext=null;delete next.drinkList;changed=true;}
-  if(changed){next.offered=true;next.phase="collect";next.quote=null;next.lastQuestion="";try{return {...finishSelection(state,next),preserveQuestion:true,rule:"deterministic_checkout_slot_capture",fallback:false,provider:null,modelUsed:false};}catch{}}
- }
- const history=Array.isArray(settings.history)?settings.history:[];
+  const history=Array.isArray(settings.history)?settings.history:[];
  const priorUser=[...history].reverse().find(x=>x?.role==="user"||x?.role==="customer");
  const priorAssistant=[...history].reverse().find(x=>x?.role==="assistant");
  const priorAssistantText=norm(priorAssistant?.text||priorAssistant?.content||"");
@@ -3006,6 +2993,19 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
   }
  }
 
+ // Capture name, fulfillment and payment slots locally before model planning.
+ const explicitName=extractCustomerName(text),modeParts=String(text||"").split(/[.!?;,]+/).map(x=>x.trim().replace(/^(?:sim|ok|certo)[, ]+/i,"")).filter(Boolean),explicitModes=[...new Set(modeParts.map(fulfillmentChoice).filter(Boolean))];
+ if(explicitName&&!currentCart.customer&&currentCart.items.length&&currentCart.phase!=="confirmed")currentCart.customer=explicitName;
+ const removalResult=deterministicCartRemoval(state,currentCart,text);if(removalResult)return removalResult;
+ if(currentCart.items.length&&currentCart.phase!=="confirmed"&&!currentCart.correction&&!currentCart.editPizza){
+  const next=JSON.parse(JSON.stringify(currentCart));let changed=false;
+  if(explicitName&&next.customer!==explicitName){next.customer=explicitName;changed=true;}
+  if(explicitModes.length===1&&next.mode!==explicitModes[0]){applyMode(next,explicitModes[0]);changed=true;}
+  const pay=/^(?:pix|dinheiro|cart[aã]o)(?:,?\\s+por favor)?$/i.exec(norm(text).trim());
+  if(pay){const method=({pix:"Pix",dinheiro:"Dinheiro",cartao:"Cartão"})[pay[1]];if(next.method!==method){next.method=method;next.pixTiming=method==="Pix"?(next.mode==="pickup"?"pickup":next.mode==="delivery"?"delivery":""):"";next.changeFor=null;changed=true;}}
+  if(/\\b(?:nao[, ]+obrigad[oa]|sem bebidas?|dispenso bebidas?)\\b/i.test(norm(text))&&next.awaiting==="upsell"){next.offered=true;next.pendingDrink=false;next.awaiting="";next.optionsContext=null;delete next.drinkList;changed=true;}
+  if(changed){next.offered=true;next.phase="collect";next.quote=null;next.lastQuestion="";try{return {...finishSelection(state,next),preserveQuestion:true,rule:"deterministic_checkout_slot_capture",fallback:false,provider:null,modelUsed:false};}catch{}}
+ }
  const history=Array.isArray(settings.history)?settings.history:[];
  const priorUser=[...history].reverse().find(x=>x?.role==="user"||x?.role==="customer");
  if(priorUser&&norm(priorUser.text||priorUser.content||"")===norm(text)&&currentCart.items.length&&currentCart.phase!=="confirmed"&&!(currentCart.phase==="review"&&currentCart.quote&&reviewYes(text))&&!currentCart.correction&&!currentCart.editPizza){

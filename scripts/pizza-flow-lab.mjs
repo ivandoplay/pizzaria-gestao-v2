@@ -69,14 +69,15 @@ async function login(){
 }
 const call=(token,payload)=>request(EDGE,payload,token);
 async function stepWithRetry(token,payload){
- const delays=[2500,5000,10000,15000];
+ const delays=[10000,20000,40000,60000];
  for(let attempt=0;;attempt++){
   try{return await call(token,payload);}
   catch(error){
    const retryable=error.status===429||/Provedor do cliente virtual retornou HTTP 429|HTTP 429/i.test(String(error.message||""));
    if(!retryable||attempt>=delays.length)throw error;
-   const headerWait=error.retryAfter?(Number.isFinite(Number(error.retryAfter))?Number(error.retryAfter)*1000:Date.parse(error.retryAfter)-Date.now()):0;
-   const wait=Math.max(delays[attempt],Math.min(60000,Number.isFinite(headerWait)?headerWait:0));
+   const retryAfter=error.retryAfter||error.data?.retryAfter||null;
+   const headerWait=retryAfter?(Number.isFinite(Number(retryAfter))?Number(retryAfter)*1000:Date.parse(retryAfter)-Date.now()):0;
+   const wait=Math.max(delays[attempt],Math.min(120000,Number.isFinite(headerWait)?headerWait:0));
    console.log("  [RATE LIMIT] "+payload.scenarioId+" — tentativa "+(attempt+2)+"/"+(delays.length+1)+" em "+Math.round(wait/1000)+"s");
    await sleep(wait);
   }
@@ -133,7 +134,7 @@ async function main(){
  console.log("Execução paralela:",concurrency,"cenários ativos; máximo de",providerConcurrencyArg,"chamadas simultâneas e intervalo mínimo de",providerIntervalArg,"ms entre chamadas.");
  if(parallelArg>config.scenarios.length)console.log("Aviso: foram solicitados",parallelArg,"paralelos, mas há apenas",config.scenarios.length,"cenários nesta bateria.");
  const startedAt=new Date().toISOString();
- const started=await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.4.1",customerProvider,attendantProvider,scenarioCount:config.scenarios.length,parallelism:concurrency,providerConcurrency:providerConcurrencyArg,providerIntervalMs:providerIntervalArg,startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
+ const started=await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.4.2",customerProvider,attendantProvider,scenarioCount:config.scenarios.length,parallelism:concurrency,providerConcurrency:providerConcurrencyArg,providerIntervalMs:providerIntervalArg,startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
  const runId=started.runId;
  if(!runId)throw new Error("Não foi possível abrir a execução no Supabase.");
  console.log("\nExecução:",runId,"\n");

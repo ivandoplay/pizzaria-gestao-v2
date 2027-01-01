@@ -908,7 +908,7 @@ test("onsite payment deferral without prior summary approval keeps the order in 
 test("a repeated earlier question does not reopen a closed conversation",async()=>{
  const state=seed();
  const repeated="Entendi que não posso pagar antecipado. Mas posso pagar com Pix quando fizer a retirada?";
- const stored={...((await import("../supabase/functions/_shared/cart.js")).empty?.()||{}),items:[],closed:true,closedAfterQuestion:"Entendi, obrigado pela informação!"};
+ const stored={items:[],customer:"",address:"",zone:"",method:"",changeFor:null,pixTiming:"",phase:"collect",quote:null,mode:"",offered:false,awaiting:"",lastQuestion:"",pendingPizza:false,selectedSize:"",pendingDrink:false,closed:true,closedAfterQuestion:"Entendi, obrigado pela informação!"};
  const history=[{role:"customer",text:repeated},{role:"assistant",text:"Sim, na retirada no balcão você pode pagar por Pix na hora."},{role:"customer",text:"Entendi, obrigado pela informação!"}];
  const result=await cartTurn(state,stored,repeated,{...settings,history},env,async()=>{throw Error("closed repeat must not call a provider")});
  assert.equal(result.silent,true);

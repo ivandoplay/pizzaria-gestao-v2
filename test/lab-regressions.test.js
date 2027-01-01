@@ -230,7 +230,7 @@ test("address_recovery: endereço sem número é aceito quando o cliente informa
  const state=seed();
  const cart={items:[{lineId:"i1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"Ana Teste",address:"Rua das Flores",zone:"Centro",method:"Pix",mode:"delivery",phase:"collect",quote:null,offered:true,awaiting:"number"};
  const result=await cartTurnAi(state,cart,"Não tem número ainda.",{provider:"kilo",test_mode:true,history:[]},{});
- assert.match(result.cart.address,/s\\/n/i);
+ assert.match(result.cart.address,/s\/n/i);
  assert.equal(result.cart.phase,"review");
 });
 

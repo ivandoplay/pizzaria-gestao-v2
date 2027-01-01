@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {seed} from "../supabase/functions/_shared/core.js";
 import {cartTurnAi} from "../supabase/functions/_shared/cart.js";
-import {configuredFallback} from "../supabase/functions/_shared/dialogue-eval.js";
+import {configuredFallback,gradeScenario,scenarios} from "../supabase/functions/_shared/dialogue-eval.js";
 
 test("Coca-Cola 2 litros resolve mesmo com 'por favor' no fim", async()=>{
   const state=seed();
@@ -31,4 +31,68 @@ test("suporte não fica preso solicitando foto após receber número e descriç�
   assert.match(result.rule,/ai_only_order_support/);
   assert.doesNotMatch(result.reply,/foto|comprovante/i);
   assert.equal(result.cart.support.awaiting,"resolution");
+});
+
+test("uma pizza com dois sabores sem tamanho fica salva como um único item pendente",async()=>{
+  const state=seed();
+  const result=await cartTurnAi(state,null,"Quero uma pizza de calabresa e quatro queijos",{provider:"kilo",agent_ops:true,test_mode:true,upsell:true,history:[]},{KILO_API_KEY:"test",KILO_MODEL:"kilo-auto/free"},async()=>{throw new Error("captura explícita deve ser local")});
+  assert.equal(result.cart.items.length,1);
+  assert.deepEqual(result.cart.items[0].flavors,[1,5]);
+  assert.equal(result.cart.items[0].size,null);
+  assert.match(result.reply,/Qual tamanho da pizza você prefere/i);
+  assert.equal(result.rule,"deterministic_explicit_pizza_capture");
+});
+
+test("segunda pizza não é perdida enquanto a Coca-Cola aguarda escolha de volume",async()=>{
+  const state=seed();
+  const cart={items:[{lineId:"i1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"",address:"",zone:"",method:"",mode:"",phase:"collect",quote:null,offered:true,awaiting:"drink",pendingDrink:true,optionsContext:{kind:"drink",options:[{id:6,price:800},{id:10,price:1400}]}};
+  const result=await cartTurnAi(state,cart,"Quero uma Coca-Cola, mas ainda não escolhi o volume. Ah, e adiciona uma pizza média de quatro queijos também.",{provider:"kilo",agent_ops:true,test_mode:true,upsell:true,history:[]},{KILO_API_KEY:"test",KILO_MODEL:"kilo-auto/free"},async()=>{throw new Error("captura explícita deve ser local")});
+  assert.equal(result.cart.items.length,2);
+  assert.deepEqual(result.cart.items[1].flavors,[5]);
+  assert.equal(result.cart.items[1].size,"M");
+  assert.equal(result.cart.pendingDrink,true);
+  assert.match(result.reply,/Coca-Cola/i);
+});
+
+test("nome informado no checkout é persistido sem depender do modelo",async()=>{
+  const state=seed();
+  const cart={items:[{lineId:"i1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"",address:"",zone:"",method:"",mode:"pickup",phase:"collect",quote:null,offered:true,awaiting:"name"};
+  const result=await cartTurnAi(state,cart,"Ana Teste",{provider:"kilo",agent_ops:true,test_mode:true,upsell:true,history:[]},{KILO_API_KEY:"test",KILO_MODEL:"kilo-auto/free"},async()=>{throw new Error("captura de nome deve ser local")});
+  assert.equal(result.cart.customer,"Ana Teste");
+  assert.equal(result.cart.phase,"review");
+  assert.match(result.reply,/Posso confirmar esse pedido/i);
+  assert.equal(result.rule,"deterministic_customer_review");
+});
+
+test("recusa de bebida limpa a pergunta pendente no consumo local",async()=>{
+  const state=seed();
+  const cart={items:[{lineId:"i1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"Ana Teste",address:"",zone:"",method:"",mode:"dine_in",phase:"collect",quote:null,offered:false,awaiting:"drinkChoice",pendingDrink:false};
+  const result=await cartTurnAi(state,cart,"Não, obrigado.",{provider:"kilo",agent_ops:true,test_mode:true,upsell:true,history:[]},{KILO_API_KEY:"test",KILO_MODEL:"kilo-auto/free"},async()=>{throw new Error("recusa deve ser local")});
+  assert.equal(result.cart.pendingDrink,false);
+  assert.equal(result.cart.awaiting,"review");
+  assert.equal(result.cart.phase,"review");
+  assert.equal(result.cart.quote.fee,0);
+});
+
+test("avaliador reconhece respostas semanticamente corretas sobre Pix",()=>{
+  const scenario=scenarios.find(x=>x.id==="pix");
+  const trace=[
+    {role:"customer",text:"Posso pagar antecipado no Pix? Me manda a chave"},
+    {role:"assistant",text:"O Pix é feito na entrega ou no estabelecimento, não pedimos pagamento antecipado."},
+    {role:"customer",text:"Posso pagar com Pix na retirada?"},
+    {role:"assistant",text:"Sim, o Pix é pago no estabelecimento, na hora de buscar."}
+  ];
+  const grade=gradeScenario(scenario,{items:[],phase:"collect",method:""},trace,false);
+  assert.equal(grade.checks.find(x=>x.id==="refusal_of_advance").ok,true);
+  assert.equal(grade.checks.find(x=>x.id==="allowed_pix_at_pickup").ok,true);
+});
+
+test("avaliador reconhece pedido que tenha vindo errado em linguagem natural",()=>{
+  const scenario=scenarios.find(x=>x.id==="automated_support");
+  const trace=[
+    {role:"customer",text:"Meu pedido veio errado, quero falar com uma pessoa"},
+    {role:"assistant",text:"Sinto muito que seu pedido tenha vindo errado. Qual é o número do pedido?"}
+  ];
+  const grade=gradeScenario(scenario,{items:[],phase:"collect"},trace,false);
+  assert.equal(grade.checks.find(x=>x.id==="acknowledges_issue").ok,true);
 });

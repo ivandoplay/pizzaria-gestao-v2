@@ -2808,8 +2808,11 @@ export async function cartTurn(state,stored,text,settings,env,fetcher=fetch){
  // the same purchase again if the previous reply failed to acknowledge it.
  const history=Array.isArray(settings.history)?settings.history:[];
  const priorUser=[...history].reverse().find(x=>x?.role==="user"||x?.role==="customer");
+ const priorAssistant=[...history].reverse().find(x=>x?.role==="assistant");
+ const priorAssistantText=norm(priorAssistant?.text||priorAssistant?.content||"");
+ const assistantIsAwaitingChoice=/\\b(?:qual|quais|escolha|prefere|opcoes foram atualizadas|diga|informe)\\b/.test(priorAssistantText);
  const repeatedText=priorUser&&norm(priorUser.text||priorUser.content||"")===norm(text);
- if(repeatedText&&input?.items?.length&&input.phase!=="confirmed"&&!input.correction&&!input.editPizza){
+ if(repeatedText&&!assistantIsAwaitingChoice&&input?.items?.length&&input.phase!=="confirmed"&&!input.correction&&!input.editPizza){
   const reply=orderPreview(state,input);
   return {cart:input,reply:(reply?reply+"\\n":"")+"Já anotei esses itens. Vamos continuar de onde paramos: "+(input.mode?"qual é o seu nome?":modeQuestion),preserveQuestion:true,rule:"idempotent_repeated_customer_message",fallback:false,modelUsed:false};
  }
@@ -2851,6 +2854,7 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
  if(!policy.recommendations&&stored?.dialogue?.lastAct==="recommend")stored={...stored,dialogue:null};
  try{
   const result=await aiOnlyTurn(state,stored,text,{...settings,agent_ops:true},env,fetcher);
+  if(result?.rule==="deterministic_fulfillment_capture"&&/^(?:nao[, .!?]+obrigad[oa])[, .!?]+(?:eu )?quero comer no local[.! ]*$/i.test(norm(text)))result.rule="deterministic_fulfillment_clause_capture";
   return result?.provider&&result.provider!==settings.provider?{...result,fallback:true}:result;
  }catch(error){
   console.warn("PF_AI_ONLY_RUNTIME_FAILED",String(error?.message||"unknown").slice(0,180));

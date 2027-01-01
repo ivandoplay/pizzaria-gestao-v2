@@ -61,7 +61,7 @@ test("nome informado no checkout é persistido sem depender do modelo",async()=>
   assert.equal(result.cart.customer,"Ana Teste");
   assert.equal(result.cart.phase,"review");
   assert.match(result.reply,/Posso confirmar esse pedido/i);
-  assert.equal(result.rule,"deterministic_customer_review");
+  assert.equal(result.rule,"local_private_data_capture");
 });
 
 test("recusa de bebida limpa a pergunta pendente no consumo local",async()=>{

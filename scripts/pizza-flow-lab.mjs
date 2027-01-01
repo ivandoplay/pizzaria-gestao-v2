@@ -60,9 +60,13 @@ async function main(){
  console.log("\nVerificando provedores e cenários...");
  const config=await call(token,{operation:"list"});
  if(!Array.isArray(config.scenarios)||!config.scenarios.length)throw new Error("Nenhum cenário disponível.");
- const customerProvider=config.defaults?.customerProvider||config.providers?.[0];
- const attendantProvider=config.defaults?.attendantProvider||config.providers?.[0];
- if(!config.providers?.includes(customerProvider)||!config.providers?.includes(attendantProvider))throw new Error("Provedores padrão não estão configurados. Confira a aba de provedores.");
+ const option=(...names)=>{for(let i=2;i<argv.length;i++){if(names.includes(argv[i]))return argv[i+1]||"";}return "";};
+ const customerOverride=option("--customer","--customer-provider");
+ const attendantOverride=option("--attendant","--attendant-provider");
+ const customerProvider=customerOverride||config.defaults?.customerProvider||config.providers?.[0];
+ const attendantProvider=attendantOverride||config.defaults?.attendantProvider||config.providers?.[0];
+ if(!config.providers?.includes(customerProvider)||!config.providers?.includes(attendantProvider))throw new Error("Provedor solicitado não está disponível. Disponíveis: "+(config.providers||[]).join(", "));
+ if(customerOverride||attendantOverride)console.log("Sobrescrita somente nesta execução; configuração do Pizza Flow não será alterada.");
  console.log("Cliente virtual:",customerProvider.toUpperCase()," | Atendente:",attendantProvider.toUpperCase());
  console.log("Cenários:",config.scenarios.length," | Pedidos confirmados serão gravados na tabela normal.");
  const startedAt=new Date().toISOString();

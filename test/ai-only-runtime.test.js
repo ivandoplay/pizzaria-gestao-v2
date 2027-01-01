@@ -353,7 +353,7 @@ test("order complaints stay in an autonomous support flow and never ask for deli
  const first=await cartTurn(state,null,"Meu pedido veio errado, quero falar com uma pessoa",settings,env,async()=>{calls++;throw Error("support must be local")});
  assert.equal(first.rule,"deterministic_order_support_reference");
  assert.match(first.reply,/número do pedido/i);
- const second=await cartTurn(state,first.cart,"O número é 1234. Pedi calabresa e veio frango.",settings,env,async()=>{calls++;return response(turn("conversation","Entendi o que aconteceu no pedido 1234. Sinto muito pelo transtorno. Não consigo consultar o registro daqui, mas entendi a divergência."))});
+ const second=await cartTurn(state,first.cart,"O número é 1234. Pedi calabresa e veio frango.",settings,{...env,PF_SYNTHETIC_TEST_DATA:true},async()=>{calls++;return response(turn("conversation","Entendi o que aconteceu no pedido 1234. Sinto muito pelo transtorno. Não consigo consultar o registro daqui, mas entendi a divergência."))});
  assert.equal(second.rule,"ai_only_order_support");
  assert.match(second.reply,/pedido 1234/i);
  assert.doesNotMatch(second.reply,/foto|comprovante/i);

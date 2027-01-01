@@ -2078,6 +2078,8 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   try{cart.quote=quote(state,cart);cart.phase="review";cart.awaiting="review";return {cart,reply:render(cart.quote,cart),preserveQuestion:true,rule:"local_private_data_capture",fallback:false,provider:null,modelUsed:false};}
   catch{return {cart,reply:"Seu nome ficou salvo. Preciso conferir um detalhe do pedido antes de montar o resumo.",preserveQuestion:true,rule:"local_private_data_capture",fallback:false,provider:null,modelUsed:false};}
  }
+ // Ground explicit half-and-half requests before model planning, including elliptical phrasing.
+ const rawOrderText=String(text||""),normalizedOrderText=norm(rawOrderText);
  // Answer slice-count questions from configured size metadata; never guess.
  const asksSlices=/\b(?:quantos|quantas)\b.{0,40}\b(?:peda[cç]os|fatias)\b/i.test(rawOrderText);
  if(asksSlices){
@@ -2090,8 +2092,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
    return {cart,reply:answer,preserveQuestion:!!cart.items.length,rule:"deterministic_size_information",fallback:false,provider:null,modelUsed:false};
   }
  }
- // Ground explicit half-and-half requests before model planning, including elliptical phrasing.
- const rawOrderText=String(text||""),normalizedOrderText=norm(rawOrderText);
+
  const explicitPurchaseCue=/\b(?:quero|queria|gostaria|vou querer|adiciona|adicione|coloca|coloque|inclui|inclua|pedir|anota|anote)\b/.test(normalizedOrderText);
  const halfAndHalf=/\b(?:meio a meio|metade)\b/.test(normalizedOrderText);
  if(!cart.items.length&&cart.phase!=="confirmed"&&explicitPurchaseCue&&halfAndHalf&&!/[?]/.test(rawOrderText)){

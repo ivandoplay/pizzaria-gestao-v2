@@ -399,7 +399,7 @@ function compoundCheckout(state,original,raw){
  const set=(key,value)=>{if(seen.has(key)&&next[key]!==value)throw Error("Dados conflitantes");seen.add(key);next[key]=value;changed=true};
  try{
   for(let i=0;i<parts.length;i++){
-   const p=parts[i],t=norm(p).replace(/^(?:e|entao)\s+/,"").trim();
+   const p=parts[i],t=norm(p).replace(/^(?:e|entao)\s+/,"").replace(/(?:,?\s+por favor|,?\s+por gentileza|,?\s+pfv|,?\s+obrigad[oa])$/,"").trim();
    if(/^(?:por favor|obrigad[oa]|pfv|mesmo|uma? unidade|1 unidade|uma? unidade|1 unidade)$/.test(t))continue;
    if(/^(?:nao quero bebidas?|sem bebidas?|dispenso bebidas?|nao precis[oa] de bebidas?|nao obrigad[oa]|(?:so|somente) (?:a pizza|isso)(?: mesmo)?)$/.test(t)||(t==="nao"&&original.awaiting==="upsell")){if(t==="nao obrigad[oa]"&&original.awaiting!=="upsell"&&!original.drinkList&&!original.pendingDrink&&!seen.has("pizza"))return null;set("offered",true);next.pendingDrink=false;delete next.drinkList;next.optionsContext=null;continue;}
    const selectedMode=fulfillmentChoice(t);if(selectedMode){set("mode",selectedMode);continue;}
@@ -434,8 +434,11 @@ function compoundCheckout(state,original,raw){
    if(!next.customer&&/^[\p{L}][\p{L}'-]+(?: [\p{L}][\p{L}'-]*){0,4}$/u.test(p)&&p.length<=80&&
       !/\b(?:meu|me|nome|eu|sim|nao|oi|ola|aqui|obrigad[oa]|ok|vou|quero|pedido|pode|pix|entrega|retirada|troco|dinheiro|cartao|pagar|pizza|sem|ja|isso|para|falei|disse|sou|favor|certo|media|grande|pequena)\b/.test(t)&&
       !state.products.some(x=>mentioned(x,t,state))&&parts.slice(i+1).some(x=>/\b(?:pix|cartao|dinheiro|retirada|retirar|entrega|comer no local|pagar no local|pagamento no local)\b/.test(norm(x)))){set("customer",p);continue;}
-   const pay=/^(?:(?:pago|vou pagar|pagarei|pagamento|pagar)\s+)?(?:(?:no|na|em|com|via)\s+)?(pix|cartao|dinheiro)(?:\s+na\s+(?:entrega|retirada))?(?: mesmo)?$/.exec(t);
-   if(pay){set("method",({pix:"Pix",cartao:"Cartão",dinheiro:"Dinheiro"})[pay[1]]);continue;}
+   const pay=/^(?:(?:pago|vou pagar|pagarei|pagamento|pagar)\s+)?(?:(?:no|na|em|com|via)\s+)?(pix|cartao|dinheiro)(?:\s+na\s+(?:entrega|retirada))?(?: mesmo)?$/.exec(t)||/\b(?:pago|vou pagar|pagarei|pagamento|pagar)\s+(?:(?:no|na|em|com|via)\s+)?(pix|cartao|dinheiro)\b/.exec(t);
+   if(pay)set("method",({pix:"Pix",cartao:"Cartão",dinheiro:"Dinheiro"})[pay[1]]);
+   const changeMatch=/(?:troco(?:\s+para)?|para troco)\s*(?:r\$\s*)?(\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?|\d+(?:[,.]\d{1,2})?)/i.exec(p);
+   if(changeMatch){const amount=Math.round(Number(changeMatch[1].replace(/\./g,"").replace(",","."))*100);if(Number.isSafeInteger(amount))set("changeFor",amount);}
+   if(pay||changeMatch)continue;
    const sizeText=t.replace(/[.!?,]+$/g,"").replace(/,?\s+por favor$/,"").replace(/^(?:quero|prefiro|pode ser|tamanho)\s+/,"").trim();
    const pending=pendingSize(state,next),size=state.pizzaSizes.find(z=>z.active&&(norm(z.name)===sizeText||norm(z.code)===sizeText));
    if(pending&&size&&!seen.has("size")){const item={...pending,size:size.code};catalogItem(state,item);next.items=next.items.map(x=>x===pending?item:x);seen.add("size");changed=true;continue;}
@@ -2862,7 +2865,7 @@ export async function cartTurn(state,stored,text,settings,env,fetcher=fetch){
  const priorAssistantText=norm(priorAssistant?.text||priorAssistant?.content||"");
  const assistantIsAwaitingChoice=/(?:qual|quais|escolha|prefere|opcoes foram atualizadas|diga|informe)/.test(priorAssistantText);
  const repeatedText=priorUser&&norm(priorUser.text||priorUser.content||"")===norm(text);
- if(repeatedText&&!assistantIsAwaitingChoice&&input?.items?.length&&input.phase!=="confirmed"&&!input.correction&&!input.editPizza){
+ if(repeatedText&&!assistantIsAwaitingChoice&&input?.items?.length&&input.phase!=="confirmed"&&!(input.phase==="review"&&input.quote&&reviewYes(text))&&!input.correction&&!input.editPizza){
   const reply=orderPreview(state,input);
   return {cart:input,reply:(reply?reply+"\\n":"")+"Já anotei esses itens. Vamos continuar de onde paramos: "+(input.mode?"qual é o seu nome?":modeQuestion),preserveQuestion:true,rule:"idempotent_repeated_customer_message",fallback:false,modelUsed:false};
  }
@@ -2892,7 +2895,7 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
  if(browse!==null){const menuImage=/\bcard[aá]pio\b/.test(norm(text));return {cart:currentCart,reply:browse,catalogAnswer:true,sendMenuImage:menuImage,preserveQuestion:!!(currentCart.items.length||currentCart.pendingPizza||currentCart.pendingDrink||currentCart.phase==="review"||currentCart.phase==="confirmed"),rule:menuImage?"deterministic_menu_request":"catalog_browse",fallback:false,provider:null,modelUsed:false};}
  const history=Array.isArray(settings.history)?settings.history:[];
  const priorUser=[...history].reverse().find(x=>x?.role==="user"||x?.role==="customer");
- if(priorUser&&norm(priorUser.text||priorUser.content||"")===norm(text)&&currentCart.items.length&&currentCart.phase!=="confirmed"&&!currentCart.correction&&!currentCart.editPizza){
+ if(priorUser&&norm(priorUser.text||priorUser.content||"")===norm(text)&&currentCart.items.length&&currentCart.phase!=="confirmed"&&!(currentCart.phase==="review"&&currentCart.quote&&reviewYes(text))&&!currentCart.correction&&!currentCart.editPizza){
   const pending=currentCart.lastQuestion||(currentCart.awaiting==="upsell"?"Gostaria de acrescentar alguma bebida?":currentCart.awaiting==="drink"?drinkMenu(state):currentCart.awaiting==="mode"?modeQuestion:currentCart.awaiting==="name"?"Qual é o seu nome?":modeQuestion);
   const preview=orderPreview(state,currentCart);
   return {cart:currentCart,reply:(preview?preview+"\\n":"")+"Já anotei esses itens. Vamos continuar de onde paramos: "+pending,preserveQuestion:true,rule:"idempotent_repeated_customer_message",fallback:false,provider:null,modelUsed:false};

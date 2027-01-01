@@ -128,10 +128,13 @@ test("avaliador só encerra suporte depois de capturar a divergência sem invent
 
 test("troca somente o sabor mantém tamanho, quantidade e observações da pizza",async()=>{
   const state=seed();
-  const cart={items:[{lineId:"pizza-1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:"sem cebola"}],customer:"",address:"",zone:"",method:"",changeFor:null,pixTiming:"",phase:"collect",quote:null,mode:"pickup",offered:true,awaiting:""};
+  const cart={items:[{lineId:"pizza-1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:"sem cebola"},{lineId:"drink-1",product:6,qty:1,size:null,flavors:[],extras:[],note:""}],customer:"",address:"",zone:"",method:"",changeFor:null,pixTiming:"",phase:"collect",quote:null,mode:"pickup",offered:true,awaiting:""};
   const result=await cartTurnAi(state,cart,"Troca só esse sabor por Margherita.",{provider:"kilo",test_mode:true,upsell:false,history:[]},{});
-  assert.equal(result.cart.items.length,1);
+  assert.equal(result.cart.items.length,2);
   assert.equal(result.cart.items[0].product,2);
+  assert.equal(result.cart.items[0].lineId,"pizza-1");
+  assert.equal(result.cart.items[1].product,6);
+  assert.equal(result.cart.items[1].lineId,"drink-1");
   assert.equal(result.cart.items[0].size,"G");
   assert.equal(result.cart.items[0].qty,1);
   assert.equal(result.cart.items[0].note,"sem cebola");

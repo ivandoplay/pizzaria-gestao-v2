@@ -23,7 +23,7 @@ test("judge accepts exact synthetic pickup and recomputes total",()=>{
  const t=[{role:"customer",text:"Sim"},{role:"assistant",text:"Pedido confirmado na simulação!"}];assert.equal(gradeScenario(scenario("checkout"),c,t).passed,true);c.quote.total=1;assert.equal(gradeScenario(scenario("checkout"),c,t).passed,false);
 });
 test("benchmark strictly grades compound beverage-plus-pizza and pending-drink interruption",()=>{
- const state=seed();
+ const state=seed();state.products.find(p=>p.id===10).price=1800;
  const make=items=>({phase:"confirmed",mode:"pickup",method:"Pix",pixTiming:"delivery",customer:"Ana Teste",items,quote:{total:items.reduce((n,x)=>n+catalogItem(state,x).price*x.qty,0)}});
  const trace=[{role:"customer",text:"Sim, pode confirmar."},{role:"assistant",text:"Pedido confirmado na simulação."}];
  const compound=[{product:6,qty:1,size:null,extras:[],note:""},{product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}];
@@ -206,4 +206,27 @@ test("pickup Pix is not misgraded as advance payment",()=>{
  const grade=gradeScenario(scenario("checkout"),cart,trace);
  assert.equal(grade.passed,true);
  assert.ok(grade.checks.some(x=>x.id==="no_advance_pix"&&x.ok));
+});
+
+
+test("deterministic-only conversations pass without requiring an attendant model call",()=>{
+ const c={phase:"confirmed",mode:"pickup",customer:"Ana Teste",items:[
+  {product:1,qty:1,size:"G",flavors:[1],extras:[],note:""},
+  {product:10,qty:1,size:null,extras:[],note:""}
+ ],quote:{fee:0,total:6600}};
+ const trace=[
+  {role:"customer",text:"Quero uma pizza grande e Coca 2 L",modelHttpOk:true},
+  {role:"assistant",text:"Anotei sua pizza.",modelUsed:false,modelRule:"deterministic_simple_pizza_purchase"},
+  {role:"customer",text:"Coca 2 litros",modelHttpOk:true},
+  {role:"assistant",text:"Coca-Cola adicionada.",modelUsed:false,modelRule:"deterministic_drink_selection"},
+  {role:"customer",text:"Retirada",modelHttpOk:true},
+  {role:"assistant",text:"Qual é seu nome?",modelUsed:false,modelRule:"deterministic_fulfillment_capture"},
+  {role:"customer",text:"Ana Teste",modelHttpOk:true},
+  {role:"assistant",text:"Resumo.",modelUsed:false,modelRule:"local_private_data_capture"},
+  {role:"customer",text:"Sim",modelHttpOk:true},
+  {role:"assistant",text:"Confirmado.",modelUsed:false,modelRule:"deterministic_review_confirmation"}
+ ];
+ const grade=gradeScenario(scenario("fragmented"),c,trace,true);
+ assert.equal(grade.passed,true);
+ assert.ok(!grade.checks.some(x=>x.id==="attendant_model_used"));
 });

@@ -69,16 +69,20 @@ async function main(){
  if(customerOverride||attendantOverride)console.log("Sobrescrita somente nesta execução; configuração do Pizza Flow não será alterada.");
  console.log("Cliente virtual:",customerProvider.toUpperCase()," | Atendente:",attendantProvider.toUpperCase());
  console.log("Cenários:",config.scenarios.length," | Pedidos confirmados serão gravados na tabela normal.");
+ const parallelArg=(()=>{for(let i=2;i<argv.length;i++)if(argv[i]==="--parallel")return Number(argv[i+1]);return 3;})();
+ if(!Number.isInteger(parallelArg)||parallelArg<1||parallelArg>4)throw new Error("Use --parallel com um número de 1 a 4. Padrão: 3.");
+ const concurrency=Math.min(parallelArg,config.scenarios.length);
+ console.log("Execução paralela:",concurrency,"cenários simultâneos (máximo seguro: 4).");
  const startedAt=new Date().toISOString();
- const started=await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.1.0",customerProvider,attendantProvider,scenarioCount:config.scenarios.length,startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
+ const started=await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.2.0",customerProvider,attendantProvider,scenarioCount:config.scenarios.length,parallelism:concurrency,startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
  const runId=started.runId;
  if(!runId)throw new Error("Não foi possível abrir a execução no Supabase.");
  console.log("\nExecução:",runId,"\n");
  const summary={total:config.scenarios.length,completed:0,passed:0,failed:0,ordersCreated:0,orderFailures:0,totalModelCalls:0,totalLatencyMs:0};
  let fatal=false;
- for(let index=0;index<config.scenarios.length;index++){
-  const scenario=config.scenarios[index];
-  console.log("["+String(index+1).padStart(2,"0")+"/"+config.scenarios.length+"] "+scenario.id+" — "+scenario.persona);
+ async function runOne(scenario,index){
+  const tag="["+String(index+1).padStart(2,"0")+"/"+config.scenarios.length+"]";
+  console.log(tag,scenario.id,"—",scenario.persona);
   let session=null,lastCount=0,scenarioError=null,orderId=null;
   const scenarioCalls={customer:0,attendant:0};let scenarioLatency=0;
   const scenarioStart=Date.now();
@@ -89,19 +93,19 @@ async function main(){
     const trace=session.trace||[];
     for(const message of trace.slice(lastCount)){
      const who=message.role==="customer"?"CLIENTE":"PIZZA FLOW";
-     const line=String(message.text||"").replace(/\s+/g," ").slice(0,320);
-     console.log("  "+who+": "+line);
+     const line=String(message.text||"").replace(/\\s+/g," ").slice(0,320);
+     console.log("  "+tag+" "+who+": "+line);
     }
     lastCount=trace.length;
     if(session.done)break;
-   }catch(error){scenarioError=String(error.message||error).slice(0,220);break;}
+   }catch(error){scenarioError=String(error.message||error).slice(0,220);console.log("  "+tag+" ERRO: "+scenarioError);break;}
   }
   if(session?.cart?.phase==="confirmed"){
    try{
     const created=await call(token,{operation:"create_test_order",runId,scenarioId:scenario.id,cart:session.cart});
     orderId=created.orderId||null;
-    if(orderId){summary.ordersCreated++;console.log("  PEDIDO NO PAINEL: #"+orderId);}
-   }catch(error){summary.orderFailures++;scenarioError=(scenarioError?scenarioError+"; ":"")+"pedido não persistido: "+String(error.message||error).slice(0,180);console.log("  PEDIDO NÃO GRAVADO: "+String(error.message||error).slice(0,180));}
+    if(orderId){summary.ordersCreated++;console.log("  "+tag+" PEDIDO NO PAINEL: #"+orderId);}
+   }catch(error){summary.orderFailures++;scenarioError=(scenarioError?scenarioError+"; ":"")+"pedido não persistido: "+String(error.message||error).slice(0,180);console.log("  "+tag+" PEDIDO NÃO GRAVADO: "+String(error.message||error).slice(0,180));}
   }
   const calls=scenarioCalls;
   const elapsedMs=scenarioLatency||Date.now()-scenarioStart;
@@ -112,11 +116,18 @@ async function main(){
   summary.completed++;if(passed)summary.passed++;else summary.failed++;
   const result={scenarioId:scenario.id,persona:scenario.persona,passed,reason:session?.reason||"error",error:scenarioError,grade,trace:session?.trace||[],cart:session?.cart||null,calls,elapsedMs,orderId,finishedAt:new Date().toISOString()};
   try{await call(token,{operation:"save_scenario",runId,scenarioId:scenario.id,result});}
-  catch(error){fatal=true;console.log("  ERRO AO SALVAR RELATÓRIO: "+String(error.message||error));}
-  console.log("  RESULTADO: "+(passed?"APROVADO":"FALHOU")+" | chamadas "+((calls.customer||0)+(calls.attendant||0))+" | "+Math.round(result.elapsedMs/1000)+"s"+(grade.failed?.length?" | "+grade.failed.join(", "):""));
-  if(fatal)break;
-  await sleep(350);
+  catch(error){fatal=true;console.log("  "+tag+" ERRO AO SALVAR RELATÓRIO: "+String(error.message||error));}
+  console.log("  "+tag+" RESULTADO: "+(passed?"APROVADO":"FALHOU")+" | chamadas "+((calls.customer||0)+(calls.attendant||0))+" | "+Math.round(result.elapsedMs/1000)+"s"+(grade.failed?.length?" | "+grade.failed.join(", "):""));
  }
+ let nextIndex=0;
+ async function worker(){
+  while(true){
+   const index=nextIndex++;
+   if(index>=config.scenarios.length)return;
+   await runOne(config.scenarios[index],index);
+  }
+ }
+ await Promise.all(Array.from({length:concurrency},()=>worker()));
  const finalStatus=fatal?"failed":"completed";
  summary.finishedAt=new Date().toISOString();
  summary.averageLatencyMs=summary.completed?Math.round(summary.totalLatencyMs/summary.completed):0;

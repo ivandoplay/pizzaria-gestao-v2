@@ -383,3 +383,14 @@ test("Pix pickup grader accepts a clear affirmative answer in the immediate next
  assert.equal(r.checks.find(x=>x.id==="allowed_pix_at_pickup").ok,true);
  assert.equal(r.passed,true);
 });
+
+
+test("informal 'quais vocês têm' opens drink options only after a beverage offer",async()=>{
+ const state=seed();
+ const cart={items:[{lineId:"i1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],phase:"collect",mode:"",method:"",customer:"",address:"",zone:"",awaiting:"upsell",offered:false};
+ let calls=0;
+ const result=await cartTurnAi(state,cart,"Sim, quais vc tem??",{provider:"nvidia",agent_ops:true,test_mode:true,storeOpen:true,upsell:true,history:[{role:"assistant",text:"Gostaria de acrescentar alguma bebida?"}]},{NVIDIA_API_KEY:"fake",NVIDIA_MODEL:"fake"},async()=>{calls++;throw new Error("provider must not be called")});
+ assert.equal(calls,0);
+ assert.equal(result.cart.pendingDrink,true);
+ assert.match(result.reply,/Coca-Cola/);
+});

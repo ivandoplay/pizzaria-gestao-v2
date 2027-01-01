@@ -48,7 +48,8 @@ Deno.serve(async req=>{
     onDecision:(entry:any)=>audit.push({type:"decision",provider:entry.provider,accepted:entry.accepted===true,intent:entry.intent||null,actionCount:entry.actionCount||0,reason:entry.reason||null,attempt:entry.attempt||null}),
     onToolEvent:(entry:any)=>audit.push({type:"tool",action:entry.action,ok:entry.result?.ok!==false,error:entry.result?.error||null,ready:entry.result?.ready===true,applied:entry.result?.applied?{items:entry.result.applied.items,hasCustomer:entry.result.applied.hasCustomer,hasAddress:entry.result.applied.hasAddress,hasZone:entry.result.applied.hasZone}:null})
    };
-   const result=await cartTurn(seed(),b.cart,b.text,settings,env,async(url:string,options:RequestInit)=>{
+   const auditState=seed();const coke2l=auditState.products.find(p=>p.id===10);if(coke2l)coke2l.price=1800;
+   const result=await cartTurn(auditState,b.cart,b.text,settings,env,async(url:string,options:RequestInit)=>{
     const r=await fetch(url,options);statuses.push(r.status);return r;
    });
    return json({...dialogueOutcome(result,b.cart,settings),statuses,audit},200,true);

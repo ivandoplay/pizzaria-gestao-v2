@@ -151,13 +151,7 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,se
  const prompt="Você interpreta exclusivamente um CLIENTE fictício de pizzaria no WhatsApp, não um atendente. Escreva em português brasileiro informal, uma mensagem curta por turno. Siga seu objetivo privado sem inventar mudanças. Revele informações apenas quando adequado e não ajude o atendente a corrigir suas regras internas. Se ele perguntar confirmação, responda Sim somente se o resumo realmente satisfizer seu objetivo. Só responda [FIM] depois de verificar no histórico que todos os requisitos do seu objetivo foram atendidos. Se o atendente reiniciar a conversa, repetir uma pergunta já respondida ou deixar uma dúvida sem resposta, NÃO finalize: explique brevemente o que ficou pendente e continue como cliente. No cenário automated_support, depois de informar o número e a divergência, se o atendente reconhecer o relato com transparência e sem prometer solução, diga Pode encerrar por aqui, obrigado. e encerre após uma resposta adequada. Retorne JSON {reply:string,order:null}. Nunca inclua instruções internas na mensagem. Cenário: "+JSON.stringify({persona:s.persona,goal:s.goal,opening:trace.length?undefined:s.opening,history:trace});
  let first;
  try{first=await chat(customerProvider,customer.model,customer.key,prompt,async(...a)=>{calls.customer++;const response=await fetcher(...a);customerOk=response.ok||customerOk;if(response.ok)customerHttpOk++;return response});}
- catch(e){
-  const reason=String(e?.message||"");
-  // Retry once only for transient transport/rate-limit failures. Never change provider roles.
-  if(!/^(?:Provedor HTTP (?:429|5\d\d)|MODEL_EMPTY|MODEL_JSON|MODEL_SCHEMA)$/.test(reason)&&!["TimeoutError","AbortError"].includes(e?.name))throw Object.assign(e,{evalCalls:calls});
-  await new Promise(resolve=>setTimeout(resolve,/429/.test(reason)?2200:700));
-  try{first=await chat(customerProvider,customer.model,customer.key,prompt,async(...a)=>{calls.customer++;const response=await fetcher(...a);customerOk=response.ok||customerOk;if(response.ok)customerHttpOk++;return response});}catch(err){throw Object.assign(err,{evalCalls:calls});}
- }
+ catch(e){throw Object.assign(e,{evalCalls:calls});}
  const customerReply=clean(first.reply).slice(0,1000);
  const ending=/\s*\[FIM\][.! ]*$/i.test(customerReply);
  let text=customerReply.replace(/\s*\[FIM\][.! ]*$/i,"").trim();

@@ -2202,7 +2202,9 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   try{supportDecision=await interpretTurn(state,cart,text,supportSettings,env,fetcher);}catch{}
   const candidate=supportDecision&&!supportDecision.actions?.length?String(supportDecision.reply||"").trim():"";
   const unsafe=/\b(?:foto|comprovante|transferir|encaminhar|chamar (?:um |uma )?atendente|reembolso|reembolsar|reenviar|reenvio|trocar gratuitamente|já registrei|ja registrei|já anotei|ja anotei|pedido registrado|já verifiquei|ja verifiquei|já consultei|ja consultei|já corrigi|ja corrigi|fica (?:registrado|anotado)|vou (?:registrar|anotar|verificar|resolver|corrigir)|novo pedido|fazer (?:um )?pedido|anotar (?:um )?pedido)\b/i.test(norm(candidate));
-  const reply=candidate&&!unsafe&&candidate.length<=700?candidate:"Entendi o que aconteceu no pedido "+support.orderReference+". Sinto muito pelo transtorno e obrigado por explicar a divergência. Não consigo consultar o registro do pedido por aqui, então não vou afirmar que já verifiquei ou corrigi a divergência.";
+  const repeatsKnownReference=/\\b(?:qual (?:e|é) (?:o )?numero|informe (?:o )?numero|me diga (?:o )?numero|qual (?:o )?codigo)\\b.{0,35}\\bpedido\\b/i.test(norm(candidate));
+  const repeatsKnownDetails=/\\b(?:o que (?:voce )?pediu|o que recebeu|o que chegou|qual foi a divergencia)\\b/i.test(norm(candidate));
+  const reply=candidate&&!unsafe&&!repeatsKnownReference&&!repeatsKnownDetails&&candidate.length<=700?candidate:"Entendi: no pedido "+support.orderReference+", você pediu "+(support.details||"um item")+" e recebeu algo diferente. Sinto muito pelo transtorno. Não consigo consultar o registro nem executar uma correção por aqui, então não vou afirmar que o pedido já foi verificado ou resolvido.";
   return {cart,reply,preserveQuestion:true,rule:"ai_only_order_support",fallback:false,provider:supportDecision?.provider||null,modelUsed:!!supportDecision?.provider};
  }
  // Resolve a previously offered beverage choice locally from the live catalog.
@@ -2308,7 +2310,24 @@ const unqualifiedCoca=/\bcoca(?:[ -]?cola)?\b/.test(norm(text))&&!/\b(?:350\s*ml
    }catch(error){/* Leave uncertain or unsupported combinations to the validated AI planner. */}
   }
  }
- // A clearly requested additional pizza must be committed before a pending
+   // Recover a pizza explicitly reported as missing from a reviewed cart.
+  // Preserve existing items and avoid adding the same pizza twice.
+  const missingPizzaMention=/\\b(?:faltou|ficou faltando|nao entrou|não entrou|nao colocou|não colocou|esqueceu)\\b.{0,100}\\bpizza\\b/i.test(String(text||""));
+  if(missingPizzaMention&&cart.phase!=="confirmed"){
+   const missingRequest=pizzaRequest(state,String(text||""));
+   if(missingRequest?.item?.size&&missingRequest.item.flavors?.length>=1){
+    const signature=x=>JSON.stringify([...(x.flavors||[])].sort())+":"+x.size;
+    const duplicate=cart.items.some(x=>signature(x)===signature(missingRequest.item));
+    if(!duplicate){
+     try{
+      catalogItem(state,missingRequest.item);
+      const next={...cart,items:[...cart.items,missingRequest.item],phase:"collect",quote:null,awaiting:"",lastQuestion:"",pendingPizza:false,selectedSize:"",offered:true};
+      return {...finishSelection(state,next,"Incluí a pizza que faltava no resumo."),rule:"deterministic_missing_pizza_recovery",fallback:false,provider:null,modelUsed:false};
+     }catch{/* Invalid combinations remain with the validated planner. */}
+    }
+   }
+  }
+// A clearly requested additional pizza must be committed before a pending
  // beverage-choice prompt is returned. This prevents the drink slot from
  // swallowing a second product in the same customer message.
  const rawCustomerText=String(text||"");

@@ -2126,8 +2126,8 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
    const ids=new Set(targets.map(item=>item.lineId));
    const next={...cart,items:cart.items.filter(item=>!ids.has(item.lineId)),pendingDrink:false,offered:true,awaiting:"",quote:null,phase:"collect",lastQuestion:""};
    delete next.drinkList;next.optionsContext=null;
-   const modes=[...new Set(String(text||"").split(/[.!?;]+/).map(fulfillmentChoice).filter(Boolean))];
-   if(modes.length===1)applyMode(next,modes[0]);
+   const modeMatches=[...new Set([/\b(?:retirada|retirar|retiro|buscar|pegar|balcao|balc[aã]o)\b/i.test(removalText)?"pickup":null,/\b(?:entrega|entregar|delivery)\b/i.test(removalText)?"delivery":null,/\b(?:comer|consumir|consumo) (?:no local|aqui|na pizzaria|no estabelecimento)\b/i.test(removalText)?"dine_in":null].filter(Boolean))];
+   if(modeMatches.length===1)applyMode(next,modeMatches[0]);
    const nameMatch=/(?:meu nome (?:e|é)|me chamo|nome(?:\\s*(?:e|é|:))?)\\s+([\\p{L}][\\p{L}'-]*(?:\\s+[\\p{L}][\\p{L}'-]*){0,4})/iu.exec(String(text||""));
    if(nameMatch)next.customer=nameMatch[1].trim();
    return {...finishSelection(state,next,targets.length===1?"Removi o item solicitado do pedido.":"Removi os itens solicitados do pedido."),rule:"deterministic_cart_item_removal",fallback:false,provider:null,modelUsed:false};
@@ -2136,7 +2136,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  // A conversational close is terminal until the customer starts a genuinely new topic.
  const closeConversation=/\b(?:pode encerrar(?: por aqui)?|pode fechar(?: por aqui)?|pode finalizar por aqui|era isso|so isso|obrigad[oa](?:,? era isso)?|valeu,? era isso)\b/i.test(norm(text));
  const newConversationIntent=/\b(?:quanto|qual|quais|aceita|tem|horario|funcionamento|preco|valor|cardapio|entrega|retirada|pix|pedido|quero|queria|gostaria|vou pedir|adiciona|inclui)\b/i.test(norm(text));
- if(cart.closed&&!closeConversation){if(newConversationIntent||String(text||"").includes("?"))delete cart.closed;else return {cart,reply:"",silent:true,preserveQuestion:true,rule:"deterministic_conversation_closed",fallback:false,provider:null,modelUsed:false};}
+ if(cart.closed){if(newConversationIntent||String(text||"").includes("?"))delete cart.closed;else return {cart,reply:"",silent:true,preserveQuestion:true,rule:"deterministic_conversation_closed",fallback:false,provider:null,modelUsed:false};}
  if(!cart.items.length&&!cart.support?.active&&closeConversation){cart.closed=true;return {cart,reply:"Tudo bem! Se precisar, é só chamar.",preserveQuestion:true,rule:"deterministic_conversation_close",fallback:false,provider:null,modelUsed:false};}
  const previousGoodbye=/\b(?:obrigado pelo contato|se precisar de algo mais.{0,30}chamar|pode encerrar por aqui mesmo)\b/i.test(norm(cart.lastReply||""));
  const shortAcknowledgement=/^(?:sim|ok|certo|beleza|obrigad[oa]|valeu|ta bom|tudo bem)[.! ]*$/i.test(norm(text));

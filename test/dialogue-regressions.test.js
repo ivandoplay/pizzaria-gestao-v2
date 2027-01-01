@@ -486,9 +486,9 @@ test("owner: slice inquiry with size abbreviation answers exactly and does not c
   if(text.includes("pedaços")){assert.match(res.reply,/Média.*8.*pedaços/i);assert.equal((res.reply.match(/\?/g)||[]).length,1);assert.ok(!res.fallback);assert.equal(c.selectedSize,"");assert.equal(c.awaiting,"menuSize");assert.equal(c.items.length,0)}
  }
 });
-test("owner: missing slices and servings are explicit unknown facts, not guessed or mistaken for edits",async()=>{
+test("owner: known slice counts are answered while missing serving counts remain unknown",async()=>{
  const a=await run(["oi","quero pedir uma pizza"]);
- const b=await turn(a.cart,"quantos pedaços é a M");assert.match(b.reply,/não.*cadastrad/i);assert.match(b.reply,/Média/);assert.equal(b.cart.selectedSize,"");assert.ok(!b.fallback);
+ const b=await turn(a.cart,"quantos pedaços é a M");assert.match(b.reply,/Média.*6.*pedaços/i);assert.match(b.reply,/qual tamanho/i);assert.equal(b.cart.selectedSize,"");assert.ok(!b.fallback);
  const c=await turn(b.cart,"serve quantas pessoas a grande?");assert.match(c.reply,/não.*cadastrad/i);assert.match(c.reply,/Grande/);assert.ok(!c.fallback);assert.deepEqual(c.cart.items,[]);
 });
 test("owner: conversation keeps two pizzas and Coke; ambiguous edit requires selection",async()=>{

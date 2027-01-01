@@ -2074,7 +2074,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   // The customer already supplied the order reference and described the mismatch.
   // Avoid a repetitive photo/evidence loop. Use the unified model for a grounded
   // empathetic response, without sales actions, human escalation or promises.
-  const supportSettings={...settings,instructions:String(settings.instructions||"")+"\\nSUPORTE DE PEDIDO: o cliente já informou o número e descreveu a divergência. Não solicite foto, comprovante ou transferência humana. Não afirme que consultou, registrou ou resolveu algo. Reconheça o relato, seja transparente sobre limitações e faça no máximo uma pergunta útil, se realmente necessária."};
+  const supportSettings={...settings,instructions:String(settings.instructions||"")+"\nSUPORTE DE PEDIDO: o cliente já informou o número e descreveu a divergência. Não solicite foto, comprovante ou transferência humana. Não afirme que consultou, registrou ou resolveu algo. Reconheça o relato, seja transparente sobre limitações e faça no máximo uma pergunta útil, se realmente necessária."};
   let supportDecision=null;
   try{supportDecision=await interpretTurn(state,cart,text,supportSettings,env,fetcher);}catch{}
   const candidate=supportDecision&&!supportDecision.actions?.length?String(supportDecision.reply||"").trim():"";

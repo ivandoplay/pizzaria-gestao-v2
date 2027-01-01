@@ -715,3 +715,26 @@ test("long natural questions about pizza options return the requested size menu"
  assert.match(result.reply,/Portuguesa/i);
  assert.equal(result.cart.items.length,0);
 });
+
+test("repeated identical customer order message is idempotent and does not duplicate pizza",async()=>{
+ const state=seed();
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"",lineId:"line-1"}],mode:"",phase:"collect",awaiting:"upsell",offered:false,customer:"",address:"",zone:"",method:"",pendingDrink:false};
+ const repeated="Oi! Quero uma pizza grande de calabresa para comer no local. Meu nome é Ana Teste.";
+ const result=await cartTurn(state,stored,repeated,{...settings,history:[{role:"user",text:repeated}]},env,async()=>{throw new Error("duplicate message must not invoke model")});
+ assert.equal(result.rule,"idempotent_repeated_customer_message");
+ assert.equal(result.cart.items.length,1);
+ assert.equal(result.cart.items[0].product,1);
+ assert.match(result.reply,/Já anotei esses itens/);
+});
+
+test("pending Coca-Cola selection accepts checkout details in the same message",async()=>{
+ const state=seed();
+ const stored={items:[],mode:"",phase:"collect",awaiting:"drink",offered:true,pendingDrink:true,optionsContext:{kind:"drink",options:[{id:6,price:800},{id:10,price:1800}]},customer:"",address:"",zone:"",method:""};
+ const result=await cartTurn(state,stored,"Quero uma Coca-Cola 350 ml, uma unidade, para retirar. Nome: Ana Teste.",settings,env,async()=>{throw new Error("beverage and checkout details should be captured locally")});
+ assert.equal(result.cart.items.length,1);
+ assert.equal(result.cart.items[0].product,6);
+ assert.equal(result.cart.mode,"pickup");
+ assert.equal(result.cart.customer,"Ana Teste");
+ assert.equal(result.cart.quote.fee,0);
+ assert.match(result.reply,/Resumo do pedido/);
+});

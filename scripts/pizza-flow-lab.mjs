@@ -7,6 +7,14 @@ const SUPABASE_ANON_KEY="sb_publishable_na-pJZyQjWaJU3S8If15Tg_IbRo0QnW";
 const ADMIN_EMAIL="ivanjeffersong8@gmail.com";
 const EDGE=SUPABASE_URL+"/functions/v1/pizza-flow-eval";
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function createSemaphore(limit){
+ let active=0;const waiting=[];
+ return async function run(task){
+  if(active>=limit)await new Promise(resolve=>waiting.push(resolve));
+  active++;
+  try{return await task()}finally{active--;waiting.shift()?.()}
+ };
+}
 
 function ask(prompt){
  const rl=readline.createInterface({input:stdin,output:stdout});
@@ -91,10 +99,19 @@ async function main(){
  })();
  if(!Number.isSafeInteger(parallelArg)||parallelArg<1)throw new Error("Use --parallel com um número inteiro positivo. Padrão: 3.");
  const concurrency=Math.min(parallelArg,config.scenarios.length);
- console.log("Execução paralela:",concurrency,"cenários simultâneos (limitado à quantidade de cenários disponíveis).");
+ const providerConcurrencyArg=(()=>{
+  for(let i=2;i<argv.length;i++){
+   if(argv[i]==="--provider-concurrency")return Number(argv[i+1]);
+   if(argv[i].startsWith("--provider-concurrency="))return Number(argv[i].slice("--provider-concurrency=".length));
+  }
+  return 2;
+ })();
+ if(!Number.isSafeInteger(providerConcurrencyArg)||providerConcurrencyArg<1)throw new Error("Use --provider-concurrency com um inteiro positivo. Padrão: 2.");
+ const runProviderLimited=createSemaphore(providerConcurrencyArg);
+ console.log("Execução paralela:",concurrency,"cenários simultâneos; máximo de",providerConcurrencyArg,"chamadas de cenário simultâneas.");
  if(parallelArg>config.scenarios.length)console.log("Aviso: foram solicitados",parallelArg,"paralelos, mas há apenas",config.scenarios.length,"cenários nesta bateria.");
  const startedAt=new Date().toISOString();
- const started=await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.3.0",customerProvider,attendantProvider,scenarioCount:config.scenarios.length,parallelism:concurrency,startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
+ const started=await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.3.0",customerProvider,attendantProvider,scenarioCount:config.scenarios.length,parallelism:concurrency,providerConcurrency:providerConcurrencyArg,startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
  const runId=started.runId;
  if(!runId)throw new Error("Não foi possível abrir a execução no Supabase.");
  console.log("\nExecução:",runId,"\n");
@@ -108,7 +125,7 @@ async function main(){
   const scenarioStart=Date.now();
   for(let turn=0;turn<14;turn++){
    try{
-    session=await stepWithRetry(token,{operation:"step",scenarioId:scenario.id,customerProvider,attendantProvider,session});
+    session=await runProviderLimited(()=>stepWithRetry(token,{operation:"step",scenarioId:scenario.id,customerProvider,attendantProvider,session}));
     scenarioCalls.customer+=session.calls?.customer||0;scenarioCalls.attendant+=session.calls?.attendant||0;scenarioLatency+=session.elapsedMs||0;
     const trace=session.trace||[];
     for(const message of trace.slice(lastCount)){

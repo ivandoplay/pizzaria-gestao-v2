@@ -53,11 +53,12 @@ export const reviewYes=t=>{
  if(n.split(" ").length===1)return ["confirmar","confirmo","confirmado"].some(word=>lev(n,word)<=1);
  // Accept a clear affirmative followed by a confirmation or an explicit statement
  // that the reviewed order is correct, even when the customer repeats item details.
- if(/\b(?:nao|não)\s+(?:pode|quero|vou|desejo|precisa)\s+(?:confirmar|finalizar|fechar|seguir|prosseguir)\b/.test(n))return false;
+ if(/\b(?:nao|não)\s+(?:pode|quero|vou|desejo|precisa)\s+(?:confirmar|finalizar|fechar|seguir|prosseguir)\b/.test(n)||/\b(?:depois|mais tarde|quando eu|assim que)\b/.test(n))return false;
  const affirmative=/^(?:sim|pode|confirmo|confirmar|confirmado|fechado|isso mesmo|correto|tudo certo|ta certo|esta certo)\b/.test(n);
  const confirms=/\b(?:pode\s+)?(?:confirmar|confirma|finalizar|finaliza|fechar|fecha|seguir|prosseguir)\b/.test(n);
  const reviewedAsCorrect=/\b(?:resumo|pedido)\s+(?:esta|ta|ficou)\s+(?:correto|certo)\b/.test(n)||/\btudo\s+(?:esta|ta)\s+certo\b/.test(n);
- return affirmative&&(confirms||reviewedAsCorrect);
+ const repeatsOrderDetails=/\b(?:pedido|resumo)\b/.test(n)||n.length>=55;
+ return affirmative&&((confirms&&repeatsOrderDetails)||reviewedAsCorrect);
 };
 
 // JSONB may reorder keys; compare content, never property insertion order.

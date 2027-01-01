@@ -272,7 +272,7 @@ function render(q,c){const local=onsite(c),label=c.mode==="dine_in"?"Consumo no 
 function hasNumber(address){
  const a=norm(address);
  // Exige marcador de número do imóvel; número isolado no nome da rua não basta.
- return /\b(?:s\/n|sem numero)\b/.test(a)||/(?:,|\bn[º°.]?|\bnumero)\s*\d+[a-z]?(?:\b|$)/.test(a)||/\b(?:rua|avenida|av\.?|travessa|alameda|estrada|rodovia|praca)\s+\S+(?:\s+\S+)*\s+\d+[a-z]?(?:\b|$)/.test(a)
+ return /\b(?:s\/n|sem numero|nao tem numero|nao possui numero|nao ha numero|sem numeracao)\b/.test(a)||/(?:,|\bn[º°.]?|\bnumero)\s*\d+[a-z]?(?:\b|$)/.test(a)||/\b(?:rua|avenida|av\.?|travessa|alameda|estrada|rodovia|praca)\s+\S+(?:\s+\S+)*\s+\d+[a-z]?(?:\b|$)/.test(a)
 }
 function orderPreview(state,c){
  try{

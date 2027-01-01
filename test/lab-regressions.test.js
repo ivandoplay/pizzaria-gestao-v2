@@ -106,7 +106,7 @@ test("endereço, bairro e Pix são persistidos no carrinho antes da resposta",as
   assert.equal(result.cart.method,"Pix");
   assert.equal(result.cart.phase,"review");
   assert.match(result.reply,/Pix na entrega/i);
-  assert.equal(result.rule,"local_private_data_capture");
+  assert.equal(result.rule,"deterministic_checkout_data_capture");
 });
 
 test("avaliador só encerra suporte depois de capturar a divergência sem inventar resolução",()=>{

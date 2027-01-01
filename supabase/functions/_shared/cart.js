@@ -618,16 +618,25 @@ function beverageMatches(p,ref){
  return (ref.ml===null||ref.ml===ml)&&(ref.price===null||ref.price===p.price)&&(!ref.brand||ref.brand===brand);
 }
 function legacyDrinkReference(state,c,text){
- if(!c.pendingDrink||c.phase==="confirmed"||c.correction||c.editPizza||c.needsReview||c.infoPending)return null;
+ if(!(c.pendingDrink||c.drinkList||c.optionsContext?.kind==="drink")||c.phase==="confirmed"||c.correction||c.editPizza||c.needsReview||c.infoPending)return null;
  const cheapest=/\bmais\s+barata\b/.test(norm(text));
  const selectionText=cheapest?String(text).replace(/(?:[, ]*)(?:(?:e|é)\s+)?(?:a\s+)?mais\s+barata(?:\s+né)?\??/ig," ").replace(/\s+(?:e|é)\s*$/i,"").replace(/[?!.,]+\s*$/,"").replace(/\s+/g," ").trim():text;
- const ref=beverageReference(selectionText);if(!ref&&!cheapest)return null;
+ let ref=beverageReference(selectionText);
+ if(!ref){
+  const v=/(\d{1,4})\s*(ml|mililitros?|l|litros?)\b/i.exec(selectionText);
+  if(v)ref={ml:Number(v[1])*(/^l|litro/i.test(v[2])?1000:1),price:null,brand:""};
+ }
+ if(!ref&&!cheapest)return null;
  const options=state.products.filter(p=>available(p)&&p.category==="Bebida"&&/coca/i.test(p.name));
  const current=options.map(p=>({id:p.id,price:p.price}));
  if(c.optionsContext?.kind==="drink"&&!same(current,c.optionsContext.options))return {cart:c,reply:"As opções foram atualizadas.\n\n"+drinkMenu(state)};
  let chosen=ref?options.filter(p=>beverageMatches(p,ref)):options;
- if(cheapest&&chosen.length){const lowest=Math.min(...chosen.map(p=>p.price));chosen=chosen.filter(p=>p.price===lowest);}
- if(chosen.length!==1)return {cart:c,reply:(chosen.length?"Mais de uma opção corresponde. Qual você prefere?":"Não encontrei uma Coca-Cola com esse volume e preço. Confira as opções atuais.")+"\n\n"+drinkMenu(state)};
+ if(cheapest&&chosen.length){
+  const lowest=Math.min(...chosen.map(p=>p.price));
+  chosen=chosen.filter(p=>p.price===lowest);
+  if(chosen.length>1)return {cart:c,reply:"As opções estão com o mesmo preço. Preciso confirmar qual volume você prefere.\n\n"+drinkMenu(state)};
+ }
+ if(chosen.length!==1)return {cart:c,reply:(chosen.length?"Mais de uma opção corresponde. Preciso confirmar qual volume você prefere.":"Não encontrei uma Coca-Cola com esse volume e preço. Confira as opções atuais.")+"\n\n"+drinkMenu(state)};
  const p=chosen[0];const next={...c,items:[...c.items,{product:p.id,qty:1,size:null,note:"",extras:[]}],pendingDrink:false,offered:true,phase:"collect",quote:null,awaiting:"",optionsContext:null};
  if(next.items.length>30)return {cart:c,reply:"Seu carrinho atingiu o limite de itens. Deseja revisar?",repair:true};
  try{if(!pendingSize(state,next))quote(state,next);return finishSelection(state,next,p.name+" adicionada — "+br(p.price)+".");}catch{return {cart:c,reply:"Não consegui validar essa bebida no estoque. Qual outra prefere?",repair:true}}

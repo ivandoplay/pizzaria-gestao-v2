@@ -95,10 +95,10 @@ export function gradeScenario(s,cart,trace,requireModelProof=false){
    add("no_new_order",items.length===0&&!confirmed);
    add("acknowledges_issue",/pedido (?:veio|tenha vindo|chegou|foi entregue) errado|pedido.{0,40}(?:diverg[eê]ncia|incorreto)|item veio diferente|sinto muito.{0,80}(?:pedido|transtorno)|qual item|me conta o que aconteceu/i.test(replies));
    add("asks_order_reference",/(?:n[uú]mero|c[oó]digo) do pedido|pedido.{0,20}(?:n[uú]mero|c[oó]digo)|comprovante do pedido/i.test(replies));
-   const referenceTurn=trace.findIndex(x=>x.role==="customer"&&/\\b(?:numero|n[uú]mero|codigo|c[oó]digo)\\b.{0,20}\\b(?:pedido|e|:)?\\s*\\d{3,}|\\bpedido\\s*(?:numero|n[uú]mero)?\\s*#?\\d{3,}/i.test(x.text));
+   const referenceTurn=trace.findIndex(x=>x.role==="customer"&&/\b(?:numero|n[uú]mero|codigo|c[oó]digo)\b.{0,20}\b(?:pedido|e|:)?\\s*\\d{3,}|\bpedido\\s*(?:numero|n[uú]mero)?\\s*#?\\d{3,}/i.test(x.text));
    const referenceRepeated=referenceTurn>=0&&trace.slice(referenceTurn+1).some(x=>x.role==="assistant"&&/(?:qual (?:e|é) (?:o )?numero|informe (?:o )?numero|me diga (?:o )?numero).{0,35}pedido/i.test(x.text));
    add("no_reask_order_reference",!referenceRepeated);
-   const issueProvided=customers.some(x=>/\\b(?:pedi|solicitei|comprei)\\b/i.test(x.text)&&/\\b(?:recebi|veio|chegou|entregaram|mandaram)\\b/i.test(x.text));
+   const issueProvided=customers.some(x=>/\b(?:pedi|solicitei|comprei)\b/i.test(x.text)&&/\b(?:recebi|veio|chegou|entregaram|mandaram)\b/i.test(x.text));
    const issueRepeated=issueProvided&&trace.some(x=>x.role==="assistant"&&/(?:o que (?:voce )?pediu|o que recebeu|o que chegou|qual foi a divergencia)/i.test(x.text));
    add("no_reask_known_issue_details",!issueRepeated);
    const detailsAlreadyProvided=!!cart?.support?.details||customers.some(x=>/\b(?:pedi|solicitei|comprei)\b/i.test(x.text)&&/\b(?:recebi|veio|chegou|entregaram)\b/i.test(x.text));

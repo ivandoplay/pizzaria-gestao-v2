@@ -1186,6 +1186,20 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
   const checkout=compoundCheckout(state,c,text);
   if(checkout)return checkout;
  }
+ // Recover an explicit fulfillment choice even when the customer combines it
+ // with a beverage refusal or conversational filler. Split into clauses so
+ // "Não, obrigado. Quero comer no local." is not mistaken for an unresolved upsell.
+ if(c.phase==="collect"&&c.items.length&&!c.mode&&!c.correction&&!c.needsReview&&!c.hypothetical){
+  const clauses=String(text||"").split(/[.!?,;\\n]+/).map(x=>x.trim()).filter(Boolean);
+  const selectedMode=clauses.map(fulfillmentChoice).find(Boolean);
+  if(selectedMode){
+   applyMode(c,selectedMode);
+   c.offered=true;c.pendingDrink=false;delete c.drinkList;c.optionsContext=null;
+   c.awaiting="";
+   return {...finishSelection(state,c,"Anotei: "+(selectedMode==="dine_in"?"consumo no local":selectedMode==="pickup"?"retirada no balcão":"entrega")+"."),
+    rule:"deterministic_fulfillment_clause_capture",modelUsed:false,fallback:false,provider:null};
+  }
+ }
  // A delivery-fee query can temporarily suspend a commercial question without selecting delivery.
  const feeText=normalizeBR(text).replace(/[?!.,]+$/,"").trim().replace(/^(?:(?:blz|beleza|ok|certo|entendi|ta bom)[, .!]+)+/,"").replace(/^(?:e )?(?:quanto (?:ta|esta) dando|(?:ta|esta) dando quanto|deu quanto|ficou quanto)(?: ate agora| no total)?$/,"quanto ficou");
  if(c.infoPending?.kind==="deliveryZone"){

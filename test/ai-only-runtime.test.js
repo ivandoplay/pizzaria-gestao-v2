@@ -439,3 +439,16 @@ test("exact pending pizza size is captured locally without another provider call
  assert.equal(result.rule,"deterministic_pending_pizza_size");
  assert.match(result.reply,/retirada|entrega|resumo/i);
 });
+
+
+test("a false model stock refusal is corrected only when the live catalog confirms availability",async()=>{
+ const state=seed();let calls=0;
+ const fetcher=async()=>{calls++;return response(turn("conversation","Não consegui adicionar a pizza grande de calabresa porque o produto está indisponível no momento."));};
+ const result=await cartTurn(state,null,"Quero uma pizza grande de calabresa",settings,env,fetcher);
+ assert.equal(calls,1);
+ assert.equal(result.cart.items.length,1);
+ assert.equal(result.cart.items[0].product,1);
+ assert.equal(result.cart.items[0].size,"G");
+ assert.equal(result.rule,"deterministic_catalog_recovery_after_false_unavailability");
+ assert.equal(result.modelUsed,true);
+});

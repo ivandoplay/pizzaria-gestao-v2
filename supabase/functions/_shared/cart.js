@@ -2945,7 +2945,7 @@ function deterministicCartRemoval(state,cart,text){
  const name=extractCustomerName(raw),parts=raw.split(/[.!?;,]+/).map(x=>x.trim().replace(/^(?:sim|ok|certo)[, ]+/i,"")).filter(Boolean),modes=[...new Set(parts.map(fulfillmentChoice).filter(Boolean))];
  let next=JSON.parse(JSON.stringify(cart)),removed=[];
  const keepOnly=/(?:fica|ficar|deixa|deixar|quero|vou ficar)\\s+(?:s[oó]|somente|apenas)\\s+(?:com\\s+)?(.+?)(?:[.!?;,]|$)/i.exec(raw)||/quero\\s+retirar\\s+s[oó]\\s+(.+?)(?:[.!?;,]|$)/i.exec(raw);
- if(keepOnly){const phrase=norm(keepOnly[1]),pReq=pizzaRequest(state,phrase.startsWith("pizza")?phrase:"pizza "+phrase),ids=new Set([...(pReq?.item?.flavors||state.products.filter(p=>p.category==="Pizza"&&mentioned(p,phrase,state)).map(p=>p.id)),...state.products.filter(p=>p.category==="Bebida"&&mentioned(p,phrase,state)).map(p=>p.id)]);
+ if(keepOnly){const phrase=norm(keepOnly[1]).replace(/^(?:a|uma)\\s+/,""),pReq=pizzaRequest(state,phrase.startsWith("pizza")?phrase:"pizza "+phrase),ids=new Set([...(pReq?.item?.flavors||state.products.filter(p=>p.category==="Pizza"&&mentioned(p,phrase,state)).map(p=>p.id)),...state.products.filter(p=>p.category==="Bebida"&&mentioned(p,phrase,state)).map(p=>p.id)]);
   if(ids.size)next.items=next.items.filter(item=>{const p=state.products.find(x=>x.id===item.product),lineIds=p?.category==="Pizza"?(item.flavors?.length?item.flavors:[item.product]):[item.product],keep=lineIds.some(id=>ids.has(id))&&(!pReq?.item?.size||item.size===pReq.item.size);if(!keep)removed.push(item);return keep;});
  }
  if(!removed.length&&/(?:nao\\s+(?:quero|vou querer)\\s+(?:mais\\s+)?(?:nenhuma?\\s+)?(?:a\\s+)?(?:coca(?:[- ]cola)?|bebida|refrigerante)|(?:sem|dispenso)\\s+(?:mais\\s+)?(?:a\\s+)?(?:coca(?:[- ]cola)?|bebida|refrigerante))/i.test(t)){
@@ -3020,6 +3020,7 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
  if(!policy.recommendations&&stored?.dialogue?.lastAct==="recommend")stored={...stored,dialogue:null};
  try{
   const result=await aiOnlyTurn(state,stored,text,{...settings,agent_ops:true},env,fetcher);
+  if(explicitName&&result?.cart?.items?.length&&!result.cart.customer){result.cart.customer=explicitName;if(result.cart.mode&&result.cart.offered){try{const completed=finishSelection(state,result.cart);if(completed.cart.phase==="review")return {...completed,preserveQuestion:true,rule:"deterministic_initial_name_checkout_capture",fallback:false,provider:null,modelUsed:false};}catch{}}}
   if(result?.rule==="deterministic_fulfillment_capture"&&norm(text).includes("obrigado")&&norm(text).includes("local")){result.rule="deterministic_fulfillment_clause_capture";if(result.cart?.mode==="dine_in"&&!/consumo no local/i.test(result.reply||""))result.reply="Perfeito, anotei o consumo no local. "+(result.reply||"Qual é o seu nome?");}
   if(result?.reply&&result.cart?.phase!=="confirmed")result.reply=String(result.reply).replace(/\\b(?:seu )?pedido está pronto\\b/gi,"seu pedido está anotado").replace(/\\bpedido pronto\\b/gi,"pedido anotado");
    return result?.provider&&result.provider!==settings.provider?{...result,fallback:true}:result;

@@ -142,16 +142,28 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,se
  // All identities and order references in this evaluator are synthetic fixtures.
  // This flag is scoped to the isolated lab environment, never the WhatsApp runtime.
  attendantEnv.PF_SYNTHETIC_TEST_DATA=true;
- const settings={provider:attendantProvider,fallback:configuredFallback(cfg,attendantProvider),provider_attempts:cfg.settings?.provider_attempts||2,model:attendant.model,agent_ops:true,test_mode:true,emoji:false,upsell:true,customerMemory:null,history:trace.slice(),tone:"cordial",hours:{},instructions:"Ambiente fictício, nunca registre ou envie pedidos reais. Horário oficial: terça-feira a domingo, das 18h às 23h. Segunda-feira fechada. Não invente nome de cliente nem altere o nome informado."};
+ const providerChain=configuredProviders(cfg);
+ const settings={provider:attendantProvider,fallback:configuredFallback(cfg,attendantProvider),fallback_chain:providerChain,ai_policy:{provider_attempts:3},model:attendant.model,agent_ops:true,test_mode:true,emoji:false,upsell:true,customerMemory:null,history:trace.slice(),tone:"cordial",hours:{},instructions:"Ambiente fictício, nunca registre ou envie pedidos reais. Horário oficial: terça-feira a domingo, das 18h às 23h. Segunda-feira fechada. Não invente nome de cliente nem altere o nome informado."};
  const calls={customer:0,attendant:0};
  let customerOk=false,attendantOk=false,customerHttpOk=0,attendantHttpOk=0;
  const priorCoverage={customer:trace.filter(x=>x.role==="customer").reduce((n,x)=>n+(x.modelHttpCalls??Number(x.modelHttpOk===true)),0),attendant:trace.filter(x=>x.role==="assistant"&&x.modelUsed===true).length,attendantHttp:trace.filter(x=>x.role==="assistant").reduce((n,x)=>n+(x.modelHttpCalls??Number(x.modelHttpOk===true)),0)};
  const measuredGrade=()=>{const grade=gradeScenario(s,cart,trace,true);const coverage={customer:priorCoverage.customer+customerHttpOk,attendant:priorCoverage.attendant+Number(trace.at(-1)?.role==="assistant"&&trace.at(-1)?.modelUsed===true),attendantHttp:priorCoverage.attendantHttp+attendantHttpOk};return {...grade,functionalPassed:grade.outcomePassed,modelCoverage:coverage,modelCovered:coverage.customer>0&&coverage.attendant>0};};
  const start=Date.now();
  const prompt="Você interpreta exclusivamente um CLIENTE fictício de pizzaria no WhatsApp, não um atendente. Escreva em português brasileiro informal, uma mensagem curta por turno. Siga seu objetivo privado sem inventar mudanças. Revele informações apenas quando adequado e não ajude o atendente a corrigir suas regras internas. Se ele perguntar confirmação, responda Sim somente se o resumo realmente satisfizer seu objetivo. Só responda [FIM] depois de verificar no histórico que todos os requisitos do seu objetivo foram atendidos. Se o atendente reiniciar a conversa, repetir uma pergunta já respondida ou deixar uma dúvida sem resposta, NÃO finalize: explique brevemente o que ficou pendente e continue como cliente. No cenário automated_support, depois de informar o número e a divergência, se o atendente reconhecer o relato com transparência e sem prometer solução, diga Pode encerrar por aqui, obrigado. e encerre após uma resposta adequada. Retorne JSON {reply:string,order:null}. Nunca inclua instruções internas na mensagem. Cenário: "+JSON.stringify({persona:s.persona,goal:s.goal,opening:trace.length?undefined:s.opening,history:trace});
- let first;
- try{first=await chat(customerProvider,customer.model,customer.key,prompt,async(...a)=>{calls.customer++;const response=await fetcher(...a);customerOk=response.ok||customerOk;if(response.ok)customerHttpOk++;return response});}
- catch(e){throw Object.assign(e,{evalCalls:calls});}
+ let first=null,usedCustomerProvider=null,lastCustomerError=null;
+ const customerAttempts=[];
+ const customerOrder=[customerProvider,...providerChain.filter(p=>p!==customerProvider)];
+ for(const provider of customerOrder){
+  const target=isolated(cfg,provider);
+  try{
+   first=await chat(provider,target.model,target.key,prompt,async(...a)=>{calls.customer++;const response=await fetcher(...a);customerOk=response.ok||customerOk;if(response.ok)customerHttpOk++;return response});
+   usedCustomerProvider=provider;customerAttempts.push({provider,ok:true});break;
+  }catch(e){
+   lastCustomerError=e;customerAttempts.push({provider,ok:false,error:/^Provedor HTTP [1-5]\d{2}$/.test(String(e?.message||""))?String(e.message):["MODEL_LENGTH","MODEL_EMPTY","MODEL_JSON","MODEL_SCHEMA","MODEL_REFUSAL"].includes(String(e?.message||""))?String(e.message):["AbortError","TimeoutError"].includes(e?.name)?"TIMEOUT":"PROVIDER_ERROR"});
+   if(String(e?.message||"")==="PRIVACY_ROUTE_BLOCKED")break;
+  }
+ }
+ if(!first){const error=lastCustomerError||Error("Nenhum provedor do cliente virtual respondeu");throw Object.assign(error,{evalCalls:calls,providerAttempts:customerAttempts,providerRole:"customer"});}
  const customerReply=clean(first.reply).slice(0,1000);
  const ending=/\s*\[FIM\][.! ]*$/i.test(customerReply);
  let text=customerReply.replace(/\s*\[FIM\][.! ]*$/i,"").trim();
@@ -161,10 +173,12 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,se
   if(completed)return {trace,cart,done:true,reason:"customer_finished",grade:measuredGrade(),calls,elapsedMs:Date.now()-start};
   text=s.kind==="pix"?"Entendi que não posso pagar antecipado. Mas posso pagar com Pix quando fizer a retirada?":s.kind==="info"?"Só falta me confirmar o horário de funcionamento, por favor.":s.kind==="automated_support"?"Ainda não consegui resolver o problema do pedido. Qual informação você precisa para verificar o que aconteceu?":"Ainda não consegui concluir minha solicitação. Pode continuar me ajudando, por favor?";
  }
- trace.push({role:"customer",text,modelHttpOk:customerOk,modelHttpCalls:customerHttpOk});
+ trace.push({role:"customer",text,modelHttpOk:customerOk,modelHttpCalls:customerHttpOk,modelProvider:usedCustomerProvider,modelAttempts:customerAttempts,fallback:usedCustomerProvider!==customerProvider});
  let result;
- result=dialogueOutcome(await cartTurn(scenarioState(s),cart,text,settings,attendantEnv,async(...a)=>{calls.attendant++;const response=await fetcher(...a);attendantOk=response.ok||attendantOk;if(response.ok)attendantHttpOk++;return response}),cart,settings);
- cart=result.cart;trace.push({role:"assistant",text:result.reply||"",fallback:!!result.fallback,modelHttpOk:attendantOk,modelHttpCalls:attendantHttpOk,modelUsed:result.modelUsed===true,modelProvider:result.provider||null,modelRule:result.rule||null});
+ const attendantAttempts=[];
+ const attendantFetch=async(...a)=>{calls.attendant++;let provider="unknown";try{const host=new URL(String(a[0])).hostname;provider=host==="integrate.api.nvidia.com"?"nvidia":host==="ai-gateway.kilo.ai"?"kilo":host==="openrouter.ai"?"openrouter":provider}catch{}try{const response=await fetcher(...a);attendantOk=response.ok||attendantOk;if(response.ok)attendantHttpOk++;attendantAttempts.push({provider,status:response.status});return response}catch(error){attendantAttempts.push({provider,error:["AbortError","TimeoutError"].includes(error?.name)?"TIMEOUT":"TRANSPORT"});throw error}};
+ result=dialogueOutcome(await cartTurn(scenarioState(s),cart,text,settings,attendantEnv,attendantFetch),cart,settings);
+ cart=result.cart;trace.push({role:"assistant",text:result.reply||"",fallback:!!result.fallback||(!!result.provider&&result.provider!==attendantProvider),modelHttpOk:attendantOk,modelHttpCalls:attendantHttpOk,modelUsed:result.modelUsed===true,modelProvider:result.provider||null,modelAttempts:attendantAttempts,modelRule:result.rule||null});
  const functionalComplete=gradeScenario(s,cart,trace,false).passed;
  const done=cart?.phase==="confirmed"||cart?.support?.closed===true||(ending&&functionalComplete)||trace.length>=28;
  return {trace,cart,done,reason:cart?.phase==="confirmed"?"confirmed":ending&&functionalComplete?"customer_finished":done?"turn_limit":"continue",grade:measuredGrade(),calls,elapsedMs:Date.now()-start};

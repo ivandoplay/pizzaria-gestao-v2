@@ -434,6 +434,7 @@ function compoundCheckout(state,original,raw){
    if(!next.customer&&/^[\p{L}][\p{L}'-]+(?: [\p{L}][\p{L}'-]*){0,4}$/u.test(p)&&p.length<=80&&
       !/\b(?:meu|me|nome|eu|sim|nao|oi|ola|aqui|obrigad[oa]|ok|vou|quero|pedido|pode|pix|entrega|retirada|troco|dinheiro|cartao|pagar|pizza|sem|ja|isso|para|falei|disse|sou|favor|certo|media|grande|pequena)\b/.test(t)&&
       !state.products.some(x=>mentioned(x,t,state))&&parts.slice(i+1).some(x=>/\b(?:pix|cartao|dinheiro|retirada|retirar|entrega|comer no local|pagar no local|pagamento no local)\b/.test(norm(x)))){set("customer",p);continue;}
+   if(onsite(next)&&/^(?:pago|vou pagar|pagamento|pagar)\s+(?:no|na)\s+(?:estabelecimento|local|retirada|balcao|balc[aã]o)$/.test(t))continue;
    const pay=/^(?:(?:pago|vou pagar|pagarei|pagamento|pagar)\s+)?(?:(?:no|na|em|com|via)\s+)?(pix|cartao|dinheiro)(?:\s+na\s+(?:entrega|retirada))?(?: mesmo)?$/.exec(t)||/\b(?:pago|vou pagar|pagarei|pagamento|pagar)\s+(?:(?:no|na|em|com|via)\s+)?(pix|cartao|dinheiro)\b/.exec(t);
    if(pay)set("method",({pix:"Pix",cartao:"Cartão",dinheiro:"Dinheiro"})[pay[1]]);
    const changeMatch=/(?:troco(?:\s+para)?|para troco)\s*(?:r\$\s*)?(\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?|\d+(?:[,.]\d{1,2})?)/i.exec(p);
@@ -448,7 +449,7 @@ function compoundCheckout(state,original,raw){
    return null;
   }
   if(!changed||!next.items.length)return null;
-  if(next.mode!==original.mode&&!seen.has("method")){next.method="";next.pixTiming="";}if(onsite(next)){next.address="";next.zone="";next.changeFor=null;if(next.infoPending?.kind==="deliveryZone")delete next.infoPending;}
+  if(original.mode&&next.mode!==original.mode&&!seen.has("method")){next.method="";next.pixTiming="";}if(onsite(next)){next.address="";next.zone="";next.changeFor=null;if(next.infoPending?.kind==="deliveryZone")delete next.infoPending;}
   if(next.method!==original.method)next.changeFor=null;
   if(next.method==="Pix")next.pixTiming=next.mode==="pickup"?"pickup":next.mode==="delivery"?"delivery":"";else next.pixTiming="";
   if(next.mode||next.customer||next.method)next.offered=true;
@@ -2133,6 +2134,11 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
    return {...finishSelection(state,next,targets.length===1?"Removi o item solicitado do pedido.":"Removi os itens solicitados do pedido."),rule:"deterministic_cart_item_removal",fallback:false,provider:null,modelUsed:false};
   }
  }
+ // A conversational close is terminal until the customer starts a genuinely new topic.
+ const closeConversation=/\b(?:pode encerrar(?: por aqui)?|pode fechar(?: por aqui)?|pode finalizar por aqui|era isso|so isso|obrigad[oa](?:,? era isso)?|valeu,? era isso)\b/i.test(norm(text));
+ const newConversationIntent=/\b(?:quanto|qual|quais|aceita|tem|horario|funcionamento|preco|valor|cardapio|entrega|retirada|pix|pedido|quero|queria|gostaria|vou pedir|adiciona|inclui)\b/i.test(norm(text));
+ if(cart.closed&&!closeConversation){if(newConversationIntent||String(text||"").includes("?"))delete cart.closed;else return {cart,reply:"",silent:true,preserveQuestion:true,rule:"deterministic_conversation_closed",fallback:false,provider:null,modelUsed:false};}
+ if(!cart.items.length&&!cart.support?.active&&closeConversation){cart.closed=true;return {cart,reply:"Tudo bem! Se precisar, é só chamar.",preserveQuestion:true,rule:"deterministic_conversation_close",fallback:false,provider:null,modelUsed:false};}
  const previousGoodbye=/\b(?:obrigado pelo contato|se precisar de algo mais.{0,30}chamar|pode encerrar por aqui mesmo)\b/i.test(norm(cart.lastReply||""));
  const shortAcknowledgement=/^(?:sim|ok|certo|beleza|obrigad[oa]|valeu|ta bom|tudo bem)[.! ]*$/i.test(norm(text));
  if(previousGoodbye&&shortAcknowledgement){

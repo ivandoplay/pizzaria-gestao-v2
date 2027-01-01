@@ -47,7 +47,7 @@ test("segunda pizza não é perdida enquanto a Coca-Cola aguarda escolha de volu
   const state=seed();
   const cart={items:[{lineId:"i1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"",address:"",zone:"",method:"",mode:"",phase:"collect",quote:null,offered:true,awaiting:"drink",pendingDrink:true,optionsContext:{kind:"drink",options:[{id:6,price:800},{id:10,price:1400}]}};
   const result=await cartTurnAi(state,cart,"Quero uma Coca-Cola, mas ainda não escolhi o volume. Ah, e adiciona uma pizza média de quatro queijos também.",{provider:"kilo",agent_ops:true,test_mode:true,upsell:true,history:[]},{KILO_API_KEY:"test",KILO_MODEL:"kilo-auto/free"},async()=>{throw new Error("captura explícita deve ser local")});
-  assert.equal(result.cart.items.length,2);
+  assert.equal(result.cart.items.length,2,JSON.stringify({reply:result.reply,cart:result.cart,rule:result.rule}));
   assert.deepEqual(result.cart.items[1].flavors,[5]);
   assert.equal(result.cart.items[1].size,"M");
   assert.equal(result.cart.pendingDrink,true);
@@ -106,5 +106,5 @@ test("endereço, bairro e Pix são persistidos no carrinho antes da resposta",as
   assert.equal(result.cart.method,"Pix");
   assert.equal(result.cart.phase,"review");
   assert.match(result.reply,/Pix na entrega/i);
-  assert.equal(result.rule,"deterministic_checkout_data_capture");
+  assert.equal(result.rule,"local_private_data_capture");
 });

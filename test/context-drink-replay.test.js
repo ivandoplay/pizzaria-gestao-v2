@@ -71,3 +71,19 @@ test("purchase plus characteristic question uses catalog without inferring missi
  const r=await turn(null,"eu quero uma pizza grande meio a meio de calabresa e portuguesa, mas antes de fechar preciso saber quantos pedaços ela tem, vcs conseguem ver isso?");
  assert.ok(!r.fallback,r.reply);assert.match(r.reply,/pedaços/);assert.equal(r.cart.items.length,1);assert.deepEqual(r.cart.items[0].flavors,[1,4]);assert.equal(r.cart.items[0].size,"G");
 });
+
+test("live lab regression: cheapest beverage qualifier is resolved with explicit volume and checkout details",async()=>{
+ const a=await turn(null,"Quero uma Coca-Cola");
+ assert.ok(!a.fallback);assert.match(a.reply,/350 ml/);
+ const b=await turn(a.cart,"Quero a de 350 ml, a mais barata. Retirar, nome Ana Teste.");
+ assert.ok(!b.fallback,b.reply);
+ assert.deepEqual(b.cart.items.map(x=>x.product),[8]);
+ assert.equal(b.cart.mode,"pickup");
+ assert.equal(b.cart.customer,"Ana Teste");
+ assert.equal(b.cart.quote.total,800);
+ assert.notEqual(b.cart.phase,"confirmed");
+ const c=await turn(b.cart,"Sim, pode confirmar.");
+ assert.ok(!c.fallback,c.reply);
+ assert.equal(c.cart.phase,"confirmed");
+ assert.equal(c.cart.quote.total,800);
+});

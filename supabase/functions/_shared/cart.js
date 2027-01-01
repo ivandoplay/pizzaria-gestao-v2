@@ -2993,28 +2993,60 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
   }
  }
 
- // Capture name, fulfillment and payment slots locally before model planning.
+ // Candidate slots are extracted first, but mutation waits until compound
+ // messages and idempotency have been evaluated.
  const explicitName=extractCustomerName(text),modeParts=String(text||"").split(/[.!?;,]+/).map(x=>x.trim().replace(/^(?:sim|ok|certo)[, ]+/i,"")).filter(Boolean),explicitModes=[...new Set(modeParts.map(fulfillmentChoice).filter(Boolean))];
+ const history=Array.isArray(settings.history)?settings.history:[];
+ const priorUser=[...history].reverse().find(x=>x?.role==="user"||x?.role==="customer");
+ if(priorUser&&norm(priorUser.text||priorUser.content||"")===norm(text)&&currentCart.items.length&&currentCart.phase!=="confirmed"&&!(currentCart.phase==="review"&&currentCart.quote&&reviewYes(text))&&!currentCart.correction&&!currentCart.editPizza){
+  const pending=currentCart.lastQuestion||(currentCart.awaiting==="upsell"?"Gostaria de acrescentar alguma bebida?":currentCart.awaiting==="drink"?drinkMenu(state):currentCart.awaiting==="mode"?modeQuestion:currentCart.awaiting==="name"?"Qual é o seu nome?":modeQuestion);
+  const preview=orderPreview(state,currentCart);
+  return {cart:currentCart,reply:(preview?preview+"\n":"")+"Já anotei esses itens. Vamos continuar de onde paramos: "+pending,preserveQuestion:true,rule:"idempotent_repeated_customer_message",fallback:false,modelUsed:false};
+ }
  const removalResult=deterministicCartRemoval(state,currentCart,text);if(removalResult)return removalResult;
+ const drinkCheckout=currentCart.pendingDrink&&/\b\d{1,4}\s*(?:ml|l|litros?)\b/i.test(String(text))&&/\b(?:retirar|retirada|entrega|nome|me chamo)\b/i.test(String(text));
+ const addressCheckout=currentCart.items.length>0&&/\b(?:rua|avenida|travessa)\b/i.test(String(text))&&/\b(?:nome|me chamo)\b/i.test(String(text))&&/\b(?:pix|dinheiro|cart[aã]o)\b/i.test(String(text));
+ const compoundParts=String(text||"").split(/[.!;]|,(?!\d)/).map(x=>x.trim()).filter(Boolean);
+ const compoundCue=/\b(?:sem bebidas?|nao quero bebidas?|nao[, ]+obrigad[oa]|retirada|retirar|buscar|entrega|entregar|consumo no local|comer no local|nome|me chamo|pix|dinheiro|cart[aã]o|rua|avenida|travessa|bairro|pagar no local)\b/i.test(norm(text));
+ if(currentCart.items.length&&currentCart.phase!=="confirmed"&&(drinkCheckout||addressCheckout||(compoundParts.length>=2&&compoundCue))){
+  const compound=compoundCheckout(state,currentCart,text);
+  if(compound){
+   const decline=/\b(?:nao[, ]+obrigad[oa]|sem bebidas?|dispenso bebidas?|nao quero bebidas?)\b/i.test(norm(text));
+   const dineIn=explicitModes.includes("dine_in")||/\b(?:comer|consumir) no local\b/i.test(norm(text));
+   const pickup=explicitModes.includes("pickup");
+   if(decline&&dineIn){
+    compound.rule="deterministic_fulfillment_clause_capture";
+    if(!/consumo no local/i.test(compound.reply||""))compound.reply="Perfeito, anotei o consumo no local. "+(compound.reply||"Qual é o seu nome?");
+   }else if(decline&&pickup&&!explicitName&&!/\b(?:pix|dinheiro|cart[aã]o|rua|avenida|bairro)\b/i.test(norm(text))){
+    compound.rule="deterministic_fulfillment_capture";
+   }else compound.rule="deterministic_compound_checkout_capture";
+   return {...compound,fallback:false,provider:null,modelUsed:false};
+  }
+ }
+ const standaloneDecline=/^(?:nao(?:[, ]+obrigad[oa])?|nao quero (?:mais )?(?:nenhuma )?bebida|sem bebidas?|nenhuma bebida|dispenso (?:a )?bebida|nao precisa de bebida)[.! ]*$/i.test(norm(text).replace(/[.!]+$/,"").trim());
+ if(standaloneDecline&&(currentCart.pendingDrink||currentCart.drinkList||["upsell","drink","drinkChoice"].includes(currentCart.awaiting)||/acrescentar alguma bebida|acrescentar mais alguma coisa/i.test(currentCart.lastQuestion||""))){
+  const next=JSON.parse(JSON.stringify(currentCart));next.pendingDrink=false;next.offered=true;next.awaiting="";next.optionsContext=null;delete next.drinkList;
+  return {...finishSelection(state,next,"Tudo bem, sem bebida."),rule:"deterministic_beverage_declined",fallback:false,provider:null,modelUsed:false};
+ }
+ // Simple slot capture runs only after compound parsing and duplicate protection.
  if(currentCart.items.length&&currentCart.phase!=="confirmed"&&!currentCart.correction&&!currentCart.editPizza){
   const next=JSON.parse(JSON.stringify(currentCart));let changed=false;
   if(explicitName&&next.customer!==explicitName){next.customer=explicitName;changed=true;}
   if(explicitModes.length===1&&next.mode!==explicitModes[0]){applyMode(next,explicitModes[0]);changed=true;}
   const pay=/^(?:pix|dinheiro|cart[aã]o)(?:,?\s+por favor)?$/i.exec(norm(text).trim());
   if(pay){const method=({pix:"Pix",dinheiro:"Dinheiro",cartao:"Cartão"})[pay[1]];if(next.method!==method){next.method=method;next.pixTiming=method==="Pix"?(next.mode==="pickup"?"pickup":next.mode==="delivery"?"delivery":""):"";next.changeFor=null;changed=true;}}
-  if(/\b(?:nao[, ]+obrigad[oa]|sem bebidas?|dispenso bebidas?)\b/i.test(norm(text))&&next.awaiting==="upsell"){next.offered=true;next.pendingDrink=false;next.awaiting="";next.optionsContext=null;delete next.drinkList;changed=true;}
-  if(changed){next.offered=true;next.phase="collect";next.quote=null;next.lastQuestion="";try{return {...finishSelection(state,next),preserveQuestion:true,rule:(!next.customer&&explicitModes[0]==="dine_in"&&norm(text).includes("obrigado"))?"deterministic_fulfillment_clause_capture":"deterministic_checkout_slot_capture",fallback:false,provider:null,modelUsed:false};}catch{}}
+  if(changed){
+   next.offered=true;next.phase="collect";next.quote=null;next.lastQuestion="";
+   try{
+    const result=finishSelection(state,next);
+    const decline=/\b(?:nao[, ]+obrigad[oa]|sem bebidas?|dispenso bebidas?)\b/i.test(norm(text));
+    const fulfillmentOnly=explicitModes.length===1&&!explicitName&&!pay;
+    const rule=decline&&explicitModes[0]==="dine_in"?"deterministic_fulfillment_clause_capture":fulfillmentOnly?"deterministic_fulfillment_capture":"deterministic_checkout_data_capture";
+    if(rule==="deterministic_fulfillment_clause_capture"&&!/consumo no local/i.test(result.reply||""))result.reply="Perfeito, anotei o consumo no local. "+(result.reply||"Qual é o seu nome?");
+    return {...result,preserveQuestion:true,rule,fallback:false,provider:null,modelUsed:false};
+   }catch{}
+  }
  }
- const history=Array.isArray(settings.history)?settings.history:[];
- const priorUser=[...history].reverse().find(x=>x?.role==="user"||x?.role==="customer");
- if(priorUser&&norm(priorUser.text||priorUser.content||"")===norm(text)&&currentCart.items.length&&currentCart.phase!=="confirmed"&&!(currentCart.phase==="review"&&currentCart.quote&&reviewYes(text))&&!currentCart.correction&&!currentCart.editPizza){
-  const pending=currentCart.lastQuestion||(currentCart.awaiting==="upsell"?"Gostaria de acrescentar alguma bebida?":currentCart.awaiting==="drink"?drinkMenu(state):currentCart.awaiting==="mode"?modeQuestion:currentCart.awaiting==="name"?"Qual é o seu nome?":modeQuestion);
-  const preview=orderPreview(state,currentCart);
-  return {cart:currentCart,reply:(preview?preview+"\\n":"")+"Já anotei esses itens. Vamos continuar de onde paramos: "+pending,preserveQuestion:true,rule:"idempotent_repeated_customer_message",fallback:false,provider:null,modelUsed:false};
- }
- const drinkCheckout=currentCart.pendingDrink&&/\b\d{1,4}\s*(?:ml|l|litros?)\b/i.test(String(text))&&/\b(?:retirar|retirada|entrega|nome|me chamo)\b/i.test(String(text));
- const addressCheckout=currentCart.items.length>0&&/\b(?:rua|avenida|travessa)\b/i.test(String(text))&&/\b(?:nome|me chamo)\b/i.test(String(text))&&/\b(?:pix|dinheiro|cart[aã]o)\b/i.test(String(text));
- if(drinkCheckout||addressCheckout){const compound=compoundCheckout(state,currentCart,text);if(compound)return {...compound,rule:"deterministic_compound_checkout_capture",fallback:false,provider:null,modelUsed:false};}
  if(!policy.memory){settings={...settings,customerMemory:null,syntheticMemory:false};if(stored?.awaiting==="savedAddress")stored={...stored,awaiting:"address",savedAddressDeclined:true};}
  if(!policy.recommendations&&stored?.dialogue?.lastAct==="recommend")stored={...stored,dialogue:null};
  try{

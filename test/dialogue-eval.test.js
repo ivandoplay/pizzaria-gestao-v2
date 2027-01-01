@@ -337,3 +337,15 @@ test("local checkout can defer payment without a provider round-trip or repeated
  assert.equal(result.cart.phase,"review");
  assert.match(result.reply,/pagamento pode ser feito no estabelecimento/i);
 });
+
+
+test("explicit confirmation with deferred local payment confirms instead of deferring again",async()=>{
+ const state=seed();
+ const cart={items:[{lineId:"i1",product:1,qty:1,size:"M",flavors:[1,5],extras:[],note:""}],customer:"Ana Teste",mode:"pickup",method:"",phase:"review",awaiting:"review",quote:{subtotal:4900,fee:0,total:4900}};
+ let calls=0;
+ const result=await cartTurnAi(state,cart,"Sim, confirmo. Vou pagar no estabelecimento.",{agent_ops:true,storeOpen:true,upsell:true},{},async()=>{calls++;throw new Error("network must not be called for explicit confirmation")});
+ assert.equal(calls,0);
+ assert.equal(result.cart.phase,"confirmed");
+ assert.equal(result.rule,"deterministic_review_confirmation");
+ assert.equal(reviewYes("Sim, confirmo."),true);
+});

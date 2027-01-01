@@ -2205,11 +2205,9 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  // beverage-choice prompt is returned. This prevents the drink slot from
  // swallowing a second product in the same customer message.
  const rawCustomerText=String(text||"");
- const pizzaAt=norm(rawCustomerText).lastIndexOf("pizza");
- const pizzaPrefix=pizzaAt>=0?norm(rawCustomerText.slice(0,pizzaAt)):"";
- const pizzaTail=pizzaAt>=0?rawCustomerText.slice(pizzaAt).replace(/\b(?:tambem|tbm|por favor|pfv)\b.*$/i,"").trim():"";
- const addPizzaCue=/\b(?:adiciona|adicionar|adicione|acrescenta|acrescentar|coloca|colocar|inclui|inclua|quero|queria|vou querer)\b(?:\s+(?:uma|mais uma|outra|a))?$/i.test(pizzaPrefix)||/\bgostaria de$/i.test(pizzaPrefix);
- if(cart.phase!=="confirmed"&&cart.items.length&&pizzaAt>=0&&addPizzaCue){
+ const extraPizzaMatch=rawCustomerText.match(/\\b(?:adiciona|adicionar|adicione|acrescenta|acrescentar|coloca|colocar|inclui|inclua|quero|queria|gostaria de|vou querer)\\b[^.!?]*?\\b(pizza\\b[^.!?]*)/i);
+ if(cart.phase!=="confirmed"&&cart.items.length&&extraPizzaMatch){
+  const pizzaTail=String(extraPizzaMatch[1]||"").replace(/\\b(?:tamb[eé]m|tbm|por favor|pfv)\\b.*$/i,"").replace(/[,. ]+$/,"").trim();
   let item=pizzaRequest(state,pizzaTail)?.item||null;
   if(!item){
    const parsed=parsePizzasDeterministic(state,pizzaTail)[0];
@@ -2217,7 +2215,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   }
   if(item?.flavors?.length){
    const next={...cart,items:[...cart.items,item],phase:"collect",quote:null,awaiting:"",pendingPizza:false,selectedSize:"",offered:true};
-   if(/\bcoca(?:[ -]?cola)?\b/i.test(rawCustomerText)&&!/\b(?:350\s*ml|2\s*l|2\s*litros?|dois\s*litros?)\b/i.test(rawCustomerText))next.pendingDrink=true;
+   if(/\\bcoca(?:[ -]?cola)?\\b/i.test(rawCustomerText)&&!/\\b(?:350\\s*ml|2\\s*l|2\\s*litros?|dois\\s*litros?)\\b/i.test(rawCustomerText))next.pendingDrink=true;
    delete next.drinkList;next.optionsContext=null;
    try{return {...finishSelection(state,next,"Acrescentei "+catalogItem(state,item).name+" ao seu pedido."),rule:"deterministic_interrupted_pizza_capture",fallback:false,provider:null,modelUsed:false};}
    catch{return {cart,reply:"Quero manter os itens que já estão no pedido. Qual tamanho e sabor da nova pizza você deseja?",preserveQuestion:true,rule:"deterministic_interrupted_pizza_clarify",fallback:false,provider:null,modelUsed:false};}

@@ -2440,7 +2440,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  const asksDrinkOptions=(/\b(?:tem|quais|que)\s+(?:bebidas?|refrigerantes?|cocas?)\b|\bquais\s+(?:opcoes|opções)\s+(?:de )?(?:bebidas?|refrigerantes?)\b|\bquais\s+op[cç][oõ]es\b/i.test(norm(text))&&/\b(?:bebida|refrigerante|coca|refri)\b/i.test(norm(text)))||(/\bquais\b.*\b(?:vc|vcs|voce|voces)\s+tem\b|\bquais\s+(?:opcoes|opções)\b/i.test(norm(text))&&/\b(?:bebida|refrigerante|acrescentar|adicionar)\b/i.test(norm(previousAssistantText)));
 const unqualifiedCoca=/\bcoca(?:[ -]?cola)?\b/.test(norm(text))&&!/\b(?:350\s*ml|2\s*l|2\s*litros?|dois\s*litros?|r\$\s*\d|\d+(?:[,.]\d{1,2})?\s*reais?)\b/.test(norm(text));
  const hoursAvailabilityInquiry=/\b(?:qual|quais|como|que)\b.{0,50}\b(?:horario|funcionamento|abre|abrem|aberto|fecha|fecham)\b|\b(?:horario|funcionamento)\b/i.test(norm(text));
- if(cart.items.length&&hoursAvailabilityInquiry){
+ if(hoursAvailabilityInquiry){
   const answer=groundedInformation(state,text,settings)??trainingAnswer(text,settings)??retrievedKnowledge(text,settings);
   if(answer)return {cart,reply:answer,preserveQuestion:true,sidePending:true,catalogAnswer:true,rule:"deterministic_side_question",fallback:false,provider:null,modelUsed:false};
  }

@@ -2095,19 +2095,6 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
    }catch{/* Invalid combinations continue through the validated planner. */}
   }
  }
- // A clear single-pizza request is a catalog action, not a model guess.
- const simplePizzaRequest=!cart.items.length&&cart.phase!=="confirmed"&&explicitPurchaseCue&&/\bpizza\b/.test(normalizedOrderText)&&
-  !/[?]/.test(rawOrderText)&&!halfAndHalf&&!/\b(?:nao|não|sem|troca|troque|substitui|retira|tira|quanto|preco|preço|valor|cardapio|cardápio|coca|refrigerante|bebida)\b/.test(normalizedOrderText);
- if(simplePizzaRequest){
-  const parsed=pizzaRequest(state,rawOrderText);
-  if(parsed?.item?.flavors?.length===1){
-   try{
-    catalogItem(state,parsed.item);cart.items=[parsed.item];cart.phase="collect";cart.quote=null;cart.pendingPizza=false;cart.selectedSize="";cart.awaiting="";
-    const ack=parsed.item.size?"Anotei sua pizza "+catalogItem(state,parsed.item).name+".":"";
-    return {...finishSelection(state,cart,ack),rule:"deterministic_explicit_pizza_capture",fallback:false,provider:null,modelUsed:false};
-   }catch{/* Leave uncertain catalog cases to the validated planner. */}
-  }
- }
  // For pickup and dine-in, "pago lá mesmo" describes payment timing, not a
  // payment method. Keep method empty and advance to the server-calculated review.
  if(onsite(cart)&&cart.items.length&&cart.customer&&/^(?:pago (?:la|lá|ai|aí) mesmo|vou pagar (?:la|lá|ai|aí)|pagamento (?:no estabelecimento|na retirada|no balcao|no balc[aã]o)|pago no estabelecimento|pago na retirada|pago no balcao|pago no balc[aã]o|pago quando (?:buscar|retirar))(?:[, ]+(?:ta bom|ok|beleza|certo))?[.! ]*$/i.test(norm(text).replace(/[.!]+$/,"").trim())){
@@ -2136,7 +2123,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   const pizzaNames=state.products.filter(p=>p.active&&p.category==="Pizza"&&(t.includes(norm(p.name))||norm(p.name).split(" ")[0].length>=4&&new RegExp("(?:^|\\s)"+norm(p.name).split(" ")[0]+"(?:$|\\s)").test(t))).map(p=>p.name);
   if(pizzaNames.length>=2)support.details=raw.slice(0,300);
   else if(/\b(?:pedi|solicitei|comprei)\b/.test(t)&&/\b(?:recebi|veio|chegou|entregaram)\b/.test(t))support.details=raw.slice(0,300);
-  if(!support.orderReference){support.awaiting="reference";cart.support=support;return {cart,reply:"Sinto muito que seu pedido tenha vindo errado. Posso entender o que aconteceu e orientar por aqui. Qual é o número do pedido?",preserveQuestion:true,rule:"deterministic_order_support_reference",fallback:false,provider:null,modelUsed:false};}
+  if(!support.orderReference){support.awaiting="reference";cart.support=support;return {cart,reply:"Sinto muito que seu pedido tenha vindo errado. Vou entender o que aconteceu e verificar quais orientações consigo te passar por aqui. Qual é o número do pedido?",preserveQuestion:true,rule:"deterministic_order_support_reference",fallback:false,provider:null,modelUsed:false};}
   if(!support.details){support.awaiting="details";cart.support=support;return {cart,reply:"Encontrei o número "+support.orderReference+". O que você pediu e o que recebeu no lugar?",preserveQuestion:true,rule:"deterministic_order_support_details",fallback:false,provider:null,modelUsed:false};}
   support.awaiting="resolution";cart.support=support;
   // The customer already supplied the order reference and described the mismatch.

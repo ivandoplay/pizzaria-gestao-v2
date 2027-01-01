@@ -2111,7 +2111,6 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
    const flavors=state.products.filter(p=>available(p)&&p.category==="Pizza"&&mentioned(p,rawOrderText,state))
     .map(p=>({p,at:normalizedOrderText.indexOf(norm(p.name))})).filter(x=>x.at>=0).sort((a,b)=>a.at-b.at);
    const sizes=sizeOf(state,rawOrderText);
-   console.warn("PF_HALF_CAPTURE_CHECK",JSON.stringify({explicitPurchaseCue,halfAndHalf,asksSlices,flavors:flavors.length,sizes:sizes.map(z=>z.code),phase:cart.phase,items:cart.items.length}));
    if(flavors.length===2&&sizes.length===1){
     const item={product:flavors[0].p.id,qty:1,size:sizes[0].code,flavors:flavors.map(x=>x.p.id),extras:[],note:""};
     try{
@@ -2143,7 +2142,6 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
    const flavors=state.products.filter(p=>available(p)&&p.category==="Pizza"&&mentioned(p,rawOrderText,state))
     .map(p=>({p,at:normalizedOrderText.indexOf(norm(p.name))})).filter(x=>x.at>=0).sort((a,b)=>a.at-b.at);
    const sizes=sizeOf(state,rawOrderText);
-   console.warn("PF_HALF_RETRY_CHECK",JSON.stringify({explicitPurchaseCue,halfAndHalf,asksSlices,flavors:flavors.length,sizes:sizes.map(z=>z.code),phase:cart.phase,items:cart.items.length}));
    if(flavors.length===2&&sizes.length===1){
     const item={product:flavors[0].p.id,qty:1,size:sizes[0].code,flavors:flavors.map(x=>x.p.id),extras:[],note:""};
     try{
@@ -2156,7 +2154,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
      const next={...cart,items:[...cart.items,item],phase:"collect",quote:null,awaiting:"",lastQuestion:"",pendingPizza:false,selectedSize:"",offered:cart.items.length?true:cart.offered};
      return {...finishSelection(state,next,"Anotei sua pizza meio a meio: "+flavors.map(x=>x.p.name).join(" + ")+"."),
       rule:"deterministic_half_and_half_capture",fallback:false,provider:null,modelUsed:false};
-    }catch(error){console.warn("PF_HALF_CAPTURE_ERROR",String(error?.message||error));}
+    }catch{/* Invalid combinations continue through the validated planner. */}
    }
   }
   // For pickup and dine-in, "pago lá mesmo" describes payment timing, not a
@@ -2344,7 +2342,6 @@ const unqualifiedCoca=/\bcoca(?:[ -]?cola)?\b/.test(norm(text))&&!/\b(?:350\s*ml
    const pizzaAt=rawMissing.toLowerCase().indexOf("pizza");
    const missingText=pizzaAt>=0?rawMissing.slice(pizzaAt).replace(/\b(?:no resumo|no pedido|no carrinho)\b.*$/i,"").trim(): "";
    const missingRequest=missingText?pizzaRequest(state,missingText):null;
-    console.warn("PF_MISSING_PIZZA_CHECK",JSON.stringify({missingPizzaMention,missingText,parsed:!!missingRequest,flavors:missingRequest?.item?.flavors?.length,size:missingRequest?.item?.size,phase:cart.phase,items:cart.items.length}));
    if(missingRequest?.item?.size&&missingRequest.item.flavors?.length>=1){
     const signature=x=>JSON.stringify([...(x.flavors||[])].sort())+":"+x.size;
     const duplicate=cart.items.some(x=>signature(x)===signature(missingRequest.item));
@@ -2353,7 +2350,7 @@ const unqualifiedCoca=/\bcoca(?:[ -]?cola)?\b/.test(norm(text))&&!/\b(?:350\s*ml
       catalogItem(state,missingRequest.item);
       const next={...cart,items:[...cart.items,missingRequest.item],phase:"collect",quote:null,awaiting:"",lastQuestion:"",pendingPizza:false,selectedSize:"",offered:true};
       return {...finishSelection(state,next,"Incluí a pizza que faltava no resumo."),rule:"deterministic_missing_pizza_recovery",fallback:false,provider:null,modelUsed:false};
-     }catch(error){console.warn("PF_MISSING_PIZZA_ERROR",String(error?.message||error));}
+     }catch{/* Invalid combinations remain with the validated planner. */}
     }
    }
   }

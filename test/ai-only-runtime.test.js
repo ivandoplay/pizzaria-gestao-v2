@@ -354,9 +354,9 @@ test("order complaints stay in an autonomous support flow and never ask for deli
  assert.equal(first.rule,"deterministic_order_support_reference");
  assert.match(first.reply,/número do pedido/i);
  const second=await cartTurn(state,first.cart,"O número é 1234. Pedi calabresa e veio frango.",settings,env,async()=>{calls++;throw Error("support must be local")});
- assert.equal(second.rule,"deterministic_order_support_evidence");
+ assert.equal(second.rule,"ai_only_order_support");
  assert.match(second.reply,/pedido 1234/i);
- assert.match(second.reply,/foto|comprovante/i);
+ assert.doesNotMatch(second.reply,/foto|comprovante/i);
  assert.doesNotMatch(second.reply,/endereço/i);
  assert.equal(calls,0);
 });

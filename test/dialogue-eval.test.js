@@ -363,7 +363,7 @@ test("fragmented checkout resolves size, pickup and customer name without asking
  assert.equal(result.cart.phase,"review");
 });
 test("pending Coca-Cola accepts natural 'vou de' volume selection with checkout details",async()=>{
- const state=seed();
+ const state=seed();state.products.find(p=>p.id===10).price=1800;
  const cart={items:[],phase:"collect",mode:"",method:"",customer:"",address:"",zone:"",awaiting:"drink",pendingDrink:true,offered:false,optionsContext:{kind:"drink",options:[{id:6,price:800},{id:10,price:1800}]}};
  let calls=0;
  const result=await cartTurnAi(state,cart,"Vou de a Coca-Cola 350 ml, a mais barata. Retirar em nome de Ana Teste.",{provider:"nvidia",agent_ops:true,test_mode:true,storeOpen:true,upsell:true},{NVIDIA_API_KEY:"fake",NVIDIA_MODEL:"fake"},async()=>{calls++;throw new Error("provider must not be called")});

@@ -310,6 +310,8 @@ test("review confirmation accepts explicit approval with repeated order details"
  assert.equal(reviewYes("Sim, o resumo está correto. Não vou informar pagamento agora."),true);
  assert.equal(reviewYes("Sim, não quero confirmar agora."),false);
  assert.equal(reviewYes("Não, quero alterar a pizza antes de confirmar."),false);
+ assert.equal(reviewYes("Pode confirmar depois que eu falar com minha esposa."),false);
+ assert.equal(reviewYes("Sim, pode confirmar: Coca-Cola 350 ml e pizza grande de calabresa, retirada, Ana Teste."),true);
 });
 test("AI checkout confirms locally when review state has a stale awaiting slot",async()=>{
  const state=seed();

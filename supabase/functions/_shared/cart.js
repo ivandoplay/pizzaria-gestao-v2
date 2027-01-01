@@ -2220,6 +2220,8 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   const matches=sizeOf(state,text).filter(z=>possibleSizes(state,waitingPizza).some(p=>p.code===z.code));
   if(matches.length===1){
    const chosen=matches[0];waitingPizza.size=chosen.code;cart.pendingPizza=false;cart.selectedSize="";cart.phase="collect";cart.quote=null;cart.awaiting="";
+   const modeChoices=String(text||"").split(/[.!;]+/).map(part=>fulfillmentChoice(part)).filter(Boolean);
+   if(modeChoices.length)applyMode(cart,modeChoices.at(-1));
    const sizePattern=new RegExp("\\b"+chosen.name.replace(/\s+/g,"\\s+")+"\\b","i");
    const remainder=String(text||"").replace(sizePattern,"").replace(/^\s*[,.;]+\s*/,"").replace(/^por favor[,. ]*/i,"").trim();
    if(remainder){

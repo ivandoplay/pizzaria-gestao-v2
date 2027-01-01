@@ -541,6 +541,18 @@ test("declining a beverage and choosing pickup in the same turn advances checkou
  assert.doesNotMatch(result.reply,/bebida|pagamento/i);
 });
 
+test("a newly offered beverage is persisted as the active slot and a decline advances to fulfillment",async()=>{
+ const first=await cartTurn(seed(),null,"Quero uma pizza grande de calabresa.",settings,env,async()=>{throw new Error("explicit pizza capture should be local")});
+ assert.equal(first.cart.awaiting,"upsell");
+ assert.match(first.cart.lastQuestion,/acrescentar alguma bebida/i);
+ const second=await cartTurn(seed(),first.cart,"Não, obrigada.",settings,env,async()=>{throw new Error("declining a recorded upsell should be local")});
+ assert.equal(second.rule,"deterministic_beverage_declined");
+ assert.equal(second.cart.offered,true);
+ assert.equal(second.cart.awaiting,"mode");
+ assert.match(second.reply,/entrega|retirada|comer aqui/i);
+ assert.doesNotMatch(second.reply,/acrescentar alguma bebida/i);
+});
+
 test("declining an upsell from the last displayed question advances without repeating it",async()=>{
  const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],phase:"collect",mode:"",customer:"",offered:false,awaiting:"",lastQuestion:"Gostaria de acrescentar alguma bebida?"};
  const result=await cartTurn(seed(),stored,"Não, obrigada.",settings,env,async()=>{throw new Error("a clear beverage decline must be local")});

@@ -65,8 +65,15 @@ Deno.serve(async req=>{
   }
   if(b.operation==="create_test_order"){
    if(typeof b.runId!=="string"||typeof b.scenarioId!=="string"||!scenarios.some(s=>s.id===b.scenarioId)||!b.cart||typeof b.cart!=="object")return json({error:"Pedido de teste inválido"},400,true);
-   const orderId=await rpc("pf_test_create_order",{p_run:b.runId,p_actor:actor.id,p_scenario:b.scenarioId,p_cart:b.cart});
-   return json({ok:true,orderId},200,true);
+   try{
+    const orderId=await rpc("pf_test_create_order",{p_run:b.runId,p_actor:actor.id,p_scenario:b.scenarioId,p_cart:b.cart});
+    return json({ok:true,orderId},200,true);
+   }catch(error){
+    const message=String(error?.message||"");
+    const allowed=["Execução de teste inválida","Carrinho não confirmado","Pedido incompleto","Entrega sem endereço ou pagamento","Bairro inválido","Taxa divergente","Troco não informado","Quantidade inválida","Produto inválido","Adicionais inválidos","Tamanho inválido","Sabores inválidos","Preço de sabor indisponível","Adicional inválido","Item não permite sabores/adicionais","Total divergente do catálogo"];
+    const reason=allowed.find(x=>message.includes(x));
+    return json({error:reason?"Pedido de teste não gravado: "+reason:"Pedido de teste não gravado. Verifique os dados do carrinho e o catálogo."},409,true);
+   }
   }
   if(b.operation==="finish_run"){
    if(typeof b.runId!=="string"||!["completed","failed"].includes(b.status))return json({error:"Finalização inválida"},400,true);

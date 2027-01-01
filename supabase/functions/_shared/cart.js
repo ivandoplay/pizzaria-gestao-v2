@@ -619,8 +619,8 @@ function beverageMatches(p,ref){
 }
 function legacyDrinkReference(state,c,text){
  if(!c.pendingDrink||c.phase==="confirmed"||c.correction||c.editPizza||c.needsReview||c.infoPending)return null;
- const cheapest=/\b(?:a\s+)?mais\s+barata\b/.test(norm(text));
- const selectionText=cheapest?String(text).replace(/\b(?:a\s+)?mais\s+barata\b/ig," ").replace(/\s+/g," ").trim():text;
+ const cheapest=/\bmais\s+barata\b/.test(norm(text));
+ const selectionText=cheapest?String(text).replace(/(?:[, ]*)(?:(?:e|é)\s+)?(?:a\s+)?mais\s+barata(?:\s+né)?\??/ig," ").replace(/\s+(?:e|é)\s*$/i,"").replace(/[?!.,]+\s*$/,"").replace(/\s+/g," ").trim():text;
  const ref=beverageReference(selectionText);if(!ref&&!cheapest)return null;
  const options=state.products.filter(p=>available(p)&&p.category==="Bebida"&&/coca/i.test(p.name));
  const current=options.map(p=>({id:p.id,price:p.price}));

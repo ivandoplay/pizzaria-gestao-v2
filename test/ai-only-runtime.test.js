@@ -821,8 +821,11 @@ test("first-turn pizza plus sized Coca-Cola keeps both requested items",async()=
  assert.equal(result.cart.items.find(x=>x.product===6).size,null);
 });
 
-test("customer name extraction removes the preposition in 'no nome de'",()=>{
- assert.equal(extractCustomerName("Quero retirar no balcão, no nome de Ana Teste."),"Ana Teste");
+test("checkout captures a customer name introduced by 'no nome de'",async()=>{
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"",lineId:"pizza-1"}],customer:"",mode:"",phase:"collect",awaiting:"",offered:true};
+ const result=await cartTurn(seed(),stored,"Quero retirar no balcão, no nome de Ana Teste.",settings,env,async()=>{throw Error("checkout details should be captured locally")});
+ assert.equal(result.cart.customer,"Ana Teste");
+ assert.equal(result.cart.mode,"pickup");
 });
 
 test("direct flavor correction replaces only the named flavor and preserves size",async()=>{

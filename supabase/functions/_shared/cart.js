@@ -2470,6 +2470,21 @@ const unqualifiedCoca=/\bcoca(?:[ -]?cola)?\b/.test(norm(text))&&!/\b(?:350\s*ml
   const answer=groundedInformation(state,text,settings)??trainingAnswer(text,settings)??retrievedKnowledge(text,settings);
   if(answer)return {cart,reply:answer,preserveQuestion:true,sidePending:true,catalogAnswer:true,rule:"deterministic_side_question",fallback:false,provider:null,modelUsed:false};
  }
+ const pendingPizzaSize=pendingSize(state,cart);
+ const compoundSizeChoices=pendingPizzaSize?sizeOf(state,text).filter(z=>possibleSizes(state,pendingPizzaSize).some(x=>x.code===z.code)):[];
+ const sizeCheckoutContext=/\b(?:retirar|retirada|entrega|entregar|sem bebida|sem bebidas|nome|pagar|pagamento|resumo|confere)\b/i.test(norm(text));
+ if(cart.phase!=="confirmed"&&pendingPizzaSize&&compoundSizeChoices.length===1&&sizeCheckoutContext){
+  pendingPizzaSize.size=compoundSizeChoices[0].code;cart.pendingPizza=false;cart.selectedSize="";cart.awaiting="";cart.lastQuestion="";cart.phase="collect";cart.quote=null;
+  const sizePattern=new RegExp("\\b"+compoundSizeChoices[0].name.replace(/\s+/g,"\\s+")+"\\b","i");
+  const remainder=String(text||"").replace(sizePattern," ").replace(/^\s*[,.;]+\s*/,"").trim();
+  const compound=compoundCheckout(state,cart,remainder);
+  if(compound)return {...compound,rule:"deterministic_pending_pizza_checkout_capture",fallback:false,provider:null,modelUsed:false};
+  const clauses=String(text||"").split(/[.!?;,]+/).map(x=>x.trim()).filter(Boolean);
+  const modes=[...new Set(clauses.map(fulfillmentChoice).filter(Boolean))];
+  if(modes.length===1)applyMode(cart,modes[0]);
+  const customer=extractCustomerName(text);if(customer)cart.customer=customer;
+  return {...finishSelection(state,cart,"Anotei o tamanho "+compoundSizeChoices[0].name+"."),preserveQuestion:true,rule:"deterministic_pending_pizza_checkout_capture",fallback:false,provider:null,modelUsed:false};
+ }
  const checkoutDataLike=/\b(?:meu nome|me chamo|nome e|nome é|nome\s+[\p{L}]|rua|avenida|travessa|bairro|centro|pix|dinheiro|cart[aã]o|pagamento|pago|pagar|pagarei|endereco|endereço)\b/i.test(String(text||""));
  if((cart.items.length||cart.pendingDrink||cart.drinkList)&&checkoutDataLike&&!asksDrinkOptions&&!unqualifiedCoca){
   const compound=compoundCheckout(state,cart,text);
@@ -3008,6 +3023,20 @@ function deterministicCartRemoval(state,cart,text){
 export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
  const policy=aiPolicy(settings);
  const currentCart=stored&&Array.isArray(stored.items)?{...empty(),...JSON.parse(JSON.stringify(stored))}:empty();
+ const directReplacement=directFlavorReplacement(state,currentCart,text);if(directReplacement)return directReplacement;
+ if(settings.storeOpen!==false&&currentCart.phase==="review"&&currentCart.quote&&!missing(state,currentCart)&&reviewYes(text)){
+  try{
+   const verifiedQuote=quote(state,currentCart);
+   if(verifiedQuote.total===currentCart.quote.total&&verifiedQuote.subtotal===currentCart.quote.subtotal&&verifiedQuote.fee===currentCart.quote.fee){
+    currentCart.quote=verifiedQuote;currentCart.phase="confirmed";currentCart.awaiting="";currentCart.misses=0;
+    return {cart:currentCart,reply:"Pedido confirmado! 🍕 Obrigado. Seu pedido ficou registrado no ambiente de teste.",preserveQuestion:true,rule:"deterministic_review_confirmation",fallback:false,provider:null,modelUsed:false};
+   }
+   currentCart.quote=verifiedQuote;
+   return {cart:currentCart,reply:render(verifiedQuote,currentCart),preserveQuestion:true,rule:"deterministic_review_repriced",fallback:false,provider:null,modelUsed:false};
+  }catch{
+   return {cart:currentCart,reply:"Preciso conferir o total antes de confirmar. Vou manter seu pedido sem alterações.",preserveQuestion:true,rule:"deterministic_review_validation",fallback:false,provider:null,modelUsed:false};
+  }
+ }
  const closeIntent=/\b(?:pode encerrar(?: por aqui)?|pode fechar(?: por aqui)?|pode finalizar por aqui|era isso|so isso|obrigad[oa](?:,? era isso)?|valeu,? era isso)\b/i.test(norm(text));
  const newIntent=/\b(?:quanto|qual|quais|aceita(?:m)?|tem|horario|funcionamento|preco|valor|cardapio|entrega|retirada|retirar|pix|pedido|quero|queria|gostaria|vou pedir|adiciona|inclui)\b/i.test(norm(text));
  if(currentCart.closed){
@@ -3034,7 +3063,7 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
   const drinkCue=/\b(?:quero|queria|gostaria|vou querer|me ve|me manda|adiciona|adicione|coloca|inclui|anota|anote)\b/.test(t);
   const coca=/\bcoca(?:[ -]?cola)?\b/.test(t);
   const volume=t.match(/\b(350)\s*ml\b|\b(2)\s*(?:l|litros?)\b|\bdois\s*litros?\b/);
-  if(parsedPizza?.item?.size&&parsedPizza.item.flavors?.length===1){
+  if(parsedPizza?.item?.size&&parsedPizza.item.flavors?.length===1&&(requestedMode==="dine_in"||(drinkCue&&coca&&volume))){
    const items=[parsedPizza.item];
    if(drinkCue&&coca&&volume){
     const ml=volume[1]?350:2000;
@@ -3042,8 +3071,10 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
     if(matches.length===1)items.push({product:matches[0].id,qty:1,size:null,extras:[],note:""});
    }
    const next={...currentCart,items,mode:requestedMode||"",customer:extractCustomerName(rawInitial)||currentCart.customer,phase:"collect",quote:null,offered:items.length>1||!!requestedMode};
-   const compound=compoundCheckout(state,next,rawInitial);
-   if(compound)return {...compound,rule:"deterministic_explicit_compound_order",fallback:false,provider:null,modelUsed:false};
+   if(items.length>1){
+    const compound=compoundCheckout(state,next,rawInitial);
+    if(compound)return {...compound,rule:"deterministic_explicit_compound_order",fallback:false,provider:null,modelUsed:false};
+   }
    return {...finishSelection(state,next,"Anotei "+items.map(item=>catalogItem(state,item).name).join(" e ")+"."),
     rule:items.length>1?"deterministic_explicit_compound_order":"deterministic_explicit_pizza_capture",fallback:false,provider:null,modelUsed:false};
   }
@@ -3068,7 +3099,6 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
   const preview=orderPreview(state,currentCart);
   return {cart:currentCart,reply:(preview?preview+"\n":"")+"Já anotei esses itens. Vamos continuar de onde paramos: "+pending,preserveQuestion:true,rule:"idempotent_repeated_customer_message",fallback:false,modelUsed:false};
  }
- const directReplacement=directFlavorReplacement(state,currentCart,text);if(directReplacement)return directReplacement;
  const removalResult=deterministicCartRemoval(state,currentCart,text);if(removalResult)return removalResult;
  const drinkCheckout=currentCart.pendingDrink&&/\b\d{1,4}\s*(?:ml|l|litros?)\b/i.test(String(text))&&/\b(?:retirar|retirada|entrega|nome|me chamo)\b/i.test(String(text));
  const addressCheckout=currentCart.items.length>0&&/\b(?:rua|avenida|travessa)\b/i.test(String(text))&&/\b(?:nome|me chamo)\b/i.test(String(text))&&/\b(?:pix|dinheiro|cart[aã]o)\b/i.test(String(text));

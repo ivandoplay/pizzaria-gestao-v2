@@ -2074,7 +2074,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   ? {...empty(),phase:"confirmed",...(stored.orderId!=null?{orderId:stored.orderId}:{})}
   : stored&&Array.isArray(stored.items)?{...empty(),...JSON.parse(JSON.stringify(stored))}:empty();
  if(settings.upsell===false)cart.offered=true;
-  const explicitPickupAfterDecline=/^(?:nao(?:[, ]+obrigad[oa])?|sem bebidas?|dispenso bebidas?)[, ]+(?:(?:eu )?(?:quero|prefiro|vou|gostaria de)\s+)?(?:retirar|buscar|pegar)(?:\s+(?:no|no balcao|no balc[aã]o))?$/i.test(norm(text));
+  const explicitPickupAfterDecline=/^(?:nao(?:[, ]+obrigad[oa])?|sem bebidas?|dispenso bebidas?)[, ]+(?:(?:eu )?(?:quero|prefiro|vou|gostaria de)\s+)?(?:retirar|buscar|pegar)(?:\s+(?:no|no balcao|no balc[aã]o))?$/i.test(norm(text).replace(/[.!?]+$/,"").trim());
   if(explicitPickupAfterDecline&&cart.phase!=="confirmed"&&cart.items.length&&
      (cart.awaiting==="upsell"||/acrescentar alguma bebida|acrescentar mais alguma coisa/i.test(cart.lastQuestion||""))){
    cart.offered=true;cart.pendingDrink=false;cart.awaiting="";cart.optionsContext=null;delete cart.drinkList;

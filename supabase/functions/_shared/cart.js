@@ -2217,11 +2217,16 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  // This prevents short replies such as "Média" from being lost in an unrelated model response.
  const waitingPizza=pendingSize(state,cart);
  if(waitingPizza&&!String(text||"").includes("?")){
-  const sizeText=norm(text).replace(/[.!]+$/,"").replace(/,? por favor$/,"").replace(/^(?:quero|prefiro|pode ser|fica|tamanho)\s+/,"").trim();
-  const matches=state.pizzaSizes.filter(z=>z.active&&(norm(z.name)===sizeText||norm(z.code)===sizeText));
-  if(matches.length===1&&possibleSizes(state,waitingPizza).some(z=>z.code===matches[0].code)){
-   waitingPizza.size=matches[0].code;cart.pendingPizza=false;cart.selectedSize="";cart.phase="collect";cart.quote=null;cart.awaiting="";
-   return {...finishSelection(state,cart,"Perfeito, anotei o tamanho "+matches[0].name+"."),preserveQuestion:true,rule:"deterministic_pending_pizza_size",fallback:false,provider:null,modelUsed:false};
+  const matches=sizeOf(state,text).filter(z=>possibleSizes(state,waitingPizza).some(p=>p.code===z.code));
+  if(matches.length===1){
+   const chosen=matches[0];waitingPizza.size=chosen.code;cart.pendingPizza=false;cart.selectedSize="";cart.phase="collect";cart.quote=null;cart.awaiting="";
+   const sizePattern=new RegExp("\\b"+chosen.name.replace(/\s+/g,"\\s+")+"\\b","i");
+   const remainder=String(text||"").replace(sizePattern,"").replace(/^\s*[,.;]+\s*/,"").replace(/^por favor[,. ]*/i,"").trim();
+   if(remainder){
+    const local=await cartTurnInternal(state,cart,remainder,{...settings,agent_ops:false,customerMemory:null,syntheticMemory:false},env,async()=>{throw Error("LOCAL_CHECKOUT_CAPTURE_ONLY")});
+    if(local?.cart&&(local.cart.mode||local.cart.customer||local.cart.phase==="review"))return {...local,preserveQuestion:true,rule:"deterministic_pending_pizza_checkout_capture",fallback:false,provider:null,modelUsed:false};
+   }
+   return {...finishSelection(state,cart,"Perfeito, anotei o tamanho "+chosen.name+"."),preserveQuestion:true,rule:"deterministic_pending_pizza_size",fallback:false,provider:null,modelUsed:false};
   }
  }
  // Fulfillment is a deterministic checkout slot, not a language-model decision.
@@ -2250,7 +2255,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  // names, addresses, neighborhoods and payment preferences tied to the real cart
  // state instead of trusting a natural-language claim that they were saved.
  const previousAssistantText=(settings.history||[]).filter(x=>x?.role==="assistant").at(-1)?.text||"";
- const asksDrinkOptions=(/\b(?:tem|quais|que)\s+(?:bebidas?|refrigerantes?|cocas?)\b|\bquais\s+(?:opcoes|opções)\s+(?:de )?(?:bebidas?|refrigerantes?)\b|\bquais\s+op[cç][oõ]es\b/i.test(norm(text))&&/\b(?:bebida|refrigerante|coca|refri)\b/i.test(norm(text)))||(/\bquais\b.*\b(?:vcs|voces)\s+tem\b|\bquais\s+(?:opcoes|opções)\b/i.test(norm(text))&&/\b(?:bebida|refrigerante|acrescentar|adicionar)\b/i.test(norm(previousAssistantText)));
+ const asksDrinkOptions=(/\b(?:tem|quais|que)\s+(?:bebidas?|refrigerantes?|cocas?)\b|\bquais\s+(?:opcoes|opções)\s+(?:de )?(?:bebidas?|refrigerantes?)\b|\bquais\s+op[cç][oõ]es\b/i.test(norm(text))&&/\b(?:bebida|refrigerante|coca|refri)\b/i.test(norm(text)))||(/\bquais\b.*\b(?:vc|vcs|voce|voces)\s+tem\b|\bquais\s+(?:opcoes|opções)\b/i.test(norm(text))&&/\b(?:bebida|refrigerante|acrescentar|adicionar)\b/i.test(norm(previousAssistantText)));
 const unqualifiedCoca=/\bcoca(?:[ -]?cola)?\b/.test(norm(text))&&!/\b(?:350\s*ml|2\s*l|2\s*litros?|dois\s*litros?|r\$\s*\d|\d+(?:[,.]\d{1,2})?\s*reais?)\b/.test(norm(text));
  const checkoutDataLike=/\b(?:meu nome|me chamo|nome e|nome é|rua|avenida|travessa|bairro|centro|pix|dinheiro|cart[aã]o|pagamento|pago|pagar|pagarei|endereco|endereço)\b/i.test(String(text||""));
  if(cart.items.length&&checkoutDataLike&&!asksDrinkOptions&&!unqualifiedCoca){

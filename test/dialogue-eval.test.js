@@ -349,3 +349,37 @@ test("explicit confirmation with deferred local payment confirms instead of defe
  assert.equal(result.rule,"deterministic_review_confirmation");
  assert.equal(reviewYes("Sim, confirmo."),true);
 });
+
+
+import {cartTurnAi} from "../supabase/functions/_shared/cart.js";
+test("fragmented checkout resolves size, pickup and customer name without asking for payment",async()=>{
+ const state=seed();
+ const cart={items:[{lineId:"i1",product:1,qty:1,size:null,flavors:[1,5],extras:[],note:""}],phase:"collect",mode:"",method:"",customer:"",address:"",zone:"",awaiting:"size",pendingPizza:false,pendingDrink:false,offered:false};
+ let calls=0;
+ const result=await cartTurnAi(state,cart,"Média, por favor. Sem bebida. Quero retirar. Ana Teste. Vou pagar no local.",{provider:"nvidia",agent_ops:true,test_mode:true,storeOpen:true,upsell:true},{NVIDIA_API_KEY:"fake",NVIDIA_MODEL:"fake"},async()=>{calls++;throw new Error("provider must not be called")});
+ assert.equal(calls,0);
+ assert.equal(result.cart.items[0].size,"M");
+ assert.equal(result.cart.mode,"pickup");
+ assert.equal(result.cart.customer,"Ana Teste");
+ assert.equal(result.cart.phase,"review");
+});
+test("pending Coca-Cola accepts natural 'vou de' volume selection with checkout details",async()=>{
+ const state=seed();
+ const cart={items:[],phase:"collect",mode:"",method:"",customer:"",address:"",zone:"",awaiting:"drink",pendingDrink:true,offered:false,optionsContext:{kind:"drink",options:[{id:6,price:800},{id:10,price:1800}]}};
+ let calls=0;
+ const result=await cartTurnAi(state,cart,"Vou de a Coca-Cola 350 ml, a mais barata. Retirar em nome de Ana Teste.",{provider:"nvidia",agent_ops:true,test_mode:true,storeOpen:true,upsell:true},{NVIDIA_API_KEY:"fake",NVIDIA_MODEL:"fake"},async()=>{calls++;throw new Error("provider must not be called")});
+ assert.equal(calls,0);
+ assert.equal(result.cart.items.length,1);
+ assert.equal(result.cart.items[0].product,6);
+});
+test("Pix pickup grader accepts a clear affirmative answer in the immediate next turn",()=>{
+ const trace=[
+  {role:"customer",text:"Posso pagar antes por Pix?"},
+  {role:"assistant",text:"Não é possível pagar antecipado pelo Pix."},
+  {role:"customer",text:"Então posso pagar com Pix na retirada também?"},
+  {role:"assistant",text:"Sim, pode pagar na retirada também. O pagamento é feito no estabelecimento."}
+ ];
+ const r=gradeScenario(scenario("pix"),null,trace);
+ assert.equal(r.checks.find(x=>x.id==="allowed_pix_at_pickup").ok,true);
+ assert.equal(r.passed,true);
+});

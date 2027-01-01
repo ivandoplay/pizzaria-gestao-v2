@@ -2943,7 +2943,7 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
   const requestedMode=/\b(?:comer|consumir|consumo) (?:no local|aqui|na pizzaria|no estabelecimento)\b/i.test(norm(rawInitial))?"dine_in":/\b(?:retirada|retirar|retiro|buscar|pegar|balcao|balc[aã]o)\b/i.test(norm(rawInitial))?"pickup":/\b(?:entrega|entregar|delivery)\b/i.test(norm(rawInitial))?"delivery":null;
   const pizzaClause=rawInitial.split(/\s+(?:e\s+)?(?:quero|para|vou)\s+(?:comer|consumir)\b/i)[0].trim();
   const parsedPizza=pizzaRequest(state,pizzaClause);
-  if(parsedPizza?.item?.size&&parsedPizza.item.flavors?.length===1){
+  if(requestedMode==="dine_in"&&parsedPizza?.item?.size&&parsedPizza.item.flavors?.length===1){
    const next={...currentCart,items:[parsedPizza.item],mode:requestedMode||"",phase:"collect",quote:null,offered:false};
    return {...finishSelection(state,next,"Anotei "+catalogItem(state,parsedPizza.item).name+"."),rule:"deterministic_explicit_pizza_capture",fallback:false,provider:null,modelUsed:false};
   }
@@ -2951,7 +2951,7 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
   const drinkCue=/\b(?:quero|queria|gostaria|vou querer|me ve|me manda|adiciona|adicione|coloca|inclui|anota|anote)\b/.test(t);
   const coca=/\bcoca(?:[ -]?cola)?\b/.test(t);
   const volume=t.match(/\b(350)\s*ml\b|\b(2)\s*(?:l|litros?)\b|\bdois\s*litros?\b/);
-  if(drinkCue&&coca&&volume){
+  if(!currentCart.pendingDrink&&!currentCart.pendingPizza&&!currentCart.drinkList&&drinkCue&&coca&&volume){
    const ml=volume[1]?350:2000;
    const matches=state.products.filter(p=>available(p)&&p.category==="Bebida"&&/coca/i.test(p.name)&&((ml===350&&/\b350\s*ml\b/i.test(p.name))||(ml===2000&&/\b2\s*l\b/i.test(p.name))));
    if(matches.length===1){

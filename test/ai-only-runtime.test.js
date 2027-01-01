@@ -811,3 +811,44 @@ test("the assistant does not claim an unconfirmed order is ready",async()=>{
  assert.doesNotMatch(result.reply,/pedido está pronto/i);
  assert.match(result.reply,/pedido está anotado/i);
 });
+
+
+test("first-turn pizza plus sized Coca-Cola keeps both requested items",async()=>{
+ const result=await cartTurn(seed(),null,"Quero uma pizza grande de calabresa e uma Coca-Cola de 350 ml",settings,env,async()=>{throw Error("fully specified compound catalog order should be local")});
+ assert.deepEqual(result.cart.items.map(x=>x.product).sort((a,b)=>a-b),[1,6]);
+ assert.equal(result.cart.items.length,2);
+ assert.equal(result.cart.items.find(x=>x.product===1).size,"G");
+ assert.equal(result.cart.items.find(x=>x.product===6).size,null);
+});
+
+test("customer name extraction removes the preposition in 'no nome de'",()=>{
+ assert.equal(extractCustomerName("Quero retirar no balcão, no nome de Ana Teste."),"Ana Teste");
+});
+
+test("direct flavor correction replaces only the named flavor and preserves size",async()=>{
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"",lineId:"pizza-1"}],customer:"Ana Teste",mode:"pickup",phase:"review",offered:true,quote:{subtotal:4800,fee:0,total:4800,lines:[]},awaiting:"review"};
+ const result=await cartTurn(seed(),stored,"Troca só o sabor: a calabresa vira Margherita, continua grande.",settings,env,async()=>{throw Error("explicit flavor correction should be deterministic")});
+ assert.equal(result.rule,"deterministic_direct_flavor_replacement");
+ assert.equal(result.cart.items.length,1);
+ assert.equal(result.cart.items[0].product,2);
+ assert.deepEqual(result.cart.items[0].flavors,[2]);
+ assert.equal(result.cart.items[0].size,"G");
+ assert.match(result.reply,/Margherita/i);
+});
+
+test("polite explicit confirmation is recognized without another model call",async()=>{
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"",lineId:"pizza-1"}],customer:"Ana Teste",mode:"pickup",phase:"review",awaiting:"review",offered:true};
+ const result=await cartTurn(seed(),stored,"Sim, pode confirmar, obrigada!",settings,env,async()=>{throw Error("clear confirmation must be deterministic")});
+ assert.equal(result.cart.phase,"confirmed");
+ assert.equal(result.rule,"deterministic_review_confirmation");
+});
+
+test("a compound review question does not discard the selected medium size",async()=>{
+ const stored={items:[{product:1,qty:1,size:null,flavors:[1,5],extras:[],note:"",lineId:"pizza-1"}],customer:"",mode:"",phase:"collect",awaiting:"size",offered:true};
+ const result=await cartTurn(seed(),stored,"Média, por favor. Uma pizza só, dois sabores: calabresa e quatro queijos. Sem bebida, quero retirar. Ana Teste. Vou pagar no local. Confere o resumo?",settings,env,async()=>{throw Error("compound review should be captured locally")});
+ assert.equal(result.cart.items[0].size,"M");
+ assert.equal(result.cart.mode,"pickup");
+ assert.equal(result.cart.customer,"Ana Teste");
+ assert.equal(result.cart.phase,"review");
+ assert.match(result.reply,/Média/i);
+});

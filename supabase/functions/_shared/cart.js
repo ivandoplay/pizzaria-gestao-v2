@@ -320,42 +320,31 @@ function pizzaRequest(state,t){
  if(z){try{catalogItem(state,item)}catch{return {item:{...item,size:null},invalidSize:true}}}
  return {item};
 }
-function rememberMissing(c,reply){
- const key=awaitingKeyFromPrompt(reply);
- if(key){c.awaiting=key;c.lastQuestion=reply;}
- return reply;
-}
-function missing(state,c){
- if(c.correction)return rememberMissing(c,"Qual sabor você deseja colocar no lugar do sabor incorreto?");
- if(pendingSize(state,c))return rememberMissing(c,sizeQuestion(state,pendingSize(state,c)));
- if(c.pendingPizza)return rememberMissing(c,c.selectedSize?pizzaMenu(state,state.pizzaSizes.find(z=>z.code===c.selectedSize)):pizzaMenu(state,null));
- if(c.pendingDrink)return rememberMissing(c,drinkMenu(state));
- if(c.drinkList&&Date.now()-Number(c.drinkList.at||0)<900000)return rememberMissing(c,"Qual bebida você prefere? Diga o nome ou o número da opção.");
- if(!c.items.length)return rememberMissing(c,"O que você gostaria de pedir?");
- for(const x of c.items){
-  const p=state.products.find(p=>p.id===x.product&&p.active);
-  if(!p)return rememberMissing(c,"Um item ficou indisponível. Qual produto deseja substituir?");
-  if(p.category==="Pizza"&&!x.size)return rememberMissing(c,"Qual tamanho da pizza você prefere?");
-  if(p.category==="Pizza"&&!x.flavors?.length)return rememberMissing(c,"Qual sabor você prefere?");
- }
+function missing(state,c){if(c.correction)return "Qual sabor você deseja colocar no lugar do sabor incorreto?";if(pendingSize(state,c))return sizeQuestion(state,pendingSize(state,c));if(c.pendingPizza)return c.selectedSize?pizzaMenu(state,state.pizzaSizes.find(z=>z.code===c.selectedSize)):pizzaMenu(state,null);if(c.pendingDrink)return drinkMenu(state);if(c.drinkList&&Date.now()-Number(c.drinkList.at||0)<900000)return "Qual bebida você prefere? Diga o nome ou o número da opção.";if(!c.items.length)return "O que você gostaria de pedir?";
+ for(const x of c.items){const p=state.products.find(p=>p.id===x.product&&p.active);if(!p)return "Um item ficou indisponível. Qual produto deseja substituir?";if(p.category==="Pizza"&&!x.size)return "Qual tamanho da pizza você prefere?";if(p.category==="Pizza"&&!x.flavors?.length)return "Qual sabor você prefere?";}
  if(!c.offered&&c.items.length&&!c.pendingPizza&&!pendingSize(state,c)&&!c.pendingDrink&&!c.drinkList&&!c.customer&&!c.address&&!c.zone&&!c.mode){
-  if(!c.items.some(x=>state.products.find(p=>p.id===x.product)?.category==="Bebida")&&state.products.some(p=>p.category==="Bebida"&&available(p)))return rememberMissing(c,"Gostaria de acrescentar alguma bebida?");
+  if(!c.items.some(x=>state.products.find(p=>p.id===x.product)?.category==="Bebida")&&state.products.some(p=>p.category==="Bebida"&&available(p)))return "Gostaria de acrescentar alguma bebida?";
+  // No beverage is available (or one is already in the cart): skip the upsell and advance checkout.
   c.offered=true;
  }
- if(!c.mode&&!c.address&&!c.zone)return rememberMissing(c,orderPreview(state,c)+modeQuestion);
- if(!c.customer)return rememberMissing(c,orderPreview(state,c)+"Qual é o seu nome?");
+ if(!c.mode&&!c.address&&!c.zone)return orderPreview(state,c)+modeQuestion;
+ if(!c.customer)return orderPreview(state,c)+"Qual é o seu nome?";
  if(!onsite(c)){
-  if(!c.address)return rememberMissing(c,orderPreview(state,c)+"Me informe a rua e o número da entrega.");
-  if(!hasNumber(c.address))return rememberMissing(c,"Qual é o número do imóvel? Se não tiver número, me avise.");
-  if(!state.zones.some(z=>norm(z.name)===norm(c.zone)))return rememberMissing(c,orderPreview(state,c)+"Qual é o bairro da entrega?");
+ if(!c.address)return orderPreview(state,c)+"Me informe a rua e o número da entrega.";
+ if(!hasNumber(c.address))return "Qual é o número do imóvel? Se não tiver número, me avise.";
+ if(!state.zones.some(z=>norm(z.name)===norm(c.zone)))return orderPreview(state,c)+"Qual é o bairro da entrega?";
  }
- if(!onsite(c)&&!c.method)return rememberMissing(c,orderPreview(state,c)+"Como prefere pagar: Pix, dinheiro ou cartão?");
+ if(!onsite(c)&&!c.method)return orderPreview(state,c)+"Como prefere pagar: Pix, dinheiro ou cartão?";
+
  if(needsChange(c)&&c.changeFor===null){
-  try{const q=quote(state,c);return rememberMissing(c,"Total: *"+br(q.total)+"*\nPrecisa de troco? Se sim, para quanto?");}
-  catch{return rememberMissing(c,"Precisa de troco? Se sim, para quanto?");}
+  try{
+   const q=quote(state,c);
+   return `Total: *${br(q.total)}*\nPrecisa de troco? Se sim, para quanto?`;
+  }catch{
+   return "Precisa de troco? Se sim, para quanto?";
+  }
  }
- return null;
-}
+ return null}
 function conciseMissingPrompt(state,c){
  const value=missing(state,c);
  if(!value)return null;

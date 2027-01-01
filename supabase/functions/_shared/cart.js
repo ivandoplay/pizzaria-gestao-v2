@@ -1702,7 +1702,6 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
    const ops=[];
    for(const action of actions){
     const a=action.arguments||{};
-    if(action.name==="cart.add_items"){
     if(action.name==="cart.add_items")for(const item of a.items||[]){
      const product=productId(item.product),record=state.products.find(p=>p.id===product);
      const flavors=(Array.isArray(item.flavors)?item.flavors:[]).map(productId);

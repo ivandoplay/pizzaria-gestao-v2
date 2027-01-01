@@ -85,7 +85,7 @@ Deno.serve(async req=>{
    if(typeof b.runId!=="string")return json({error:"Execução inválida"},400,true);
    return json(await rpc("pf_test_cleanup_run",{p_run:b.runId,p_actor:actor.id}),200,true);
   }
-  if(!scenarios.some(s=>s.id===b.scenarioId)||!configuredProviders(cfg).includes(b.customerProvider)||!configuredProviders(cfg).includes(b.attendantProvider))return json({error:"Cenário ou provedores inválidos"},400,true);
+  const available=configuredProviders(cfg);\n  const validChain=(chain,primary)=>chain===undefined||Array.isArray(chain)&&chain.length>=1&&chain.length<=3&&chain[0]===primary&&new Set(chain).size===chain.length&&chain.every(p=>available.includes(p));\n  if(!scenarios.some(s=>s.id===b.scenarioId)||!available.includes(b.customerProvider)||!available.includes(b.attendantProvider)||!validChain(b.customerFallbackChain,b.customerProvider)||!validChain(b.attendantFallbackChain,b.attendantProvider))return json({error:"Cenário, provedores ou cadeia de fallback inválidos"},400,true);
   if(b.operation==="step")return json(await evalStep(b,cfg),200,true);
   if(b.operation==="probe"&&probeIds.includes(b.scenarioId))return json(await probe(b,cfg),200,true);
   if(b.operation==="run"&&internal)return json(await runScenario(b,cfg),200,true);

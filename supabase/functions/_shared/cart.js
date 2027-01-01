@@ -389,8 +389,9 @@ function explicitPizza(state,c,text){
 // Consume only complete, unambiguous checkout clauses. If any clause is unknown,
 // defer the entire message to the evidence-checked planner rather than drop details.
 function compoundCheckout(state,original,raw){
- if(original.phase==="confirmed"||original.correction||original.editPizza||original.needsReview||original.infoPending||original.hypothetical||raw.includes("?")||/\b(?:antecipad[oa]|comprovante|chave pix|pagar antes)\b/.test(norm(raw)))return null;
- const source=raw.replace(/(^|[.!]\s*)n[aã]o,\s*obrigad[oa]\b/gi,"$1Não obrigado").replace(/\s+e\s+(?=(?:pago|vou pagar|pagarei|pagar|meu nome|me chamo|vou retirar|retiro|vou buscar|vou comer|quero retirar|quero comer|quero (?:uma|1) pizza|adiciona (?:uma|1) pizza|mais uma pizza)\b)/gi,", ").replace(/\s+(?=sem bebida(?:s)?\b)/gi,", ").replace(/([^.!;,]+?)\s+(?=(?:para|pra) (?:retirada|retirar|entrega|comer no local)\b)/gi,(whole,prefix)=>/\b(?:pizza|coca|guarana|refrigerante|bebida)\b|\b\d+\s*(?:ml|l|litros?)\b/.test(norm(prefix))?prefix+", ":whole).replace(/\s+(?=(?:retiro|vou retirar|vou buscar|vou comer|meu nome é|me chamo|pago (?:no |com |via )?pix|vou pagar|pagamento)\b)/gi,", ");
+ const cleanedRaw=String(raw||"").replace(/\s*(?:pode me mostrar (?:o )?resumo|pode mostrar (?:o )?resumo|me mostra (?:o )?resumo|me manda (?:o )?resumo|pode me mandar (?:o )?resumo)\s*\?*$/i,"").trim();
+ if(original.phase==="confirmed"||original.correction||original.editPizza||original.needsReview||original.infoPending||original.hypothetical||cleanedRaw.includes("?")||/\b(?:antecipad[oa]|comprovante|chave pix|pagar antes)\b/.test(norm(cleanedRaw)))return null;
+ const source=cleanedRaw.replace(/(^|[.!]\s*)n[aã]o,\s*obrigad[oa]\b/gi,"$1Não obrigado").replace(/\s+e\s+(?=(?:pago|vou pagar|pagarei|pagar|meu nome|me chamo|vou retirar|retiro|vou buscar|vou comer|quero retirar|quero comer|quero (?:uma|1) pizza|adiciona (?:uma|1) pizza|mais uma pizza)\b)/gi,", ").replace(/\s+(?=sem bebida(?:s)?\b)/gi,", ").replace(/([^.!;,]+?)\s+(?=(?:para|pra) (?:retirada|retirar|entrega|comer no local)\b)/gi,(whole,prefix)=>/\b(?:pizza|coca|guarana|refrigerante|bebida)\b|\b\d+\s*(?:ml|l|litros?)\b/.test(norm(prefix))?prefix+", ":whole).replace(/\s+(?=(?:retiro|vou retirar|vou buscar|vou comer|meu nome é|me chamo|pago (?:no |com |via )?pix|vou pagar|pagamento)\b)/gi,", ");
  const parts=source.split(/[.!;]\s*|,(?!\d)/).map(x=>x.trim()).filter(Boolean);
  if(parts.length<2||parts.length>8)return null;
  const next=JSON.parse(JSON.stringify(original)),seen=new Set(),ack=[];let changed=false;
@@ -423,14 +424,16 @@ function compoundCheckout(state,original,raw){
    const named=original.awaiting==="name"?p.replace(/^(?:[ée]|aqui [ée])\s+/iu,"Meu nome é "):p;
    const name=/^(?:meu nome (?:é|e)|me chamo|nome(?:\s*(?:é|e|:))?|sou o|sou a)\s+([\p{L}][\p{L} '-]{1,79})$/iu.exec(named);
    if(name&&!/\b(?:pix|cartao|dinheiro|entrega|retirada|quero|pago|vou)\b/.test(norm(name[1]))){set("customer",name[1].trim());continue;}
-   // A plain name is only evidence directly after the name question and before a payment.
-   if(i===0&&original.awaiting==="name"&&/^[\p{L}][\p{L}'-]+(?: [\p{L}][\p{L}'-]*){0,4}$/u.test(p)&&p.length<=80&&
-      !/\b(?:meu|me|nome|eu|sim|nao|oi|ola|aqui|obrigad[oa]|ok|vou|quero|pedido|pode|pix|entrega|retirada|troco|dinheiro|cartao|pagar|pizza|sem|ja|isso|para|falei|disse|sou|favor|certo)\b/.test(t)&&
-      !state.products.some(x=>mentioned(x,t,state))&&parts.slice(1).some(x=>/\b(?:pix|cartao|dinheiro)\b/.test(norm(x)))){set("customer",p);continue;}
+   // A standalone name can appear after a fulfillment clause in a fragmented checkout.
+   // Accept it only when no name is stored and a later clause supplies another checkout fact.
+   if(!next.customer&&/^[\p{L}][\p{L}'-]+(?: [\p{L}][\p{L}'-]*){0,4}$/u.test(p)&&p.length<=80&&
+      !/\b(?:meu|me|nome|eu|sim|nao|oi|ola|aqui|obrigad[oa]|ok|vou|quero|pedido|pode|pix|entrega|retirada|troco|dinheiro|cartao|pagar|pizza|sem|ja|isso|para|falei|disse|sou|favor|certo|media|grande|pequena)\b/.test(t)&&
+      !state.products.some(x=>mentioned(x,t,state))&&parts.slice(i+1).some(x=>/\b(?:pix|cartao|dinheiro|retirada|retirar|entrega|comer no local)\b/.test(norm(x)))){set("customer",p);continue;}
    const pay=/^(?:(?:pago|vou pagar|pagarei|pagamento|pagar)\s+)?(?:(?:no|na|em|com|via)\s+)?(pix|cartao|dinheiro)(?:\s+na\s+(?:entrega|retirada))?(?: mesmo)?$/.exec(t);
    if(pay){set("method",({pix:"Pix",cartao:"Cartão",dinheiro:"Dinheiro"})[pay[1]]);continue;}
-   const pending=pendingSize(state,next),size=state.pizzaSizes.find(z=>z.active&&(norm(z.name)===t||norm(z.code)===t));
-   if(pending&&size&&i===0){const item={...pending,size:size.code};catalogItem(state,item);next.items=next.items.map(x=>x===pending?item:x);seen.add("size");changed=true;continue;}
+   const sizeText=t.replace(/[.!?,]+$/g,"").replace(/,?\s+por favor$/,"").replace(/^(?:quero|prefiro|pode ser|tamanho)\s+/,"").trim();
+   const pending=pendingSize(state,next),size=state.pizzaSizes.find(z=>z.active&&(norm(z.name)===sizeText||norm(z.code)===sizeText));
+   if(pending&&size&&!seen.has("size")){const item={...pending,size:size.code};catalogItem(state,item);next.items=next.items.map(x=>x===pending?item:x);seen.add("size");changed=true;continue;}
    if((i===0&&(!next.items.length||next.pendingPizza)||!seen.has("pizza")&&seen.has("drink")&&/^(?:quero|vou querer|adiciona|adicione|mais uma|outra|uma)\b/.test(t))&&!/\b(?:nao|sem|troca|quanto|preco|valor)\b/.test(t)){
     const pizza=pizzaRequest(state,t.replace(/^mais uma pizza/,"adiciona pizza").replace(/^outra pizza/,"adiciona pizza"));if(pizza&&next.items.length<30){next.items.push(pizza.item);next.pendingPizza=false;next.selectedSize="";seen.add("pizza");changed=true;if(pizza.item.size){const line=catalogItem(state,pizza.item);ack.push("Anotei a pizza "+line.name+" — "+br(line.price)+".");}continue;}
    }
@@ -607,7 +610,7 @@ function beverageReference(text){
  let t=norm(text).replace(/[.!?]+$/,"").trim();
  // "a mais barata" is a qualifier for an already explicit volume, not a second choice.
  t=t.replace(/(?:,\s*)?(?:(?:e|é)\s+)?(?:a\s+)?mais\s+barata(?:\s+ne)?$/,"").trim();
- t=t.replace(/^(?:vou levar|vou ficar com|fico com)\s+/,"quero ");
+ t=t.replace(/^(?:vou levar|vou ficar com|fico com|vou de)\s+/,"quero ");
  if(t.includes("?")||/\b(?:nao|sem|troca|troque|tira|retira|cancela|quanto|qual|quais|preco|valor|mais|outra|duas|tres|pizza|entrega|retirada|pagar)\b/.test(t))return null;
  t=t.replace(/^(?:(?:eu )?(?:quero|queria|prefiro|vou querer|pode ser|escolho|me ve|adiciona|adicione|coloca|coloque|acrescenta|acrescente)\s+)?(?:a |o |uma |um |essa |esse |esta |este )?/,"").replace(/\s+entao$/,"");
  const volumeMatches=[...t.matchAll(/(?:^|\s)(\d{1,4})\s*(ml|mililitros?|l|litros?)\b/g)];

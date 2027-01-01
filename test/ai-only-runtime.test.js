@@ -396,6 +396,8 @@ test("pickup review omits payment when the customer did not choose a method",asy
  assert.equal(calls,0);
  assert.equal(result.rule,"deterministic_explicit_drink_capture");
  assert.equal(result.cart.phase,"review");
+ assert.equal(result.cart.customer,"Ana Teste");
+ assert.equal(result.cart.method,"");
  assert.match(result.reply,/Retirada no balcão/);
  assert.doesNotMatch(result.reply,/Pagamento/);
 });

@@ -69,12 +69,19 @@ async function main(){
  if(customerOverride||attendantOverride)console.log("Sobrescrita somente nesta execução; configuração do Pizza Flow não será alterada.");
  console.log("Cliente virtual:",customerProvider.toUpperCase()," | Atendente:",attendantProvider.toUpperCase());
  console.log("Cenários:",config.scenarios.length," | Pedidos confirmados serão gravados na tabela normal.");
- const parallelArg=(()=>{for(let i=2;i<argv.length;i++)if(argv[i]==="--parallel")return Number(argv[i+1]);return 3;})();
- if(!Number.isInteger(parallelArg)||parallelArg<1||parallelArg>4)throw new Error("Use --parallel com um número de 1 a 4. Padrão: 3.");
+ const parallelArg=(()=>{
+  for(let i=2;i<argv.length;i++){
+   if(argv[i]==="--parallel")return Number(argv[i+1]);
+   if(argv[i].startsWith("--parallel="))return Number(argv[i].slice("--parallel=".length));
+  }
+  return 3;
+ })();
+ if(!Number.isSafeInteger(parallelArg)||parallelArg<1)throw new Error("Use --parallel com um número inteiro positivo. Padrão: 3.");
  const concurrency=Math.min(parallelArg,config.scenarios.length);
- console.log("Execução paralela:",concurrency,"cenários simultâneos (máximo seguro: 4).");
+ console.log("Execução paralela:",concurrency,"cenários simultâneos (limitado à quantidade de cenários disponíveis).");
+ if(parallelArg>config.scenarios.length)console.log("Aviso: foram solicitados",parallelArg,"paralelos, mas há apenas",config.scenarios.length,"cenários nesta bateria.");
  const startedAt=new Date().toISOString();
- const started=await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.2.0",customerProvider,attendantProvider,scenarioCount:config.scenarios.length,parallelism:concurrency,startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
+ const started=await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.3.0",customerProvider,attendantProvider,scenarioCount:config.scenarios.length,parallelism:concurrency,startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
  const runId=started.runId;
  if(!runId)throw new Error("Não foi possível abrir a execução no Supabase.");
  console.log("\nExecução:",runId,"\n");

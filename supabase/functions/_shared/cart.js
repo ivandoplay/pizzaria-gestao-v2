@@ -2156,7 +2156,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
      const next={...cart,items:[...cart.items,item],phase:"collect",quote:null,awaiting:"",lastQuestion:"",pendingPizza:false,selectedSize:"",offered:cart.items.length?true:cart.offered};
      return {...finishSelection(state,next,"Anotei sua pizza meio a meio: "+flavors.map(x=>x.p.name).join(" + ")+"."),
       rule:"deterministic_half_and_half_capture",fallback:false,provider:null,modelUsed:false};
-    }catch{/* Invalid combinations continue through the validated planner. */}
+    }catch(error){console.warn("PF_HALF_CAPTURE_ERROR",String(error?.message||error));}
    }
   }
   // For pickup and dine-in, "pago lá mesmo" describes payment timing, not a
@@ -2353,7 +2353,7 @@ const unqualifiedCoca=/\bcoca(?:[ -]?cola)?\b/.test(norm(text))&&!/\b(?:350\s*ml
       catalogItem(state,missingRequest.item);
       const next={...cart,items:[...cart.items,missingRequest.item],phase:"collect",quote:null,awaiting:"",lastQuestion:"",pendingPizza:false,selectedSize:"",offered:true};
       return {...finishSelection(state,next,"Incluí a pizza que faltava no resumo."),rule:"deterministic_missing_pizza_recovery",fallback:false,provider:null,modelUsed:false};
-     }catch{/* Invalid combinations remain with the validated planner. */}
+     }catch(error){console.warn("PF_MISSING_PIZZA_ERROR",String(error?.message||error));}
     }
    }
   }

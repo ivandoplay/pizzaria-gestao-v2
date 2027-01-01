@@ -260,8 +260,8 @@ function applyMode(c,mode){
  return c;
 }
 function extractCustomerName(text){
- const m=/(?:meu nome\\s*(?:é|e|:)?|me chamo|nome\\s*(?:é|e|:)?|já falei que\\s*(?:é|e)|ja falei que\\s*e)\\s*([\\p{L}][\\p{L}'-]*(?:\\s+[\\p{L}][\\p{L}'-]*){0,4})(?=$|[.!?,;]|\\s+(?:e|para|pra|pode|quero|nao|não|retirada|retirar|pix|dinheiro|cartao|cartão)\\b)/iu.exec(String(text||""));
- return m&&m[1].trim().split(/\\s+/).length>=2?m[1].trim():"";
+ const m=/(?:meu nome\s*(?:é|e|:)?|me chamo|nome\s*(?:é|e|:)?|já falei que\s*(?:é|e)|ja falei que\s*e)\s*([\p{L}][\p{L}'-]*(?:\s+[\p{L}][\p{L}'-]*){0,4})(?=$|[.!?,;]|\s+(?:e|para|pra|pode|quero|nao|não|retirada|retirar|pix|dinheiro|cartao|cartão)\b)/iu.exec(String(text||""));
+ return m&&m[1].trim().split(/\s+/).length>=2?m[1].trim():"";
 }
 function needsChange(c){return c.mode==="delivery"&&c.method==="Dinheiro"}
 function quote(state,c){
@@ -2931,14 +2931,14 @@ function deterministicCartRemoval(state,cart,text){
  const raw=String(text||""),t=norm(raw);if(!cart?.items?.length||cart.phase==="confirmed")return null;
  const name=extractCustomerName(raw),parts=raw.split(/[.!?;,]+/).map(x=>x.trim().replace(/^(?:sim|ok|certo)[, ]+/i,"")).filter(Boolean),modes=[...new Set(parts.map(fulfillmentChoice).filter(Boolean))];
  let next=JSON.parse(JSON.stringify(cart)),removed=[];
- const keepOnly=/(?:fica|ficar|deixa|deixar|quero|vou ficar)\\s+(?:s[oó]|somente|apenas)\\s+(?:com\\s+)?(.+?)(?:[.!?;,]|$)/i.exec(raw)||/quero\\s+retirar\\s+s[oó]\\s+(.+?)(?:[.!?;,]|$)/i.exec(raw);
- if(keepOnly){const phrase=norm(keepOnly[1]).replace(/^(?:a|uma)\\s+/,""),pReq=pizzaRequest(state,phrase.startsWith("pizza")?phrase:"pizza "+phrase),ids=new Set([...(pReq?.item?.flavors||state.products.filter(p=>p.category==="Pizza"&&mentioned(p,phrase,state)).map(p=>p.id)),...state.products.filter(p=>p.category==="Bebida"&&mentioned(p,phrase,state)).map(p=>p.id)]);
+ const keepOnly=/(?:fica|ficar|deixa|deixar|quero|vou ficar)\s+(?:s[oó]|somente|apenas)\s+(?:com\s+)?(.+?)(?:[.!?;,]|$)/i.exec(raw)||/quero\s+retirar\s+s[oó]\s+(.+?)(?:[.!?;,]|$)/i.exec(raw);
+ if(keepOnly){const phrase=norm(keepOnly[1]).replace(/^(?:a|uma)\s+/,""),pReq=pizzaRequest(state,phrase.startsWith("pizza")?phrase:"pizza "+phrase),ids=new Set([...(pReq?.item?.flavors||state.products.filter(p=>p.category==="Pizza"&&mentioned(p,phrase,state)).map(p=>p.id)),...state.products.filter(p=>p.category==="Bebida"&&mentioned(p,phrase,state)).map(p=>p.id)]);
   if(ids.size)next.items=next.items.filter(item=>{const p=state.products.find(x=>x.id===item.product),lineIds=p?.category==="Pizza"?(item.flavors?.length?item.flavors:[item.product]):[item.product],keep=lineIds.some(id=>ids.has(id))&&(!pReq?.item?.size||item.size===pReq.item.size);if(!keep)removed.push(item);return keep;});
  }
- if(!removed.length&&/(?:nao\\s+(?:quero|vou querer)\\s+(?:mais\\s+)?(?:nenhuma?\\s+)?(?:a\\s+)?(?:coca(?:[- ]cola)?|bebida|refrigerante)|(?:sem|dispenso)\\s+(?:mais\\s+)?(?:a\\s+)?(?:coca(?:[- ]cola)?|bebida|refrigerante))/i.test(t)){
+ if(!removed.length&&/(?:nao\s+(?:quero|vou querer)\s+(?:mais\s+)?(?:nenhuma?\s+)?(?:a\s+)?(?:coca(?:[- ]cola)?|bebida|refrigerante)|(?:sem|dispenso)\s+(?:mais\s+)?(?:a\s+)?(?:coca(?:[- ]cola)?|bebida|refrigerante))/i.test(t)){
   next.items=next.items.filter(item=>state.products.find(p=>p.id===item.product)?.category!=="Bebida");removed=cart.items.filter(item=>!next.items.some(x=>x.lineId===item.lineId));
  }
- if(!removed.length){const cancel=/\\b(?:cancelar|cancele|cancela|remover|remove|remova|tirar|tira|retirar|retire)\\s+(?:a\\s+)?pizza\\s+(?:(?:pequena|media|m[eé]dia|grande)\\s+)?(?:de\\s+)?(.+?)(?=\\s+(?:e\\s+)?(?:ficar|fica|manter|mantendo|deixar|deixa)\\b|[.!?;,]|$)/i.exec(raw);
+ if(!removed.length){const cancel=/\b(?:cancelar|cancele|cancela|remover|remove|remova|tirar|tira|retirar|retire)\s+(?:a\s+)?pizza\s+(?:(?:pequena|media|m[eé]dia|grande)\s+)?(?:de\s+)?(.+?)(?=\s+(?:e\s+)?(?:ficar|fica|manter|mantendo|deixar|deixa)\b|[.!?;,]|$)/i.exec(raw);
   if(cancel){const clause=norm(cancel[0]),size=state.pizzaSizes.find(z=>clause.includes(norm(z.name))),flavors=state.products.filter(p=>p.category==="Pizza"&&mentioned(p,cancel[1],state)).map(p=>p.id),found=next.items.filter(item=>state.products.find(p=>p.id===item.product)?.category==="Pizza"&&(!size||item.size===size.code)&&(item.flavors||[item.product]).some(id=>flavors.includes(id)));
    if(found.length===1){removed=found;const ids=new Set(found.map(x=>x.lineId));next.items=next.items.filter(x=>!ids.has(x.lineId));}
   }
@@ -3001,9 +3001,9 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
   const next=JSON.parse(JSON.stringify(currentCart));let changed=false;
   if(explicitName&&next.customer!==explicitName){next.customer=explicitName;changed=true;}
   if(explicitModes.length===1&&next.mode!==explicitModes[0]){applyMode(next,explicitModes[0]);changed=true;}
-  const pay=/^(?:pix|dinheiro|cart[aã]o)(?:,?\\s+por favor)?$/i.exec(norm(text).trim());
+  const pay=/^(?:pix|dinheiro|cart[aã]o)(?:,?\s+por favor)?$/i.exec(norm(text).trim());
   if(pay){const method=({pix:"Pix",dinheiro:"Dinheiro",cartao:"Cartão"})[pay[1]];if(next.method!==method){next.method=method;next.pixTiming=method==="Pix"?(next.mode==="pickup"?"pickup":next.mode==="delivery"?"delivery":""):"";next.changeFor=null;changed=true;}}
-  if(/\\b(?:nao[, ]+obrigad[oa]|sem bebidas?|dispenso bebidas?)\\b/i.test(norm(text))&&next.awaiting==="upsell"){next.offered=true;next.pendingDrink=false;next.awaiting="";next.optionsContext=null;delete next.drinkList;changed=true;}
+  if(/\b(?:nao[, ]+obrigad[oa]|sem bebidas?|dispenso bebidas?)\b/i.test(norm(text))&&next.awaiting==="upsell"){next.offered=true;next.pendingDrink=false;next.awaiting="";next.optionsContext=null;delete next.drinkList;changed=true;}
   if(changed){next.offered=true;next.phase="collect";next.quote=null;next.lastQuestion="";try{return {...finishSelection(state,next),preserveQuestion:true,rule:"deterministic_checkout_slot_capture",fallback:false,provider:null,modelUsed:false};}catch{}}
  }
  const history=Array.isArray(settings.history)?settings.history:[];

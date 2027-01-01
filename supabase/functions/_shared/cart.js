@@ -2080,7 +2080,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  }
  // Ground explicit half-and-half requests before model planning, including elliptical phrasing.
  const rawOrderText=String(text||""),normalizedOrderText=norm(rawOrderText);
- const purchaseCue=/\b(?:quero|queria|gostaria|vou querer|adiciona|adicione|coloca|coloque|inclui|inclua|pedir|anota|anote)\b/.test(normalizedOrderText);
+ const explicitPurchaseCue=/\b(?:quero|queria|gostaria|vou querer|adiciona|adicione|coloca|coloque|inclui|inclua|pedir|anota|anote)\b/.test(normalizedOrderText);
  const halfAndHalf=/\b(?:meio a meio|metade)\b/.test(normalizedOrderText);
  if(!cart.items.length&&cart.phase!=="confirmed"&&explicitPurchaseCue&&halfAndHalf&&!/[?]/.test(rawOrderText)){
   const flavors=state.products.filter(p=>available(p)&&p.category==="Pizza"&&mentioned(p,rawOrderText,state))
@@ -2096,7 +2096,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   }
  }
  // A clear single-pizza request is a catalog action, not a model guess.
- const simplePizzaRequest=!cart.items.length&&cart.phase!=="confirmed"&&purchaseCue&&/\bpizza\b/.test(normalizedOrderText)&&
+ const simplePizzaRequest=!cart.items.length&&cart.phase!=="confirmed"&&explicitPurchaseCue&&/\bpizza\b/.test(normalizedOrderText)&&
   !/[?]/.test(rawOrderText)&&!halfAndHalf&&!/\b(?:nao|não|sem|troca|troque|substitui|retira|tira|quanto|preco|preço|valor|cardapio|cardápio|coca|refrigerante|bebida)\b/.test(normalizedOrderText);
  if(simplePizzaRequest){
   const parsed=pizzaRequest(state,rawOrderText);

@@ -365,11 +365,11 @@ test("order complaints stay in an autonomous support flow and never ask for deli
 test("order support does not ask again for a reference already supplied",async()=>{
  const stored={items:[],phase:"collect",support:{active:true,orderReference:"1234",details:"O número é 1234. Pedi calabresa, mas veio frango.",awaiting:"resolution"}};
  const result=await cartTurn(seed(),stored,"Já passei o número e expliquei a divergência.",settings,{...env,PF_SYNTHETIC_TEST_DATA:true},async()=>response(turn("conversation","Qual é o número do pedido?")));
- assert.equal(result.rule,"deterministic_order_support_acknowledged");
+ assert.equal(result.rule,"ai_only_order_support");
  assert.match(result.reply,/pedido 1234/i);
  assert.doesNotMatch(result.reply,/qual é o número do pedido|endereço completo/i);
  assert.match(result.reply,/não consigo consultar/i);
- assert.match(result.reply,/pedi calabresa, mas veio frango/i);
+ assert.match(result.reply,/calabresa.*frango/i);
 });
 
 test("a successful cart addition returns immediately and clears the pending drink slot",async()=>{

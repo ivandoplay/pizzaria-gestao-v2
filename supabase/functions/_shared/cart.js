@@ -2070,6 +2070,10 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
    return {cart,reply:"Preciso conferir o total antes de confirmar. Vou manter seu pedido sem alterações.",preserveQuestion:true,rule:"deterministic_review_validation",fallback:false,provider:null,modelUsed:false};
   }
  }
+ // Local pickup and dine-in do not require a payment method before confirmation.
+ // Resolve deferred payment locally, without another provider round-trip.
+ const paymentDeferred=cart.phase==="review"&&cart.quote&&["pickup","dine_in"].includes(cart.mode)&&/\b(?:nao vou (?:informar|falar)|nao quero informar|pagar no estabelecimento|pagamento no estabelecimento|pago no local|pagamento fica para (?:o )?local)\b/.test(norm(text));
+ if(paymentDeferred)return {cart,reply:"Sem problema. O pagamento pode ser feito no estabelecimento. O resumo continua válido; quando quiser, é só confirmar.",preserveQuestion:true,rule:"deterministic_review_payment_optional",fallback:false,provider:null,modelUsed:false};
  // Resolve explicit customer identity locally when the checkout slot is open.
  // Never let a model claim a name was saved without persisting it in the cart.
  const requiredNow=missing(state,cart);
@@ -2404,11 +2408,6 @@ const unqualifiedCoca=/\bcoca(?:[ -]?cola)?\b/.test(norm(text))&&!/\b(?:350\s*ml
      }catch{/* Never override a genuine catalog or stock validation failure. */}
     }
    }
-   // Local pickup and dine-in do not require the customer to choose a payment
-   // method before confirming. Acknowledge deferred payment without replaying
-   // the full order summary or asking the same question again.
-   const paymentDeferred=cart.phase==="review"&&cart.quote&&["pickup","dine_in"].includes(cart.mode)&&/\b(?:nao vou (?:informar|falar)|nao quero informar|pagar no estabelecimento|pagamento no estabelecimento|pago no local|pagamento fica para (?:o )?local)\b/.test(norm(text));
-   if(paymentDeferred)return {cart,reply:"Sem problema. O pagamento pode ser feito no estabelecimento. O resumo continua válido; quando quiser, é só confirmar.",preserveQuestion:true,rule:"deterministic_review_payment_optional",fallback:false,provider:decision.provider,modelUsed:true};
    // A natural-language review question is not allowed to leave checkout state in
    // collect. Rebuild the exact quote locally so the next "sim" is deterministic.
    if(cart.phase!=="confirmed"&&cart.items.length&&!cart.correction&&!cart.needsReview&&!missing(state,cart)&&(/(?:posso confirmar|quer confirmar|confirma(?:r)? (?:o )?pedido|est[aá] certo assim|tudo certo assim|pode confirmar)/i.test(reply)||(["pickup","dine_in"].includes(cart.mode)&&(/(?:como|qual)\s+(?:voce\s+)?prefere\s+(?:pagar|o pagamento)|qual\s+(?:a )?forma\s+de\s+pagamento/i.test(reply)||/\b(?:so falta|falta|preciso|informe|diga)\b.{0,40}\b(?:forma de pagamento|pagamento)\b/i.test(reply))))){

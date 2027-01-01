@@ -480,7 +480,7 @@ test("a half-and-half pizza is captured before answering an unknown slice-count 
 });
 
 test("a repeated half-and-half request is idempotent when other items are already in the cart",async()=>{
- const stored={items:[{product:6,qty:1,size:null,flavors:[],extras:[],note:""}],phase:"collect",offered:true,mode:"pickup",customer:"Ana Teste"};
+ const stored={items:[{product:6,qty:1,size:null,note:""}],phase:"collect",offered:true,mode:"pickup",customer:"Ana Teste"};
  const first=await cartTurn(seed(),stored,"Quero grande meio a meio calabresa e portuguesa.",settings,env,async()=>{throw new Error("half-and-half capture must be local")});
  assert.equal(first.rule,"deterministic_half_and_half_capture");
  assert.equal(first.cart.items.length,2);

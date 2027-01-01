@@ -2962,7 +2962,7 @@ export async function cartTurnLegacyForTests(state,stored,text,settings,env,fetc
 function directFlavorReplacement(state,cart,text){
  if(!cart?.items?.length||cart.phase==="confirmed"||cart.correction||cart.editPizza||cart.needsReview||cart.infoPending)return null;
  const raw=normalizeBR(text);
- if(!/\b(?:vira|por|no lugar de|em vez de|substitui|substituir)\b/.test(raw))return null;
+ if(!/\b(?:vira|por(?!\s+favor)|no lugar de|em vez de|substitui|substituir)\b/.test(raw))return null;
  const candidates=state.products.filter(p=>p.category==="Pizza"&&available(p))
   .map(p=>({product:p,at:raw.indexOf(norm(p.name))}))
   .filter(x=>x.at>=0)
@@ -2970,7 +2970,7 @@ function directFlavorReplacement(state,cart,text){
  if(candidates.length!==2||candidates[0].product.id===candidates[1].product.id)return null;
  const [from,to]=candidates;
  const bridge=raw.slice(from.at+norm(from.product.name).length,to.at);
- if(!/\b(?:vira|por|no lugar de|em vez de|substitui|substituir)\b/.test(bridge))return null;
+ if(!/\b(?:vira|por(?!\s+favor)|no lugar de|em vez de|substitui|substituir)\b/.test(bridge))return null;
  const targets=cart.items.filter(item=>(item.flavors?.length?item.flavors:[item.product]).includes(from.product.id));
  if(targets.length!==1)return null;
  const target=targets[0],flavors=(target.flavors?.length?target.flavors:[target.product]).map(id=>id===from.product.id?to.product.id:id);

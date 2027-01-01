@@ -741,3 +741,55 @@ test("pending Coca-Cola selection accepts checkout details in the same message",
  assert.equal(result.cart.quote.fee,0);
  assert.match(result.reply,/Resumo do pedido/);
 });
+
+
+test("removing Coca-Cola while keeping only the named pizza updates the cart and checkout slots locally",async()=>{
+ const stored={items:[{product:6,qty:1,size:null,extras:[],note:"",lineId:"drink-1"},{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"",lineId:"pizza-1"}],customer:"",mode:"",phase:"collect",awaiting:"upsell",offered:true,pendingDrink:false};
+ const result=await cartTurn(seed(),stored,"Não, não quero Coca-Cola nenhuma. Só a pizza grande de calabresa, retirada no balcão, nome Ana Teste.",settings,env,async()=>{throw Error("removal and checkout details should be deterministic")});
+ assert.equal(result.rule,"deterministic_cart_item_removal");
+ assert.equal(result.cart.items.length,1);
+ assert.equal(result.cart.items[0].product,1);
+ assert.equal(result.cart.mode,"pickup");
+ assert.equal(result.cart.customer,"Ana Teste");
+ assert.equal(result.cart.phase,"review");
+ assert.match(result.reply,/Resumo do pedido/);
+});
+
+test("cancelling a specific pizza removes only the matching flavor and size",async()=>{
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"",lineId:"pizza-g"},{product:5,qty:1,size:"M",flavors:[5],extras:[],note:"",lineId:"pizza-m"}],customer:"",mode:"",phase:"collect",awaiting:"upsell",offered:true};
+ const result=await cartTurn(seed(),stored,"Quero cancelar a pizza média de quatro queijos e ficar só com a grande de calabresa. Retirada no balcão, nome Ana Teste.",settings,env,async()=>{throw Error("specific pizza removal should be deterministic")});
+ assert.equal(result.rule,"deterministic_cart_item_removal");
+ assert.equal(result.cart.items.length,1);
+ assert.equal(result.cart.items[0].product,1);
+ assert.equal(result.cart.items[0].size,"G");
+ assert.equal(result.cart.mode,"pickup");
+ assert.equal(result.cart.customer,"Ana Teste");
+ assert.equal(result.cart.phase,"review");
+});
+
+test("a dine-in selection after declining beverage advances directly to review when name is already known",async()=>{
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"",lineId:"pizza-1"}],customer:"Ana Teste",mode:"",phase:"collect",awaiting:"upsell",offered:false};
+ const result=await cartTurn(seed(),stored,"Não, obrigado. Quero comer no local.",settings,env,async()=>{throw Error("fulfillment and decline should be deterministic")});
+ assert.equal(result.rule,"deterministic_checkout_slot_capture");
+ assert.equal(result.cart.mode,"dine_in");
+ assert.equal(result.cart.phase,"review");
+ assert.equal(result.cart.quote.fee,0);
+ assert.equal(result.cart.customer,"Ana Teste");
+ assert.match(result.reply,/Consumo no local/);
+});
+
+test("a previously answered question does not reopen a conversation after the customer explicitly closed it",async()=>{
+ const question="Entendi que não posso pagar antecipado. Mas posso pagar com Pix quando fizer a retirada?";
+ const stored={items:[],phase:"collect",closed:true,closedAfterQuestion:question};
+ const result=await cartTurn(seed(),stored,question,settings,env,async()=>{throw Error("a repeated closed question must not call the model")});
+ assert.equal(result.rule,"deterministic_conversation_closed_repeat");
+ assert.equal(result.silent,true);
+ assert.equal(result.cart.closed,true);
+});
+
+test("the assistant does not claim an unconfirmed order is ready",async()=>{
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"",lineId:"pizza-1"}],customer:"Ana Teste",mode:"pickup",phase:"collect",offered:true};
+ const result=await cartTurn(seed(),stored,"Meu pedido está pronto?",settings,env,async()=>response(turn("conversation","Seu pedido está pronto! Pode vir buscar.")));
+ assert.doesNotMatch(result.reply,/pedido está pronto/i);
+ assert.match(result.reply,/pedido está anotado/i);
+});

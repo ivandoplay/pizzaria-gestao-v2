@@ -194,7 +194,7 @@ export async function probe({scenarioId,customerProvider,attendantProvider},cfg,
   catch(e){failures.push(role+"_transport");throw e}
   finally{ms[role]+=Date.now()-start}
  };
- const state=seed();
+ const state=scenarioState({});
  const items=scenarioId==="correction"?[{lineId:"i1",product:1,flavors:[1],qty:1,size:"G",extras:[],note:""},{lineId:"i2",product:6,qty:1,size:null,extras:[],note:""}]:[];
  const cart={phase:"collect",items,nextLine:items.length+1,mode:"",method:"",awaiting:"",customer:"",address:"",zone:""};
  const attendantEnv=configuredProviderEnv(cfg);

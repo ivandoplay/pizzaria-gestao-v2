@@ -365,10 +365,11 @@ test("order complaints stay in an autonomous support flow and never ask for deli
 test("order support does not ask again for a reference already supplied",async()=>{
  const stored={items:[],phase:"collect",support:{active:true,orderReference:"1234",details:"O número é 1234. Pedi calabresa, mas veio frango.",awaiting:"resolution"}};
  const result=await cartTurn(seed(),stored,"Já passei o número e expliquei a divergência.",settings,{...env,PF_SYNTHETIC_TEST_DATA:true},async()=>response(turn("conversation","Qual é o número do pedido?")));
- assert.equal(result.rule,"ai_only_order_support");
+ assert.equal(result.rule,"deterministic_order_support_acknowledged");
  assert.match(result.reply,/pedido 1234/i);
- assert.doesNotMatch(result.reply,/qual é o número do pedido/i);
+ assert.doesNotMatch(result.reply,/qual é o número do pedido|endereço completo/i);
  assert.match(result.reply,/não consigo consultar/i);
+ assert.match(result.reply,/pedi calabresa, mas veio frango/i);
 });
 
 test("a successful cart addition returns immediately and clears the pending drink slot",async()=>{
@@ -498,6 +499,35 @@ test("a pizza reported missing from a review is added without replacing existing
  assert.deepEqual(result.cart.items[1].flavors,[1,4]);
  assert.equal(result.cart.items[1].size,"G");
  assert.match(result.reply,/Calabresa.*Portuguesa|Portuguesa.*Calabresa/i);
+});
+
+test("a pending drink and a pizza plus pickup and name are captured in one compound turn",async()=>{
+ const stored={items:[],phase:"collect",pendingDrink:true,awaiting:"drinkChoice",offered:false};
+ const result=await cartTurn(seed(),stored,"Coca-Cola 350 ml e uma pizza grande de calabresa, por favor. Retirada, nome Ana Teste.",settings,env,async()=>{throw new Error("compound catalog and checkout capture must be local")});
+ assert.equal(result.rule,"deterministic_compound_checkout_capture");
+ assert.equal(result.cart.items.length,2);
+ assert.equal(result.cart.items[0].product,6);
+ assert.equal(result.cart.items[1].product,1);
+ assert.equal(result.cart.items[1].size,"G");
+ assert.equal(result.cart.mode,"pickup");
+ assert.equal(result.cart.customer,"Ana Teste");
+ assert.equal(result.cart.phase,"review");
+ assert.match(result.reply,/Coca-Cola 350 ml/);
+ assert.match(result.reply,/Calabresa.*Grande/);
+});
+
+test("a direct pizza replacement preserves size and other cart lines without a provider",async()=>{
+ const stored={items:[
+  {product:1,qty:1,size:"G",flavors:[1],extras:[],note:"",lineId:"p1"},
+  {product:6,qty:1,size:null,note:"",lineId:"d1"}
+ ],phase:"collect",mode:"pickup",customer:"Ana Teste",offered:true};
+ const result=await cartTurn(seed(),stored,"Na verdade, troque por Margherita.",settings,env,async()=>{throw new Error("clear pizza replacement must be local")});
+ assert.equal(result.rule,"deterministic_direct_flavor_replacement");
+ assert.equal(result.cart.items.length,2);
+ assert.equal(result.cart.items[0].product,2);
+ assert.deepEqual(result.cart.items[0].flavors,[2]);
+ assert.equal(result.cart.items[0].size,"G");
+ assert.equal(result.cart.items[1].product,6);
 });
 
 test("declining an upsell from the last displayed question advances without repeating it",async()=>{

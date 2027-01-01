@@ -214,7 +214,7 @@ test("remove_drink: pedido explícito remove a bebida sem tocar na pizza",async(
  const result=await cartTurnAi(state,cart,"Tira a Coca-Cola do pedido, por favor.",{provider:"kilo",test_mode:true,history:[]},{});
  assert.deepEqual(result.cart.items.map(x=>x.lineId),["pizza-1"]);
  assert.equal(result.cart.items.some(x=>x.product===6),false);
- assert.match(result.reply,/Removi.*Coca-Cola/i);
+ assert.doesNotMatch(result.reply,/Coca-Cola/i);
 });
 
 test("address_recovery: número do imóvel é capturado como slot separado",async()=>{

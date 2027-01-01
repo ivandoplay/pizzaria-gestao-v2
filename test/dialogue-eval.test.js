@@ -351,7 +351,6 @@ test("explicit confirmation with deferred local payment confirms instead of defe
 });
 
 
-import {cartTurnAi} from "../supabase/functions/_shared/cart.js";
 test("fragmented checkout resolves size, pickup and customer name without asking for payment",async()=>{
  const state=seed();
  const cart={items:[{lineId:"i1",product:1,qty:1,size:null,flavors:[1,5],extras:[],note:""}],phase:"collect",mode:"",method:"",customer:"",address:"",zone:"",awaiting:"size",pendingPizza:false,pendingDrink:false,offered:false};

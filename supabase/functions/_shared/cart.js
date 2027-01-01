@@ -621,7 +621,7 @@ function beverageMatches(p,ref){
  return (ref.ml===null||ref.ml===ml)&&(ref.price===null||ref.price===p.price)&&(!ref.brand||ref.brand===brand);
 }
 function legacyDrinkReference(state,c,text){
- if(!c.pendingDrink||c.phase==="confirmed"||c.correction||c.editPizza||c.needsReview||c.infoPending)return null;
+ if(!(c.pendingDrink||c.drinkList)||c.phase==="confirmed"||c.correction||c.editPizza||c.needsReview||c.infoPending)return null;
  const ref=beverageReference(text);if(!ref)return null;
  const options=state.products.filter(p=>available(p)&&p.category==="Bebida"&&/coca/i.test(p.name));
  const current=options.map(p=>({id:p.id,price:p.price}));

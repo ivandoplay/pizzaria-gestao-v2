@@ -2995,7 +2995,6 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
 
  // Capture name, fulfillment and payment slots locally before model planning.
  const explicitName=extractCustomerName(text),modeParts=String(text||"").split(/[.!?;,]+/).map(x=>x.trim().replace(/^(?:sim|ok|certo)[, ]+/i,"")).filter(Boolean),explicitModes=[...new Set(modeParts.map(fulfillmentChoice).filter(Boolean))];
- if(explicitName&&!currentCart.customer&&currentCart.items.length&&currentCart.phase!=="confirmed")currentCart.customer=explicitName;
  const removalResult=deterministicCartRemoval(state,currentCart,text);if(removalResult)return removalResult;
  if(currentCart.items.length&&currentCart.phase!=="confirmed"&&!currentCart.correction&&!currentCart.editPizza){
   const next=JSON.parse(JSON.stringify(currentCart));let changed=false;

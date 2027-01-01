@@ -2166,6 +2166,19 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
    return {cart,reply:"Preciso conferir um detalhe do pedido antes de continuar. Pode me ajudar?",preserveQuestion:true,rule:"deterministic_fulfillment_validation",fallback:false,provider:null,modelUsed:false};
   }
  }
+ // Checkout data is parsed locally before the conversational model. This keeps
+ // names, addresses, neighborhoods and payment preferences tied to the real cart
+ // state instead of trusting a natural-language claim that they were saved.
+ const checkoutDataLike=/\\b(?:meu nome|me chamo|nome e|nome é|rua|avenida|travessa|bairro|centro|pix|dinheiro|cart[aã]o|pagamento|pago|pagarei|endereco|endereço)\\b/i.test(String(text||""));
+ if(cart.items.length&&checkoutDataLike){
+  const before=JSON.stringify({customer:cart.customer,address:cart.address,zone:cart.zone,method:cart.method,mode:cart.mode,changeFor:cart.changeFor,items:cart.items,phase:cart.phase});
+  try{
+   const local=await cartTurnInternal(state,cart,text,{...settings,agent_ops:false,ai_policy:{...(settings.ai_policy||{}),semantic:false},customerMemory:null,syntheticMemory:false},env,async()=>{throw Error("LOCAL_CHECKOUT_CAPTURE_ONLY")});
+   const next=local?.cart;
+   const after=next?JSON.stringify({customer:next.customer,address:next.address,zone:next.zone,method:next.method,mode:next.mode,changeFor:next.changeFor,items:next.items,phase:next.phase}):before;
+   if(next&&after!==before)return {...local,rule:"deterministic_checkout_data_capture",fallback:false,provider:null,modelUsed:false};
+  }catch{}
+ }
  // Narrow deterministic recovery for an explicit pizza plus unresolved Coca-Cola packaging.
  // A valid pizza is preserved while the customer chooses the beverage presentation.
  const pizzaCount=(String(text).match(/\bpizza\b/gi)||[]).length;

@@ -42,7 +42,7 @@ function similar(a,b){
  return d<=2 && d/len<=0.25;
 }
 const empty=()=>({items:[],customer:"",address:"",zone:"",method:"",changeFor:null,pixTiming:"",phase:"collect",quote:null,mode:"",offered:false,awaiting:"",lastQuestion:"",pendingPizza:false,selectedSize:"",pendingDrink:false});
-const yes=t=>/^(?:sim|pode sim|sim pode|sim pode confirmar|confirmo|confirmar|confirmado|pode confirmar|quero confirmar|quero confirmar o pedido|confirmar pedido|sim esta tudo certo|sim esta tudo certinho|sim esta tudo certo pode confirmar|sim ta tudo certo pode confirmar|sim tudo certo pode confirmar|sim esta correto pode confirmar|sim esta correto|ta tudo certo|esta tudo certo|tudo certo|ta correto|esta correto|pode fechar|pode finalizar|pode seguir|isso mesmo|correto|tudo certo|ta certo|esta certo|fechado|pode fazer|pode mandar|pode enviar|combinado)[.! ]*$/.test(norm(t).replace(/\s+/g," ").trim());
+const yes=t=>/^(?:sim|pode sim|sim pode|sim pode confirmar|confirmo|confirmar|confirmado|pode confirmar|quero confirmar|quero confirmar o pedido|confirmar pedido|sim esta tudo certo|sim esta tudo certinho|sim esta tudo certo pode confirmar|sim ta tudo certo pode confirmar|sim tudo certo pode confirmar|sim esta correto pode confirmar|sim esta correto|ta tudo certo|esta tudo certo|tudo certo|ta correto|esta correto|pode fechar|pode finalizar|pode seguir|isso mesmo|correto|tudo certo|ta certo|esta certo|fechado|pode fazer|pode mandar|pode enviar|combinado|sim pode seguir|pode seguir com esse mesmo pedido|sim pode seguir com esse mesmo pedido|sim pode continuar|pode continuar com o pedido)[.! ]*$/.test(norm(t).replace(/\s+/g," ").trim());
 // Confirmation is intentionally narrow: fuzzy matching is allowed only for a
 // standalone confirmation word, never inside a sentence with unrelated details.
 export const reviewYes=t=>{
@@ -2039,6 +2039,12 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   : stored&&Array.isArray(stored.items)?{...empty(),...JSON.parse(JSON.stringify(stored))}:empty();
  if(settings.upsell===false)cart.offered=true;
  if(!cart.mode&&(cart.address||cart.zone))cart.mode="delivery";
+ // Clear stale pending-pizza flags only when checkout has moved beyond the
+ // size/flavor slot and every pizza already stored has a valid size.
+ const hasIncompletePizza=cart.items.some(item=>state.products.find(p=>p.id===item.product)?.category==="Pizza"&&!item.size);
+ if(cart.pendingPizza&&cart.items.some(item=>state.products.find(p=>p.id===item.product)?.category==="Pizza")&&!hasIncompletePizza&&!["size","flavor","menuSize"].includes(cart.awaiting)&&!/(?:tamanho|sabor) da pizza/i.test(cart.lastQuestion||"")){
+  cart.pendingPizza=false;cart.selectedSize="";
+ }
  // A short affirmative is authoritative only while a trusted, complete review is pending.
  // Recompute the quote locally before confirming; never depend on an LLM to interpret "sim".
  if(settings.storeOpen!==false&&cart.phase==="review"&&cart.awaiting==="review"&&cart.quote&&reviewYes(text)){
@@ -2053,6 +2059,38 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   }catch{
    return {cart,reply:"Preciso conferir o total antes de confirmar. Vou manter seu pedido sem alterações.",preserveQuestion:true,rule:"deterministic_review_validation",fallback:false,provider:null,modelUsed:false};
   }
+ }
+ // Resolve explicit customer identity locally when the checkout slot is open.
+ // Never let a model claim a name was saved without persisting it in the cart.
+ const requiredNow=missing(state,cart);
+ const namePending=cart.phase!=="confirmed"&&cart.items.length>0&&(cart.awaiting==="name"||requiredNow==="Qual é o seu nome?");
+ const suppliedName=String(text||"").trim().replace(/[.!]+$/,"").trim();
+ const nameIsValid=/^[\p{L}][\p{L}'-]*(?:\s+[\p{L}][\p{L}'-]*){0,4}$/u.test(suppliedName)&&! /^(?:sim|nao|não|ok|beleza|certo|pix|dinheiro|cartao|cartão|retirada|entrega|balcao|balc[aã]o|endereco|endereço)$/i.test(suppliedName);
+ if(namePending&&nameIsValid){
+  cart.customer=suppliedName.slice(0,100);cart.awaiting="";cart.lastQuestion="";cart.phase="collect";cart.quote=null;
+  const next=missing(state,cart);
+  if(next){
+   const prompt=conciseMissingPrompt(state,cart)||next;
+   cart.awaiting=awaitingKeyFromPrompt(next)||"";
+   cart.lastQuestion=prompt;
+   return {cart,reply:prompt,preserveQuestion:true,rule:"deterministic_customer_capture",fallback:false,provider:null,modelUsed:false};
+  }
+  try{cart.quote=quote(state,cart);cart.phase="review";cart.awaiting="review";return {cart,reply:render(cart.quote,cart),preserveQuestion:true,rule:"deterministic_customer_review",fallback:false,provider:null,modelUsed:false};}
+  catch{return {cart,reply:"Seu nome ficou salvo. Preciso conferir um detalhe do pedido antes de montar o resumo.",preserveQuestion:true,rule:"deterministic_customer_capture",fallback:false,provider:null,modelUsed:false};}
+ }
+ // For pickup and dine-in, "pago lá mesmo" describes payment timing, not a
+ // payment method. Keep method empty and advance to the server-calculated review.
+ if(onsite(cart)&&cart.items.length&&cart.customer&&/^(?:pago (?:la|lá|ai|aí) mesmo|vou pagar (?:la|lá|ai|aí)|pagamento (?:no estabelecimento|na retirada|no balcao|no balc[aã]o)|pago no estabelecimento|pago na retirada|pago no balcao|pago no balc[aã]o|pago quando (?:buscar|retirar))[.! ]*$/i.test(norm(text).replace(/[.!]+$/,"").trim())){
+  try{const reviewed=finishSelection(state,cart,"Certo, o pagamento fica para a retirada.");return {...reviewed,rule:"deterministic_onsite_payment_preference",fallback:false,provider:null,modelUsed:false};}
+  catch{return {cart,reply:"Seu pedido continua salvo. Vou conferir o resumo antes de finalizar.",preserveQuestion:true,rule:"deterministic_onsite_payment_preference",fallback:false,provider:null,modelUsed:false};}
+ }
+ // Declining an offered drink is a local slot decision; it must clear every
+ // pending drink marker before checkout can advance.
+ const declinesDrink=/^(?:nao(?:[, ]+obrigad[oa])?|nao quero (?:mais )?(?:nenhuma )?bebida|sem bebidas?|nenhuma bebida|dispenso (?:a )?bebida|nao precisa de bebida)[.! ]*$/i.test(norm(text).replace(/[.!]+$/,"").trim());
+ if(declinesDrink&&(cart.pendingDrink||cart.drinkList||["upsell","drink","drinkChoice"].includes(cart.awaiting))){
+  cart.pendingDrink=false;cart.offered=true;cart.awaiting="";cart.optionsContext=null;delete cart.drinkList;
+  const result=finishSelection(state,cart,"Tudo bem, sem bebida.");
+  return {...result,rule:"deterministic_beverage_declined",fallback:false,provider:null,modelUsed:false};
  }
  // A pure menu request is a deterministic media operation; do not pay for an LLM turn.
  if(settings.menu_media_available!==false&&wantsMenuImage(text)){
@@ -2149,6 +2187,30 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
     return {cart,reply:[ack,next].filter(Boolean).join("\n\n"),preserveQuestion:true,rule:"deterministic_simple_pizza_purchase",fallback:false,provider:null,modelUsed:false};
    }catch(error){/* Leave uncertain or unsupported combinations to the validated AI planner. */}
   }
+ }
+ // A clearly requested additional pizza must be committed before a pending
+ // beverage-choice prompt is returned. This prevents the drink slot from
+ // swallowing a second product in the same customer message.
+ const extraPizzaMatch=String(text||"").match(/\b(?:adiciona|adicionar|adicione|acrescenta|acrescentar|coloca|colocar|inclui|inclua|quero|queria|gostaria de|vou querer)\s+(?:(?:tamb[eé]m|mais|outra|uma|a)\s+)*pizza\b([^.!?]*)/i);
+ if(cart.phase!=="confirmed"&&cart.items.length&&extraPizzaMatch){
+  const tail=String(extraPizzaMatch[1]||"").replace(/\b(?:tambem|tbm|por favor|pfv)\b.*$/i,"").trim();
+  const parsed=pizzaRequest(state,"pizza "+tail);
+  if(parsed?.item?.flavors?.length){
+   const item=parsed.item,next={...cart,items:[...cart.items,item],phase:"collect",quote:null,awaiting:"",pendingPizza:false,selectedSize:"",offered:true};
+   if(/\bcoca(?:[ -]?cola)?\b/i.test(text)&&! /\b(?:350\s*ml|2\s*l|2\s*litros?|dois\s*litros?)\b/i.test(text))next.pendingDrink=true;
+   delete next.drinkList;next.optionsContext=null;
+   try{return {...finishSelection(state,next,"Acrescentei "+catalogItem(state,item).name+" ao seu pedido."),rule:"deterministic_interrupted_pizza_capture",fallback:false,provider:null,modelUsed:false};}
+   catch{return {cart,reply:"Quero manter os itens que já estão no pedido. Qual tamanho e sabor da nova pizza você deseja?",preserveQuestion:true,rule:"deterministic_interrupted_pizza_clarify",fallback:false,provider:null,modelUsed:false};}
+  }
+ }
+ // A single explicit pizza request is stored before answering side questions.
+ // Incomplete pizzas retain their flavors while waiting only for the size.
+ const explicitPizzaCue=/\b(?:quero|queria|gostaria|vou querer|adiciona|adicione|coloca|coloque|inclui|inclua|pedir|anota|anote)\b/i.test(String(text||""));
+ const explicitPizzaRequest=cart.phase!=="confirmed"&&!cart.items.length&&explicitPizzaCue&&!/[?]/.test(String(text||""))?pizzaRequest(state,text):null;
+ if(explicitPizzaRequest?.item?.flavors?.length){
+  const item=explicitPizzaRequest.item,next={...cart,items:[item],phase:"collect",quote:null,awaiting:"",pendingPizza:false,selectedSize:""};
+  try{return {...finishSelection(state,next,"Anotei "+(item.size?catalogItem(state,item).name:"sua pizza com "+item.flavors.map(id=>state.products.find(p=>p.id===id)?.name).join(" e "))+"."),rule:"deterministic_explicit_pizza_capture",fallback:false,provider:null,modelUsed:false};}
+  catch{return {cart,reply:"Não consegui validar essa combinação no cardápio. Quais sabores e tamanho você deseja?",preserveQuestion:true,rule:"deterministic_explicit_pizza_clarify",fallback:false,provider:null,modelUsed:false};}
  }
  // Asking for beverage options creates a grounded pending choice instead of relying
  // on the model to remember that it just presented a list.

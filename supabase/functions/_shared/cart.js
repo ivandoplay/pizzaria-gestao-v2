@@ -2144,7 +2144,8 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   // to repeat the first half of the explanation.
   const detailContext=[support.detailContext,raw].filter(Boolean).join(" ").replace(/\s+/g," ").slice(-500);
   const ordered=/\b(?:pedi|solicitei|comprei|queria|era)\b/.test(norm(detailContext));
-  const receivedText=norm(detailContext);\n  const received=/\b(?:recebi|chegou|entregaram|mandaram)\b/.test(receivedText)||/\bveio\b(?!\s+(?:errado|incorreto|diferente|trocado|faltando|com defeito))/.test(receivedText);
+  const receivedText=norm(detailContext);
+  const received=/\b(?:recebi|chegou|entregaram|mandaram)\b/.test(receivedText)||/\bveio\b(?!\s+(?:errado|incorreto|diferente|trocado|faltando|com defeito))/.test(receivedText);
   if(pizzaNames.length>=2||(ordered&&received)){
    support.details=detailContext.slice(-300);
    delete support.detailContext;

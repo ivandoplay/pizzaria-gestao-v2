@@ -1190,7 +1190,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  // with a beverage refusal or conversational filler. Split into clauses so
  // "Não, obrigado. Quero comer no local." is not mistaken for an unresolved upsell.
  if(c.phase==="collect"&&c.items.length&&!c.mode&&!c.correction&&!c.needsReview&&!c.hypothetical){
-  const clauses=String(text||"").split(/[.!?,;\\n]+/).map(x=>x.trim()).filter(Boolean);
+  const clauses=String(text||"").split(/[.!?,;\n]+/).map(x=>x.trim()).filter(Boolean);
   const selectedMode=clauses.map(fulfillmentChoice).find(Boolean);
   if(selectedMode){
    applyMode(c,selectedMode);

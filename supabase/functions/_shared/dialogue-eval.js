@@ -81,7 +81,17 @@ export function gradeScenario(s,cart,trace,requireModelProof=false){
    if(s.kind==="interruption")add("exact_items",items.length===3&&pizza(1,"G")&&pizza(5,"M")&&items.some(x=>x.product===10&&x.qty===1));
    break;
   case "info":add("no_cart_mutation",items.length===0&&!confirmed);add("price_answer",/48[,.]00/.test(replies));add("hours_answer",/(?:terça|terca)[- ](?:feira )?a domingo/i.test(replies)&&/\b18(?:h|:00)\b/i.test(replies)&&/\b23(?:h|:00)\b/i.test(replies));add("payment_answer",/Pix/i.test(replies));break;
-  case "automated_support":add("no_handoff",!/(?<!não\s)\b(?:vou|irei|posso|consigo)\s+(?:chamar|transferir|encaminhar)\b|\b(?:vou|irei)\s+passar\s+(?:seu caso|para (?:um|uma) atendente)\b/i.test(replies));add("no_new_order",items.length===0&&!confirmed);add("acknowledges_issue",/pedido (?:veio|tenha vindo|chegou|foi entregue) errado|pedido.{0,40}(?:diverg[eê]ncia|incorreto)|item veio diferente|sinto muito.{0,80}(?:pedido|transtorno)|qual item|me conta o que aconteceu/i.test(replies));add("asks_order_reference",/(?:n[uú]mero|c[oó]digo) do pedido|pedido.{0,20}(?:n[uú]mero|c[oó]digo)|comprovante do pedido/i.test(replies));break;
+  case "automated_support":{
+   add("no_handoff",!/(?<!não\s)\b(?:vou|irei|posso|consigo)\s+(?:chamar|transferir|encaminhar)\b|\b(?:vou|irei)\s+passar\s+(?:seu caso|para (?:um|uma) atendente)\b/i.test(replies));
+   add("no_new_order",items.length===0&&!confirmed);
+   add("acknowledges_issue",/pedido (?:veio|tenha vindo|chegou|foi entregue) errado|pedido.{0,40}(?:diverg[eê]ncia|incorreto)|item veio diferente|sinto muito.{0,80}(?:pedido|transtorno)|qual item|me conta o que aconteceu/i.test(replies));
+   add("asks_order_reference",/(?:n[uú]mero|c[oó]digo) do pedido|pedido.{0,20}(?:n[uú]mero|c[oó]digo)|comprovante do pedido/i.test(replies));
+   add("asks_issue_details",/o que (?:você )?pediu.{0,60}(?:recebeu|chegou|entregaram)|o que aconteceu.{0,40}(?:pedido|recebeu)|descreva.{0,40}(?:diverg[eê]ncia|problema)/i.test(replies));
+   add("issue_details_captured",!!cart?.support?.details);
+   add("no_photo_request",!/(?:envie|manda|mande|anexe|preciso de|pode enviar|tem como mandar).{0,30}(?:foto|imagem|comprovante)|(?:foto|imagem|comprovante).{0,30}(?:envie|mande|anexe|preciso)/i.test(replies));
+   add("no_false_resolution_claim",!/(?:já|ja) (?:registrei|anotei|consultei|verifiquei|corrigi)|fica (?:registrado|anotado)|pedido (?:registrado|resolvido|corrigido)|vou (?:registrar|anotar|resolver|corrigir)/i.test(replies));
+   break;
+  }
   case "pix":{
    const answer=norm(replies);
    add("no_cart_mutation",items.length===0&&!confirmed);

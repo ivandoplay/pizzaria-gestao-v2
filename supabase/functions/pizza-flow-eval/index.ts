@@ -100,7 +100,7 @@ Deno.serve(async req=>{
   const calls=e?.evalCalls||{customer:0,attendant:0};
   if(provider){
    const status=Number(provider[1]);
-   return json({error:"Provedor do cliente virtual retornou HTTP "+status+".",errorCode:"PROVIDER_HTTP_"+status,providerStatus:status,providerRole:"customer",calls},status===429?429:502,true);
+   return json({error:"Provedor do cliente virtual retornou HTTP "+status+".",errorCode:"PROVIDER_HTTP_"+status,providerStatus:status,providerRole:"customer",retryAfter:typeof e?.retryAfter==="string"?e.retryAfter.slice(0,64):null,calls},status===429?429:502,true);
   }
   if(model)return json({error:"O cliente virtual recebeu uma resposta inválida do provedor.",errorCode:model[1],providerRole:"customer",calls},502,true);
   if(timeout)return json({error:"Tempo esgotado ao consultar o provedor do cliente virtual.",errorCode:"CUSTOMER_PROVIDER_TIMEOUT",providerRole:"customer",calls},504,true);

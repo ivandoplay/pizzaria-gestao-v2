@@ -99,14 +99,25 @@ async function main(){
  const option=(...names)=>{for(let i=2;i<argv.length;i++){if(names.includes(argv[i]))return argv[i+1]||"";}return "";};
  const customerOverride=option("--customer","--customer-provider");
  const attendantOverride=option("--attendant","--attendant-provider");
- const customerProvider=customerOverride||config.defaults?.customerProvider||config.providers?.[0];
- const attendantProvider=attendantOverride||config.defaults?.attendantProvider||config.providers?.[0];
- if(!config.providers?.includes(customerProvider)||!config.providers?.includes(attendantProvider))throw new Error("Provedor solicitado não está disponível. Disponíveis: "+(config.providers||[]).join(", "));
- if(customerOverride||attendantOverride)console.log("Sobrescrita somente nesta execução; configuração do Pizza Flow não será alterada.");
  const providerChain=config.providerChain?.length?config.providerChain:config.providers;
- const chainFor=primary=>[primary,...providerChain.filter(p=>p!==primary)];
- console.log("Cliente virtual:",chainFor(customerProvider).map(x=>x.toUpperCase()).join(" → "));
- console.log("Atendente:",chainFor(attendantProvider).map(x=>x.toUpperCase()).join(" → "));
+ const parseChain=(raw,override,defaultPrimary,label)=>{
+  if(!raw)return null;
+  const chain=raw.split(",").map(x=>x.trim().toLowerCase()).filter(Boolean);
+  if(!chain.length||chain.length>3||new Set(chain).size!==chain.length||chain.some(p=>!config.providers.includes(p)))throw new Error("Cadeia "+label+" inválida. Use provedores disponíveis sem repetir: "+config.providers.join(", "));
+  if(override&&chain[0]!==override)throw new Error("O primeiro provedor de --"+label+"-chain deve ser igual ao --"+label+" informado.");
+  return chain;
+ };
+ const customerChain=parseChain(option("--customer-chain"),customerOverride,config.defaults?.customerProvider||config.providers?.[0],"customer")||null;
+ const attendantChain=parseChain(option("--attendant-chain"),attendantOverride,config.defaults?.attendantProvider||config.providers?.[0],"attendant")||null;
+ const customerProvider=customerChain?.[0]||customerOverride||config.defaults?.customerProvider||config.providers?.[0];
+ const attendantProvider=attendantChain?.[0]||attendantOverride||config.defaults?.attendantProvider||config.providers?.[0];
+ const orderedChain=(primary,requested)=>requested||[primary,...providerChain.filter(p=>p!==primary)];
+ const activeCustomerChain=orderedChain(customerProvider,customerChain);
+ const activeAttendantChain=orderedChain(attendantProvider,attendantChain);
+ if(!config.providers?.includes(customerProvider)||!config.providers?.includes(attendantProvider))throw new Error("Provedor solicitado não está disponível. Disponíveis: "+(config.providers||[]).join(", "));
+ if(customerOverride||attendantOverride||customerChain||attendantChain)console.log("Sobrescrita somente nesta execução; configuração do Pizza Flow não será alterada.");
+ console.log("Cliente virtual:",activeCustomerChain.map(x=>x.toUpperCase()).join(" → "));
+ console.log("Atendente:",activeAttendantChain.map(x=>x.toUpperCase()).join(" → "));
  console.log("Cenários:",config.scenarios.length," | Pedidos confirmados serão gravados na tabela normal.");
  const parallelArg=(()=>{
   for(let i=2;i<argv.length;i++){
@@ -137,7 +148,7 @@ async function main(){
  console.log("Execução paralela:",concurrency,"cenários ativos; máximo de",providerConcurrencyArg,"chamadas simultâneas e intervalo mínimo de",providerIntervalArg,"ms entre chamadas.");
  if(parallelArg>config.scenarios.length)console.log("Aviso: foram solicitados",parallelArg,"paralelos, mas há apenas",config.scenarios.length,"cenários nesta bateria.");
  const startedAt=new Date().toISOString();
- const started=await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.4.3",customerProvider,attendantProvider,providerChain:{customer:chainFor(customerProvider),attendant:chainFor(attendantProvider)},scenarioCount:config.scenarios.length,parallelism:concurrency,providerConcurrency:providerConcurrencyArg,providerIntervalMs:providerIntervalArg,startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
+ const started=await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.4.4",customerProvider,attendantProvider,providerChain:{customer:activeCustomerChain,attendant:activeAttendantChain},scenarioCount:config.scenarios.length,parallelism:concurrency,providerConcurrency:providerConcurrencyArg,providerIntervalMs:providerIntervalArg,startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
  const runId=started.runId;
  if(!runId)throw new Error("Não foi possível abrir a execução no Supabase.");
  console.log("\nExecução:",runId,"\n");
@@ -151,7 +162,7 @@ async function main(){
   const scenarioStart=Date.now();
   for(let turn=0;turn<14;turn++){
    try{
-    session=await runProviderLimited(()=>stepWithRetry(token,{operation:"step",scenarioId:scenario.id,customerProvider,attendantProvider,session}));
+    session=await runProviderLimited(()=>stepWithRetry(token,{operation:"step",scenarioId:scenario.id,customerProvider,attendantProvider,customerFallbackChain:activeCustomerChain,attendantFallbackChain:activeAttendantChain,session}));
     scenarioCalls.customer+=session.calls?.customer||0;scenarioCalls.attendant+=session.calls?.attendant||0;scenarioLatency+=session.elapsedMs||0;
     const trace=session.trace||[];
     for(const message of trace.slice(lastCount)){
@@ -205,7 +216,7 @@ async function main(){
  const finalStatus=fatal?"failed":"completed";
  summary.finishedAt=new Date().toISOString();
  summary.averageLatencyMs=summary.completed?Math.round(summary.totalLatencyMs/summary.completed):0;
- summary.customerProvider=customerProvider;summary.attendantProvider=attendantProvider;summary.providerChain={customer:chainFor(customerProvider),attendant:chainFor(attendantProvider)};
+ summary.customerProvider=customerProvider;summary.attendantProvider=attendantProvider;summary.providerChain={customer:activeCustomerChain,attendant:activeAttendantChain};
  try{await call(token,{operation:"finish_run",runId,status:finalStatus,summary});}
  catch(error){console.log("Aviso: não foi possível fechar o relatório: "+String(error.message||error));}
  console.log("\n========== RELATÓRIO ==========");

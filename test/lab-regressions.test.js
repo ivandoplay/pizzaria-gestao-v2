@@ -358,3 +358,31 @@ test("pix: nova pergunta reabre conversa depois do encerramento",async()=>{
  assert.equal(next.cart.closed,undefined);
 });
 
+
+
+test("side_question: responde horário cadastrado sem inventar indisponibilidade",async()=>{
+ const state=seed();
+ const cart={items:[{lineId:"i1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"",address:"",zone:"",method:"",mode:"",phase:"collect",quote:null,offered:true,awaiting:"mode"};
+ const result=await cartTurnAi(state,cart,"Qual o horário de funcionamento?",{provider:"kilo",test_mode:true,history:[]},{});
+ assert.match(result.reply,/terça a domingo/i);
+ assert.match(result.reply,/18h às 23h/i);
+ assert.equal(result.rule,"deterministic_side_question");
+ assert.equal(result.cart.items.length,1);
+});
+
+test("info: agradecimento não encerra mensagem que ainda contém uma pergunta",async()=>{
+ const state=seed();
+ const result=await cartTurnAi(state,null,"Obrigada. Qual o horário de funcionamento e aceita Pix?",{provider:"kilo",test_mode:true,history:[]},{});
+ assert.notEqual(result.rule,"deterministic_conversation_close");
+ assert.notEqual(result.cart.closed,true);
+ assert.match(result.reply,/terça a domingo/i);
+ assert.match(result.reply,/Pix/i);
+});
+
+test("provider outage: tenta recuperação local antes de devolver erro ao cliente",async()=>{
+ const state=seed();
+ const result=await cartTurnAi(state,null,"Quero uma Coca-Cola de 2 litros.",{provider:"kilo",agent_ops:true,test_mode:true,history:[]},{KILO_API_KEY:"test",KILO_MODEL:"kilo-auto/free"},async()=>{throw new Error("simulated provider outage")});
+ assert.notEqual(result.rule,"ai_provider_unavailable");
+ assert.ok(result.cart.items.some(item=>item.product===10),JSON.stringify({rule:result.rule,reply:result.reply,cart:result.cart}));
+});
+

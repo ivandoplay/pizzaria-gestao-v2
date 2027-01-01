@@ -362,15 +362,17 @@ test("fragmented checkout resolves size, pickup and customer name without asking
  assert.equal(result.cart.customer,"Ana Teste");
  assert.equal(result.cart.phase,"review");
 });
-test("AI-first runtime records a clear single-pizza purchase before asking about beverages",async()=>{
+test("AI-only runtime recovers a clear pizza purchase after a generic greeting",async()=>{
  const state=seed();let calls=0;
- const result=await cartTurnAi(state,null,"Quero uma pizza grande de calabresa",{provider:"nvidia",agent_ops:true,test_mode:true,storeOpen:true,upsell:true},{},async()=>{calls++;throw new Error("clear catalog purchase must not require model interpretation")});
- assert.equal(calls,0);
+ const fetcher=async()=>{calls++;return {ok:true,json:async()=>({choices:[{message:{content:JSON.stringify({intent:"conversation",reply:"Claro! Estou por aqui. Pode me falar o que deseja que te ajudo com seu pedido.",actions:[]})}}]})}};
+ const result=await cartTurnAi(state,null,"Quero uma pizza grande de calabresa",{provider:"nvidia",agent_ops:true,test_mode:true,storeOpen:true,upsell:true},{NVIDIA_API_KEY:"fake",NVIDIA_MODEL:"fake"},fetcher);
+ assert.equal(calls,1);
  assert.equal(result.rule,"deterministic_explicit_pizza_purchase");
  assert.equal(result.cart.items.length,1);
  assert.equal(result.cart.items[0].product,1);
  assert.equal(result.cart.items[0].size,"G");
  assert.match(result.reply,/bebida/i);
+ assert.equal(result.modelUsed,true);
 });
 test("compound upsell refusal captures pickup, name and Pix in one message",async()=>{
  const state=seed();

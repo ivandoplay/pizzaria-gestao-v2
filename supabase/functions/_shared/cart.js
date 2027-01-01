@@ -1439,6 +1439,24 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
   if(c.pendingDrink)return {cart:c,reply:ack+"\n\n"+drinkMenu(state)};
   return finishSelection(state,c,ack)
  }
+ // A shorthand correction such as "troca só esse sabor por Margherita" uses
+ // the active, unambiguous single-pizza context and preserves its known size and extras.
+ const shorthandSwap=/^(?:(?:na verdade|isso|quero|pode|prefiro)[, ]+)?(?:trocar?|troque|mudar?|mude|substituir?|substitua)\\s+(?:s[oó]|somente|apenas)\\s+(?:(?:o|esse|este)\\s+)?sabor\\s+(?:por|para|pra)\\s+(?:a\\s+)?(.+)$/i.exec(short);
+ if(shorthandSwap&&c.phase!=="confirmed"&&!c.correction){
+  const lines=c.items.filter(x=>x.flavors?.length);
+  const replacements=state.products.filter(p=>available(p)&&p.category==="Pizza"&&mentioned(p,shorthandSwap[1],state));
+  if(lines.length===1&&lines[0].qty===1&&lines[0].flavors.length===1&&replacements.length===1){
+   const target=lines[0],replacement=replacements[0];
+   if(!target.flavors.includes(replacement.id)){
+    const updated={...target,product:replacement.id,flavors:[replacement.id]};
+    try{
+     if(updated.size)catalogItem(state,updated);
+     else if(!possibleSizes(state,updated).length)throw Error("Tamanho");
+     return finishSelection(state,{...c,items:c.items.map(item=>item===target?updated:item),phase:"collect",quote:null,awaiting:""},"Troquei "+state.products.find(p=>p.id===target.flavors[0]).name+" por "+replacement.name+", mantendo o tamanho e os demais detalhes.");
+    }catch{return {cart:c,reply:"Esse sabor não está disponível no tamanho escolhido. Qual outro sabor prefere?",repair:true};}
+   }
+  }
+ }
  // A specific flavor substitution preserves size, identity, siblings and extras.
  let swap=/^(?:na verdade[, ]+)?(?:(?:eu )?(?:quero|queria|gostaria de|pode|vou)\s+)?(?:trocar?|troque|mudar?|mude|substituir?|substitua)\s+(?:(?:o sabor|a pizza)(?: de)? |a de |a |de )?(.+?)\s+(?:por|para|pra|pela)\s+(?:(?:uma|a) )?(?:pizza de )?(.+)$/.exec(short);
  // An explicit contrast ("quero X grande, não Y") identifies both flavors.
@@ -2143,6 +2161,15 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   else if(/\b(?:pedi|solicitei|comprei)\b/.test(t)&&/\b(?:recebi|veio|chegou|entregaram)\b/.test(t))support.details=raw.slice(0,300);
   if(!support.orderReference){support.awaiting="reference";cart.support=support;return {cart,reply:"Sinto muito que seu pedido tenha vindo errado. Vou entender o que aconteceu e explicar com clareza o que consigo orientar por aqui. Qual é o número do pedido?",preserveQuestion:true,rule:"deterministic_order_support_reference",fallback:false,provider:null,modelUsed:false};}
   if(!support.details){support.awaiting="details";cart.support=support;return {cart,reply:"Encontrei o número "+support.orderReference+". O que você pediu e o que recebeu no lugar?",preserveQuestion:true,rule:"deterministic_order_support_details",fallback:false,provider:null,modelUsed:false};}
+  const closeSupport=/^(?:obrigad[oa](?:\s+(?:por tudo|pela ajuda|mesmo))?|valeu(?:\s+(?:pela ajuda|mesmo))?|pode encerrar(?: por aqui)?|pode fechar(?: por aqui)?|era isso|so isso|tudo certo,? pode encerrar|pode finalizar por aqui)[.! ]*$/i.test(t);
+  if(support.closed&&closeSupport){
+   cart.support=support;
+   return {cart,reply:"Por nada. Espero que fique tudo bem!",preserveQuestion:true,rule:"deterministic_order_support_closed",fallback:false,provider:null,modelUsed:false};
+  }
+  if(closeSupport){
+   support.closed=true;support.awaiting="closed";cart.support=support;
+   return {cart,reply:"Certo, vou encerrar por aqui. Sinto muito pelo transtorno e obrigado por explicar o que aconteceu.",preserveQuestion:true,rule:"deterministic_order_support_close",fallback:false,provider:null,modelUsed:false};
+  }
   const waitingForReturn=/\b(?:aguardando(?:\s+o)?\s+retorno|aguardo(?:\s+um)?\s+retorno|fico(?:\s+por\s+aqui)?\s+aguardando(?:\s+o)?(?:\s+retorno)?|me avisa|me atualiza)\b/.test(t);
   if(waitingForReturn){
    support.awaiting="resolution";cart.support=support;

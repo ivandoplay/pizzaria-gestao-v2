@@ -2113,25 +2113,6 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   return {cart,reply:"Não tenho essa informação cadastrada sobre quantos pedaços tem "+label+".",preserveQuestion:!!(cart.items.length||cart.pendingPizza),rule:"deterministic_size_information_unknown",fallback:false,provider:null,modelUsed:false};
  }
 
- // A single, explicit catalog pizza is a safe deterministic mutation. Do not
- // let a conversational model turn an unambiguous purchase into a generic menu greeting.
- const simplePizzaCue=/\b(?:quero|queria|gostaria de|vou querer|pode ser|me ve|me manda)\b/i.test(rawOrderText);
- const simplePizzaOnly=!cart.items.length&&cart.phase!=="confirmed"&&simplePizzaCue&&
-  /\bpizza\b/i.test(rawOrderText)&&!/[?]/.test(rawOrderText)&&
-  !/\b(?:coca|guarana|agua|bebida|refrigerante|adicional|metade|meio a meio|troca|trocar|muda|alterar|sem|nao|não|quanto|preco|preço|valor|cardapio|cardápio)\b/i.test(rawOrderText)&&
-  (rawOrderText.match(/\bpizza\b/gi)||[]).length===1;
- if(simplePizzaOnly){
-  const parsed=pizzaRequest(state,rawOrderText);
-  if(parsed?.item?.size&&parsed.item.flavors?.length===1){
-   try{
-    catalogItem(state,parsed.item);
-    cart.items=[parsed.item];cart.phase="collect";cart.quote=null;cart.pendingPizza=false;cart.selectedSize="";
-    const next=finishSelection(state,cart,"Anotei "+catalogItem(state,parsed.item).name+".");
-    return {...next,preserveQuestion:true,rule:"deterministic_explicit_pizza_purchase",fallback:false,provider:null,modelUsed:false};
-   }catch{/* Invalid catalog combinations remain with the validated planner. */}
-  }
- }
-
  const explicitPurchaseCue=/\b(?:quero|queria|gostaria|vou querer|adiciona|adicione|coloca|coloque|inclui|inclua|pedir|anota|anote)\b/.test(normalizedOrderText);
  const halfAndHalf=/\b(?:meio a meio|metade)\b/.test(normalizedOrderText);
  if(!cart.items.length&&cart.phase!=="confirmed"&&explicitPurchaseCue&&halfAndHalf&&!/[?]/.test(rawOrderText)){
@@ -2449,6 +2430,23 @@ const unqualifiedCoca=/\bcoca(?:[ -]?cola)?\b/.test(norm(text))&&!/\b(?:350\s*ml
       const sizeName=size?.name?size.name.toLowerCase()+" ":"";
       return {cart,reply:"A pizza "+sizeName+"de "+(product?.name||"sabor solicitado")+" está disponível no cardápio, sim. Você quer seguir com ela ou prefere outra opção?",preserveQuestion:true,rule:"deterministic_catalog_availability_correction",fallback:false,provider:decision.provider,modelUsed:true};
      }catch{/* Never override a genuine catalog or stock validation failure. */}
+    }
+   }
+   // If the model returns only a generic greeting to a clear, single-item
+   // pizza purchase, recover from the live catalog rather than losing the order.
+   if(!toolResults.length&&!cart.items.length&&cart.phase!=="confirmed"&&
+      /\b(?:quero|queria|gostaria de|vou querer|pode ser|me ve|me manda)\b/i.test(text)&&
+      /\bpizza\b/i.test(text)&&!/[?]/.test(text)&&
+      !/\b(?:coca|guarana|agua|bebida|refrigerante|metade|meio a meio|troca|trocar|muda|alterar|sem|nao|não|quanto|preco|preço|valor)\b/i.test(text)&&
+      (String(text).match(/\bpizza\b/gi)||[]).length===1&&
+      /(?:estou por aqui|como posso (?:te )?ajudar|pode me falar o que deseja|o que deseja pedir)/i.test(reply)){
+    const explicit=pizzaRequest(state,text);
+    if(explicit?.item?.size&&explicit.item.flavors?.length===1){
+     try{
+      catalogItem(state,explicit.item);
+      const next=finishSelection(state,{...cart,items:[explicit.item],phase:"collect",quote:null,offered:false,pendingPizza:false,selectedSize:""},"Anotei "+catalogItem(state,explicit.item).name+".");
+      return {...next,preserveQuestion:true,rule:"deterministic_explicit_pizza_purchase",fallback:false,provider:decision.provider,modelUsed:true};
+     }catch{/* Keep the model's clarification when catalog validation fails. */}
     }
    }
    // A natural-language review question is not allowed to leave checkout state in

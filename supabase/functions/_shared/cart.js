@@ -637,7 +637,7 @@ function legacyDrinkReference(state,c,text){
  const ref=beverageReference(text);if(!ref)return null;
  const options=state.products.filter(p=>available(p)&&p.category==="Bebida"&&/coca/i.test(p.name));
  const current=options.map(p=>({id:p.id,price:p.price}));
- if(c.optionsContext?.kind==="drink"&&!same(current,c.optionsContext.options))return {cart:c,reply:"As opções foram atualizadas.\n\n"+drinkMenu(state)};
+ if(c.optionsContext?.kind==="drink"&&!same(current,c.optionsContext.options)){const refreshed={...c,optionsContext:{kind:"drink",options:current}};return {cart:refreshed,reply:"As opções foram atualizadas.\n\n"+drinkMenu(state)};}
  const chosen=options.filter(p=>beverageMatches(p,ref));
  if(chosen.length!==1)return {cart:c,reply:(chosen.length?"Mais de uma opção corresponde. Qual você prefere?":"Não encontrei uma Coca-Cola com esse volume e preço. Confira as opções atuais.")+"\n\n"+drinkMenu(state)};
  const p=chosen[0];const next={...c,items:[...c.items,{product:p.id,qty:1,size:null,note:"",extras:[]}],pendingDrink:false,offered:true,phase:"collect",quote:null,awaiting:"",optionsContext:null};

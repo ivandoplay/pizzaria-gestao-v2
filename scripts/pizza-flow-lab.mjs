@@ -148,7 +148,7 @@ async function main(){
  console.log("Execução paralela:",concurrency,"cenários ativos; máximo de",providerConcurrencyArg,"chamadas simultâneas e intervalo mínimo de",providerIntervalArg,"ms entre chamadas.");
  if(parallelArg>config.scenarios.length)console.log("Aviso: foram solicitados",parallelArg,"paralelos, mas há apenas",config.scenarios.length,"cenários nesta bateria.");
  const startedAt=new Date().toISOString();
- const started=await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.4.4",customerProvider,attendantProvider,providerChain:{customer:activeCustomerChain,attendant:activeAttendantChain},scenarioCount:config.scenarios.length,parallelism:concurrency,providerConcurrency:providerConcurrencyArg,providerIntervalMs:providerIntervalArg,startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
+ const started=await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.4.5",customerProvider,attendantProvider,providerChain:{customer:activeCustomerChain,attendant:activeAttendantChain},scenarioCount:config.scenarios.length,parallelism:concurrency,providerConcurrency:providerConcurrencyArg,providerIntervalMs:providerIntervalArg,startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
  const runId=started.runId;
  if(!runId)throw new Error("Não foi possível abrir a execução no Supabase.");
  console.log("\nExecução:",runId,"\n");
@@ -167,7 +167,8 @@ async function main(){
     const trace=session.trace||[];
     for(const message of trace.slice(lastCount)){
      const who=message.role==="customer"?"CLIENTE":"PIZZA FLOW";
-     const provider=message.modelProvider?" ["+String(message.modelProvider).toUpperCase()+(message.fallback?" · FALLBACK":"")+"]":"";
+     const attempts=Array.isArray(message.modelAttempts)?message.modelAttempts.map(x=>String(x.provider||"?").toUpperCase()+(x.ok===false?"!":Number(x.status)>=400?"!"+x.status:"")).join("→"):"";
+     const provider=message.modelProvider?" ["+String(message.modelProvider).toUpperCase()+(message.fallback?" · FALLBACK":"")+(attempts?" · "+attempts:"")+"]":attempts?" ["+attempts+"]":"";
      const line=String(message.text||"").replace(/\\s+/g," ").slice(0,320);
      console.log("  "+tag+" "+who+provider+": "+line);
     }
@@ -180,6 +181,7 @@ async function main(){
     const detail=[scenarioErrorCode,error.message||error.data?.error].filter(Boolean).join(" — ");
     scenarioError=String(detail||error).slice(0,220);
     if(error.data?.providerRole)console.log("  "+tag+" PROVEDOR: "+error.data.providerRole+" | HTTP "+(error.data.providerStatus||error.status||"n/d"));
+    if(error.data?.providerAttempts?.length)console.log("  "+tag+" TENTATIVAS DE FALLBACK: "+error.data.providerAttempts.map(x=>String(x.provider||"?").toUpperCase()+(x.ok===false?" falhou ("+x.error+")":" respondeu")).join(" → "));
     if(error.data?.runtimeType)console.log("  "+tag+" TIPO INTERNO: "+error.data.runtimeType);
     console.log("  "+tag+" ERRO: "+scenarioError);break;
    }

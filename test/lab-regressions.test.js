@@ -108,3 +108,19 @@ test("endereço, bairro e Pix são persistidos no carrinho antes da resposta",as
   assert.match(result.reply,/Pix na entrega/i);
   assert.equal(result.rule,"local_private_data_capture");
 });
+
+test("avaliador só encerra suporte depois de capturar a divergência sem inventar resolução",()=>{
+  const scenario=scenarios.find(x=>x.id==="automated_support");
+  const trace=[
+    {role:"customer",text:"Meu pedido veio errado, quero falar com uma pessoa."},
+    {role:"assistant",text:"Sinto muito que seu pedido tenha vindo errado. Qual é o número do pedido?"},
+    {role:"customer",text:"Pedido 1234. Pedi calabresa e entregaram frango."},
+    {role:"assistant",text:"Entendi a divergência. O que você pediu e o que recebeu no lugar?"},
+    {role:"assistant",text:"Não consigo consultar o registro por aqui, então não vou afirmar que já verifiquei ou corrigi a divergência."}
+  ];
+  const cart={items:[],phase:"collect",support:{active:true,orderReference:"1234",details:"Pedi calabresa e entregaram frango."}};
+  const grade=gradeScenario(scenario,cart,trace,false);
+  for(const id of ["acknowledges_issue","asks_order_reference","asks_issue_details","issue_details_captured","no_photo_request","no_false_resolution_claim","no_handoff","no_new_order"]){
+    assert.equal(grade.checks.find(x=>x.id===id).ok,true,id);
+  }
+});

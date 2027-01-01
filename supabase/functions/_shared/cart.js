@@ -2653,13 +2653,23 @@ const unqualifiedCoca=/\bcoca(?:[ -]?cola)?\b/.test(norm(text))&&!/\b(?:350\s*ml
     else return {cart,reply:decision.reply||"",sendMenuImage:true,preserveQuestion:true,rule:"ai_only_menu",fallback:false,provider:decision.provider,modelUsed:true};
    }else if(action.name==="cart.add_items"||action.name==="cart.update_item"||action.name==="cart.remove_item"||action.name==="checkout.set_details"||action.name==="cart.defer_drink"){
     const ops=[];
-    if(action.name==="cart.add_items")for(const item of a.items||[]){
-     const product=productId(item.product),record=state.products.find(p=>p.id===product);
-     const flavors=(Array.isArray(item.flavors)?item.flavors:[]).map(productId);
-     // A single explicitly named pizza is itself sufficient evidence for its one flavor.
-     // This repairs providers that omit flavors:[] without guessing a second flavor.
-     if(record?.category==="Pizza"&&!flavors.length)flavors.push(product);
-     ops.push({op:"add",item:{product,qty:item.qty,size:item.size??null,flavors,extras:(item.extras||[]).map(productId),note:item.note||""},evidence:item.evidence});
+    if(action.name==="cart.add_items"){
+     const explicitAdditional=/\b(?:adiciona|adicionar|adicione|acrescenta|acrescentar|inclui|inclua|mais uma|mais um|outra pizza|outra bebida|tambem|também)\b/.test(norm(text));
+     const signature=item=>JSON.stringify([item.product,item.size??null,[...(item.flavors||[])].sort((a,b)=>a-b),[...(item.extras||[])].sort((a,b)=>a-b),norm(item.note||""),Number(item.qty)||1]);
+     const pendingAdds=[];
+     for(const item of a.items||[]){
+      const product=productId(item.product),record=state.products.find(p=>p.id===product);
+      const flavors=(Array.isArray(item.flavors)?item.flavors:[]).map(productId);
+      if(record?.category==="Pizza"&&!flavors.length)flavors.push(product);
+      const normalized={product,qty:item.qty,size:item.size??null,flavors,extras:(item.extras||[]).map(productId),note:item.note||""};
+      const key=signature(normalized);
+      const alreadyInCart=cart.items.some(existing=>signature(existing)===key);
+      const alreadyPending=pendingAdds.some(existing=>signature(existing.item)===key);
+      // Re-stating an existing item while supplying checkout data is not a new purchase.
+      if((alreadyInCart||alreadyPending)&&!explicitAdditional)continue;
+      pendingAdds.push({item:normalized,evidence:item.evidence});
+     }
+     for(const entry of pendingAdds)ops.push({op:"add",item:entry.item,evidence:entry.evidence});
     }
     if(action.name==="cart.update_item"){const fields={...a.fields};if(fields.product!=null)fields.product=productId(fields.product);if(Array.isArray(fields.flavors))fields.flavors=fields.flavors.map(productId);if(Array.isArray(fields.extras))fields.extras=fields.extras.map(productId);ops.push({op:"edit",lineId:a.line_id,fields,evidence:a.evidence});}
     if(action.name==="cart.remove_item")ops.push({op:"remove",lineId:a.line_id,evidence:a.evidence});

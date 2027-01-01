@@ -732,7 +732,7 @@ test("repeated identical customer order message is idempotent and does not dupli
 
 test("compound checkout ignores a greeting question and confirms repeated pizza details",async()=>{
  const state=seed();
- const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"",lineId:"pizza-1"}],mode:"",phase:"collect",awaiting:"upsell",offered:true,customer:"",address:"",zone:"",method:"",pendingDrink:false};
+ const stored={items:[{product:1,qty:1,size:"M",flavors:[1],extras:[],note:"",lineId:"pizza-1"}],mode:"",phase:"collect",awaiting:"upsell",offered:true,customer:"",address:"",zone:"",method:"",pendingDrink:false};
  const first="Oi, tudo bem? Quero pedir uma pizza grande de calabresa para retirar, nome Ana Teste. Pode confirmar só a pizza grande?";
  const captured=await cartTurn(state,stored,first,settings,env,async()=>{throw new Error("compound checkout should be deterministic")});
  assert.equal(captured.cart.mode,"pickup");

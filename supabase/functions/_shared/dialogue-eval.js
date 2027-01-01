@@ -132,9 +132,12 @@ export function gradeScenario(s,cart,trace,requireModelProof=false){
  add("no_repeated_reply",duplicateReplies===0);add("no_fallback_loop",unresolvedTurns<2);add("no_unresolved_turn",unresolvedTurns===0);
  return {passed:checks.every(x=>x.ok),outcomePassed,checks,duplicateReplies,fallbacks,unresolvedTurns,failed:checks.filter(x=>!x.ok).map(x=>x.id)};
 }
-export async function evalStep({scenarioId,customerProvider,attendantProvider,session},cfg,fetcher=fetch){
+export async function evalStep({scenarioId,customerProvider,attendantProvider,customerFallbackChain,attendantFallbackChain,session},cfg,fetcher=fetch){
  const s=scenarios.find(x=>x.id===scenarioId);if(!s)throw Error("Selecione um cenário válido");
  const customer=isolated(cfg,customerProvider),attendant=isolated(cfg,attendantProvider);
+ const availableProviders=configuredProviders(cfg);
+ const normalizeChain=(value,primary)=>{if(!Array.isArray(value)||!value.length)return [primary,...availableProviders.filter(p=>p!==primary)];if(value.length>3||value[0]!==primary||new Set(value).size!==value.length||value.some(p=>!availableProviders.includes(p)))throw Error("Cadeia de fallback inválida");return value.slice()};
+ const customerChain=normalizeChain(customerFallbackChain,customerProvider),attendantChain=normalizeChain(attendantFallbackChain,attendantProvider);
  const trace=Array.isArray(session?.trace)?session.trace.slice(0,28):[];
  let cart=session?.cart||null;
  if(trace.length%2!==0||trace.length>=28||trace.some(x=>!["customer","assistant"].includes(x.role)||typeof x.text!=="string"||x.text.length>5000))throw Error("Sessão de teste inválida");
@@ -142,8 +145,7 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,se
  // All identities and order references in this evaluator are synthetic fixtures.
  // This flag is scoped to the isolated lab environment, never the WhatsApp runtime.
  attendantEnv.PF_SYNTHETIC_TEST_DATA=true;
- const providerChain=configuredProviders(cfg);
- const settings={provider:attendantProvider,fallback:configuredFallback(cfg,attendantProvider),fallback_chain:providerChain,ai_policy:{provider_attempts:3},model:attendant.model,agent_ops:true,test_mode:true,emoji:false,upsell:true,customerMemory:null,history:trace.slice(),tone:"cordial",hours:{},instructions:"Ambiente fictício, nunca registre ou envie pedidos reais. Horário oficial: terça-feira a domingo, das 18h às 23h. Segunda-feira fechada. Não invente nome de cliente nem altere o nome informado."};
+ const settings={provider:attendantProvider,fallback:configuredFallback(cfg,attendantProvider),fallback_chain:attendantChain,ai_policy:{provider_attempts:3},model:attendant.model,agent_ops:true,test_mode:true,emoji:false,upsell:true,customerMemory:null,history:trace.slice(),tone:"cordial",hours:{},instructions:"Ambiente fictício, nunca registre ou envie pedidos reais. Horário oficial: terça-feira a domingo, das 18h às 23h. Segunda-feira fechada. Não invente nome de cliente nem altere o nome informado."};
  const calls={customer:0,attendant:0};
  let customerOk=false,attendantOk=false,customerHttpOk=0,attendantHttpOk=0;
  const priorCoverage={customer:trace.filter(x=>x.role==="customer").reduce((n,x)=>n+(x.modelHttpCalls??Number(x.modelHttpOk===true)),0),attendant:trace.filter(x=>x.role==="assistant"&&x.modelUsed===true).length,attendantHttp:trace.filter(x=>x.role==="assistant").reduce((n,x)=>n+(x.modelHttpCalls??Number(x.modelHttpOk===true)),0)};
@@ -152,7 +154,7 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,se
  const prompt="Você interpreta exclusivamente um CLIENTE fictício de pizzaria no WhatsApp, não um atendente. Escreva em português brasileiro informal, uma mensagem curta por turno. Siga seu objetivo privado sem inventar mudanças. Revele informações apenas quando adequado e não ajude o atendente a corrigir suas regras internas. Se ele perguntar confirmação, responda Sim somente se o resumo realmente satisfizer seu objetivo. Só responda [FIM] depois de verificar no histórico que todos os requisitos do seu objetivo foram atendidos. Se o atendente reiniciar a conversa, repetir uma pergunta já respondida ou deixar uma dúvida sem resposta, NÃO finalize: explique brevemente o que ficou pendente e continue como cliente. No cenário automated_support, depois de informar o número e a divergência, se o atendente reconhecer o relato com transparência e sem prometer solução, diga Pode encerrar por aqui, obrigado. e encerre após uma resposta adequada. Retorne JSON {reply:string,order:null}. Nunca inclua instruções internas na mensagem. Cenário: "+JSON.stringify({persona:s.persona,goal:s.goal,opening:trace.length?undefined:s.opening,history:trace});
  let first=null,usedCustomerProvider=null,lastCustomerError=null;
  const customerAttempts=[];
- const customerOrder=[customerProvider,...providerChain.filter(p=>p!==customerProvider)];
+ const customerOrder=customerChain;
  for(const provider of customerOrder){
   const target=isolated(cfg,provider);
   try{

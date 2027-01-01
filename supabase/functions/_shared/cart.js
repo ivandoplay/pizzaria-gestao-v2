@@ -2108,12 +2108,15 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   const explicitPurchaseCue=/\b(?:quero|queria|gostaria|vou querer|adiciona|adicione|coloca|coloque|inclui|inclua|pedir|anota|anote)\b/.test(normalizedOrderText);
   const halfAndHalf=/\b(?:meio a meio|metade)\b/.test(normalizedOrderText);
   if(asksSlices&&explicitPurchaseCue&&halfAndHalf&&cart.phase!=="confirmed"){
-   const request=pizzaRequest(state,rawOrderText);
-   if(request?.item?.flavors?.length===2&&request.item.size){
+   const flavors=state.products.filter(p=>available(p)&&p.category==="Pizza"&&mentioned(p,rawOrderText,state))
+    .map(p=>({p,at:normalizedOrderText.indexOf(norm(p.name))})).filter(x=>x.at>=0).sort((a,b)=>a.at-b.at);
+   const sizes=sizeOf(state,rawOrderText);
+   if(flavors.length===2&&sizes.length===1){
+    const item={product:flavors[0].p.id,qty:1,size:sizes[0].code,flavors:flavors.map(x=>x.p.id),extras:[],note:""};
     try{
-     catalogItem(state,request.item);
-     const duplicate=cart.items.some(x=>x.size===request.item.size&&x.flavors?.length===2&&request.item.flavors.every(id=>x.flavors.includes(id)));
-     if(!duplicate)cart={...cart,items:[...cart.items,request.item],phase:"collect",quote:null,awaiting:"",lastQuestion:"",pendingPizza:false,selectedSize:""};
+     catalogItem(state,item);
+     const duplicate=cart.items.some(x=>x.size===item.size&&x.flavors?.length===2&&item.flavors.every(id=>x.flavors.includes(id)));
+     if(!duplicate)cart={...cart,items:[...cart.items,item],phase:"collect",quote:null,awaiting:"",lastQuestion:"",pendingPizza:false,selectedSize:""};
     }catch{/* Keep the request for the validated planner if catalog validation fails. */}
    }
   }
@@ -2142,7 +2145,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  // Declining an offered drink is a local slot decision; it must clear every
  // pending drink marker before checkout can advance.
  const declinesDrink=/^(?:nao(?:[, ]+obrigad[oa])?|nao quero (?:mais )?(?:nenhuma )?bebida|sem bebidas?|nenhuma bebida|dispenso (?:a )?bebida|nao precisa de bebida)[.! ]*$/i.test(norm(text).replace(/[.!]+$/,"").trim());
- if(declinesDrink&&(cart.pendingDrink||cart.drinkList||["upsell","drink","drinkChoice"].includes(cart.awaiting))){
+ if(declinesDrink&&(cart.pendingDrink||cart.drinkList||["upsell","drink","drinkChoice"].includes(cart.awaiting)||/acrescentar alguma bebida|acrescentar mais alguma coisa/i.test(cart.lastQuestion||""))){
   cart.pendingDrink=false;cart.offered=true;cart.awaiting="";cart.optionsContext=null;delete cart.drinkList;
   const result=finishSelection(state,cart,"Tudo bem, sem bebida.");
   return {...result,rule:"deterministic_beverage_declined",fallback:false,provider:null,modelUsed:false};
@@ -2314,7 +2317,9 @@ const unqualifiedCoca=/\bcoca(?:[ -]?cola)?\b/.test(norm(text))&&!/\b(?:350\s*ml
   // Preserve existing items and avoid adding the same pizza twice.
   const missingPizzaMention=/\\b(?:faltou|ficou faltando|nao entrou|não entrou|nao colocou|não colocou|esqueceu)\\b.{0,100}\\bpizza\\b/i.test(String(text||""));
   if(missingPizzaMention&&cart.phase!=="confirmed"){
-   const missingRequest=pizzaRequest(state,String(text||""));
+   const rawMissing=String(text||"");
+   const pizzaAt=rawMissing.toLowerCase().indexOf("pizza");
+   const missingRequest=pizzaAt>=0?pizzaRequest(state,rawMissing.slice(pizzaAt)):null;
    if(missingRequest?.item?.size&&missingRequest.item.flavors?.length>=1){
     const signature=x=>JSON.stringify([...(x.flavors||[])].sort())+":"+x.size;
     const duplicate=cart.items.some(x=>signature(x)===signature(missingRequest.item));

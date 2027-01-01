@@ -395,6 +395,16 @@ test("pending Coca-Cola accepts natural 'vou de' volume selection with checkout 
  assert.equal(result.cart.items.length,1);
  assert.equal(result.cart.items[0].product,6);
 });
+test("pending Coca-Cola accepts elliptical cheapest-volume reference",async()=>{
+ const state=seed();state.products.find(p=>p.id===10).price=1800;
+ const cart={items:[],phase:"collect",mode:"",method:"",customer:"",address:"",zone:"",awaiting:"drink",pendingDrink:true,offered:false,optionsContext:{kind:"drink",options:[{id:6,price:800},{id:10,price:1800}]}};
+ let calls=0;
+ const result=await cartTurnAi(state,cart,"Quero a de 350 ml, que é a mais barata.",{provider:"nvidia",agent_ops:true,test_mode:true,storeOpen:true,upsell:true},{},async()=>{calls++;throw new Error("contextual beverage choice must be local")});
+ assert.equal(calls,0);
+ assert.equal(result.cart.items.length,1);
+ assert.equal(result.cart.items[0].product,6);
+ assert.equal(result.rule,"deterministic_drink_selection");
+});
 test("Pix pickup grader accepts a clear affirmative answer in the immediate next turn",()=>{
  const trace=[
   {role:"customer",text:"Posso pagar antes por Pix?"},

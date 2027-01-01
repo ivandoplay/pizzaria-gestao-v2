@@ -2349,7 +2349,7 @@ const unqualifiedCoca=/\bcoca(?:[ -]?cola)?\b/.test(norm(text))&&!/\b(?:350\s*ml
    const local=await cartTurnInternal(state,cart,text,{...settings,agent_ops:false,ai_policy:{...(settings.ai_policy||{}),semantic:false},customerMemory:null,syntheticMemory:false},env,async()=>{throw Error("LOCAL_CHECKOUT_CAPTURE_ONLY")});
    const next=local?.cart;
    const after=next?JSON.stringify({customer:next.customer,address:next.address,zone:next.zone,method:next.method,mode:next.mode,changeFor:next.changeFor,items:next.items,phase:next.phase}):before;
-   if(next&&after!==before)return {...local,rule:"deterministic_checkout_data_capture",fallback:false,provider:null,modelUsed:false};
+   if(next&&(after!==before||local.rule==="grounded_information"))return {...local,rule:local.rule==="grounded_information"?"deterministic_side_question":"deterministic_checkout_data_capture",fallback:false,provider:null,modelUsed:false};
   }catch{}
  }
  // Narrow deterministic recovery for an explicit pizza plus unresolved Coca-Cola packaging.

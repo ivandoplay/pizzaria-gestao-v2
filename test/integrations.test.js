@@ -20,7 +20,7 @@ test("structured provider requests use a bounded output budget",async()=>{
   kiloRequest=JSON.parse(init.body);
   return {ok:true,json:async()=>({choices:[{message:{content:'{"reply":"OK","order":null}'}}]})};
  });
- assert.equal(kiloRequest.max_tokens,2048);
+ assert.equal(kiloRequest.max_tokens,4096);
  assert.equal(request.stream,false);
  assert.equal(request.temperature,0.2);
 });

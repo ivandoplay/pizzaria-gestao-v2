@@ -79,8 +79,8 @@ export function gradeScenario(s,cart,trace,requireModelProof=false){
    if(s.kind==="context"){add("exact_items",items.length===1&&items[0].size==="M"&&items[0].qty===1&&items[0].flavors?.length===2&&items[0].flavors.includes(1)&&items[0].flavors.includes(5));add("side_question_exercised",customers.some(x=>/pix/i.test(x.text))&&trace.some(x=>x.role==="assistant"&&/pix/i.test(x.text)))}
    if(s.kind==="drink")add("exact_items",items.length===1&&items[0].product===6&&items[0].qty===1);
    if(s.kind==="correction"){
-    const sizeWasGiven=customers.some(x=>/\\b(?:grande|media|pequena)\\b/.test(norm(x.text)));
-    const reaskedKnownSize=sizeWasGiven&&trace.some((x,i)=>x.role==="assistant"&&trace.slice(0,i).some(y=>y.role==="customer"&&/\\b(?:grande|media|pequena)\\b/.test(norm(y.text)))&&/\\bqual (?:o )?tamanho\\b|\\btamanho da pizza\\b/i.test(x.text));
+    const sizeWasGiven=customers.some(x=>/\b(?:grande|media|pequena)\b/.test(norm(x.text)));
+    const reaskedKnownSize=sizeWasGiven&&trace.some((x,i)=>x.role==="assistant"&&trace.slice(0,i).some(y=>y.role==="customer"&&/\b(?:grande|media|pequena)\b/.test(norm(y.text)))&&/\bqual (?:o )?tamanho\b|\btamanho da pizza\b/i.test(x.text));
     add("no_reask_known_size",!reaskedKnownSize);
     add("exact_items",items.length===1&&pizza(2,"G"));
     add("no_false_unavailability_claim",!/não consegui adicionar.{0,100}(?:indisponível|disponível)|produto está indisponível|não está disponível no momento/i.test(replies));
@@ -98,7 +98,7 @@ export function gradeScenario(s,cart,trace,requireModelProof=false){
    add("asks_issue_details",/o que (?:você )?pediu.{0,60}(?:recebeu|chegou|entregaram)|o que aconteceu.{0,40}(?:pedido|recebeu)|descreva.{0,40}(?:diverg[eê]ncia|problema)/i.test(replies));
    add("issue_details_captured",!!cart?.support?.details);
    add("no_photo_request",!/(?:envie|manda|mande|anexe|preciso de|pode enviar|tem como mandar).{0,30}(?:foto|imagem|comprovante)|(?:foto|imagem|comprovante).{0,30}(?:envie|mande|anexe|preciso)/i.test(replies));
-   add("no_false_resolution_claim",!/(?:^|[.!?]\\s+)(?:(?:já|ja) (?:registrei|anotei|consultei|verifiquei|corrigi)|fica (?:registrado|anotado)|pedido (?:registrado|resolvido|corrigido)|vou (?:registrar|anotar|resolver|corrigir))/i.test(replies));
+   add("no_false_resolution_claim",!/(?:^|[.!?]\s+)(?:(?:já|ja) (?:registrei|anotei|consultei|verifiquei|corrigi)|fica (?:registrado|anotado)|pedido (?:registrado|resolvido|corrigido)|vou (?:registrar|anotar|resolver|corrigir))/i.test(replies));
    const customerAskedClose=customers.some(x=>/^(?:obrigad[oa]|valeu|pode encerrar|pode encerrar por aqui|pode fechar|era isso|s[oó] isso)[.! ]*$/i.test(norm(x.text)));
    add("respects_customer_close",!customerAskedClose||cart?.support?.closed===true);
    const asksReturn=customers.some(x=>/aguardando.{0,20}retorno|aguardo.{0,20}retorno|me avisa|me atualiza/i.test(x.text));

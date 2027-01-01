@@ -362,6 +362,30 @@ test("fragmented checkout resolves size, pickup and customer name without asking
  assert.equal(result.cart.customer,"Ana Teste");
  assert.equal(result.cart.phase,"review");
 });
+test("AI-first runtime records a clear single-pizza purchase before asking about beverages",async()=>{
+ const state=seed();let calls=0;
+ const result=await cartTurnAi(state,null,"Quero uma pizza grande de calabresa",{provider:"nvidia",agent_ops:true,test_mode:true,storeOpen:true,upsell:true},{},async()=>{calls++;throw new Error("clear catalog purchase must not require model interpretation")});
+ assert.equal(calls,0);
+ assert.equal(result.rule,"deterministic_explicit_pizza_purchase");
+ assert.equal(result.cart.items.length,1);
+ assert.equal(result.cart.items[0].product,1);
+ assert.equal(result.cart.items[0].size,"G");
+ assert.match(result.reply,/bebida/i);
+});
+test("compound upsell refusal captures pickup, name and Pix in one message",async()=>{
+ const state=seed();
+ const cart={items:[{lineId:"i1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],phase:"collect",mode:"",method:"",customer:"",address:"",zone:"",awaiting:"upsell",pendingPizza:false,pendingDrink:false,offered:false};
+ let calls=0;
+ const result=await cartTurnAi(state,cart,"Não, não quero bebida. É retirada no balcão, nome Ana Teste, pago Pix na retirada.",{provider:"nvidia",agent_ops:true,test_mode:true,storeOpen:true,upsell:true},{},async()=>{calls++;throw new Error("compound checkout should be captured locally")});
+ assert.equal(calls,0);
+ assert.equal(result.rule,"deterministic_compound_checkout_capture");
+ assert.equal(result.cart.mode,"pickup");
+ assert.equal(result.cart.customer,"Ana Teste");
+ assert.equal(result.cart.method,"Pix");
+ assert.equal(result.cart.pixTiming,"pickup");
+ assert.equal(result.cart.phase,"review");
+ assert.equal(result.cart.quote.total,4800);
+});
 test("pending Coca-Cola accepts natural 'vou de' volume selection with checkout details",async()=>{
  const state=seed();state.products.find(p=>p.id===10).price=1800;
  const cart={items:[],phase:"collect",mode:"",method:"",customer:"",address:"",zone:"",awaiting:"drink",pendingDrink:true,offered:false,optionsContext:{kind:"drink",options:[{id:6,price:800},{id:10,price:1800}]}};

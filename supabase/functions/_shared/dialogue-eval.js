@@ -158,8 +158,9 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,cu
  for(const provider of customerOrder){
   const target=isolated(cfg,provider);
   try{
-   first=await chat(provider,target.model,target.key,prompt,async(...a)=>{calls.customer++;const response=await fetcher(...a);customerOk=response.ok||customerOk;if(response.ok)customerHttpOk++;return response});
-   usedCustomerProvider=provider;customerAttempts.push({provider,ok:true});break;
+   const candidate=await chat(provider,target.model,target.key,prompt,async(...a)=>{calls.customer++;const response=await fetcher(...a);customerOk=response.ok||customerOk;if(response.ok)customerHttpOk++;return response});
+   if(typeof candidate.reply!=="string"||!candidate.reply.trim())throw Error("MODEL_EMPTY");
+   first=candidate;usedCustomerProvider=provider;customerAttempts.push({provider,ok:true});break;
   }catch(e){
    lastCustomerError=e;customerAttempts.push({provider,ok:false,error:/^Provedor HTTP [1-5]\d{2}$/.test(String(e?.message||""))?String(e.message):["MODEL_LENGTH","MODEL_EMPTY","MODEL_JSON","MODEL_SCHEMA","MODEL_REFUSAL"].includes(String(e?.message||""))?String(e.message):["AbortError","TimeoutError"].includes(e?.name)?"TIMEOUT":"PROVIDER_ERROR"});
    if(String(e?.message||"")==="PRIVACY_ROUTE_BLOCKED")break;
@@ -180,7 +181,7 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,cu
  const attendantAttempts=[];
  const attendantFetch=async(...a)=>{calls.attendant++;let provider="unknown";try{const host=new URL(String(a[0])).hostname;provider=host==="integrate.api.nvidia.com"?"nvidia":host==="ai-gateway.kilo.ai"?"kilo":host==="openrouter.ai"?"openrouter":provider}catch{}try{const response=await fetcher(...a);attendantOk=response.ok||attendantOk;if(response.ok)attendantHttpOk++;attendantAttempts.push({provider,status:response.status});return response}catch(error){attendantAttempts.push({provider,error:["AbortError","TimeoutError"].includes(error?.name)?"TIMEOUT":"TRANSPORT"});throw error}};
  result=dialogueOutcome(await cartTurn(scenarioState(s),cart,text,settings,attendantEnv,attendantFetch),cart,settings);
- cart=result.cart;trace.push({role:"assistant",text:result.reply||"",fallback:!!result.fallback||(!!result.provider&&result.provider!==attendantProvider),modelHttpOk:attendantOk,modelHttpCalls:attendantHttpOk,modelUsed:result.modelUsed===true,modelProvider:result.provider||null,modelAttempts:attendantAttempts,modelRule:result.rule||null});
+ cart=result.cart;trace.push({role:"assistant",text:result.reply||"",fallback:!!result.fallback||(result.modelUsed===true&&!!result.provider&&result.provider!==attendantProvider),modelHttpOk:attendantOk,modelHttpCalls:attendantHttpOk,modelUsed:result.modelUsed===true,modelProvider:result.modelUsed===true?result.provider||null:null,modelAttempts:attendantAttempts,modelRule:result.rule||null});
  const functionalComplete=gradeScenario(s,cart,trace,false).passed;
  const done=cart?.phase==="confirmed"||cart?.support?.closed===true||(ending&&functionalComplete)||trace.length>=28;
  return {trace,cart,done,reason:cart?.phase==="confirmed"?"confirmed":ending&&functionalComplete?"customer_finished":done?"turn_limit":"continue",grade:measuredGrade(),calls,elapsedMs:Date.now()-start};

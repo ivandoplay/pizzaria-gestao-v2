@@ -2205,8 +2205,8 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   try{supportDecision=await interpretTurn(state,cart,text,supportSettings,env,fetcher);}catch{}
   const candidate=supportDecision&&!supportDecision.actions?.length?String(supportDecision.reply||"").trim():"";
   const unsafe=/\b(?:foto|comprovante|transferir|encaminhar|chamar (?:um |uma )?atendente|reembolso|reembolsar|reenviar|reenvio|trocar gratuitamente|já registrei|ja registrei|já anotei|ja anotei|pedido registrado|já verifiquei|ja verifiquei|já consultei|ja consultei|já corrigi|ja corrigi|fica (?:registrado|anotado)|vou (?:registrar|anotar|verificar|resolver|corrigir)|novo pedido|fazer (?:um )?pedido|anotar (?:um )?pedido)\b/i.test(norm(candidate));
-  const repeatsKnownReference=/\\b(?:qual (?:e|é) (?:o )?numero|informe (?:o )?numero|me diga (?:o )?numero|qual (?:o )?codigo)\\b.{0,35}\\bpedido\\b/i.test(norm(candidate));
-  const repeatsKnownDetails=/\\b(?:o que (?:voce )?pediu|o que recebeu|o que chegou|qual foi a divergencia)\\b/i.test(norm(candidate));
+  const repeatsKnownReference=/\b(?:qual (?:e|é) (?:o )?numero|informe (?:o )?numero|me diga (?:o )?numero|qual (?:o )?codigo)\b.{0,35}\bpedido\b/i.test(norm(candidate));
+  const repeatsKnownDetails=/\b(?:o que (?:voce )?pediu|o que recebeu|o que chegou|qual foi a divergencia)\b/i.test(norm(candidate));
   const reply=candidate&&!unsafe&&!repeatsKnownReference&&!repeatsKnownDetails&&candidate.length<=700?candidate:"Entendi: no pedido "+support.orderReference+", você pediu "+(support.details||"um item")+" e recebeu algo diferente. Sinto muito pelo transtorno. Não consigo consultar o registro nem executar uma correção por aqui, então não vou afirmar que o pedido já foi verificado ou resolvido.";
   return {cart,reply,preserveQuestion:true,rule:"ai_only_order_support",fallback:false,provider:supportDecision?.provider||null,modelUsed:!!supportDecision?.provider};
  }
@@ -2315,7 +2315,7 @@ const unqualifiedCoca=/\bcoca(?:[ -]?cola)?\b/.test(norm(text))&&!/\b(?:350\s*ml
  }
    // Recover a pizza explicitly reported as missing from a reviewed cart.
   // Preserve existing items and avoid adding the same pizza twice.
-  const missingPizzaMention=/\\b(?:faltou|ficou faltando|nao entrou|não entrou|nao colocou|não colocou|esqueceu)\\b.{0,100}\\bpizza\\b/i.test(String(text||""));
+  const missingPizzaMention=/\b(?:faltou|ficou faltando|nao entrou|não entrou|nao colocou|não colocou|esqueceu)\b.{0,100}\bpizza\b/i.test(String(text||""));
   if(missingPizzaMention&&cart.phase!=="confirmed"){
    const rawMissing=String(text||"");
    const pizzaAt=rawMissing.toLowerCase().indexOf("pizza");

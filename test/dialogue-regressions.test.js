@@ -600,3 +600,15 @@ test("multiple read-only interruptions preserve the exact pending pizza line",as
  assert.equal(resumed.cart.items[0].size,"G");
  assert.equal(resumed.cart.items[1].product,10);
 });
+
+
+test("AI runtime captures an explicit half-and-half pizza before model planning",async()=>{
+ const {cartTurnAi}=await import("../supabase/functions/_shared/cart.js");
+ const result=await cartTurnAi(seed(),null,"Quero uma grande meio a meio calabresa e portuguesa",{
+  provider:"kilo",model:"test",agent_ops:true,test_mode:true,upsell:true,history:[]
+ },{KILO_API_KEY:"test",KILO_MODEL:"test"},async()=>{throw new Error("provider must not be called for an explicit half-and-half order")});
+ assert.equal(result.cart.items.length,1);
+ assert.deepEqual(result.cart.items[0].flavors,[1,4]);
+ assert.equal(result.cart.items[0].size,"G");
+ assert.equal(result.rule,"deterministic_half_and_half_capture");
+});

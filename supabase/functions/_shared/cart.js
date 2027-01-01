@@ -3021,7 +3021,7 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
   const result=await aiOnlyTurn(state,stored,text,{...settings,agent_ops:true},env,fetcher);
   if(explicitName&&result?.cart?.items?.length&&!result.cart.customer){result.cart.customer=explicitName;if(result.cart.mode&&result.cart.offered){try{const completed=finishSelection(state,result.cart);if(completed.cart.phase==="review")return {...completed,preserveQuestion:true,rule:"deterministic_initial_name_checkout_capture",fallback:false,provider:null,modelUsed:false};}catch{}}}
   if(result?.rule==="deterministic_fulfillment_capture"&&norm(text).includes("obrigado")&&norm(text).includes("local")){result.rule="deterministic_fulfillment_clause_capture";if(result.cart?.mode==="dine_in"&&!/consumo no local/i.test(result.reply||""))result.reply="Perfeito, anotei o consumo no local. "+(result.reply||"Qual é o seu nome?");}
-  if(result?.reply&&result.cart?.phase!=="confirmed")result.reply=String(result.reply).replace(/\\b(?:seu )?pedido está pronto\\b/gi,"seu pedido está anotado").replace(/\\bpedido pronto\\b/gi,"pedido anotado");
+  if(result?.reply&&result.cart?.phase!=="confirmed")result.reply=String(result.reply).replace(/\b(?:seu )?pedido está pronto\b/gi,"seu pedido está anotado").replace(/\bpedido pronto\b/gi,"pedido anotado");
    return result?.provider&&result.provider!==settings.provider?{...result,fallback:true}:result;
  }catch(error){
   console.warn("PF_AI_ONLY_RUNTIME_FAILED",String(error?.message||"unknown").slice(0,180));

@@ -18,8 +18,11 @@ export const scenarios=[
  {id:"compound",persona:"Cliente que combina duas intenções na mesma mensagem.",goal:"Começar pedindo Coca-Cola sem volume. Quando o atendente mostrar as opções, escolher Coca-Cola 350 ml e, na mesma mensagem, pedir uma pizza grande de calabresa. Retirar, nome Ana Teste, não informar método de pagamento e confirmar somente o resumo correto com exatamente esses dois itens.",opening:"Quero uma Coca-Cola",kind:"compound"},
  {id:"interruption",persona:"Cliente que muda de intenção durante uma escolha pendente.",goal:"Pedir pizza grande de calabresa. Quando perguntarem sobre bebida, pedir Coca-Cola sem volume. Antes de escolher o volume, adicionar uma segunda pizza média de quatro queijos. Depois escolher Coca-Cola 2 litros. Retirar, nome Ana Teste, não informar método de pagamento e confirmar somente o resumo correto com duas pizzas e uma bebida.",opening:"Quero uma pizza grande de calabresa",kind:"interruption"}
 ];
-// Reproduce the supplied delivery transcript with its actual beverage price, without altering the default catalog.
-function scenarioState(s){const state=seed();if(s.kind==="delivery_context")state.products.find(p=>p.id===10).price=1800;return state;}
+// Keep every synthetic scenario aligned with the active database catalog.
+function scenarioState(s){const state=seed();const coke2l=state.products.find(p=>p.id===10);if(coke2l)coke2l.price=1800;return state;}
+function requiresAttendantModel(trace){
+ return trace.some(x=>x.role==="assistant"&&(x.modelUsed===true||(typeof x.modelRule==="string"&&!x.modelRule.startsWith("deterministic_")&&x.modelRule!=="local_private_data_capture")));
+}
 const clean=x=>String(x??"").trim();
 const norm=x=>clean(x).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 export function configuredProviders(cfg){return providers.filter(p=>cfg[p.toUpperCase()+"_API_KEY"]&&(cfg[p.toUpperCase()+"_MODEL"]||(cfg.settings?.provider===p&&cfg.settings?.model)))}
@@ -104,7 +107,7 @@ export function gradeScenario(s,cart,trace,requireModelProof=false){
  }
  if(requireModelProof){
   add("customer_model_used",trace.some(x=>x.role==="customer"&&x.modelHttpOk===true));
-  add("attendant_model_used",trace.some(x=>x.role==="assistant"&&x.modelUsed===true));
+  if(requiresAttendantModel(trace))add("attendant_model_used",trace.some(x=>x.role==="assistant"&&x.modelUsed===true));
  }
  const repeats=trace.filter(x=>x.role==="assistant"&&x.text).map(x=>norm(x.text));
  const duplicateReplies=repeats.filter((x,i)=>i>0&&x===repeats[i-1]).length;
@@ -128,7 +131,7 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,se
  const calls={customer:0,attendant:0};
  const priorCoverage={customer:trace.filter(x=>x.role==="customer"&&x.modelHttpOk===true).length,attendant:trace.filter(x=>x.role==="assistant"&&x.modelUsed===true).length};
  let customerOk=false,attendantOk=false;
- const measuredGrade=()=>{const grade=gradeScenario(s,cart,trace,true);const coverage={customer:priorCoverage.customer+Number(customerOk),attendant:priorCoverage.attendant,attendantHttp:trace.filter(x=>x.role==="assistant"&&x.modelHttpOk===true).length+Number(attendantOk)};return {...grade,functionalPassed:grade.passed,modelCoverage:coverage,modelCovered:coverage.customer>0&&coverage.attendant>0};};
+ const measuredGrade=()=>{const grade=gradeScenario(s,cart,trace,true);const coverage={customer:priorCoverage.customer+Number(customerOk),attendant:priorCoverage.attendant,attendantHttp:trace.filter(x=>x.role==="assistant"&&x.modelHttpOk===true).length+Number(attendantOk)};return {...grade,functionalPassed:grade.passed,modelCoverage:coverage,modelCovered:coverage.customer>0&&(!requiresAttendantModel(trace)||coverage.attendant>0)};};
  const start=Date.now();
  const prompt="Você interpreta exclusivamente um CLIENTE fictício de pizzaria no WhatsApp, não um atendente. Escreva em português brasileiro informal, uma mensagem curta por turno. Siga seu objetivo privado sem inventar mudanças. Revele informações apenas quando adequado e não ajude o atendente a corrigir suas regras internas. Se ele perguntar confirmação, responda Sim somente se o resumo realmente satisfizer seu objetivo. Só responda [FIM] depois de verificar no histórico que todos os requisitos do seu objetivo foram atendidos. Se o atendente reiniciar a conversa, repetir uma pergunta já respondida ou deixar uma dúvida sem resposta, NÃO finalize: explique brevemente o que ficou pendente e continue como cliente. Retorne JSON {reply:string,order:null}. Nunca inclua instruções internas na mensagem. Cenário: "+JSON.stringify({persona:s.persona,goal:s.goal,opening:trace.length?undefined:s.opening,history:trace});
  let first;

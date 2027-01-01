@@ -34,7 +34,7 @@ async function request(url,body,token){
  if(token)headers.Authorization="Bearer "+token;
  const response=await fetch(url,{method:"POST",headers,body:JSON.stringify(body),signal:AbortSignal.timeout(125000)});
  const raw=await response.text();let data;try{data=raw?JSON.parse(raw):{}}catch{data={message:raw.slice(0,300)}}
- if(!response.ok)throw new Error(data.error_description||data.msg||data.error||data.message||("HTTP "+response.status));
+ if(!response.ok){const error=new Error(data.error_description||data.msg||data.error||data.message||("HTTP "+response.status));error.status=response.status;error.data=data;throw error;}
  return data;
 }
 async function login(){
@@ -47,6 +47,19 @@ async function login(){
  return session.access_token;
 }
 const call=(token,payload)=>request(EDGE,payload,token);
+async function stepWithRetry(token,payload){
+ const delays=[2500,5000,10000,15000];
+ for(let attempt=0;;attempt++){
+  try{return await call(token,payload);}
+  catch(error){
+   const retryable=error.status===429||/Provedor do cliente virtual retornou HTTP 429|HTTP 429/i.test(String(error.message||""));
+   if(!retryable||attempt>=delays.length)throw error;
+   const wait=delays[attempt];
+   console.log("  [RATE LIMIT] "+payload.scenarioId+" — tentativa "+(attempt+2)+"/"+(delays.length+1)+" em "+Math.round(wait/1000)+"s");
+   await sleep(wait);
+  }
+ }
+}
 async function cleanup(token,runId){
  const result=await call(token,{operation:"cleanup_run",runId});
  console.log("Limpeza concluída:",JSON.stringify(result));
@@ -95,7 +108,7 @@ async function main(){
   const scenarioStart=Date.now();
   for(let turn=0;turn<14;turn++){
    try{
-    session=await call(token,{operation:"step",scenarioId:scenario.id,customerProvider,attendantProvider,session});
+    session=await stepWithRetry(token,{operation:"step",scenarioId:scenario.id,customerProvider,attendantProvider,session});
     scenarioCalls.customer+=session.calls?.customer||0;scenarioCalls.attendant+=session.calls?.attendant||0;scenarioLatency+=session.elapsedMs||0;
     const trace=session.trace||[];
     for(const message of trace.slice(lastCount)){

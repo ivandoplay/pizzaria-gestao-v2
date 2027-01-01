@@ -619,11 +619,14 @@ function beverageMatches(p,ref){
 }
 function legacyDrinkReference(state,c,text){
  if(!c.pendingDrink||c.phase==="confirmed"||c.correction||c.editPizza||c.needsReview||c.infoPending)return null;
- const ref=beverageReference(text);if(!ref)return null;
+ const cheapest=/\b(?:a\s+)?mais\s+barata\b/.test(norm(text));
+ const selectionText=cheapest?String(text).replace(/\b(?:a\s+)?mais\s+barata\b/ig," ").replace(/\s+/g," ").trim():text;
+ const ref=beverageReference(selectionText);if(!ref&&!cheapest)return null;
  const options=state.products.filter(p=>available(p)&&p.category==="Bebida"&&/coca/i.test(p.name));
  const current=options.map(p=>({id:p.id,price:p.price}));
  if(c.optionsContext?.kind==="drink"&&!same(current,c.optionsContext.options))return {cart:c,reply:"As opções foram atualizadas.\n\n"+drinkMenu(state)};
- const chosen=options.filter(p=>beverageMatches(p,ref));
+ let chosen=ref?options.filter(p=>beverageMatches(p,ref)):options;
+ if(cheapest&&chosen.length){const lowest=Math.min(...chosen.map(p=>p.price));chosen=chosen.filter(p=>p.price===lowest);}
  if(chosen.length!==1)return {cart:c,reply:(chosen.length?"Mais de uma opção corresponde. Qual você prefere?":"Não encontrei uma Coca-Cola com esse volume e preço. Confira as opções atuais.")+"\n\n"+drinkMenu(state)};
  const p=chosen[0];const next={...c,items:[...c.items,{product:p.id,qty:1,size:null,note:"",extras:[]}],pendingDrink:false,offered:true,phase:"collect",quote:null,awaiting:"",optionsContext:null};
  if(next.items.length>30)return {cart:c,reply:"Seu carrinho atingiu o limite de itens. Deseja revisar?",repair:true};

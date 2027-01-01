@@ -2169,7 +2169,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  // Checkout data is parsed locally before the conversational model. This keeps
  // names, addresses, neighborhoods and payment preferences tied to the real cart
  // state instead of trusting a natural-language claim that they were saved.
- const checkoutDataLike=/\\b(?:meu nome|me chamo|nome e|nome é|rua|avenida|travessa|bairro|centro|pix|dinheiro|cart[aã]o|pagamento|pago|pagarei|endereco|endereço)\\b/i.test(String(text||""));
+ const checkoutDataLike=/\b(?:meu nome|me chamo|nome e|nome é|rua|avenida|travessa|bairro|centro|pix|dinheiro|cart[aã]o|pagamento|pago|pagarei|endereco|endereço)\\b/i.test(String(text||""));
  if(cart.items.length&&checkoutDataLike){
   const before=JSON.stringify({customer:cart.customer,address:cart.address,zone:cart.zone,method:cart.method,mode:cart.mode,changeFor:cart.changeFor,items:cart.items,phase:cart.phase});
   try{
@@ -2205,9 +2205,9 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  // beverage-choice prompt is returned. This prevents the drink slot from
  // swallowing a second product in the same customer message.
  const rawCustomerText=String(text||"");
- const extraPizzaMatch=rawCustomerText.match(/\\b(?:adiciona|adicionar|adicione|acrescenta|acrescentar|coloca|colocar|inclui|inclua|quero|queria|gostaria de|vou querer)\\b[^.!?]*?\\b(pizza\\b[^.!?]*)/i);
+ const extraPizzaMatch=rawCustomerText.match(/\b(?:adiciona|adicionar|adicione|acrescenta|acrescentar|coloca|colocar|inclui|inclua|quero|queria|gostaria de|vou querer)\\b[^.!?]*?\\b(pizza\\b[^.!?]*)/i);
  if(cart.phase!=="confirmed"&&cart.items.length&&extraPizzaMatch){
-  const pizzaTail=String(extraPizzaMatch[1]||"").replace(/\\b(?:tamb[eé]m|tbm|por favor|pfv)\\b.*$/i,"").replace(/[,. ]+$/,"").trim();
+  const pizzaTail=String(extraPizzaMatch[1]||"").replace(/\b(?:tamb[eé]m|tbm|por favor|pfv)\\b.*$/i,"").replace(/[,. ]+$/,"").trim();
   let item=pizzaRequest(state,pizzaTail)?.item||null;
   if(!item){
    const parsed=parsePizzasDeterministic(state,pizzaTail)[0];

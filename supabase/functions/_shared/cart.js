@@ -1452,7 +1452,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
     try{
      if(updated.size)catalogItem(state,updated);
      else if(!possibleSizes(state,updated).length)throw Error("Tamanho");
-     return finishSelection(state,{...c,items:c.items.map(item=>item===target?updated:item),phase:"collect",quote:null,awaiting:""},"Troquei "+state.products.find(p=>p.id===target.flavors[0]).name+" por "+replacement.name+", mantendo o tamanho e os demais detalhes.");
+     return {...finishSelection(state,{...c,items:c.items.map(item=>item===target?updated:item),phase:"collect",quote:null,awaiting:""},"Troquei "+state.products.find(p=>p.id===target.flavors[0]).name+" por "+replacement.name+", mantendo o tamanho e os demais detalhes."),rule:"deterministic_shorthand_flavor_swap",fallback:false,provider:null,modelUsed:false};
     }catch{return {cart:c,reply:"Esse sabor não está disponível no tamanho escolhido. Qual outro sabor prefere?",repair:true};}
    }
   }
@@ -2161,7 +2161,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   else if(/\b(?:pedi|solicitei|comprei)\b/.test(t)&&/\b(?:recebi|veio|chegou|entregaram)\b/.test(t))support.details=raw.slice(0,300);
   if(!support.orderReference){support.awaiting="reference";cart.support=support;return {cart,reply:"Sinto muito que seu pedido tenha vindo errado. Vou entender o que aconteceu e explicar com clareza o que consigo orientar por aqui. Qual é o número do pedido?",preserveQuestion:true,rule:"deterministic_order_support_reference",fallback:false,provider:null,modelUsed:false};}
   if(!support.details){support.awaiting="details";cart.support=support;return {cart,reply:"Encontrei o número "+support.orderReference+". O que você pediu e o que recebeu no lugar?",preserveQuestion:true,rule:"deterministic_order_support_details",fallback:false,provider:null,modelUsed:false};}
-  const closeSupport=/^(?:obrigad[oa](?:\s+(?:por tudo|pela ajuda|mesmo))?|valeu(?:\s+(?:pela ajuda|mesmo))?|pode encerrar(?: por aqui)?|pode fechar(?: por aqui)?|era isso|so isso|tudo certo,? pode encerrar|pode finalizar por aqui)[.! ]*$/i.test(t);
+  const closeSupport=/^(?:obrigad[oa](?:\s+(?:por tudo|pela ajuda|mesmo))?|valeu(?:\s+(?:pela ajuda|mesmo))?|pode encerrar(?: por aqui)?(?:[, ]+obrigad[oa])?|pode fechar(?: por aqui)?(?:[, ]+obrigad[oa])?|era isso|so isso|tudo certo,? pode encerrar|pode finalizar por aqui)[.! ]*$/i.test(t);
   if(support.closed&&closeSupport){
    cart.support=support;
    return {cart,reply:"Por nada. Espero que fique tudo bem!",preserveQuestion:true,rule:"deterministic_order_support_closed",fallback:false,provider:null,modelUsed:false};

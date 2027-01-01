@@ -55,10 +55,11 @@ export const reviewYes=t=>{
  // that the reviewed order is correct, even when the customer repeats item details.
  if(/\b(?:nao|não)\s+(?:pode|quero|vou|desejo|precisa)\s+(?:confirmar|finalizar|fechar|seguir|prosseguir)\b/.test(n)||/\b(?:depois|mais tarde|quando eu|assim que)\b/.test(n))return false;
  const affirmative=/^(?:sim|pode|confirmo|confirmar|confirmado|fechado|isso mesmo|correto|tudo certo|ta certo|esta certo)\b/.test(n);
- const confirms=/\b(?:pode\s+)?(?:confirmar|confirma|finalizar|finaliza|fechar|fecha|seguir|prosseguir)\b/.test(n);
+ const confirms=/\b(?:pode\s+)?(?:confirmar|confirma|confirmo|confirmado|finalizar|finaliza|fechar|fecha|seguir|prosseguir)\b/.test(n);
  const reviewedAsCorrect=/\b(?:resumo|pedido)\s+(?:esta|ta|ficou)\s+(?:correto|certo)\b/.test(n)||/\btudo\s+(?:esta|ta)\s+certo\b/.test(n);
  const repeatsOrderDetails=/\b(?:pedido|resumo)\b/.test(n)||n.length>=55;
- return affirmative&&((confirms&&repeatsOrderDetails)||reviewedAsCorrect);
+ const directConfirmo=/^sim\b.*\bconfirmo\b/.test(n);
+ return affirmative&&((confirms&&(repeatsOrderDetails||directConfirmo))||reviewedAsCorrect);
 };
 
 // JSONB may reorder keys; compare content, never property insertion order.
@@ -2072,7 +2073,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  }
  // Local pickup and dine-in do not require a payment method before confirmation.
  // Resolve deferred payment locally, without another provider round-trip.
- const paymentDeferred=cart.phase==="review"&&cart.quote&&["pickup","dine_in"].includes(cart.mode)&&/\b(?:nao vou (?:informar|falar)|nao quero informar|pagar no estabelecimento|pagamento no estabelecimento|pago no local|pagamento fica para (?:o )?local)\b/.test(norm(text));
+ const paymentDeferred=cart.phase==="review"&&cart.quote&&["pickup","dine_in"].includes(cart.mode)&&!reviewYes(text)&&/\b(?:nao vou (?:informar|falar)|nao quero informar|pagar no estabelecimento|pagamento no estabelecimento|pago no local|pagamento fica para (?:o )?local)\b/.test(norm(text));
  if(paymentDeferred)return {cart,reply:"Sem problema. O pagamento pode ser feito no estabelecimento. O resumo continua válido; quando quiser, é só confirmar.",preserveQuestion:true,rule:"deterministic_review_payment_optional",fallback:false,provider:null,modelUsed:false};
  // Resolve explicit customer identity locally when the checkout slot is open.
  // Never let a model claim a name was saved without persisting it in the cart.

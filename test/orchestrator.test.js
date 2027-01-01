@@ -123,3 +123,22 @@ test("semantic intent/action mismatch fails over instead of repeating the primar
  assert.equal(result.provider,"kilo");
  assert.deepEqual(calls,["integrate.api.nvidia.com","ai-gateway.kilo.ai"]);
 });
+
+
+test("configured provider attempts are all used to repair invalid decisions before fallback",async()=>{
+ const calls=[];
+ const env={NVIDIA_API_KEY:"nvidia-test",NVIDIA_MODEL:"test-model",KILO_API_KEY:"kilo-test",KILO_MODEL:"test/model"};
+ const result=await interpretTurn(state,null,"Vocês abrem hoje?",{...settings,provider:"nvidia",fallback:"kilo",ai_policy:{provider_attempts:3},history:[]},env,async(url,init)=>{
+  const host=new URL(url).hostname;calls.push(host);
+  const body=JSON.parse(init.body);
+  const prompt=body.messages.map(message=>message.content||"").join("\\n");
+  if(calls.length<3){
+   if(calls.length>1)assert.match(prompt,/TURN_REPLY_EMPTY/);
+   return {ok:true,json:async()=>({choices:[{message:{content:JSON.stringify({intent:"inquiry",reply:"",actions:[],clarification:null,dadosParciais:null})}}]})};
+  }
+  return {ok:true,json:async()=>({choices:[{message:{content:JSON.stringify({intent:"inquiry",reply:"Sim, estamos abertos no horário cadastrado.",actions:[],clarification:null,dadosParciais:null})}}]})};
+ });
+ assert.equal(result.provider,"nvidia");
+ assert.equal(result.reply,"Sim, estamos abertos no horário cadastrado.");
+ assert.deepEqual(calls,["integrate.api.nvidia.com","integrate.api.nvidia.com","integrate.api.nvidia.com"]);
+});

@@ -460,6 +460,37 @@ test("size slice questions are answered from catalog metadata without a provider
  assert.equal(result.rule,"deterministic_size_information_unknown");
  assert.equal(result.modelUsed,false);
 });
+test("a half-and-half pizza is captured before answering an unknown slice-count question",async()=>{
+ const result=await cartTurn(seed(),null,"Quero grande meio a meio calabresa e portuguesa. Quantos pedaços tem a grande?",settings,env,async()=>{throw new Error("slice question and explicit purchase must be handled locally")});
+ assert.equal(result.rule,"deterministic_size_information_unknown_with_order");
+ assert.equal(result.cart.items.length,1);
+ assert.equal(result.cart.items[0].size,"G");
+ assert.deepEqual(result.cart.items[0].flavors,[1,4]);
+ assert.match(result.reply,/não tenho essa informação cadastrada/i);
+ assert.match(result.reply,/bebida/i);
+});
+
+test("a repeated half-and-half request is idempotent when other items are already in the cart",async()=>{
+ const stored={items:[{product:6,qty:1,size:null,flavors:[],extras:[],note:""}],phase:"collect",offered:true,mode:"pickup",customer:"Ana Teste"};
+ const first=await cartTurn(seed(),stored,"Quero grande meio a meio calabresa e portuguesa.",settings,env,async()=>{throw new Error("half-and-half capture must be local")});
+ assert.equal(first.rule,"deterministic_half_and_half_capture");
+ assert.equal(first.cart.items.length,2);
+ const second=await cartTurn(seed(),first.cart,"Quero grande meio a meio calabresa e portuguesa.",settings,env,async()=>{throw new Error("duplicate half-and-half must be detected locally")});
+ assert.equal(second.rule,"deterministic_half_and_half_already_present");
+ assert.equal(second.cart.items.length,2);
+});
+
+test("a pizza reported missing from a review is added without replacing existing items",async()=>{
+ const stored={items:[{product:6,qty:1,size:null,flavors:[],extras:[],note:""}],phase:"review",mode:"delivery",customer:"Jefferson Teste",address:"Rua das Flores 25",zone:"Centro",method:"Pix",offered:true,quote:{subtotal:800,fee:500,total:1300}};
+ const result=await cartTurn(seed(),stored,"Não, faltou a pizza grande meio a meio calabresa e portuguesa no resumo.",settings,env,async()=>{throw new Error("missing pizza recovery must be local")});
+ assert.equal(result.rule,"deterministic_missing_pizza_recovery");
+ assert.equal(result.cart.items.length,2);
+ assert.equal(result.cart.items[0].product,6);
+ assert.deepEqual(result.cart.items[1].flavors,[1,4]);
+ assert.equal(result.cart.items[1].size,"G");
+ assert.match(result.reply,/Calabresa.*Portuguesa|Portuguesa.*Calabresa/i);
+});
+
 test("information-only replies do not leave a stale checkout slot on an empty cart",async()=>{
  const result=await cartTurn(seed(),null,"Aceitam Pix?",settings,env,async()=>response(turn("conversation","Sim, aceitamos Pix. Se quiser fazer um pedido, é só me dizer o que deseja.")));
  assert.equal(result.cart.items.length,0);

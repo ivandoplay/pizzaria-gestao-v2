@@ -457,7 +457,8 @@ test("a false model stock refusal is corrected only when the live catalog confir
 test("size slice questions are answered from catalog metadata without a provider",async()=>{
  const result=await cartTurn(seed(),null,"A pizza grande tem quantos pedaços?",settings,env,async()=>{throw new Error("catalog slice answer must not call a provider")});
  assert.match(result.reply,/não.*cadastrad/i);
- assert.notEqual(result.rule,"deterministic_size_information");
+ assert.equal(result.rule,"deterministic_size_information_unknown");
+ assert.equal(result.modelUsed,false);
 });
 test("information-only replies do not leave a stale checkout slot on an empty cart",async()=>{
  const result=await cartTurn(seed(),null,"Aceitam Pix?",settings,env,async()=>response(turn("conversation","Sim, aceitamos Pix. Se quiser fazer um pedido, é só me dizer o que deseja.")));
@@ -486,6 +487,7 @@ test("fulfillment and customer name are asked in separate turns",async()=>{
  const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"",address:"",zone:"",method:"",mode:"",phase:"collect",awaiting:"",offered:true};
  const result=await cartTurn(seed(),stored,"Quero uma pizza grande de calabresa",settings,env,async()=>response(turn("conversation","Perfeito! Vai ser entrega, retirada ou consumo no local? E qual seu nome?")));
  assert.equal(result.rule,"deterministic_single_slot_prompt");
- assert.match(result.reply,/entrega.*retirada.*consumo no local/i);
+ assert.match(result.reply,/como você prefere receber/i);
+ assert.match(result.reply,/entregar|retirar|comer aqui/i);
  assert.doesNotMatch(result.reply,/nome/i);
 });

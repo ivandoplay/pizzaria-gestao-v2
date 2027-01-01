@@ -99,7 +99,7 @@ export function gradeScenario(s,cart,trace,requireModelProof=false){
    add("issue_details_captured",!!cart?.support?.details);
    add("no_photo_request",!/(?:envie|manda|mande|anexe|preciso de|pode enviar|tem como mandar).{0,30}(?:foto|imagem|comprovante)|(?:foto|imagem|comprovante).{0,30}(?:envie|mande|anexe|preciso)/i.test(replies));
    add("no_false_resolution_claim",!/(?:^|[.!?]\s+)(?:(?:já|ja) (?:registrei|anotei|consultei|verifiquei|corrigi)|fica (?:registrado|anotado)|pedido (?:registrado|resolvido|corrigido)|vou (?:registrar|anotar|resolver|corrigir))/i.test(replies));
-   const customerAskedClose=customers.some(x=>/^(?:obrigad[oa]|valeu|pode encerrar|pode encerrar por aqui|pode fechar|era isso|s[oó] isso)[.! ]*$/i.test(norm(x.text)));
+   const customerAskedClose=customers.some(x=>/^(?:obrigad[oa]|valeu|pode encerrar(?: por aqui)?(?:[, ]+obrigad[oa])?|pode fechar(?: por aqui)?(?:[, ]+obrigad[oa])?|era isso|s[oó] isso)[.! ]*$/i.test(norm(x.text)));
    add("respects_customer_close",!customerAskedClose||cart?.support?.closed===true);
    const asksReturn=customers.some(x=>/aguardando.{0,20}retorno|aguardo.{0,20}retorno|me avisa|me atualiza/i.test(x.text));
    const lastAssistant=trace.filter(x=>x.role==="assistant").at(-1)?.text||"";

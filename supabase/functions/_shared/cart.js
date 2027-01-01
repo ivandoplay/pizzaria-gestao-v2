@@ -3004,7 +3004,7 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
   const pay=/^(?:pix|dinheiro|cart[aã]o)(?:,?\s+por favor)?$/i.exec(norm(text).trim());
   if(pay){const method=({pix:"Pix",dinheiro:"Dinheiro",cartao:"Cartão"})[pay[1]];if(next.method!==method){next.method=method;next.pixTiming=method==="Pix"?(next.mode==="pickup"?"pickup":next.mode==="delivery"?"delivery":""):"";next.changeFor=null;changed=true;}}
   if(/\b(?:nao[, ]+obrigad[oa]|sem bebidas?|dispenso bebidas?)\b/i.test(norm(text))&&next.awaiting==="upsell"){next.offered=true;next.pendingDrink=false;next.awaiting="";next.optionsContext=null;delete next.drinkList;changed=true;}
-  if(changed){next.offered=true;next.phase="collect";next.quote=null;next.lastQuestion="";try{return {...finishSelection(state,next),preserveQuestion:true,rule:"deterministic_checkout_slot_capture",fallback:false,provider:null,modelUsed:false};}catch{}}
+  if(changed){next.offered=true;next.phase="collect";next.quote=null;next.lastQuestion="";try{return {...finishSelection(state,next),preserveQuestion:true,rule:(!next.customer&&explicitModes[0]==="dine_in"&&norm(text).includes("obrigado"))?"deterministic_fulfillment_clause_capture":"deterministic_checkout_slot_capture",fallback:false,provider:null,modelUsed:false};}catch{}}
  }
  const history=Array.isArray(settings.history)?settings.history:[];
  const priorUser=[...history].reverse().find(x=>x?.role==="user"||x?.role==="customer");

@@ -2136,6 +2136,27 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
    return {cart,reply:answer,preserveQuestion:!!cart.pendingPizza,rule:known.length?"deterministic_size_information":"deterministic_size_information_unknown",fallback:false,provider:null,modelUsed:false};
   }
 
+  // Resolve clear half-and-half requests locally, including when another item is
+  // already in the cart or the customer repeats a request after a transient failure.
+  if(explicitPurchaseCue&&halfAndHalf&&cart.phase!=="confirmed"&&!asksSlices){
+   const flavors=state.products.filter(p=>available(p)&&p.category==="Pizza"&&mentioned(p,rawOrderText,state))
+    .map(p=>({p,at:normalizedOrderText.indexOf(norm(p.name))})).filter(x=>x.at>=0).sort((a,b)=>a.at-b.at);
+   const sizes=sizeOf(state,rawOrderText);
+   if(flavors.length===2&&sizes.length===1){
+    const item={product:flavors[0].p.id,qty:1,size:sizes[0].code,flavors:flavors.map(x=>x.p.id),extras:[],note:""};
+    try{
+     catalogItem(state,item);
+     const samePizza=x=>x.size===item.size&&x.flavors?.length===2&&item.flavors.every(id=>x.flavors.includes(id));
+     if(cart.items.some(samePizza)){
+      const existing=finishSelection(state,cart,"Essa pizza meio a meio já está no seu pedido.");
+      return {...existing,rule:"deterministic_half_and_half_already_present",fallback:false,provider:null,modelUsed:false};
+     }
+     const next={...cart,items:[...cart.items,item],phase:"collect",quote:null,awaiting:"",lastQuestion:"",pendingPizza:false,selectedSize:"",offered:cart.items.length?true:cart.offered};
+     return {...finishSelection(state,next,"Anotei sua pizza meio a meio: "+flavors.map(x=>x.p.name).join(" + ")+"."),
+      rule:"deterministic_half_and_half_capture",fallback:false,provider:null,modelUsed:false};
+    }catch{/* Invalid combinations continue through the validated planner. */}
+   }
+  }
   // For pickup and dine-in, "pago lá mesmo" describes payment timing, not a
  // payment method. Keep method empty and advance to the server-calculated review.
  if(onsite(cart)&&cart.items.length&&cart.customer&&/^(?:pago (?:la|lá|ai|aí) mesmo|vou pagar (?:la|lá|ai|aí)|pagamento (?:no estabelecimento|na retirada|no balcao|no balc[aã]o)|pago no estabelecimento|pago na retirada|pago no balcao|pago no balc[aã]o|pago quando (?:buscar|retirar))(?:[, ]+(?:ta bom|ok|beleza|certo))?[.! ]*$/i.test(norm(text).replace(/[.!]+$/,"").trim())){
@@ -2319,7 +2340,8 @@ const unqualifiedCoca=/\bcoca(?:[ -]?cola)?\b/.test(norm(text))&&!/\b(?:350\s*ml
   if(missingPizzaMention&&cart.phase!=="confirmed"){
    const rawMissing=String(text||"");
    const pizzaAt=rawMissing.toLowerCase().indexOf("pizza");
-   const missingRequest=pizzaAt>=0?pizzaRequest(state,rawMissing.slice(pizzaAt)):null;
+   const missingText=pizzaAt>=0?rawMissing.slice(pizzaAt).replace(/\\b(?:no resumo|no pedido|no carrinho)\\b.*$/i,"").trim(): "";
+   const missingRequest=missingText?pizzaRequest(state,missingText):null;
    if(missingRequest?.item?.size&&missingRequest.item.flavors?.length>=1){
     const signature=x=>JSON.stringify([...(x.flavors||[])].sort())+":"+x.size;
     const duplicate=cart.items.some(x=>signature(x)===signature(missingRequest.item));

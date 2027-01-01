@@ -2206,8 +2206,10 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  // Checkout data is parsed locally before the conversational model. This keeps
  // names, addresses, neighborhoods and payment preferences tied to the real cart
  // state instead of trusting a natural-language claim that they were saved.
+ const asksDrinkOptions=/\b(?:tem|quais|que)\s+(?:bebidas?|refrigerantes?|cocas?)\b|\bquais\s+(?:opcoes|opções)\s+(?:de )?(?:bebidas?|refrigerantes?)\b|\bquais\s+op[cç][oõ]es\b/i.test(norm(text))&&/\b(?:bebida|refrigerante|coca|refri)\b/i.test(norm(text));
+const unqualifiedCoca=/\bcoca(?:[ -]?cola)?\b/.test(norm(text))&&!/\b(?:350\s*ml|2\s*l|2\s*litros?|dois\s*litros?|r\$\s*\d|\d+(?:[,.]\d{1,2})?\s*reais?)\b/.test(norm(text));
  const checkoutDataLike=/\b(?:meu nome|me chamo|nome e|nome é|rua|avenida|travessa|bairro|centro|pix|dinheiro|cart[aã]o|pagamento|pago|pagarei|endereco|endereço)\b/i.test(String(text||""));
- if(cart.items.length&&checkoutDataLike){
+ if(cart.items.length&&checkoutDataLike&&!asksDrinkOptions&&!unqualifiedCoca){
   const before=JSON.stringify({customer:cart.customer,address:cart.address,zone:cart.zone,method:cart.method,mode:cart.mode,changeFor:cart.changeFor,items:cart.items,phase:cart.phase});
   try{
    const local=await cartTurnInternal(state,cart,text,{...settings,agent_ops:false,ai_policy:{...(settings.ai_policy||{}),semantic:false},customerMemory:null,syntheticMemory:false},env,async()=>{throw Error("LOCAL_CHECKOUT_CAPTURE_ONLY")});
@@ -2269,8 +2271,6 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  }
  // Asking for beverage options creates a grounded pending choice instead of relying
  // on the model to remember that it just presented a list.
- const asksDrinkOptions=/\b(?:tem|quais|que)\s+(?:bebidas?|refrigerantes?|cocas?)\b|\bquais\s+(?:opcoes|opções)\s+(?:de )?(?:bebidas?|refrigerantes?)\b|\bquais\s+op[cç][oõ]es\b/i.test(norm(text))&&/\b(?:bebida|refrigerante|coca|refri)\b/i.test(norm(text));
- const unqualifiedCoca=/\bcoca(?:[ -]?cola)?\b/.test(norm(text))&&!/\b(?:350\s*ml|2\s*l|2\s*litros?|dois\s*litros?|r\$\s*\d|\d+(?:[,.]\d{1,2})?\s*reais?)\b/.test(norm(text));
  if(cart.phase!=="confirmed"&&(asksDrinkOptions||unqualifiedCoca)){
   const rawDrinkContext=String(text||"");
   const directPayment=/\b(pix|dinheiro|cart[aã]o)\s+na\s+(entrega|retirada)\b/i.exec(rawDrinkContext);

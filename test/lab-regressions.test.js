@@ -379,10 +379,23 @@ test("info: agradecimento não encerra mensagem que ainda contém uma pergunta",
  assert.match(result.reply,/Pix/i);
 });
 
-test("provider outage: tenta recuperação local antes de devolver erro ao cliente",async()=>{
+
+
+
+test("dine_in_compound: captura pizza completa e consumo no local sem depender do modelo",async()=>{
  const state=seed();
- const result=await cartTurnAi(state,null,"Quero uma Coca-Cola de 2 litros.",{provider:"kilo",agent_ops:true,test_mode:true,history:[]},{KILO_API_KEY:"test",KILO_MODEL:"kilo-auto/free"},async()=>{throw new Error("simulated provider outage")});
- assert.notEqual(result.rule,"ai_provider_unavailable");
- assert.ok(result.cart.items.some(item=>item.product===10),JSON.stringify({rule:result.rule,reply:result.reply,cart:result.cart}));
+ const result=await cartTurnAi(state,null,"Quero uma pizza grande de calabresa e quero comer no local.",{provider:"kilo",test_mode:true,history:[]},{});
+ assert.equal(result.cart.items.length,1);
+ assert.equal(result.cart.items[0].product,1);
+ assert.equal(result.cart.items[0].size,"G");
+ assert.equal(result.cart.mode,"dine_in");
+ assert.equal(result.rule,"deterministic_explicit_pizza_capture");
 });
 
+test("drink_only: captura Coca-Cola 2 L explicitamente solicitada sem depender do modelo",async()=>{
+ const state=seed();
+ const result=await cartTurnAi(state,null,"Quero uma Coca-Cola de 2 litros.",{provider:"kilo",test_mode:true,history:[]},{});
+ assert.equal(result.cart.items.length,1);
+ assert.equal(result.cart.items[0].product,10);
+ assert.equal(result.rule,"deterministic_explicit_drink_capture");
+});

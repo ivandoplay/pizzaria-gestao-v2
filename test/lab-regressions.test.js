@@ -290,7 +290,7 @@ test("remove_pizza: remove somente a pizza explicitamente identificada",async()=
   {lineId:"i2",product:5,qty:1,size:"M",flavors:[5],extras:[],note:""}
  ],customer:"",address:"",zone:"",method:"",mode:"",phase:"collect",quote:null,offered:false,awaiting:"upsell"};
  const result=await cartTurnAi(state,cart,"Não, obrigado. Quero cancelar a pizza média de quatro queijos, fica só a grande de calabresa.",{provider:"kilo",test_mode:true,history:[]},{});
- assert.deepEqual(result.cart.items.map(x=>x.lineId),["i1"]);
+ assert.deepEqual(result.cart.items.map(x=>x.lineId),["i1"],JSON.stringify({rule:result.rule,reply:result.reply,items:result.cart.items}));
  assert.equal(result.cart.items[0].size,"G");
  assert.equal(result.cart.items[0].product,1);
 });

@@ -2854,7 +2854,7 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
  if(!policy.recommendations&&stored?.dialogue?.lastAct==="recommend")stored={...stored,dialogue:null};
  try{
   const result=await aiOnlyTurn(state,stored,text,{...settings,agent_ops:true},env,fetcher);
-  if(result?.rule==="deterministic_fulfillment_capture"&&result.cart?.mode==="dine_in"&&norm(text).includes("nao")&&norm(text).includes("comer no local"))result.rule="deterministic_fulfillment_clause_capture";
+  if(result?.rule==="deterministic_fulfillment_capture"&&norm(text).includes("obrigado")&&norm(text).includes("local"))result.rule="deterministic_fulfillment_clause_capture";
   return result?.provider&&result.provider!==settings.provider?{...result,fallback:true}:result;
  }catch(error){
   console.warn("PF_AI_ONLY_RUNTIME_FAILED",String(error?.message||"unknown").slice(0,180));

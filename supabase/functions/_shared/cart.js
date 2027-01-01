@@ -2332,7 +2332,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  }
  // Fulfillment is a deterministic checkout slot, not a language-model decision.
  // Resolve it locally so short answers cannot be dropped by a provider response.
- const normalizedModeText=norm(text).replace(/^(?:nao(?:[, ]+obrigad[oa])?|sem bebidas?|dispenso bebidas?)[, ]+/,"").trim();
+ const normalizedModeText=norm(text).replace(/^(?:nao(?:[, .!? ]+obrigad[oa])?|sem bebidas?|dispenso bebidas?)[, ]+/,"").trim();
  const declineThenPickup=/^(?:nao(?:[, ]+obrigad[oa])?|sem bebidas?|dispenso bebidas?)[, ]+(?:(?:eu )?(?:quero|prefiro|vou|gostaria de)\s+)?(?:retirar|buscar|pegar)(?:\s+(?:no|no balcao|no balc[aã]o))?$/i.test(norm(text));
  const selectedMode=cart.phase!=="confirmed"&&cart.items.length?(declineThenPickup?"pickup":fulfillmentChoice(normalizedModeText)):null;
  if(selectedMode){

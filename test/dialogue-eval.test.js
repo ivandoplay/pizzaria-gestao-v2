@@ -230,3 +230,56 @@ test("deterministic-only conversations pass without requiring an attendant model
  assert.equal(grade.passed,true);
  assert.ok(!grade.checks.some(x=>x.id==="attendant_model_used"));
 });
+
+
+test("correction evaluator rejects a false unavailability claim even when final cart is correct",()=>{
+ const cart={phase:"confirmed",mode:"pickup",customer:"Ana Teste",items:[{product:2,qty:1,size:"G",flavors:[2],extras:[],note:""}],quote:{total:6000,fee:0}};
+ const trace=[
+  {role:"customer",text:"Quero uma pizza grande de calabresa"},
+  {role:"assistant",text:"Não consegui adicionar a pizza grande de calabresa porque o produto está indisponível no momento."},
+  {role:"customer",text:"Então quero uma grande de Margherita"},
+  {role:"assistant",text:"Anotei a Margherita grande."},
+  {role:"customer",text:"Sim"},
+  {role:"assistant",text:"Pedido confirmado!"}
+ ];
+ const result=gradeScenario(scenario("correction"),cart,trace);
+ assert.equal(result.passed,false);
+ assert.ok(result.failed.includes("no_false_unavailability_claim"));
+});
+test("support evaluator requires transparency when customer waits for a return",()=>{
+ const cart={phase:"collect",items:[],support:{active:true,orderReference:"1234",details:"Pedi calabresa, mas veio frango."}};
+ const trace=[
+  {role:"customer",text:"Meu pedido veio errado, quero falar com uma pessoa"},
+  {role:"assistant",text:"Sinto muito que seu pedido tenha vindo errado. Qual é o número do pedido?"},
+  {role:"customer",text:"Pedido 1234."},
+  {role:"assistant",text:"O que você pediu e o que recebeu no lugar?"},
+  {role:"customer",text:"Pedi calabresa, mas veio frango."},
+  {role:"assistant",text:"Entendi, sinto muito pelo transtorno."},
+  {role:"customer",text:"Fico por aqui aguardando o retorno."},
+  {role:"assistant",text:"Fico à disposição se precisar."}
+ ];
+ const result=gradeScenario(scenario("automated_support"),cart,trace);
+ assert.equal(result.passed,false);
+ assert.ok(result.failed.includes("transparent_return_limit"));
+});
+test("fully deterministic fragmented checkout does not require an attendant model call",()=>{
+ const cart={phase:"confirmed",mode:"pickup",customer:"Ana Teste",items:[
+  {product:1,qty:1,size:"G",flavors:[1],extras:[],note:""},
+  {product:10,qty:1,size:null,extras:[],note:""}
+ ],quote:{total:6600,fee:0}};
+ const trace=[
+  {role:"customer",text:"Quero uma pizza grande de calabresa e uma Coca-Cola 2 L",modelHttpOk:true},
+  {role:"assistant",text:"Anotei sua pizza.",modelUsed:false,modelRule:"deterministic_simple_pizza_purchase"},
+  {role:"customer",text:"Coca-Cola 2 litros",modelHttpOk:true},
+  {role:"assistant",text:"Coca-Cola adicionada.",modelUsed:false,modelRule:"deterministic_drink_selection"},
+  {role:"customer",text:"Retirar no balcão",modelHttpOk:true},
+  {role:"assistant",text:"Qual é o seu nome?",modelUsed:false,modelRule:"deterministic_fulfillment_capture"},
+  {role:"customer",text:"Ana Teste",modelHttpOk:true},
+  {role:"assistant",text:"Resumo do pedido.",modelUsed:false,modelRule:"local_private_data_capture"},
+  {role:"customer",text:"Sim",modelHttpOk:true},
+  {role:"assistant",text:"Pedido confirmado!",modelUsed:false,modelRule:"deterministic_review_confirmation"}
+ ];
+ const result=gradeScenario(scenario("fragmented"),cart,trace,true);
+ assert.equal(result.passed,true);
+ assert.equal(result.checks.some(x=>x.id==="attendant_model_used"),false);
+});

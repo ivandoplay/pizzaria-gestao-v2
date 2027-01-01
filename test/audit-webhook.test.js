@@ -59,7 +59,7 @@ test("audit 17: explicit request for a person still receives automated help, by 
   seen=[];finished=[];claimed=false;
   payload={id:"support",jid:"00000000000@s.whatsapp.net",name:"Synthetic",text:audio?"":"Meu pedido veio errado, quero falar com alguém",audio,raw:{key:{id:"support"}},instance:"pizzaflow"};
   const res=await request(event("support",payload.text,audio));assert.equal(res.status,200);
-  assert.equal(finished.length,1);assert.equal(finished[0].handoff,undefined);assert.match(finished[0].reply,/item veio diferente|verificar/i);assert.doesNotMatch(finished[0].reply,/chamar|equipe|humano/i);
+  assert.equal(finished.length,1);assert.equal(finished[0].handoff,undefined);assert.match(finished[0].reply,/item veio diferente|entender o que aconteceu|orientar por aqui/i);assert.doesNotMatch(finished[0].reply,/chamar|equipe|humano/i);
  }
 });
 

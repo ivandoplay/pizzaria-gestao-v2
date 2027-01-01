@@ -226,8 +226,8 @@ test("payment details produce the server-calculated review without another model
  const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"",lineId:"i1"}],customer:"Ivan",address:"Avenida Manoel Divino 174",zone:"Centro",method:"",mode:"delivery",phase:"collect",quote:null,awaiting:"method",offered:true};
  const fetcher=async()=>{calls++;return response(turn("checkout","",[{name:"checkout.set_details",arguments:{fields:{method:"Pix"},evidence:"Pix"}}]));};
  const result=await cartTurn(state,stored,"Pix",settings,env,fetcher);
- assert.equal(calls,1);
- assert.equal(result.rule,"ai_only_checkout_review");
+ assert.equal(calls,0);
+ assert.equal(result.rule,"deterministic_checkout_data_capture");
  assert.equal(result.cart.phase,"review");
  assert.equal(result.cart.awaiting,"review");
  assert.match(result.reply,/Resumo do pedido/i);

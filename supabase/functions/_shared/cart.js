@@ -2186,9 +2186,9 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  }
  // A customer can correct the delivery number after initially saying the address has no number.
  if(cart.phase!=="confirmed"&&cart.mode==="delivery"&&cart.address){
-  const correction=/^(?:o\\s+)?(?:numero|n[º°.]?)\\s*(?:e|é|:)?\\s*(\\d+[a-z]?)$/i.exec(norm(text).trim());
+  const correction=/^(?:o\s+)?(?:numero|n[º°.]?)\s*(?:e|é|:)?\s*(\d+[a-z]?)$/i.exec(norm(text).trim());
   if(correction){
-   cart.address=String(cart.address).replace(/\\s*,?\\s*(?:s\\/n|sem numero|nao tem numero|nao possui numero|nao ha numero).*$/i,"").replace(/(?:,\\s*\\d+[a-z]?)$/i,"").trim()+", "+correction[1];
+   cart.address=String(cart.address).replace(/\s*,?\s*(?:s\/n|sem numero|nao tem numero|nao possui numero|nao ha numero).*$/i,"").replace(/(?:,\s*\d+[a-z]?)$/i,"").trim()+", "+correction[1];
    const outstanding=missing(state,cart);
    if(outstanding){cart.awaiting=awaitingKeyFromPrompt(outstanding);cart.lastQuestion=conciseMissingPrompt(state,cart)||outstanding;return {cart,reply:cart.lastQuestion,preserveQuestion:true,rule:"deterministic_delivery_number_correction",fallback:false,provider:null,modelUsed:false};}
    try{cart.quote=quote(state,cart);cart.phase="review";cart.awaiting="review";return {cart,reply:render(cart.quote,cart),preserveQuestion:true,rule:"deterministic_delivery_number_correction",fallback:false,provider:null,modelUsed:false};}catch{}

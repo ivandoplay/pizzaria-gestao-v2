@@ -70,7 +70,12 @@ export function context(state,conversation){return {catalog:state.products.filte
 export async function httpJson(url,body,headers={},fetcher=fetch,timeoutMs=35000){
  const timeout=Number.isFinite(Number(timeoutMs))?Math.max(1,Math.min(90000,Number(timeoutMs))):35000;
  const res=await fetcher(url,{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(body),signal:AbortSignal.timeout(timeout),redirect:"error"});
- if(!res.ok)throw Error("Provedor HTTP "+res.status);
+ if(!res.ok){
+  const error=Error("Provedor HTTP "+res.status);
+  error.status=res.status;
+  error.retryAfter=res.headers?.get?.("retry-after")||null;
+  throw error;
+ }
  return res.json();
 }
 export function parseModelObject(value){

@@ -400,7 +400,7 @@ function compoundCheckout(state,original,raw){
  try{
   for(let i=0;i<parts.length;i++){
    const p=parts[i],t=norm(p).replace(/^(?:e|entao)\s+/,"").trim();
-   if(/^(?:por favor|obrigad[oa]|pfv|mesmo|uma? unidade|1 unidade)$/.test(t))continue;
+   if(/^(?:por favor|obrigad[oa]|pfv|mesmo|uma? unidade|1 unidade|uma? unidade|1 unidade)$/.test(t))continue;
    if(/^(?:nao quero bebidas?|sem bebidas?|dispenso bebidas?|nao precis[oa] de bebidas?|nao obrigad[oa]|(?:so|somente) (?:a pizza|isso)(?: mesmo)?)$/.test(t)||(t==="nao"&&original.awaiting==="upsell")){if(t==="nao obrigad[oa]"&&original.awaiting!=="upsell"&&!original.drinkList&&!original.pendingDrink&&!seen.has("pizza"))return null;set("offered",true);next.pendingDrink=false;delete next.drinkList;next.optionsContext=null;continue;}
    const selectedMode=fulfillmentChoice(t);if(selectedMode){set("mode",selectedMode);continue;}
    const street=/\b(?:rua|r\.|avenida|av\.|travessa|alameda|estrada|rodovia|praca)\s+[^,.;!?]+(?:,\s*(?:n(?:[º°.]|umero)?\s*)?\d+[a-z]?)?/i.exec(p);
@@ -613,7 +613,7 @@ function adjustPizza(state,c,target,action){
 // Only invoked in a live, displayed beverage selection. No global fuzzy purchases.
 function beverageReference(text){
  let t=norm(text).replace(/[.!?]+$/,"").trim();
- t=t.replace(/\\b(?:para|pra)\\s+(?:retirar|retirada|entregar|entrega|buscar|comer no local)\\b.*$/,"").replace(/\\b(?:meu nome|nome)\\s*(?:e|é|:)?\\s+.*$/,"").trim();
+ t=t.replace(/\b(?:para|pra)\s+(?:retirar|retirada|entregar|entrega|buscar|comer no local)\b.*$/,"").replace(/\b(?:meu nome|nome)\s*(?:e|é|:)?\s+.*$/,"").trim();
  // "a mais barata" is a qualifier for an already explicit volume, not a second choice.
  t=t.replace(/(?:,\s*)?(?:(?:e|que\s+e|é|que\s+é)\s+)?(?:a\s+)?mais\s+barata(?:\s+ne)?$/,"").trim();
  t=t.replace(/^(?:vou levar|vou ficar com|fico com|vou de)\s+/,"quero ");

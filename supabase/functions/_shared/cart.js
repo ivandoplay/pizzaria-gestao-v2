@@ -2063,6 +2063,13 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   ? {...empty(),phase:"confirmed",...(stored.orderId!=null?{orderId:stored.orderId}:{})}
   : stored&&Array.isArray(stored.items)?{...empty(),...JSON.parse(JSON.stringify(stored))}:empty();
  if(settings.upsell===false)cart.offered=true;
+ // A bare acknowledgement after a completed farewell is not a new checkout
+ // instruction. Do not reopen the cart or repeat the same operational question.
+ const previousGoodbye=/\b(?:obrigado pelo contato|se precisar de algo mais.{0,30}chamar|pode encerrar por aqui mesmo)\b/i.test(norm(cart.lastReply||""));
+ const shortAcknowledgement=/^(?:sim|ok|certo|beleza|obrigad[oa]|valeu|ta bom|tudo bem)[.! ]*$/i.test(norm(text));
+ if(previousGoodbye&&shortAcknowledgement){
+  return {cart,reply:"Por nada! Quando precisar, é só chamar.",preserveQuestion:true,rule:"deterministic_after_goodbye_acknowledgement",fallback:false,provider:null,modelUsed:false};
+ }
  if(!cart.mode&&(cart.address||cart.zone))cart.mode="delivery";
  // Clear stale pending-pizza flags only when checkout has moved beyond the
  // size/flavor slot and every pizza already stored has a valid size.

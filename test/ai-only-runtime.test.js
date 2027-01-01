@@ -736,6 +736,7 @@ test("compound checkout ignores a greeting question and confirms repeated pizza 
  const first="Oi, tudo bem? Quero pedir uma pizza grande de calabresa para retirar, nome Ana Teste. Pode confirmar só a pizza grande?";
  const captured=await cartTurn(state,stored,first,settings,env,async()=>{throw new Error("compound checkout should be deterministic")});
  assert.equal(captured.cart.mode,"pickup");
+ assert.equal(captured.cart.items[0].size,"G");
  assert.equal(captured.cart.customer,"Ana Teste");
  assert.equal(captured.cart.phase,"review");
  assert.equal(captured.cart.quote.fee,0);

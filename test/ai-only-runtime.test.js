@@ -706,3 +706,12 @@ test("dine-in clause capture clears stale delivery data and calculates zero fee"
  assert.equal(result.cart.quote.total,result.cart.quote.subtotal);
  assert.match(result.reply,/Consumo no local/);
 });
+
+test("long natural questions about pizza options return the requested size menu",async()=>{
+ const result=await cartTurn(seed(),null,"Oi! Queria saber as opções de pizza grande antes de escolher. Quais tem?",settings,env,async()=>{throw new Error("catalog menu question should be deterministic")});
+ assert.equal(result.rule,"catalog_browse");
+ assert.match(result.reply,/Sabores de pizza.*Grande/i);
+ assert.match(result.reply,/Calabresa/i);
+ assert.match(result.reply,/Portuguesa/i);
+ assert.equal(result.cart.items.length,0);
+});

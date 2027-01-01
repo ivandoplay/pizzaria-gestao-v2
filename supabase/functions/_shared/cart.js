@@ -447,7 +447,7 @@ function compoundCheckout(state,original,raw){
    const sizeText=t.replace(/[.!?,]+$/g,"").replace(/,?\s+por favor$/,"").replace(/^(?:quero|prefiro|pode ser|tamanho)\s+/,"").trim();
    const pending=pendingSize(state,next),size=state.pizzaSizes.find(z=>z.active&&(norm(z.name)===sizeText||norm(z.code)===sizeText));
    if(pending&&size&&!seen.has("size")){const item={...pending,size:size.code};catalogItem(state,item);next.items=next.items.map(x=>x===pending?item:x);seen.add("size");changed=true;continue;}
-   const repeatedPizza=pizzaRequest(state,t);
+   const repeatedPizza=pizzaRequest(state,t.replace(/^(?:quero pedir|quero|vou querer|me ve|me vê|adiciona|adicione)\s+/i,""));
    if(repeatedPizza?.item){
     const target=next.items.find(item=>state.products.find(p=>p.id===item.product)?.category==="Pizza"&&(item.flavors||[item.product]).length===repeatedPizza.item.flavors.length&&(item.flavors||[item.product]).every((id,index)=>id===repeatedPizza.item.flavors[index]));
     if(target){

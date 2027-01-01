@@ -490,7 +490,7 @@ test("a repeated half-and-half request is idempotent when other items are alread
 });
 
 test("a pizza reported missing from a review is added without replacing existing items",async()=>{
- const stored={items:[{product:6,qty:1,size:null,flavors:[],extras:[],note:""}],phase:"review",mode:"delivery",customer:"Jefferson Teste",address:"Rua das Flores 25",zone:"Centro",method:"Pix",offered:true,quote:{subtotal:800,fee:500,total:1300}};
+ const stored={items:[{product:6,qty:1,size:null,note:""}],phase:"review",mode:"delivery",customer:"Jefferson Teste",address:"Rua das Flores 25",zone:"Centro",method:"Pix",pixTiming:"delivery",offered:true,quote:{subtotal:800,fee:500,total:1300}};
  const result=await cartTurn(seed(),stored,"Não, faltou a pizza grande meio a meio calabresa e portuguesa no resumo.",settings,env,async()=>{throw new Error("missing pizza recovery must be local")});
  assert.equal(result.rule,"deterministic_missing_pizza_recovery");
  assert.equal(result.cart.items.length,2);

@@ -96,3 +96,15 @@ test("avaliador reconhece pedido que tenha vindo errado em linguagem natural",()
   const grade=gradeScenario(scenario,{items:[],phase:"collect"},trace,false);
   assert.equal(grade.checks.find(x=>x.id==="acknowledges_issue").ok,true);
 });
+
+test("endereço, bairro e Pix são persistidos no carrinho antes da resposta",async()=>{
+  const state=seed();
+  const cart={items:[{lineId:"i1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"Jefferson Teste",address:"",zone:"",method:"",mode:"delivery",phase:"collect",quote:null,offered:true,awaiting:"address"};
+  const result=await cartTurnAi(state,cart,"Rua das Flores, 25, Centro. Pix na entrega.",{provider:"kilo",agent_ops:true,test_mode:true,upsell:true,history:[]},{KILO_API_KEY:"test",KILO_MODEL:"kilo-auto/free"},async()=>{throw new Error("checkout fields must be captured locally")});
+  assert.match(result.cart.address,/Rua das Flores, 25/i);
+  assert.equal(result.cart.zone,"Centro");
+  assert.equal(result.cart.method,"Pix");
+  assert.equal(result.cart.phase,"review");
+  assert.match(result.reply,/Pix na entrega/i);
+  assert.equal(result.rule,"deterministic_checkout_data_capture");
+});

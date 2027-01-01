@@ -2127,6 +2127,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  // Capture an explicit pizza request before answering a side question (such as
   // slice count). Information requests must never cause the customer's order to be lost.
   const asksSlices=/\b(?:quantos|quantas)\b.{0,40}\b(?:peda[cç]os|fatias)\b/i.test(rawOrderText);
+  let capturedHalfAndHalfLabel="";
   const explicitPurchaseCue=/\b(?:quero|queria|gostaria|vou querer|adiciona|adicione|coloca|coloque|inclui|inclua|pedir|anota|anote)\b/.test(normalizedOrderText);
   const halfAndHalf=/\b(?:meio a meio|metade)\b/.test(normalizedOrderText);
   if(asksSlices&&explicitPurchaseCue&&halfAndHalf&&cart.phase!=="confirmed"){
@@ -2138,7 +2139,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
     try{
      catalogItem(state,item);
      const duplicate=cart.items.some(x=>x.size===item.size&&x.flavors?.length===2&&item.flavors.every(id=>x.flavors.includes(id)));
-     if(!duplicate)cart={...cart,items:[...cart.items,item],phase:"collect",quote:null,awaiting:"",lastQuestion:"",pendingPizza:false,selectedSize:""};
+     if(!duplicate){cart={...cart,items:[...cart.items,item],phase:"collect",quote:null,awaiting:"",lastQuestion:"",pendingPizza:false,selectedSize:""};capturedHalfAndHalfLabel=flavors.map(x=>x.p.name).join(" e ");}
     }catch{/* Keep the request for the validated planner if catalog validation fails. */}
    }
   }
@@ -2152,7 +2153,8 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
     ?(known.length===1?"A pizza "+known[0].name.toLowerCase()+" tem "+known[0].slices+" pedaços.":known.map(z=>z.name+": "+z.slices+" pedaços").join("\n"))
     :"Não tenho essa informação cadastrada sobre quantos pedaços tem "+label+".";
    if(cart.items.length){
-    const next=finishSelection(state,cart,"");
+    const acknowledgement=capturedHalfAndHalfLabel?"Anotei sua pizza meio a meio de "+capturedHalfAndHalfLabel+".":"";
+    const next=finishSelection(state,cart,acknowledgement);
     return {...next,reply:[answer,next.reply].filter(Boolean).join("\n\n"),preserveQuestion:true,rule:known.length?"deterministic_size_information_with_order":"deterministic_size_information_unknown_with_order",fallback:false,provider:null,modelUsed:false};
    }
    return {cart,reply:answer,preserveQuestion:!!cart.pendingPizza,rule:known.length?"deterministic_size_information":"deterministic_size_information_unknown",fallback:false,provider:null,modelUsed:false};
@@ -2246,15 +2248,15 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   support.awaiting="resolution";cart.support=support;
   const supportSettings={...settings,instructions:String(settings.instructions||"")+"\nSUPORTE DE PEDIDO: o cliente já informou o número e descreveu a divergência. Não solicite foto, comprovante ou transferência humana. Não afirme que consultou, registrou ou resolveu algo. Reconheça o relato, seja transparente sobre limitações e faça no máximo uma pergunta útil, se realmente necessária."};
   let supportDecision=null;
-  try{supportDecision=await interpretTurn(state,cart,text,supportSettings,env,fetcher);}catch{}
+  try{supportDecision=await interpretTurn(state,cart,text,supportSettings,env,fetcher,entry=>console.log("PF_SUPPORT_MODEL_DECISION",JSON.stringify({provider:entry.provider||null,accepted:entry.accepted===true,intent:entry.intent||null,reason:entry.reason||null,attempt:entry.attempt||null,durationMs:entry.durationMs||null})));}catch(error){console.warn("PF_SUPPORT_MODEL_ERROR",JSON.stringify({name:error?.name||"Error"}));}
   const candidate=supportDecision&&!supportDecision.actions?.length?String(supportDecision.reply||"").trim():"";
   const unsafe=/\b(?:foto|comprovante|transferir|encaminhar|chamar (?:um |uma )?atendente|reembolso|reembolsar|reenviar|reenvio|trocar gratuitamente|já registrei|ja registrei|já anotei|ja anotei|pedido registrado|já verifiquei|ja verifiquei|já consultei|ja consultei|já corrigi|ja corrigi|fica (?:registrado|anotado)|vou (?:registrar|anotar|verificar|resolver|corrigir)|novo pedido|fazer (?:um )?pedido|anotar (?:um )?pedido)\b/i.test(norm(candidate));
   const repeatsKnownReference=/\b(?:qual (?:e|é) (?:o )?numero|informe (?:o )?numero|me diga (?:o )?numero|qual (?:o )?codigo)\b.{0,35}\bpedido\b/i.test(norm(candidate));
   const repeatsKnownDetails=/\b(?:o que (?:voce )?pediu|o que recebeu|o que chegou|qual foi a divergencia)\b/i.test(norm(candidate));
   const asksAddress=/\b(?:endereco completo|qual (?:e|é) (?:o )?endereco|informe (?:o )?endereco|me passe (?:o )?endereco)\b/i.test(norm(candidate));
   const copiesCustomerText=raw.length>45&&norm(candidate).includes(norm(raw).slice(0,45));
-  const issueSummary=String(support.details||"um item").replace(/^(?:eu\s+)?(?:pedi|solicitei|comprei|queria|era)\s+/i,"Você informou que pediu ");
-  const reply=candidate&&!unsafe&&!repeatsKnownReference&&!repeatsKnownDetails&&!asksAddress&&!copiesCustomerText&&candidate.length<=700?candidate:"Entendi: no pedido "+support.orderReference+", "+issueSummary+". Sinto muito pelo transtorno. Não consigo consultar o registro nem executar uma correção por aqui, então não vou afirmar que o pedido já foi verificado ou resolvido.";
+  const issueSummary=String(support.details||"um item").replace(/^(?:eu\s+)?pedi\s+/i,"Você pediu ").replace(/\bveio\b/i,"recebeu");
+  const reply=candidate&&!unsafe&&!repeatsKnownReference&&!repeatsKnownDetails&&!asksAddress&&!copiesCustomerText&&candidate.length<=700?candidate:"Entendi. "+issueSummary+" no pedido "+support.orderReference+". Sinto muito pelo transtorno. Não consigo consultar o registro nem executar uma correção por aqui, então não vou afirmar que já foi verificado ou resolvido.";
   return {cart,reply,preserveQuestion:true,rule:"ai_only_order_support",fallback:false,provider:supportDecision?.provider||null,modelUsed:!!supportDecision?.provider};
  }
  // Resolve a pending drink and an explicit pizza/checkout request as one

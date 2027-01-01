@@ -82,7 +82,7 @@ export function gradeScenario(s,cart,trace,requireModelProof=false){
   case "delivery_context":
    add("confirmed",confirmed);add("delivery",cart?.mode==="delivery");add("name",norm(cart?.customer)==="jefferson teste");add("payment",cart?.method==="Pix");add("address",/rua das flores[,]?\s+25/i.test(cart?.address||"")&&norm(cart?.zone)==="centro");
    add("exact_items",items.length===2&&items.some(x=>x.size==="G"&&x.qty===1&&x.flavors?.length===2&&x.flavors.includes(1)&&x.flavors.includes(4))&&items.some(x=>x.product===10&&x.qty===1));
-   add("drink_price_exercised",customers.some(x=>/18(?:[,.]00)?\s*(?:reais|r\$)?\b/i.test(x.text)&&/coca|18\s*reais/i.test(x.text)));break;
+   add("drink_price_exercised",customers.some(x=>/18(?:[,.]00)?\s*(?:reais|r\$)?\b/i.test(x.text)&&/coca|18\s*reais/i.test(x.text)));add("menu_answer",trace.some(x=>x.role==="assistant"&&/Sabores de pizza.*Grande|Calabresa.*Portuguesa/i.test(x.text)));break;
   case "dine_in":
    add("confirmed",confirmed);add("dine_in",cart?.mode==="dine_in");add("name",norm(cart?.customer)==="ana teste");add("exact_items",items.length===1&&pizza(1,"G"));add("payment_not_required",!replies.includes("Como prefere pagar:")&&!replies.includes("Você prefere pagar com"));add("no_delivery_fee",cart?.quote?.fee===0);add("no_address",!cart?.address&&!cart?.zone);break;
   case "checkout":case "context":case "drink":case "correction":case "fragmented":case "compound":case "interruption":

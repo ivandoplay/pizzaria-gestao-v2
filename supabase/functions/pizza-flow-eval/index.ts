@@ -94,16 +94,18 @@ Deno.serve(async req=>{
   // An upstream model failure is not a malformed client request. Expose only
   // the allowlisted status, never the provider body, credentials or prompt.
   const message=String(e?.message||"");
-  const provider=/^Provedor HTTP ([1-5]\\d{2})$/.exec(message);
+  const provider=/^Provedor HTTP ([1-5]\d{2})$/.exec(message);
   const model=/^(MODEL_(?:LENGTH|EMPTY|JSON|SCHEMA))$/.exec(message);
   const timeout=["TimeoutError","AbortError"].includes(e?.name);
-  if(e?.evalCalls&&provider){
+  const calls=e?.evalCalls||{customer:0,attendant:0};
+  if(provider){
    const status=Number(provider[1]);
-   return json({error:"Provedor do cliente virtual retornou HTTP "+status+".",errorCode:"PROVIDER_HTTP_"+status,providerStatus:status,providerRole:"customer",calls:e.evalCalls},status===429?429:502,true);
+   return json({error:"Provedor do cliente virtual retornou HTTP "+status+".",errorCode:"PROVIDER_HTTP_"+status,providerStatus:status,providerRole:"customer",calls},status===429?429:502,true);
   }
-  if(e?.evalCalls&&model)return json({error:"O cliente virtual recebeu uma resposta inválida do provedor.",errorCode:model[1],providerRole:"customer",calls:e.evalCalls},502,true);
-  if(e?.evalCalls&&timeout)return json({error:"Tempo esgotado ao consultar o provedor do cliente virtual.",errorCode:"CUSTOMER_PROVIDER_TIMEOUT",providerRole:"customer",calls:e.evalCalls},504,true);
-  return json({error:e.status===401?"Sessão inválida":e.status===403?"Acesso negado":"Falha interna no laboratório.",errorCode:e.status===401?"UNAUTHORIZED":e.status===403?"FORBIDDEN":"LAB_RUNTIME"},e.status===401?401:e.status===403?403:500,true)
+  if(model)return json({error:"O cliente virtual recebeu uma resposta inválida do provedor.",errorCode:model[1],providerRole:"customer",calls},502,true);
+  if(timeout)return json({error:"Tempo esgotado ao consultar o provedor do cliente virtual.",errorCode:"CUSTOMER_PROVIDER_TIMEOUT",providerRole:"customer",calls},504,true);
+  const runtimeType=["TypeError","RangeError","SyntaxError","ReferenceError","URIError"].includes(e?.name)?e.name:"UNKNOWN";
+  return json({error:e.status===401?"Sessão inválida":e.status===403?"Acesso negado":"Falha interna no laboratório.",errorCode:e.status===401?"UNAUTHORIZED":e.status===403?"FORBIDDEN":"LAB_RUNTIME",runtimeType},e.status===401?401:e.status===403?403:500,true)
  }
 });
 

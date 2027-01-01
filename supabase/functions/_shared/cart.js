@@ -442,7 +442,7 @@ function compoundCheckout(state,original,raw){
   if(!changed||!next.items.length)return null;
   if(next.mode!==original.mode&&!seen.has("method")){next.method="";next.pixTiming="";}if(onsite(next)){next.address="";next.zone="";next.changeFor=null;if(next.infoPending?.kind==="deliveryZone")delete next.infoPending;}
   if(next.method!==original.method)next.changeFor=null;
-  if(next.method==="Pix")next.pixTiming="delivery";else next.pixTiming="";
+  if(next.method==="Pix")next.pixTiming=next.mode==="pickup"?"pickup":next.mode==="delivery"?"delivery":"";else next.pixTiming="";
   if(next.mode||next.customer||next.method)next.offered=true;
   next.awaiting="";next.optionsContext=null;
   return finishSelection(state,next,ack.join("\n"));
@@ -2113,6 +2113,25 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   return {cart,reply:"Não tenho essa informação cadastrada sobre quantos pedaços tem "+label+".",preserveQuestion:!!(cart.items.length||cart.pendingPizza),rule:"deterministic_size_information_unknown",fallback:false,provider:null,modelUsed:false};
  }
 
+ // A single, explicit catalog pizza is a safe deterministic mutation. Do not
+ // let a conversational model turn an unambiguous purchase into a generic menu greeting.
+ const simplePizzaCue=/\b(?:quero|queria|gostaria de|vou querer|pode ser|me ve|me manda)\b/i.test(rawOrderText);
+ const simplePizzaOnly=!cart.items.length&&cart.phase!=="confirmed"&&simplePizzaCue&&
+  /\bpizza\b/i.test(rawOrderText)&&!/[?]/.test(rawOrderText)&&
+  !/\b(?:coca|guarana|agua|bebida|refrigerante|adicional|metade|meio a meio|troca|trocar|muda|alterar|sem|nao|não|quanto|preco|preço|valor|cardapio|cardápio)\b/i.test(rawOrderText)&&
+  (rawOrderText.match(/\bpizza\b/gi)||[]).length===1;
+ if(simplePizzaOnly){
+  const parsed=pizzaRequest(state,rawOrderText);
+  if(parsed?.item?.size&&parsed.item.flavors?.length===1){
+   try{
+    catalogItem(state,parsed.item);
+    cart.items=[parsed.item];cart.phase="collect";cart.quote=null;cart.pendingPizza=false;cart.selectedSize="";
+    const next=finishSelection(state,cart,"Anotei "+catalogItem(state,parsed.item).name+".");
+    return {...next,preserveQuestion:true,rule:"deterministic_explicit_pizza_purchase",fallback:false,provider:null,modelUsed:false};
+   }catch{/* Invalid catalog combinations remain with the validated planner. */}
+  }
+ }
+
  const explicitPurchaseCue=/\b(?:quero|queria|gostaria|vou querer|adiciona|adicione|coloca|coloque|inclui|inclua|pedir|anota|anote)\b/.test(normalizedOrderText);
  const halfAndHalf=/\b(?:meio a meio|metade)\b/.test(normalizedOrderText);
  if(!cart.items.length&&cart.phase!=="confirmed"&&explicitPurchaseCue&&halfAndHalf&&!/[?]/.test(rawOrderText)){
@@ -2271,6 +2290,8 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
 const unqualifiedCoca=/\bcoca(?:[ -]?cola)?\b/.test(norm(text))&&!/\b(?:350\s*ml|2\s*l|2\s*litros?|dois\s*litros?|r\$\s*\d|\d+(?:[,.]\d{1,2})?\s*reais?)\b/.test(norm(text));
  const checkoutDataLike=/\b(?:meu nome|me chamo|nome e|nome é|rua|avenida|travessa|bairro|centro|pix|dinheiro|cart[aã]o|pagamento|pago|pagar|pagarei|endereco|endereço)\b/i.test(String(text||""));
  if(cart.items.length&&checkoutDataLike&&!asksDrinkOptions&&!unqualifiedCoca){
+  const compound=compoundCheckout(state,cart,text);
+  if(compound)return {...compound,rule:"deterministic_compound_checkout_capture",fallback:false,provider:null,modelUsed:false};
   const before=JSON.stringify({customer:cart.customer,address:cart.address,zone:cart.zone,method:cart.method,mode:cart.mode,changeFor:cart.changeFor,items:cart.items,phase:cart.phase});
   try{
    const local=await cartTurnInternal(state,cart,text,{...settings,agent_ops:false,ai_policy:{...(settings.ai_policy||{}),semantic:false},customerMemory:null,syntheticMemory:false},env,async()=>{throw Error("LOCAL_CHECKOUT_CAPTURE_ONLY")});

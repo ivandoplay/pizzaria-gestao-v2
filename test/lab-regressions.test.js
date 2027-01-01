@@ -332,3 +332,29 @@ test("remove_pizza: pedido para retirar item já removido não apaga o item rest
  assert.equal(result.cart.items[0].product,1);
 });
 
+
+
+test("two_pizzas: recusa de bebida confirma modalidade e nome sem perder nenhum item",async()=>{
+ const state=seed();
+ const cart={items:[
+  {lineId:"i1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:""},
+  {lineId:"i2",product:5,qty:1,size:"M",flavors:[5],extras:[],note:""}
+ ],customer:"",address:"",zone:"",method:"",mode:"",phase:"collect",quote:null,offered:false,awaiting:"upsell"};
+ const result=await cartTurnAi(state,cart,"Não, obrigado. Quero retirar no balcão, nome Ana Teste. Pode confirmar?",{provider:"kilo",test_mode:true,history:[]},{});
+ assert.equal(result.cart.mode,"pickup");
+ assert.equal(result.cart.customer,"Ana Teste");
+ assert.equal(result.cart.items.length,2);
+ assert.equal(result.cart.quote.total,10600);
+ assert.equal(result.cart.phase,"review");
+});
+
+test("pix: nova pergunta reabre conversa depois do encerramento",async()=>{
+ const state=seed();
+ const settings={provider:"kilo",test_mode:true,history:[]};
+ const closed=await cartTurnAi(state,null,"Valeu, entendi. Pode encerrar por aqui, obrigado.",settings,{});
+ assert.equal(closed.cart.closed,true);
+ const next=await cartTurnAi(state,closed.cart,"Vocês aceitam Pix quando eu retirar?",settings,{});
+ assert.notEqual(next.silent,true);
+ assert.equal(next.cart.closed,undefined);
+});
+

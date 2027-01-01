@@ -318,7 +318,7 @@ test("address_recovery: corrige o número depois de o cliente informar endereço
  const state=seed();
  const cart={items:[{lineId:"i1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"Ana Teste",address:"Rua das Flores",zone:"Centro",method:"Pix",mode:"delivery",phase:"collect",quote:null,offered:true,awaiting:"number"};
  const noNumber=await cartTurnAi(state,cart,"Não tem número ainda, mas é na Rua das Flores, Centro.",{provider:"kilo",test_mode:true,history:[]},{});
- assert.match(noNumber.cart.address,/s\\/n/i);
+ assert.match(noNumber.cart.address,/s\/n/i);
  const corrected=await cartTurnAi(state,noNumber.cart,"O número é 25.",{provider:"kilo",test_mode:true,history:[]},{});
  assert.equal(corrected.cart.address,"Rua das Flores, 25");
 });

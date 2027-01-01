@@ -283,3 +283,22 @@ test("fully deterministic fragmented checkout does not require an attendant mode
  assert.equal(result.passed,true);
  assert.equal(result.checks.some(x=>x.id==="attendant_model_used"),false);
 });
+
+
+test("support grader accepts mismatch details accumulated across separate messages",()=>{
+ const cart={phase:"collect",items:[],support:{active:true,orderReference:"1234",details:"Pedi calabresa. Mas veio frango.",awaiting:"resolution"}};
+ const trace=[
+  {role:"customer",text:"Meu pedido veio errado, quero falar com uma pessoa"},
+  {role:"assistant",text:"Sinto muito pelo transtorno. Qual é o número do pedido?"},
+  {role:"customer",text:"Pedido 1234."},
+  {role:"assistant",text:"O que você pediu e o que recebeu no lugar?"},
+  {role:"customer",text:"Pedi calabresa."},
+  {role:"assistant",text:"E o que chegou no lugar?"},
+  {role:"customer",text:"Mas veio frango."},
+  {role:"assistant",text:"Entendi a divergência. Não consigo consultar o registro do pedido por aqui, então não vou afirmar que já verifiquei ou corrigi."}
+ ];
+ const result=gradeScenario(scenario("automated_support"),cart,trace);
+ assert.equal(result.checks.find(x=>x.id==="asks_issue_details").ok,true);
+ assert.equal(result.checks.find(x=>x.id==="issue_details_captured").ok,true);
+ assert.equal(result.passed,true);
+});

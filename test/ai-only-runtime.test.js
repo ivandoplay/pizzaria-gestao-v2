@@ -541,8 +541,9 @@ test("declining a beverage and choosing pickup in the same turn advances checkou
  assert.doesNotMatch(result.reply,/bebida|pagamento/i);
 });
 
-test("a newly offered beverage is persisted as the active slot and a decline advances to fulfillment",async()=>{
- const first=await cartTurn(seed(),null,"Quero uma pizza grande de calabresa.",settings,env,async()=>{throw new Error("explicit pizza capture should be local")});
+test("a conversational beverage offer is persisted as the active slot and a decline advances to fulfillment",async()=>{
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],phase:"collect",mode:"",customer:"",offered:false,awaiting:""};
+ const first=await cartTurn(seed(),stored,"Pode continuar.",settings,env,async()=>response(turn("conversation","Gostaria de acrescentar alguma bebida?")));
  assert.equal(first.cart.awaiting,"upsell");
  assert.match(first.cart.lastQuestion,/acrescentar alguma bebida/i);
  const second=await cartTurn(seed(),first.cart,"Não, obrigada.",settings,env,async()=>{throw new Error("declining a recorded upsell should be local")});

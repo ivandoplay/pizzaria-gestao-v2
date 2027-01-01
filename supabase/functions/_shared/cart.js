@@ -2340,6 +2340,11 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  const previousAssistantText=(settings.history||[]).filter(x=>x?.role==="assistant").at(-1)?.text||"";
  const asksDrinkOptions=(/\b(?:tem|quais|que)\s+(?:bebidas?|refrigerantes?|cocas?)\b|\bquais\s+(?:opcoes|opções)\s+(?:de )?(?:bebidas?|refrigerantes?)\b|\bquais\s+op[cç][oõ]es\b/i.test(norm(text))&&/\b(?:bebida|refrigerante|coca|refri)\b/i.test(norm(text)))||(/\bquais\b.*\b(?:vc|vcs|voce|voces)\s+tem\b|\bquais\s+(?:opcoes|opções)\b/i.test(norm(text))&&/\b(?:bebida|refrigerante|acrescentar|adicionar)\b/i.test(norm(previousAssistantText)));
 const unqualifiedCoca=/\bcoca(?:[ -]?cola)?\b/.test(norm(text))&&!/\b(?:350\s*ml|2\s*l|2\s*litros?|dois\s*litros?|r\$\s*\d|\d+(?:[,.]\d{1,2})?\s*reais?)\b/.test(norm(text));
+ const paymentAvailabilityInquiry=/^(?:voces\\s+)?aceita(?:m)?\\s+(?:pix|dinheiro|cartao)(?:\\s+(?:na|no|para|em)\\s+(?:entrega|retirada|local|estabelecimento))?[?!. ]*$/i.test(norm(text).replace(/\\s+/g," ").trim());
+ if(cart.items.length&&paymentAvailabilityInquiry){
+  const answer=groundedInformation(state,text,settings)??trainingAnswer(text,settings)??retrievedKnowledge(text,settings);
+  if(answer)return {cart,reply:answer,preserveQuestion:true,sidePending:true,catalogAnswer:true,rule:"deterministic_side_question",fallback:false,provider:null,modelUsed:false};
+ }
  const checkoutDataLike=/\b(?:meu nome|me chamo|nome e|nome é|rua|avenida|travessa|bairro|centro|pix|dinheiro|cart[aã]o|pagamento|pago|pagar|pagarei|endereco|endereço)\b/i.test(String(text||""));
  if((cart.items.length||cart.pendingDrink||cart.drinkList)&&checkoutDataLike&&!asksDrinkOptions&&!unqualifiedCoca){
   const compound=compoundCheckout(state,cart,text);

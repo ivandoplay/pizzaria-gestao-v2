@@ -447,7 +447,15 @@ function compoundCheckout(state,original,raw){
    const sizeText=t.replace(/[.!?,]+$/g,"").replace(/,?\s+por favor$/,"").replace(/^(?:quero|prefiro|pode ser|tamanho)\s+/,"").trim();
    const pending=pendingSize(state,next),size=state.pizzaSizes.find(z=>z.active&&(norm(z.name)===sizeText||norm(z.code)===sizeText));
    if(pending&&size&&!seen.has("size")){const item={...pending,size:size.code};catalogItem(state,item);next.items=next.items.map(x=>x===pending?item:x);seen.add("size");changed=true;continue;}
-   const repeatedPizza=pizzaRequest(state,t);\n   if(repeatedPizza?.item){\n    const target=next.items.find(item=>state.products.find(p=>p.id===item.product)?.category==="Pizza"&&(item.flavors||[item.product]).length===repeatedPizza.item.flavors.length&&(item.flavors||[item.product]).every((id,index)=>id===repeatedPizza.item.flavors[index]));\n    if(target){\n     if(target.size!==repeatedPizza.item.size){const updated={...target,size:repeatedPizza.item.size};catalogItem(state,updated);next.items=next.items.map(item=>item===target?updated:item);changed=true;}\n     seen.add("pizza");continue;\n    }\n   }\n   if((i===0&&(!next.items.length||next.pendingPizza)||!seen.has("pizza")&&seen.has("drink")&&/^(?:quero|vou querer|adiciona|adicione|mais uma|outra|uma)\b/.test(t))&&!/\b(?:nao|sem|troca|quanto|preco|valor)\b/.test(t)){
+   const repeatedPizza=pizzaRequest(state,t);
+   if(repeatedPizza?.item){
+    const target=next.items.find(item=>state.products.find(p=>p.id===item.product)?.category==="Pizza"&&(item.flavors||[item.product]).length===repeatedPizza.item.flavors.length&&(item.flavors||[item.product]).every((id,index)=>id===repeatedPizza.item.flavors[index]));
+    if(target){
+     if(target.size!==repeatedPizza.item.size){const updated={...target,size:repeatedPizza.item.size};catalogItem(state,updated);next.items=next.items.map(item=>item===target?updated:item);changed=true;}
+     seen.add("pizza");continue;
+    }
+   }
+   if((i===0&&(!next.items.length||next.pendingPizza)||!seen.has("pizza")&&seen.has("drink")&&/^(?:quero|vou querer|adiciona|adicione|mais uma|outra|uma)\b/.test(t))&&!/\b(?:nao|sem|troca|quanto|preco|valor)\b/.test(t)){
     const pizza=pizzaRequest(state,t.replace(/^mais uma pizza/,"adiciona pizza").replace(/^outra pizza/,"adiciona pizza"));if(pizza&&next.items.length<30){next.items.push(pizza.item);next.pendingPizza=false;next.selectedSize="";seen.add("pizza");changed=true;if(pizza.item.size){const line=catalogItem(state,pizza.item);ack.push("Anotei a pizza "+line.name+" — "+br(line.price)+".");}continue;}
    }
    return null;

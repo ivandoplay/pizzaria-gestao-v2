@@ -500,6 +500,23 @@ test("a pizza reported missing from a review is added without replacing existing
  assert.match(result.reply,/Calabresa.*Portuguesa|Portuguesa.*Calabresa/i);
 });
 
+test("declining an upsell from the last displayed question advances without repeating it",async()=>{
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],phase:"collect",mode:"",customer:"",offered:false,awaiting:"",lastQuestion:"Gostaria de acrescentar alguma bebida?"};
+ const result=await cartTurn(seed(),stored,"Não, obrigada.",settings,env,async()=>{throw new Error("a clear beverage decline must be local")});
+ assert.equal(result.rule,"deterministic_beverage_declined");
+ assert.equal(result.cart.offered,true);
+ assert.doesNotMatch(result.reply,/acrescentar alguma bebida/i);
+ assert.match(result.reply,/entrega|retirada|comer aqui/i);
+});
+
+test("a short acknowledgement after farewell does not reopen checkout",async()=>{
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],phase:"collect",mode:"",customer:"Ana Teste",offered:true,lastReply:"Obrigado pelo contato! Se precisar de algo mais, é só chamar."};
+ const result=await cartTurn(seed(),stored,"Sim",settings,env,async()=>{throw new Error("farewell acknowledgement must not reopen checkout")});
+ assert.equal(result.rule,"deterministic_after_goodbye_acknowledgement");
+ assert.match(result.reply,/quando precisar/i);
+ assert.doesNotMatch(result.reply,/Como você prefere receber/i);
+});
+
 test("information-only replies do not leave a stale checkout slot on an empty cart",async()=>{
  const result=await cartTurn(seed(),null,"Aceitam Pix?",settings,env,async()=>response(turn("conversation","Sim, aceitamos Pix. Se quiser fazer um pedido, é só me dizer o que deseja.")));
  assert.equal(result.cart.items.length,0);

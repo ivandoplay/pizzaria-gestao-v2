@@ -98,8 +98,8 @@ export function gradeScenario(s,cart,trace,requireModelProof=false){
    const referenceTurn=trace.findIndex(x=>x.role==="customer"&&/\b(?:numero|n[uú]mero|codigo|c[oó]digo)\b.{0,20}\b(?:pedido|e|:)?\s*\\d{3,}|\bpedido\s*(?:numero|n[uú]mero)?\s*#?\\d{3,}/i.test(x.text));
    const referenceRepeated=referenceTurn>=0&&trace.slice(referenceTurn+1).some(x=>x.role==="assistant"&&/(?:qual (?:e|é) (?:o )?numero|informe (?:o )?numero|me diga (?:o )?numero).{0,35}pedido/i.test(x.text));
    add("no_reask_order_reference",!referenceRepeated);
-   const issueProvided=customers.some(x=>/\b(?:pedi|solicitei|comprei)\b/i.test(x.text)&&/\b(?:recebi|veio|chegou|entregaram|mandaram)\b/i.test(x.text));
-   const issueRepeated=issueProvided&&trace.some(x=>x.role==="assistant"&&/(?:o que (?:voce )?pediu|o que recebeu|o que chegou|qual foi a divergencia)/i.test(x.text));
+   const issueTurn=trace.findIndex(x=>x.role==="customer"&&/\b(?:pedi|solicitei|comprei)\b/i.test(x.text)&&/\b(?:recebi|veio|chegou|entregaram|mandaram)\b/i.test(x.text));
+   const issueRepeated=issueTurn>=0&&trace.slice(issueTurn+1).some(x=>x.role==="assistant"&&/(?:o que (?:voce )?pediu|o que recebeu|o que chegou|qual foi a divergencia)/i.test(x.text));
    add("no_reask_known_issue_details",!issueRepeated);
    const detailsAlreadyProvided=!!cart?.support?.details||customers.some(x=>/\b(?:pedi|solicitei|comprei)\b/i.test(x.text)&&/\b(?:recebi|veio|chegou|entregaram)\b/i.test(x.text));
    add("asks_issue_details",detailsAlreadyProvided||/o que (?:você )?pediu.{0,60}(?:recebeu|chegou|entregaram)|o que aconteceu.{0,40}(?:pedido|recebeu)|descreva.{0,40}(?:diverg[eê]ncia|problema)/i.test(replies));

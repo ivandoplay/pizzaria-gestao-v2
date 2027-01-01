@@ -335,7 +335,7 @@ function missing(state,c){if(c.correction)return "Qual sabor você deseja coloca
  if(!hasNumber(c.address))return "Qual é o número do imóvel? Se não tiver número, me avise.";
  if(!state.zones.some(z=>norm(z.name)===norm(c.zone)))return orderPreview(state,c)+"Qual é o bairro da entrega?";
  }
- if(!onsite(c)&&!c.method)return orderPreview(state,c)+"Como prefere pagar: Pix, dinheiro ou cartão?";
+ if(c.mode==="delivery"&&!c.method)return orderPreview(state,c)+"Como prefere pagar: Pix, dinheiro ou cartão?";
 
  if(needsChange(c)&&c.changeFor===null){
   try{
@@ -2955,7 +2955,8 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
    const ml=volume[1]?350:2000;
    const matches=state.products.filter(p=>available(p)&&p.category==="Bebida"&&/coca/i.test(p.name)&&((ml===350&&/\b350\s*ml\b/i.test(p.name))||(ml===2000&&/\b2\s*l\b/i.test(p.name))));
    if(matches.length===1){
-    const next={...currentCart,items:[{product:matches[0].id,qty:1,size:null,extras:[]}],mode:requestedMode||"",phase:"collect",quote:null,offered:true};
+    const nameMatch=/\bnome\s*(?:é|e|:)?\s*([\p{L}][\p{L}\x27-]*(?:\s+[\p{L}][\p{L}\x27-]*){0,4})$/iu.exec(rawInitial.trim());
+    const next={...currentCart,items:[{product:matches[0].id,qty:1,size:null,extras:[]}],mode:requestedMode||"",customer:nameMatch?.[1]?.trim()||"",phase:"collect",quote:null,offered:true};
     return {...finishSelection(state,next,"Adicionei "+matches[0].name+" — "+br(matches[0].price)+"."),rule:"deterministic_explicit_drink_capture",fallback:false,provider:null,modelUsed:false};
    }
   }

@@ -2063,7 +2063,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  // Resolve explicit customer identity locally when the checkout slot is open.
  // Never let a model claim a name was saved without persisting it in the cart.
  const requiredNow=missing(state,cart);
- const namePending=cart.phase!=="confirmed"&&cart.items.length>0&&(cart.awaiting==="name"||requiredNow==="Qual é o seu nome?");
+ const namePending=cart.phase!=="confirmed"&&cart.items.length>0&&(cart.awaiting==="name"||/qual (?:e|é) (?:o )?seu nome|qual nome (?:posso|devo)|informe (?:seu )?nome/i.test(requiredNow));
  const suppliedName=String(text||"").trim().replace(/[.!]+$/,"").trim();
  const nameIsValid=/^[\p{L}][\p{L}'-]*(?:\s+[\p{L}][\p{L}'-]*){0,4}$/u.test(suppliedName)&&! /^(?:sim|nao|não|ok|beleza|certo|pix|dinheiro|cartao|cartão|retirada|entrega|balcao|balc[aã]o|endereco|endereço)$/i.test(suppliedName);
  if(namePending&&nameIsValid){
@@ -2080,7 +2080,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  }
  // For pickup and dine-in, "pago lá mesmo" describes payment timing, not a
  // payment method. Keep method empty and advance to the server-calculated review.
- if(onsite(cart)&&cart.items.length&&cart.customer&&/^(?:pago (?:la|lá|ai|aí) mesmo|vou pagar (?:la|lá|ai|aí)|pagamento (?:no estabelecimento|na retirada|no balcao|no balc[aã]o)|pago no estabelecimento|pago na retirada|pago no balcao|pago no balc[aã]o|pago quando (?:buscar|retirar))[.! ]*$/i.test(norm(text).replace(/[.!]+$/,"").trim())){
+ if(onsite(cart)&&cart.items.length&&cart.customer&&/^(?:pago (?:la|lá|ai|aí) mesmo|vou pagar (?:la|lá|ai|aí)|pagamento (?:no estabelecimento|na retirada|no balcao|no balc[aã]o)|pago no estabelecimento|pago na retirada|pago no balcao|pago no balc[aã]o|pago quando (?:buscar|retirar))(?:[, ]+(?:ta bom|ok|beleza|certo))?[.! ]*$/i.test(norm(text).replace(/[.!]+$/,"").trim())){
   try{const reviewed=finishSelection(state,cart,"Certo, o pagamento fica para a retirada.");return {...reviewed,rule:"deterministic_onsite_payment_preference",fallback:false,provider:null,modelUsed:false};}
   catch{return {cart,reply:"Seu pedido continua salvo. Vou conferir o resumo antes de finalizar.",preserveQuestion:true,rule:"deterministic_onsite_payment_preference",fallback:false,provider:null,modelUsed:false};}
  }

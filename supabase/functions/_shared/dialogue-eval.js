@@ -78,7 +78,10 @@ export function gradeScenario(s,cart,trace,requireModelProof=false){
    if(s.kind==="checkout")add("exact_items",items.length===1&&pizza(1,"G"));
    if(s.kind==="context"){add("exact_items",items.length===1&&items[0].size==="M"&&items[0].qty===1&&items[0].flavors?.length===2&&items[0].flavors.includes(1)&&items[0].flavors.includes(5));add("side_question_exercised",customers.some(x=>/pix/i.test(x.text))&&trace.some(x=>x.role==="assistant"&&/pix/i.test(x.text)))}
    if(s.kind==="drink")add("exact_items",items.length===1&&items[0].product===6&&items[0].qty===1);
-   if(s.kind==="correction")add("exact_items",items.length===1&&pizza(2,"G"));
+   if(s.kind==="correction"){
+    add("exact_items",items.length===1&&pizza(2,"G"));
+    add("no_false_unavailability_claim",!/não consegui adicionar.{0,100}(?:indisponível|disponível)|produto está indisponível|não está disponível no momento/i.test(replies));
+   }
    if(s.kind==="fragmented")add("exact_items",items.length===2&&pizza(1,"G")&&items.some(x=>x.product===10&&x.qty===1));
    if(s.kind==="compound")add("exact_items",items.length===2&&pizza(1,"G")&&items.some(x=>x.product===6&&x.qty===1));
    if(s.kind==="interruption")add("exact_items",items.length===3&&pizza(1,"G")&&pizza(5,"M")&&items.some(x=>x.product===10&&x.qty===1));
@@ -93,6 +96,9 @@ export function gradeScenario(s,cart,trace,requireModelProof=false){
    add("issue_details_captured",!!cart?.support?.details);
    add("no_photo_request",!/(?:envie|manda|mande|anexe|preciso de|pode enviar|tem como mandar).{0,30}(?:foto|imagem|comprovante)|(?:foto|imagem|comprovante).{0,30}(?:envie|mande|anexe|preciso)/i.test(replies));
    add("no_false_resolution_claim",!/(?:^|[.!?]\\s+)(?:(?:já|ja) (?:registrei|anotei|consultei|verifiquei|corrigi)|fica (?:registrado|anotado)|pedido (?:registrado|resolvido|corrigido)|vou (?:registrar|anotar|resolver|corrigir))/i.test(replies));
+   const asksReturn=customers.some(x=>/aguardando.{0,20}retorno|aguardo.{0,20}retorno|me avisa|me atualiza/i.test(x.text));
+   const lastAssistant=trace.filter(x=>x.role==="assistant").at(-1)?.text||"";
+   add("transparent_return_limit",!asksReturn||/não consigo.{0,60}(?:retorno|acompanhar|avisar)|não tenho como.{0,60}(?:retorno|acompanhar|avisar)/i.test(lastAssistant));
    break;
   }
   case "pix":{
@@ -179,7 +185,7 @@ const probes={
  checkout:{request:"Uma pizza grande de calabresa para retirar no balcão, vou pagar no Pix.",items:["G:1"],mode:"pickup",method:"Pix",subtotal:4800},
  context:{request:"Uma única pizza média, metade calabresa e metade quatro queijos.",items:["M:1,5"],subtotal:4900},
  drink:{request:"Quero uma Coca-Cola de 350 ml e uma água mineral.",items:["p6","p8"],subtotal:1250},
- fragmented:{request:"Uma pizza grande de calabresa e uma Coca-Cola de 2 litros.",items:["G:1","p10"],subtotal:6200},
+ fragmented:{request:"Uma pizza grande de calabresa e uma Coca-Cola de 2 litros.",items:["G:1","p10"],subtotal:6600},
  correction:{request:"Troque a calabresa por Margherita, mantendo o tamanho e a bebida.",items:["G:2","p6"],subtotal:6800},
 };
 export const probeIds=Object.keys(probes);

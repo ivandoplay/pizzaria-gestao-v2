@@ -8,14 +8,15 @@ const ADMIN_EMAIL="ivanjeffersong8@gmail.com";
 const EDGE=SUPABASE_URL+"/functions/v1/pizza-flow-eval";
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function createSemaphore(limit,minIntervalMs=0){
- let active=0,lastStartedAt=0;const waiting=[];
+ let active=0,nextStartAt=0;const waiting=[];
  return async function run(task){
   if(active>=limit)await new Promise(resolve=>waiting.push(resolve));
   active++;
   try{
-   const wait=Math.max(0,minIntervalMs-(Date.now()-lastStartedAt));
-   if(wait)await sleep(wait);
-   lastStartedAt=Date.now();
+   const now=Date.now(),startAt=Math.max(now,nextStartAt);
+   nextStartAt=startAt+minIntervalMs;
+   const wait=startAt-now;
+   if(wait>0)await sleep(wait);
    return await task();
   }finally{active--;waiting.shift()?.()}
  };
@@ -133,7 +134,7 @@ async function main(){
    if(argv[i]==="--provider-concurrency")return Number(argv[i+1]);
    if(argv[i].startsWith("--provider-concurrency="))return Number(argv[i].slice("--provider-concurrency=".length));
   }
-  return 1;
+  return 3;
  })();
  if(!Number.isSafeInteger(providerConcurrencyArg)||providerConcurrencyArg<1)throw new Error("Use --provider-concurrency com um inteiro positivo. Padrão: 1.");
  const providerIntervalArg=(()=>{
@@ -141,7 +142,7 @@ async function main(){
    if(argv[i]==="--provider-interval-ms")return Number(argv[i+1]);
    if(argv[i].startsWith("--provider-interval-ms="))return Number(argv[i].slice("--provider-interval-ms=".length));
   }
-  return 8000;
+  return 1000;
  })();
  if(!Number.isSafeInteger(providerIntervalArg)||providerIntervalArg<0)throw new Error("Use --provider-interval-ms com um inteiro não negativo. Padrão: 8000.");
  const runProviderLimited=createSemaphore(providerConcurrencyArg,providerIntervalArg);

@@ -2834,7 +2834,7 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
  const policy=aiPolicy(settings);
  const currentCart=stored&&Array.isArray(stored.items)?{...empty(),...JSON.parse(JSON.stringify(stored))}:empty();
  const browse=catalogBrowse(state,text);
- if(browse!==null){const menuImage=/\\bcard[aá]pio\\b/.test(norm(text));return {cart:currentCart,reply:browse,catalogAnswer:true,sendMenuImage:menuImage,preserveQuestion:!!(currentCart.items.length||currentCart.pendingPizza||currentCart.pendingDrink||currentCart.phase==="review"||currentCart.phase==="confirmed"),rule:menuImage?"deterministic_menu_request":"catalog_browse",fallback:false,provider:null,modelUsed:false};}
+ if(browse!==null){const menuImage=/\bcard[aá]pio\b/.test(norm(text));return {cart:currentCart,reply:browse,catalogAnswer:true,sendMenuImage:menuImage,preserveQuestion:!!(currentCart.items.length||currentCart.pendingPizza||currentCart.pendingDrink||currentCart.phase==="review"||currentCart.phase==="confirmed"),rule:menuImage?"deterministic_menu_request":"catalog_browse",fallback:false,provider:null,modelUsed:false};}
  const history=Array.isArray(settings.history)?settings.history:[];
  const priorUser=[...history].reverse().find(x=>x?.role==="user"||x?.role==="customer");
  if(priorUser&&norm(priorUser.text||priorUser.content||"")===norm(text)&&currentCart.items.length&&currentCart.phase!=="confirmed"&&!currentCart.correction&&!currentCart.editPizza){
@@ -2842,8 +2842,8 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
   const preview=orderPreview(state,currentCart);
   return {cart:currentCart,reply:(preview?preview+"\\n":"")+"Já anotei esses itens. Vamos continuar de onde paramos: "+pending,preserveQuestion:true,rule:"idempotent_repeated_customer_message",fallback:false,provider:null,modelUsed:false};
  }
- const drinkCheckout=currentCart.pendingDrink&&/\\b\\d{1,4}\\s*(?:ml|l|litros?)\\b/i.test(String(text))&&/\\b(?:retirar|retirada|entrega|nome|me chamo)\\b/i.test(String(text));
- const addressCheckout=currentCart.items.length>0&&/\\b(?:rua|avenida|travessa)\\b/i.test(String(text))&&/\\b(?:nome|me chamo)\\b/i.test(String(text))&&/\\b(?:pix|dinheiro|cart[aã]o)\\b/i.test(String(text));
+ const drinkCheckout=currentCart.pendingDrink&&/\b\d{1,4}\s*(?:ml|l|litros?)\b/i.test(String(text))&&/\b(?:retirar|retirada|entrega|nome|me chamo)\b/i.test(String(text));
+ const addressCheckout=currentCart.items.length>0&&/\b(?:rua|avenida|travessa)\b/i.test(String(text))&&/\b(?:nome|me chamo)\b/i.test(String(text))&&/\b(?:pix|dinheiro|cart[aã]o)\b/i.test(String(text));
  if(drinkCheckout||addressCheckout){const compound=compoundCheckout(state,currentCart,text);if(compound)return {...compound,rule:"deterministic_compound_checkout_capture",fallback:false,provider:null,modelUsed:false};}
  if(!policy.memory){settings={...settings,customerMemory:null,syntheticMemory:false};if(stored?.awaiting==="savedAddress")stored={...stored,awaiting:"address",savedAddressDeclined:true};}
  if(!policy.recommendations&&stored?.dialogue?.lastAct==="recommend")stored={...stored,dialogue:null};

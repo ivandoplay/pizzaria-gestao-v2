@@ -47,7 +47,15 @@ async function request(url,body,token){
  if(token)headers.Authorization="Bearer "+token;
  const response=await fetch(url,{method:"POST",headers,body:JSON.stringify(body),signal:AbortSignal.timeout(125000)});
  const raw=await response.text();let data;try{data=raw?JSON.parse(raw):{}}catch{data={message:raw.slice(0,300)}}
- if(!response.ok){const error=new Error(data.error_description||data.msg||data.error||data.message||("HTTP "+response.status));error.status=response.status;error.data=data;throw error;}
+ if(!response.ok){
+  const providerError=typeof data.error==="string"?data.error:data.error?.message;
+  const detail=data.error_description||data.msg||providerError||data.message||data.code||("HTTP "+response.status);
+  const error=new Error(String(detail).slice(0,500));
+  error.status=response.status;error.data=data;
+  error.retryAfter=response.headers.get("retry-after");
+  error.requestId=response.headers.get("x-request-id")||response.headers.get("cf-ray");
+  throw error;
+ }
  return data;
 }
 async function login(){
@@ -117,14 +125,14 @@ async function main(){
    if(argv[i]==="--provider-interval-ms")return Number(argv[i+1]);
    if(argv[i].startsWith("--provider-interval-ms="))return Number(argv[i].slice("--provider-interval-ms=".length));
   }
-  return 3500;
+  return 8000;
  })();
- if(!Number.isSafeInteger(providerIntervalArg)||providerIntervalArg<0)throw new Error("Use --provider-interval-ms com um inteiro não negativo. Padrão: 3500.");
+ if(!Number.isSafeInteger(providerIntervalArg)||providerIntervalArg<0)throw new Error("Use --provider-interval-ms com um inteiro não negativo. Padrão: 8000.");
  const runProviderLimited=createSemaphore(providerConcurrencyArg,providerIntervalArg);
  console.log("Execução paralela:",concurrency,"cenários ativos; máximo de",providerConcurrencyArg,"chamadas simultâneas e intervalo mínimo de",providerIntervalArg,"ms entre chamadas.");
  if(parallelArg>config.scenarios.length)console.log("Aviso: foram solicitados",parallelArg,"paralelos, mas há apenas",config.scenarios.length,"cenários nesta bateria.");
  const startedAt=new Date().toISOString();
- const started=await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.3.0",customerProvider,attendantProvider,scenarioCount:config.scenarios.length,parallelism:concurrency,providerConcurrency:providerConcurrencyArg,providerIntervalMs:providerIntervalArg,startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
+ const started=await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.4.0",customerProvider,attendantProvider,scenarioCount:config.scenarios.length,parallelism:concurrency,providerConcurrency:providerConcurrencyArg,providerIntervalMs:providerIntervalArg,startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
  const runId=started.runId;
  if(!runId)throw new Error("Não foi possível abrir a execução no Supabase.");
  console.log("\nExecução:",runId,"\n");

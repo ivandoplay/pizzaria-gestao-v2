@@ -2810,7 +2810,7 @@ export async function cartTurn(state,stored,text,settings,env,fetcher=fetch){
  const priorUser=[...history].reverse().find(x=>x?.role==="user"||x?.role==="customer");
  const priorAssistant=[...history].reverse().find(x=>x?.role==="assistant");
  const priorAssistantText=norm(priorAssistant?.text||priorAssistant?.content||"");
- const assistantIsAwaitingChoice=/\\b(?:qual|quais|escolha|prefere|opcoes foram atualizadas|diga|informe)\\b/.test(priorAssistantText);
+ const assistantIsAwaitingChoice=/(?:qual|quais|escolha|prefere|opcoes foram atualizadas|diga|informe)/.test(priorAssistantText);
  const repeatedText=priorUser&&norm(priorUser.text||priorUser.content||"")===norm(text);
  if(repeatedText&&!assistantIsAwaitingChoice&&input?.items?.length&&input.phase!=="confirmed"&&!input.correction&&!input.editPizza){
   const reply=orderPreview(state,input);

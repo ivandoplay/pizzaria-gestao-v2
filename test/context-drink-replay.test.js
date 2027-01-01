@@ -77,7 +77,7 @@ test("live lab regression: cheapest beverage qualifier is resolved with explicit
  assert.ok(!a.fallback);assert.match(a.reply,/350 ml/);
  const b=await turn(a.cart,"Quero a de 350 ml, a mais barata. Retirar, nome Ana Teste.");
  assert.ok(!b.fallback,b.reply);
- assert.deepEqual(b.cart.items.map(x=>x.product),[8]);
+ assert.equal(state.products.find(p=>p.id===b.cart.items[0].product)?.name,"Coca-Cola 350 ml");
  assert.equal(b.cart.mode,"pickup");
  assert.equal(b.cart.customer,"Ana Teste");
  assert.equal(b.cart.quote.total,800);

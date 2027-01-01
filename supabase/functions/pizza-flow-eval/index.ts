@@ -54,7 +54,7 @@ Deno.serve(async req=>{
    });
    return json({...dialogueOutcome(result,b.cart,settings),statuses,audit},200,true);
   }
-  if(b.operation==="list")return json({providers:configuredProviders(cfg),defaults:{customerProvider:cfg.settings?.fallback||cfg.settings?.provider||"nvidia",attendantProvider:cfg.settings?.provider||"nvidia"},probeIds,scenarios:scenarios.map(({id,persona})=>({id,persona}))},200,true);
+  if(b.operation==="list")return json({providers:configuredProviders(cfg),defaults:{customerProvider:cfg.settings?.fallback||cfg.settings?.provider||"nvidia",attendantProvider:cfg.settings?.provider||"nvidia"},providerChain:configuredProviders(cfg),probeIds,scenarios:scenarios.map(({id,persona})=>({id,persona}))},200,true);
   if(b.operation==="start_run"){
    const runId=await rpc("pf_test_start_run",{p_actor:actor.id,p_metadata:b.metadata||{}});
    return json({ok:true,runId},200,true);
@@ -98,12 +98,13 @@ Deno.serve(async req=>{
   const model=/^(MODEL_(?:LENGTH|EMPTY|JSON|SCHEMA))$/.exec(message);
   const timeout=["TimeoutError","AbortError"].includes(e?.name);
   const calls=e?.evalCalls||{customer:0,attendant:0};
+  const providerAttempts=Array.isArray(e?.providerAttempts)?e.providerAttempts.slice(0,3):undefined;
   if(provider){
    const status=Number(provider[1]);
-   return json({error:"Provedor do cliente virtual retornou HTTP "+status+".",errorCode:"PROVIDER_HTTP_"+status,providerStatus:status,providerRole:"customer",retryAfter:typeof e?.retryAfter==="string"?e.retryAfter.slice(0,64):null,calls},status===429?429:502,true);
+   return json({error:"Provedor do cliente virtual retornou HTTP "+status+".",errorCode:"PROVIDER_HTTP_"+status,providerStatus:status,providerRole:e?.providerRole==="attendant"?"attendant":"customer",providerAttempts,retryAfter:typeof e?.retryAfter==="string"?e.retryAfter.slice(0,64):null,calls},status===429?429:502,true);
   }
-  if(model)return json({error:"O cliente virtual recebeu uma resposta inválida do provedor.",errorCode:model[1],providerRole:"customer",calls},502,true);
-  if(timeout)return json({error:"Tempo esgotado ao consultar o provedor do cliente virtual.",errorCode:"CUSTOMER_PROVIDER_TIMEOUT",providerRole:"customer",calls},504,true);
+  if(model)return json({error:"O cliente virtual recebeu uma resposta inválida do provedor.",errorCode:model[1],providerRole:e?.providerRole==="attendant"?"attendant":"customer",providerAttempts,calls},502,true);
+  if(timeout)return json({error:"Tempo esgotado ao consultar o provedor do cliente virtual.",errorCode:"CUSTOMER_PROVIDER_TIMEOUT",providerRole:e?.providerRole==="attendant"?"attendant":"customer",providerAttempts,calls},504,true);
   const runtimeType=["TypeError","RangeError","SyntaxError","ReferenceError","URIError"].includes(e?.name)?e.name:"UNKNOWN";
   return json({error:e.status===401?"Sessão inválida":e.status===403?"Acesso negado":"Falha interna no laboratório.",errorCode:e.status===401?"UNAUTHORIZED":e.status===403?"FORBIDDEN":"LAB_RUNTIME",runtimeType},e.status===401?401:e.status===403?403:500,true)
  }

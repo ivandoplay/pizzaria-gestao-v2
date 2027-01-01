@@ -50,8 +50,14 @@ export const reviewYes=t=>{
  if(!n)return false;
  if(yes(n))return true;
  if(/^si{2,4}m{1,3}$/.test(n)||/^sim{2,4}$/.test(n))return true;
- if(n.split(" ").length!==1)return false;
- return ["confirmar","confirmo","confirmado"].some(word=>lev(n,word)<=1);
+ if(n.split(" ").length===1)return ["confirmar","confirmo","confirmado"].some(word=>lev(n,word)<=1);
+ // Accept a clear affirmative followed by a confirmation or an explicit statement
+ // that the reviewed order is correct, even when the customer repeats item details.
+ if(/\b(?:nao|não)\s+(?:pode|quero|vou|desejo|precisa)\s+(?:confirmar|finalizar|fechar|seguir|prosseguir)\b/.test(n))return false;
+ const affirmative=/^(?:sim|pode|confirmo|confirmar|confirmado|fechado|isso mesmo|correto|tudo certo|ta certo|esta certo)\b/.test(n);
+ const confirms=/\b(?:pode\s+)?(?:confirmar|confirma|finalizar|finaliza|fechar|fecha|seguir|prosseguir)\b/.test(n);
+ const reviewedAsCorrect=/\b(?:resumo|pedido)\s+(?:esta|ta|ficou)\s+(?:correto|certo)\b/.test(n)||/\btudo\s+(?:esta|ta)\s+certo\b/.test(n);
+ return affirmative&&(confirms||reviewedAsCorrect);
 };
 
 // JSONB may reorder keys; compare content, never property insertion order.
@@ -1577,7 +1583,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
   if(nameValue&&!fulfillmentChoice(short)&&!/\b(?:pagar|pago|pix|cartao|retirada|entrega|dinheiro|pizza|resumo|pode ser)\b/.test(norm(nameValue))&&(!zoneMatch||norm(nameValue)!==norm(zoneMatch.name))&&!state.products.some(p=>norm(p.name)===short)&&/^[\p{L}][\p{L} '-]{1,79}$/u.test(nameValue.trim()))fields.customer=nameValue.trim();
   if(streetMatch) {let addressText=streetMatch[0].trim();if(zoneMatch){const at=addressText.toLowerCase().lastIndexOf(zoneMatch.name.toLowerCase());if(at>=0&&at+zoneMatch.name.length===addressText.length)addressText=addressText.slice(0,at).trim();}fields.address=addressText;fields.mode="delivery";}
   if(zoneMatch) {fields.zone=zoneMatch.name;if(!fields.mode)fields.mode="delivery";}
-  if(methodMatch)fields.method=({pix:"Pix",dinheiro:"Dinheiro",cartao:"Cartão"})[norm(methodMatch[1])];
+  if(methodMatch){fields.method=({pix:"Pix",dinheiro:"Dinheiro",cartao:"Cartão"})[norm(methodMatch[1])];if(fields.method==="Pix"){const mode=fields.mode||c.mode;fields.pixTiming=mode==="delivery"?"delivery":mode==="pickup"?"pickup":"";}}
   if(Object.keys(fields).length){c={...c,...fields};if(!explicitProductRequest)answer={order:{intent:"update",...fields}};}
  }
  if(!answer&&!explicitProductRequest&&c.phase!=="confirmed"){
@@ -2050,7 +2056,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  }
  // A short affirmative is authoritative only while a trusted, complete review is pending.
  // Recompute the quote locally before confirming; never depend on an LLM to interpret "sim".
- if(settings.storeOpen!==false&&cart.phase==="review"&&cart.awaiting==="review"&&cart.quote&&reviewYes(text)){
+ if(settings.storeOpen!==false&&cart.phase==="review"&&cart.quote&&!missing(state,cart)&&reviewYes(text)){
   try{
    const verifiedQuote=quote(state,cart);
    if(verifiedQuote.total===cart.quote.total&&verifiedQuote.subtotal===cart.quote.subtotal&&verifiedQuote.fee===cart.quote.fee){
@@ -2356,7 +2362,7 @@ const unqualifiedCoca=/\bcoca(?:[ -]?cola)?\b/.test(norm(text))&&!/\b(?:350\s*ml
    }
   }
  }
- const confirmationWasPending=cart.phase==="review"&&!!cart.quote&&cart.awaiting==="review";
+ const confirmationWasPending=cart.phase==="review"&&!!cart.quote&&!missing(state,cart);
  const toolResults=[];
  const executedActions=new Set();
  const actionAttempts=new Map();
@@ -2399,7 +2405,7 @@ const unqualifiedCoca=/\bcoca(?:[ -]?cola)?\b/.test(norm(text))&&!/\b(?:350\s*ml
    }
    // A natural-language review question is not allowed to leave checkout state in
    // collect. Rebuild the exact quote locally so the next "sim" is deterministic.
-   if(cart.phase!=="confirmed"&&cart.items.length&&!cart.correction&&!cart.needsReview&&!missing(state,cart)&&/(?:posso confirmar|quer confirmar|confirma(?:r)? (?:o )?pedido|est[aá] certo assim|tudo certo assim|pode confirmar)/i.test(reply)){
+   if(cart.phase!=="confirmed"&&cart.items.length&&!cart.correction&&!cart.needsReview&&!missing(state,cart)&&(/(?:posso confirmar|quer confirmar|confirma(?:r)? (?:o )?pedido|est[aá] certo assim|tudo certo assim|pode confirmar)/i.test(reply)||(["pickup","dine_in"].includes(cart.mode)&&/(?:como|qual)\s+(?:voce\s+)?prefere\s+(?:pagar|o pagamento)|qual\s+(?:a )?forma\s+de\s+pagamento/i.test(reply)))){
     try{cart.quote=quote(state,cart);cart.phase="review";cart.awaiting="review";cart.lastQuestion="";return {cart,reply:render(cart.quote,cart),preserveQuestion:true,rule:"deterministic_review_normalization",fallback:false,provider:decision.provider,modelUsed:true};}catch{}
    }
    // Fulfillment and customer name are separate slots; ask only for the first missing one.

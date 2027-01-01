@@ -2165,7 +2165,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   let supportDecision=null;
   try{supportDecision=await interpretTurn(state,cart,text,supportSettings,env,fetcher);}catch{}
   const candidate=supportDecision&&!supportDecision.actions?.length?String(supportDecision.reply||"").trim():"";
-  const unsafe=/\b(?:foto|comprovante|transferir|encaminhar|chamar (?:um |uma )?atendente|reembolso|reembolsar|reenviar|reenvio|trocar gratuitamente|já registrei|ja registrei|já anotei|ja anotei|pedido registrado|já verifiquei|ja verifiquei|já consultei|ja consultei|já corrigi|ja corrigi|fica (?:registrado|anotado)|vou (?:registrar|anotar|verificar|resolver|corrigir))\b/i.test(norm(candidate));
+  const unsafe=/\b(?:foto|comprovante|transferir|encaminhar|chamar (?:um |uma )?atendente|reembolso|reembolsar|reenviar|reenvio|trocar gratuitamente|já registrei|ja registrei|já anotei|ja anotei|pedido registrado|já verifiquei|ja verifiquei|já consultei|ja consultei|já corrigi|ja corrigi|fica (?:registrado|anotado)|vou (?:registrar|anotar|verificar|resolver|corrigir)|novo pedido|fazer (?:um )?pedido|anotar (?:um )?pedido)\b/i.test(norm(candidate));
   const reply=candidate&&!unsafe&&candidate.length<=700?candidate:"Entendi o que aconteceu no pedido "+support.orderReference+". Sinto muito pelo transtorno e obrigado por explicar a divergência. Não consigo consultar o registro do pedido por aqui, então não vou afirmar que já verifiquei ou corrigi a divergência.";
   return {cart,reply,preserveQuestion:true,rule:"ai_only_order_support",fallback:false,provider:supportDecision?.provider||null,modelUsed:!!supportDecision?.provider};
  }

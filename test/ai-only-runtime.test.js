@@ -491,3 +491,14 @@ test("fulfillment and customer name are asked in separate turns",async()=>{
  assert.match(result.reply,/entregar|retirar|comer aqui/i);
  assert.doesNotMatch(result.reply,/nome/i);
 });
+
+
+test("prefixed half-and-half requests are captured in one turn without a model call",async()=>{
+ const result=await cartTurn(seed(),null,"Tá bom, sem problema. Quero uma grande meio a meio calabresa e portuguesa.",settings,env,async()=>{throw new Error("explicit half-and-half should be deterministic")});
+ assert.equal(result.rule,"deterministic_half_and_half_capture");
+ assert.equal(result.cart.items.length,1);
+ assert.equal(result.cart.items[0].size,"G");
+ assert.deepEqual(result.cart.items[0].flavors,[1,4]);
+ assert.match(result.reply,/Anotei sua pizza meio a meio/i);
+ assert.doesNotMatch(result.reply,/Qual sabor você prefere/i);
+});

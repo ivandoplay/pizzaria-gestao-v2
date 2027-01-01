@@ -2340,7 +2340,7 @@ const unqualifiedCoca=/\bcoca(?:[ -]?cola)?\b/.test(norm(text))&&!/\b(?:350\s*ml
   if(missingPizzaMention&&cart.phase!=="confirmed"){
    const rawMissing=String(text||"");
    const pizzaAt=rawMissing.toLowerCase().indexOf("pizza");
-   const missingText=pizzaAt>=0?rawMissing.slice(pizzaAt).replace(/\\b(?:no resumo|no pedido|no carrinho)\\b.*$/i,"").trim(): "";
+   const missingText=pizzaAt>=0?rawMissing.slice(pizzaAt).replace(/\b(?:no resumo|no pedido|no carrinho)\b.*$/i,"").trim(): "";
    const missingRequest=missingText?pizzaRequest(state,missingText):null;
    if(missingRequest?.item?.size&&missingRequest.item.flavors?.length>=1){
     const signature=x=>JSON.stringify([...(x.flavors||[])].sort())+":"+x.size;

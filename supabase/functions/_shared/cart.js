@@ -298,7 +298,7 @@ function sizeQuestion(state,x){
 }
 function finishSelection(state,c,ack=""){
  c.phase="collect";c.quote=null;
- const m=missing(state,c);if(m)return {cart:c,reply:(ack?ack+"\n\n":"")+m};
+ const m=missing(state,c);if(m){const key=awaitingKeyFromPrompt(m);c.awaiting=key||"";c.lastQuestion=m;return {cart:c,reply:(ack?ack+"\n\n":"")+m};}
  const q=quote(state,c);if(needsChange(c)&&c.changeFor>0&&c.changeFor<q.total){c.changeFor=null;return {cart:c,reply:"O total é "+br(q.total)+". Para qual valor você precisa de troco?"}}
  c.phase="review";c.awaiting="review";c.quote=q;return {cart:c,reply:render(q,c)};
 }

@@ -145,7 +145,7 @@ async function main(){
  console.log("Execução:",runId);
  console.log("Cenários:",summary.completed+"/"+summary.total);
  console.log("Aprovados:",summary.passed," | Falhas:",summary.failed);
- console.log("Pedidos criados:",summary.ordersCreated," | Pedidos recusados:",summary.orderFailures);
+ console.log("Pedidos de teste gravados:",summary.ordersCreated," | Falhas ao gravar:",summary.orderFailures);
  console.log("Chamadas de IA:",summary.totalModelCalls);
  console.log("Latência média por cenário:",Math.round(summary.averageLatencyMs/1000)+"s");
  console.log("Relatório e transcrições salvos no Supabase.");

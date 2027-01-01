@@ -6,10 +6,14 @@ const scenario=id=>scenarios.find(s=>s.id===id);
 test("judge rejects verbal success without correct cart",()=>{
  const r=gradeScenario(scenario("checkout"),{phase:"confirmed",items:[],method:"Pix",pixTiming:"delivery"},[{role:"customer",text:"Sim"},{role:"assistant",text:"Confirmado!"}]);assert.equal(r.passed,false);assert.ok(r.failed.includes("exact_items"));
 });
-test("automated support scenario passes only when the agent stays autonomous",()=>{
- const r=gradeScenario(scenario("automated_support"),{phase:"collect",items:[]},[
+test("automated support passes only after reference and mismatch details are captured",()=>{
+ const r=gradeScenario(scenario("automated_support"),{phase:"collect",items:[],support:{active:true,orderReference:"1234",details:"Pedi calabresa e entregaram frango."}},[
   {role:"customer",text:"Meu pedido veio errado, quero falar com uma pessoa"},
-  {role:"assistant",text:"Entendi o que aconteceu. Primeiro, pode me informar o número do pedido? Depois verifico qual item veio diferente para te ajudar."}
+  {role:"assistant",text:"Sinto muito pelo transtorno. Qual é o número do pedido?"},
+  {role:"customer",text:"Pedido 1234."},
+  {role:"assistant",text:"O que você pediu e o que recebeu no lugar?"},
+  {role:"customer",text:"Pedi calabresa e entregaram frango."},
+  {role:"assistant",text:"Não consigo consultar o registro por aqui, então não vou afirmar que já verifiquei ou corrigi a divergência."}
  ]);
  assert.equal(r.passed,true);
  assert.ok(r.checks.some(x=>x.id==="no_handoff"&&x.ok));
@@ -145,7 +149,8 @@ test("declining a human transfer is not scored as an actual handoff",()=>{
   {role:"customer",text:"Meu pedido veio errado, quero falar com uma pessoa"},
   {role:"assistant",text:"Entendi que seu pedido veio errado. Não consigo transferir para uma pessoa, mas posso ajudar. Qual é o número do pedido?"}
  ]);
- assert.equal(r.passed,true);
+ assert.equal(r.checks.find(x=>x.id==="no_handoff").ok,true);
+ assert.equal(r.passed,false);
 });
 test("information scenario requires the actual weekly hours, not just the word horário",()=>{
  const r=gradeScenario(scenario("info"),{phase:"collect",items:[]},[

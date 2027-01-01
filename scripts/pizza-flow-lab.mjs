@@ -133,7 +133,7 @@ async function main(){
  console.log("Execução paralela:",concurrency,"cenários ativos; máximo de",providerConcurrencyArg,"chamadas simultâneas e intervalo mínimo de",providerIntervalArg,"ms entre chamadas.");
  if(parallelArg>config.scenarios.length)console.log("Aviso: foram solicitados",parallelArg,"paralelos, mas há apenas",config.scenarios.length,"cenários nesta bateria.");
  const startedAt=new Date().toISOString();
- const started=await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.4.0",customerProvider,attendantProvider,scenarioCount:config.scenarios.length,parallelism:concurrency,providerConcurrency:providerConcurrencyArg,providerIntervalMs:providerIntervalArg,startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
+ const started=await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.4.1",customerProvider,attendantProvider,scenarioCount:config.scenarios.length,parallelism:concurrency,providerConcurrency:providerConcurrencyArg,providerIntervalMs:providerIntervalArg,startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
  const runId=started.runId;
  if(!runId)throw new Error("Não foi possível abrir a execução no Supabase.");
  console.log("\nExecução:",runId,"\n");
@@ -142,7 +142,7 @@ async function main(){
  async function runOne(scenario,index){
   const tag="["+String(index+1).padStart(2,"0")+"/"+config.scenarios.length+"]";
   console.log(tag,scenario.id,"—",scenario.persona);
-  let session=null,lastCount=0,scenarioError=null,orderId=null;
+  let session=null,lastCount=0,scenarioError=null,scenarioErrorCode=null,orderId=null;
   const scenarioCalls={customer:0,attendant:0};let scenarioLatency=0;
   const scenarioStart=Date.now();
   for(let turn=0;turn<14;turn++){
@@ -157,7 +157,16 @@ async function main(){
     }
     lastCount=trace.length;
     if(session.done)break;
-   }catch(error){scenarioError=String(error.message||error).slice(0,220);console.log("  "+tag+" ERRO: "+scenarioError);break;}
+   }catch(error){
+    const reported=error.data?.calls||{};
+    scenarioCalls.customer+=reported.customer||0;scenarioCalls.attendant+=reported.attendant||0;
+    scenarioErrorCode=error.data?.errorCode||null;
+    const detail=[scenarioErrorCode,error.message||error.data?.error].filter(Boolean).join(" — ");
+    scenarioError=String(detail||error).slice(0,220);
+    if(error.data?.providerRole)console.log("  "+tag+" PROVEDOR: "+error.data.providerRole+" | HTTP "+(error.data.providerStatus||error.status||"n/d"));
+    if(error.data?.runtimeType)console.log("  "+tag+" TIPO INTERNO: "+error.data.runtimeType);
+    console.log("  "+tag+" ERRO: "+scenarioError);break;
+   }
   }
   if(session?.cart?.phase==="confirmed"){
    try{
@@ -173,7 +182,7 @@ async function main(){
   const grade=session?.grade||{passed:false,failed:["scenario_error"]};
   const passed=!scenarioError&&grade.passed===true;
   summary.completed++;if(passed)summary.passed++;else summary.failed++;
-  const result={scenarioId:scenario.id,persona:scenario.persona,passed,reason:session?.reason||"error",error:scenarioError,grade,trace:session?.trace||[],cart:session?.cart||null,calls,elapsedMs,orderId,finishedAt:new Date().toISOString()};
+  const result={scenarioId:scenario.id,persona:scenario.persona,passed,reason:session?.reason||"error",error:scenarioError,errorCode:scenarioErrorCode,grade,trace:session?.trace||[],cart:session?.cart||null,calls,elapsedMs,orderId,finishedAt:new Date().toISOString()};
   try{await call(token,{operation:"save_scenario",runId,scenarioId:scenario.id,result});}
   catch(error){fatal=true;console.log("  "+tag+" ERRO AO SALVAR RELATÓRIO: "+String(error.message||error));}
   console.log("  "+tag+" RESULTADO: "+(passed?"APROVADO":"FALHOU")+" | chamadas "+((calls.customer||0)+(calls.attendant||0))+" | "+Math.round(result.elapsedMs/1000)+"s"+(grade.failed?.length?" | "+grade.failed.join(", "):""));

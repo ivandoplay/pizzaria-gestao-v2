@@ -914,3 +914,54 @@ test("a repeated earlier question does not reopen a closed conversation",async()
  assert.equal(result.silent,true);
  assert.equal(result.rule,"deterministic_conversation_closed_repeat");
 });
+
+
+test("fully specified first pizza is captured locally even when all model providers are unavailable",async()=>{
+ let calls=0;
+ const result=await cartTurn(seed(),null,"Quero uma pizza grande de calabresa",settings,env,async()=>{calls++;throw Error("model should not be required for an explicit catalog item")});
+ assert.equal(calls,0);
+ assert.equal(result.rule,"deterministic_explicit_pizza_capture");
+ assert.equal(result.cart.items.length,1);
+ assert.equal(result.cart.items[0].product,1);
+ assert.equal(result.cart.items[0].size,"G");
+ assert.deepEqual(result.cart.items[0].flavors,[1]);
+ assert.match(result.reply,/bebida|entrega|retirada|comer aqui/i);
+});
+
+test("repeating the existing pizza flavor and size is not parsed as the customer's name",async()=>{
+ const stored={items:[{lineId:"i1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"",address:"",zone:"",method:"",changeFor:null,mode:"",phase:"collect",quote:null,offered:true,awaiting:"flavor",pendingPizza:true,selectedSize:"G"};
+ const message="Já falei que é calabresa grande, entrega na Rua das Flores 25, Centro, nome Ana Teste. Vou pagar em dinheiro e preciso de troco para R$ 100.";
+ const result=await cartTurn(seed(),stored,message,settings,env,async()=>{throw Error("all checkout fields are explicit and must be captured locally")});
+ assert.equal(result.rule,"deterministic_compound_checkout_capture");
+ assert.equal(result.cart.pendingPizza,false);
+ assert.equal(result.cart.customer,"Ana Teste");
+ assert.equal(result.cart.address,"Rua das Flores 25");
+ assert.equal(result.cart.zone,"Centro");
+ assert.equal(result.cart.mode,"delivery");
+ assert.equal(result.cart.method,"Dinheiro");
+ assert.equal(result.cart.changeFor,10000);
+ assert.equal(result.cart.phase,"review");
+ assert.equal(result.cart.quote.total,5300);
+ assert.match(result.reply,/troco para R\$ 100,00/i);
+});
+
+test("complete pizza item clears a stale pending-pizza flag before checkout",async()=>{
+ const stored={items:[{lineId:"i1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"",address:"",zone:"",method:"",changeFor:null,mode:"",phase:"collect",quote:null,offered:false,awaiting:"flavor",pendingPizza:true,selectedSize:"G"};
+ const result=await cartTurn(seed(),stored,"Não, obrigado. Quero retirar no balcão, nome Ana Teste.",settings,env,async()=>{throw Error("complete pizza checkout should be deterministic")});
+ assert.equal(result.cart.pendingPizza,false);
+ assert.equal(result.cart.items.length,1);
+ assert.equal(result.cart.customer,"Ana Teste");
+ assert.equal(result.cart.mode,"pickup");
+ assert.equal(result.cart.phase,"review");
+ assert.match(result.reply,/Posso confirmar esse pedido/i);
+ assert.doesNotMatch(result.reply,/Qual sabor você prefere/i);
+});
+
+test("repeated catalog inquiry gets a contextual response instead of repeating the full list",async()=>{
+ const query="Oi! Tudo bem? Queria saber as opções de pizza grande, por favor.";
+ const history=[{role:"customer",text:query},{role:"assistant",text:"*Sabores de pizza — Grande*\n• Calabresa — R$ 48,00\nQual sabor você prefere?"}];
+ const result=await cartTurn(seed(),null,query,{...settings,history},env,async()=>{throw Error("catalog lookup should remain local")});
+ assert.equal(result.rule,"deterministic_catalog_repeat");
+ assert.match(result.reply,/mostrei as opções/i);
+ assert.doesNotMatch(result.reply,/Calabresa — R\$/i);
+});

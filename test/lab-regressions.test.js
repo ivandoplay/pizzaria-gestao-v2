@@ -124,3 +124,62 @@ test("avaliador só encerra suporte depois de capturar a divergência sem invent
     assert.equal(grade.checks.find(x=>x.id===id).ok,true,id);
   }
 });
+
+
+test("troca somente o sabor mantém tamanho, quantidade e observações da pizza",async()=>{
+  const state=seed();
+  const cart={items:[{lineId:"pizza-1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:"sem cebola"}],customer:"",address:"",zone:"",method:"",changeFor:null,pixTiming:"",phase:"collect",quote:null,mode:"pickup",offered:true,awaiting:""};
+  const result=await cartTurnAi(state,cart,"Troca só esse sabor por Margherita.",{provider:"kilo",test_mode:true,upsell:false,history:[]},{});
+  assert.equal(result.cart.items.length,1);
+  assert.equal(result.cart.items[0].product,2);
+  assert.equal(result.cart.items[0].size,"G");
+  assert.equal(result.cart.items[0].qty,1);
+  assert.equal(result.cart.items[0].note,"sem cebola");
+  assert.equal(result.rule,"deterministic_shorthand_flavor_swap");
+});
+
+test("suporte encerra com resposta curta e não repete limitações após agradecimento",async()=>{
+  const state=seed();
+  const cart={items:[],phase:"collect",support:{active:true,orderReference:"1234",details:"Pedi calabresa, mas veio frango.",awaiting:"resolution"}};
+  const settings={provider:"kilo",test_mode:true,history:[]};
+  const first=await cartTurnAi(state,cart,"Pode encerrar por aqui, obrigado.",settings,{});
+  assert.equal(first.cart.support.closed,true);
+  assert.equal(first.rule,"deterministic_order_support_close");
+  assert.doesNotMatch(first.reply,/consultar|acompanhar|corrigir|registrar/i);
+  const second=await cartTurnAi(state,first.cart,"Obrigado!",settings,{});
+  assert.equal(second.rule,"deterministic_order_support_closed");
+  assert.match(second.reply,/Por nada/);
+  assert.doesNotMatch(second.reply,/consultar|acompanhar|corrigir|registrar/i);
+});
+
+test("avaliador reprova pergunta redundante sobre tamanho já informado na correção",()=>{
+  const scenario=scenarios.find(x=>x.id==="correction");
+  const cart={phase:"confirmed",mode:"pickup",customer:"Ana Teste",items:[{product:2,qty:1,size:"G",flavors:[2]}],quote:{total:4000}};
+  const trace=[
+    {role:"customer",text:"Quero uma pizza grande de calabresa"},
+    {role:"assistant",text:"Perfeito, vou anotar."},
+    {role:"customer",text:"Troca só esse sabor por Margherita."},
+    {role:"assistant",text:"Qual tamanho da pizza você prefere?"},
+    {role:"customer",text:"Grande."},
+    {role:"assistant",text:"Resumo do pedido."},
+    {role:"customer",text:"Sim, pode confirmar."}
+  ];
+  const grade=gradeScenario(scenario,cart,trace);
+  assert.equal(grade.checks.find(x=>x.id==="no_reask_known_size").ok,false);
+  assert.ok(grade.failed.includes("no_reask_known_size"));
+});
+
+test("avaliador exige respeito ao encerramento solicitado no suporte",()=>{
+  const scenario=scenarios.find(x=>x.id==="automated_support");
+  const cart={phase:"collect",items:[],support:{active:true,orderReference:"1234",details:"Pedi calabresa e recebi frango."}};
+  const trace=[
+    {role:"customer",text:"Meu pedido veio errado."},
+    {role:"assistant",text:"Sinto muito. Qual o número do pedido?"},
+    {role:"customer",text:"Pedido 1234. Pedi calabresa e recebi frango."},
+    {role:"assistant",text:"Entendi a divergência. Não consigo consultar o pedido por aqui."},
+    {role:"customer",text:"Pode encerrar por aqui, obrigado."},
+    {role:"assistant",text:"Não consigo consultar o pedido nem acompanhar retorno."}
+  ];
+  const grade=gradeScenario(scenario,cart,trace);
+  assert.equal(grade.checks.find(x=>x.id==="respects_customer_close").ok,false);
+});

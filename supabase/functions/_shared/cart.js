@@ -2204,7 +2204,6 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   const ordered=/\b(?:pedi|solicitei|comprei|queria|era)\b/.test(norm(detailContext));
   const receivedText=norm(detailContext);
   const received=/\b(?:recebi|chegou|entregaram|mandaram)\b/.test(receivedText)||/\bveio\b(?!\s+(?:errado|incorreto|diferente|trocado|faltando|com defeito))/.test(receivedText);
-  const previousDetails=support.details||"";
   const issueMatch=raw.match(/\b(?:pedi|solicitei|comprei|queria|era)\b[^.!?]{0,160}?(?:,?\s+(?:mas|por[eé]m|s[oó] que)\s+)?(?:veio|recebi|chegou|entregaram|mandaram)\b[^.!?]{0,120}/i);
   if(issueMatch){
    support.details=issueMatch[0].trim();
@@ -2215,7 +2214,6 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   }else if(!support.details&&(ordered||received)){
    support.detailContext=detailContext;
   }
-  const freshDetails=!!support.details&&norm(support.details)!==norm(previousDetails);
   if(!support.orderReference){support.awaiting="reference";cart.support=support;return {cart,reply:"Sinto muito que seu pedido tenha vindo errado. Vou entender o que aconteceu e explicar com clareza o que consigo orientar por aqui. Qual é o número do pedido?",preserveQuestion:true,rule:"deterministic_order_support_reference",fallback:false,provider:null,modelUsed:false};}
   if(!support.details){
    support.awaiting="details";
@@ -2237,14 +2235,6 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
    support.awaiting="resolution";cart.support=support;
    return {cart,reply:"Só para não te deixar esperando: não consigo consultar o pedido nem acompanhar um retorno por aqui. Também não consigo confirmar ou executar uma correção. Posso orientar com base nas informações que você me passar.",preserveQuestion:true,rule:"deterministic_order_support_limit_clarification",fallback:false,provider:null,modelUsed:false};
   }
-  if(freshDetails){
-   cart.support={...support,awaiting:"resolution"};
-   const cleanDetails=support.details.replace(/\s*(?:pedido\s*(?:n(?:umero)?\s*)?\d{3,})\s*$/i,"").trim();
-   return {cart,reply:"Entendi. No pedido "+support.orderReference+", você informou: “"+cleanDetails+"”. Sinto muito pela divergência. Não consigo consultar o registro nem executar uma correção por aqui, então não vou afirmar que já foi verificado ou resolvido. Não precisa informar seu endereço para eu reconhecer o problema.",preserveQuestion:true,rule:"deterministic_order_support_acknowledged",fallback:false,provider:null,modelUsed:false};
-  }
-  // The customer already supplied the order reference and described the mismatch.
-  // Avoid a repetitive photo/evidence loop. Use the unified model for a grounded
-  // empathetic response, without sales actions, human escalation or promises.
   const supportSettings={...settings,instructions:String(settings.instructions||"")+"\nSUPORTE DE PEDIDO: o cliente já informou o número e descreveu a divergência. Não solicite foto, comprovante ou transferência humana. Não afirme que consultou, registrou ou resolveu algo. Reconheça o relato, seja transparente sobre limitações e faça no máximo uma pergunta útil, se realmente necessária."};
   let supportDecision=null;
   try{supportDecision=await interpretTurn(state,cart,text,supportSettings,env,fetcher);}catch{}
@@ -2252,7 +2242,10 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   const unsafe=/\b(?:foto|comprovante|transferir|encaminhar|chamar (?:um |uma )?atendente|reembolso|reembolsar|reenviar|reenvio|trocar gratuitamente|já registrei|ja registrei|já anotei|ja anotei|pedido registrado|já verifiquei|ja verifiquei|já consultei|ja consultei|já corrigi|ja corrigi|fica (?:registrado|anotado)|vou (?:registrar|anotar|verificar|resolver|corrigir)|novo pedido|fazer (?:um )?pedido|anotar (?:um )?pedido)\b/i.test(norm(candidate));
   const repeatsKnownReference=/\b(?:qual (?:e|é) (?:o )?numero|informe (?:o )?numero|me diga (?:o )?numero|qual (?:o )?codigo)\b.{0,35}\bpedido\b/i.test(norm(candidate));
   const repeatsKnownDetails=/\b(?:o que (?:voce )?pediu|o que recebeu|o que chegou|qual foi a divergencia)\b/i.test(norm(candidate));
-  const reply=candidate&&!unsafe&&!repeatsKnownReference&&!repeatsKnownDetails&&candidate.length<=700?candidate:"Entendi: no pedido "+support.orderReference+", você pediu "+(support.details||"um item")+" e recebeu algo diferente. Sinto muito pelo transtorno. Não consigo consultar o registro nem executar uma correção por aqui, então não vou afirmar que o pedido já foi verificado ou resolvido.";
+  const asksAddress=/\b(?:endereco completo|qual (?:e|é) (?:o )?endereco|informe (?:o )?endereco|me passe (?:o )?endereco)\b/i.test(norm(candidate));
+  const copiesCustomerText=raw.length>45&&norm(candidate).includes(norm(raw).slice(0,45));
+  const issueSummary=String(support.details||"um item").replace(/^(?:eu\s+)?(?:pedi|solicitei|comprei|queria|era)\s+/i,"Você informou que pediu ");
+  const reply=candidate&&!unsafe&&!repeatsKnownReference&&!repeatsKnownDetails&&!asksAddress&&!copiesCustomerText&&candidate.length<=700?candidate:"Entendi: no pedido "+support.orderReference+", "+issueSummary+". Sinto muito pelo transtorno. Não consigo consultar o registro nem executar uma correção por aqui, então não vou afirmar que o pedido já foi verificado ou resolvido.";
   return {cart,reply,preserveQuestion:true,rule:"ai_only_order_support",fallback:false,provider:supportDecision?.provider||null,modelUsed:!!supportDecision?.provider};
  }
  // Resolve a previously offered beverage choice locally from the live catalog.

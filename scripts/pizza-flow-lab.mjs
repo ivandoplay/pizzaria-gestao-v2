@@ -103,7 +103,10 @@ async function main(){
  const attendantProvider=attendantOverride||config.defaults?.attendantProvider||config.providers?.[0];
  if(!config.providers?.includes(customerProvider)||!config.providers?.includes(attendantProvider))throw new Error("Provedor solicitado não está disponível. Disponíveis: "+(config.providers||[]).join(", "));
  if(customerOverride||attendantOverride)console.log("Sobrescrita somente nesta execução; configuração do Pizza Flow não será alterada.");
- console.log("Cliente virtual:",customerProvider.toUpperCase()," | Atendente:",attendantProvider.toUpperCase());
+ const providerChain=config.providerChain?.length?config.providerChain:config.providers;
+ const chainFor=primary=>[primary,...providerChain.filter(p=>p!==primary)];
+ console.log("Cliente virtual:",chainFor(customerProvider).map(x=>x.toUpperCase()).join(" → "));
+ console.log("Atendente:",chainFor(attendantProvider).map(x=>x.toUpperCase()).join(" → "));
  console.log("Cenários:",config.scenarios.length," | Pedidos confirmados serão gravados na tabela normal.");
  const parallelArg=(()=>{
   for(let i=2;i<argv.length;i++){
@@ -134,11 +137,11 @@ async function main(){
  console.log("Execução paralela:",concurrency,"cenários ativos; máximo de",providerConcurrencyArg,"chamadas simultâneas e intervalo mínimo de",providerIntervalArg,"ms entre chamadas.");
  if(parallelArg>config.scenarios.length)console.log("Aviso: foram solicitados",parallelArg,"paralelos, mas há apenas",config.scenarios.length,"cenários nesta bateria.");
  const startedAt=new Date().toISOString();
- const started=await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.4.2",customerProvider,attendantProvider,scenarioCount:config.scenarios.length,parallelism:concurrency,providerConcurrency:providerConcurrencyArg,providerIntervalMs:providerIntervalArg,startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
+ const started=await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.4.3",customerProvider,attendantProvider,providerChain:{customer:chainFor(customerProvider),attendant:chainFor(attendantProvider)},scenarioCount:config.scenarios.length,parallelism:concurrency,providerConcurrency:providerConcurrencyArg,providerIntervalMs:providerIntervalArg,startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
  const runId=started.runId;
  if(!runId)throw new Error("Não foi possível abrir a execução no Supabase.");
  console.log("\nExecução:",runId,"\n");
- const summary={total:config.scenarios.length,completed:0,passed:0,failed:0,ordersCreated:0,orderFailures:0,totalModelCalls:0,totalLatencyMs:0};
+ const summary={total:config.scenarios.length,completed:0,passed:0,failed:0,ordersCreated:0,orderFailures:0,totalModelCalls:0,totalLatencyMs:0,providerUsage:{customer:{},attendant:{}}};
  let fatal=false;
  async function runOne(scenario,index){
   const tag="["+String(index+1).padStart(2,"0")+"/"+config.scenarios.length+"]";
@@ -153,8 +156,9 @@ async function main(){
     const trace=session.trace||[];
     for(const message of trace.slice(lastCount)){
      const who=message.role==="customer"?"CLIENTE":"PIZZA FLOW";
+     const provider=message.modelProvider?" ["+String(message.modelProvider).toUpperCase()+(message.fallback?" · FALLBACK":"")+"]":"";
      const line=String(message.text||"").replace(/\\s+/g," ").slice(0,320);
-     console.log("  "+tag+" "+who+": "+line);
+     console.log("  "+tag+" "+who+provider+": "+line);
     }
     lastCount=trace.length;
     if(session.done)break;
@@ -177,6 +181,7 @@ async function main(){
    }catch(error){summary.orderFailures++;scenarioError=(scenarioError?scenarioError+"; ":"")+"pedido não persistido: "+String(error.message||error).slice(0,180);console.log("  "+tag+" PEDIDO NÃO GRAVADO: "+String(error.message||error).slice(0,180));}
   }
   const calls=scenarioCalls;
+  for(const message of session?.trace||[]){const role=message.role==="customer"?"customer":message.role==="assistant"?"attendant":null;const provider=message.modelProvider;if(role&&provider)summary.providerUsage[role][provider]=(summary.providerUsage[role][provider]||0)+1;}
   const elapsedMs=scenarioLatency||Date.now()-scenarioStart;
   summary.totalModelCalls+=(calls.customer||0)+(calls.attendant||0);
   summary.totalLatencyMs+=elapsedMs;
@@ -200,7 +205,7 @@ async function main(){
  const finalStatus=fatal?"failed":"completed";
  summary.finishedAt=new Date().toISOString();
  summary.averageLatencyMs=summary.completed?Math.round(summary.totalLatencyMs/summary.completed):0;
- summary.customerProvider=customerProvider;summary.attendantProvider=attendantProvider;
+ summary.customerProvider=customerProvider;summary.attendantProvider=attendantProvider;summary.providerChain={customer:chainFor(customerProvider),attendant:chainFor(attendantProvider)};
  try{await call(token,{operation:"finish_run",runId,status:finalStatus,summary});}
  catch(error){console.log("Aviso: não foi possível fechar o relatório: "+String(error.message||error));}
  console.log("\n========== RELATÓRIO ==========");
@@ -209,6 +214,9 @@ async function main(){
  console.log("Aprovados:",summary.passed," | Falhas:",summary.failed);
  console.log("Pedidos de teste gravados:",summary.ordersCreated," | Falhas ao gravar:",summary.orderFailures);
  console.log("Chamadas de IA:",summary.totalModelCalls);
+ console.log("Uso de provedores por turno:",JSON.stringify(summary.providerUsage));
+ console.log("Cadeia cliente:",summary.providerChain.customer.join(" → "));
+ console.log("Cadeia atendente:",summary.providerChain.attendant.join(" → "));
  console.log("Latência média por cenário:",Math.round(summary.averageLatencyMs/1000)+"s");
  console.log("Relatório e transcrições salvos no Supabase.");
  console.log("Pedidos de teste identificados internamente e visíveis no painel.");

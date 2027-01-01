@@ -1122,7 +1122,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  if(settings.upsell===false)c.offered=true;
  // A bare acknowledgement after a completed farewell is not a new checkout
  // instruction. Do not reopen the cart or repeat the same operational question.
- const previousGoodbye=/\\b(?:obrigado pelo contato|se precisar de algo mais.{0,30}chamar|pode encerrar por aqui mesmo)\\b/i.test(norm(c.lastReply||""));
+ const previousGoodbye=/\b(?:obrigado pelo contato|se precisar de algo mais.{0,30}chamar|pode encerrar por aqui mesmo)\b/i.test(norm(c.lastReply||""));
  const shortAcknowledgement=/^(?:sim|ok|certo|beleza|obrigad[oa]|valeu|ta bom|tudo bem)[.! ]*$/i.test(norm(text));
  if(previousGoodbye&&shortAcknowledgement){
   return {cart:c,reply:"Por nada! Quando precisar, é só chamar.",preserveQuestion:true,rule:"deterministic_after_goodbye_acknowledgement",fallback:false,provider:null,modelUsed:false};

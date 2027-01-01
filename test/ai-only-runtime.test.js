@@ -855,3 +855,62 @@ test("a compound review question does not discard the selected medium size",asyn
  assert.equal(result.cart.phase,"review");
  assert.match(result.reply,/Média/i);
 });
+
+
+test("compound checkout captures delivery street number, neighborhood, customer and cash change in one message",async()=>{
+ const state=seed();
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"",lineId:"i1"}],customer:"",address:"",zone:"",method:"",changeFor:null,mode:"",phase:"collect",awaiting:"",offered:true};
+ const result=await cartTurn(state,stored,"Entrega na Rua das Flores 25, Centro. Nome Ana Teste. Vou pagar em dinheiro, preciso de troco para R$ 100.",settings,env,async()=>{throw Error("checkout must be captured locally")});
+ assert.equal(result.cart.mode,"delivery");
+ assert.equal(result.cart.address,"Rua das Flores 25");
+ assert.equal(result.cart.zone,"Centro");
+ assert.equal(result.cart.customer,"Ana Teste");
+ assert.equal(result.cart.method,"Dinheiro");
+ assert.equal(result.cart.changeFor,10000);
+ assert.equal(result.cart.phase,"review");
+ assert.equal(result.cart.quote.fee,500);
+ assert.equal(result.cart.quote.total,5300);
+ assert.equal(result.modelUsed,false);
+});
+
+test("compound checkout captures a separately stated house number after the neighborhood",async()=>{
+ const state=seed();
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"",lineId:"i1"}],customer:"",address:"",zone:"",method:"",changeFor:null,mode:"",phase:"collect",awaiting:"",offered:true};
+ const result=await cartTurn(state,stored,"Entrega na Rua das Flores, Centro, número 25. Nome Ana Teste. Dinheiro, troco para R$ 100.",settings,env,async()=>{throw Error("checkout must be captured locally")});
+ assert.equal(result.cart.mode,"delivery");
+ assert.equal(result.cart.address,"Rua das Flores, 25");
+ assert.equal(result.cart.zone,"Centro");
+ assert.equal(result.cart.customer,"Ana Teste");
+ assert.equal(result.cart.method,"Dinheiro");
+ assert.equal(result.cart.changeFor,10000);
+ assert.equal(result.cart.phase,"review");
+});
+
+test("onsite payment can be deferred after the customer already approved the summary",async()=>{
+ const state=seed();
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"",lineId:"i1"}],customer:"Ana Teste",address:"",zone:"",method:"",changeFor:null,mode:"dine_in",phase:"review",awaiting:"review",offered:true};
+ const history=[{role:"customer",text:"Sim, o resumo está correto."}];
+ const result=await cartTurn(state,stored,"Não vou informar a forma de pagamento. Pode finalizar o pedido?",{...settings,history},env,async()=>{throw Error("onsite payment deferral must be local")});
+ assert.equal(result.cart.phase,"confirmed");
+ assert.equal(result.cart.method,"");
+ assert.equal(result.rule,"deterministic_onsite_payment_optional_confirmation");
+});
+
+test("onsite payment deferral without prior summary approval keeps the order in review",async()=>{
+ const state=seed();
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"",lineId:"i1"}],customer:"Ana Teste",address:"",zone:"",method:"",changeFor:null,mode:"dine_in",phase:"review",awaiting:"review",offered:true};
+ const result=await cartTurn(state,stored,"Não vou informar a forma de pagamento. Pode finalizar o pedido?",settings,env,async()=>{throw Error("onsite payment deferral must be local")});
+ assert.equal(result.cart.phase,"review");
+ assert.equal(result.cart.method,"");
+ assert.match(result.reply,/Posso confirmar esse pedido/);
+});
+
+test("a repeated earlier question does not reopen a closed conversation",async()=>{
+ const state=seed();
+ const repeated="Entendi que não posso pagar antecipado. Mas posso pagar com Pix quando fizer a retirada?";
+ const stored={...((await import("../supabase/functions/_shared/cart.js")).empty?.()||{}),items:[],closed:true,closedAfterQuestion:"Entendi, obrigado pela informação!"};
+ const history=[{role:"customer",text:repeated},{role:"assistant",text:"Sim, na retirada no balcão você pode pagar por Pix na hora."},{role:"customer",text:"Entendi, obrigado pela informação!"}];
+ const result=await cartTurn(state,stored,repeated,{...settings,history},env,async()=>{throw Error("closed repeat must not call a provider")});
+ assert.equal(result.silent,true);
+ assert.equal(result.rule,"deterministic_conversation_closed_repeat");
+});

@@ -415,10 +415,16 @@ function compoundCheckout(state,original,raw){
    if(/^(?:por favor|obrigad[oa]|pfv|mesmo|uma? unidade|1 unidade|uma? unidade|1 unidade)$/.test(t))continue;
    if(/^(?:nao quero bebidas?|sem bebidas?|dispenso bebidas?|nao precis[oa] de bebidas?|nao obrigad[oa]|(?:so|somente) (?:a pizza|isso)(?: mesmo)?)$/.test(t)||(t==="nao"&&original.awaiting==="upsell")){if(t==="nao obrigad[oa]"&&original.awaiting!=="upsell"&&!original.drinkList&&!original.pendingDrink&&!seen.has("pizza"))return null;set("offered",true);next.pendingDrink=false;delete next.drinkList;next.optionsContext=null;continue;}
    const selectedMode=fulfillmentChoice(t);if(selectedMode){set("mode",selectedMode);continue;}
-   const street=/\b(?:rua|r\.|avenida|av\.|travessa|alameda|estrada|rodovia|praca)\s+[^,.;!?]+(?:,\s*(?:n(?:[º°.]|umero)?\s*)?\d+[a-z]?)?/i.exec(p);
-   if(street){set("address",street[0].trim());if(!next.mode)set("mode","delivery");continue;}
+   const deliveryPrefix=/^(?:entrega|entregar|endereco(?: de entrega)?)\s+(?:na|em|para\s+)?/i.exec(p);
+   const streetSource=deliveryPrefix?p.slice(deliveryPrefix[0].length):p;
+   const street=/\b(?:rua|r\.|avenida|av\.|travessa|alameda|estrada|rodovia|praca)\s+[^,.;!?]+?(?:\s*,?\s*(?:n(?:[º°.]|umero)?\s*)?\d+[a-z]?)?(?=$|[,.;!?])/i.exec(streetSource);
+   if(street){set("address",street[0].trim().replace(/\s*,\s*/g,", "));if(deliveryPrefix||!next.mode)set("mode","delivery");continue;}
    const zone=state.zones.find(z=>norm(z.name)===t);
    if(zone){set("zone",zone.name);continue;}
+   const standaloneNumber=/^(?:n(?:[º°.]|umero)?\s*|numero\s+)(\d+[a-z]?)$/i.exec(t);
+   if(standaloneNumber&&next.mode==="delivery"&&next.address&&!hasNumber(next.address)){
+    set("address",next.address.replace(/[, ]+$/,"")+", "+standaloneNumber[1]);continue;
+   }
    // Resolve a pending beverage using precisely the options previously displayed.
    // A reference must match a single current option. Unknown clauses abort the
    // entire compound transaction; no partial item is committed.
@@ -3024,6 +3030,27 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
  const policy=aiPolicy(settings);
  const currentCart=stored&&Array.isArray(stored.items)?{...empty(),...JSON.parse(JSON.stringify(stored))}:empty();
  const directReplacement=directFlavorReplacement(state,currentCart,text);if(directReplacement)return directReplacement;
+ // A customer may explicitly decline to choose a payment method for an onsite
+ // order. Payment is optional there; retain the reviewed cart and honor a prior
+ // explicit approval instead of routing this sentence to the information handler.
+ const onsitePaymentDeclined=["pickup","dine_in"].includes(currentCart.mode)&&currentCart.items.length&&
+  /\b(?:nao vou (?:informar|falar)|nao quero informar|nao desejo informar|nao vou escolher|nao quero escolher)\b/.test(norm(text))&&
+  /\b(?:finalizar|confirmar|fechar|seguir|prosseguir)\b/.test(norm(text));
+ if(onsitePaymentDeclined&&settings.storeOpen!==false){
+  try{
+   const verifiedQuote=quote(state,currentCart);
+   currentCart.quote=verifiedQuote;currentCart.phase="review";currentCart.awaiting="review";currentCart.method="";currentCart.pixTiming="";
+   const history=Array.isArray(settings.history)?settings.history:[];
+   const priorApproval=history.some(entry=>(entry?.role==="user"||entry?.role==="customer")&&reviewYes(entry.text||entry.content||""));
+   if(priorApproval){
+    currentCart.phase="confirmed";currentCart.awaiting="";currentCart.misses=0;
+    return {cart:currentCart,reply:"Pedido confirmado! 🍕 Obrigado. O pagamento fica para o estabelecimento.",preserveQuestion:true,rule:"deterministic_onsite_payment_optional_confirmation",fallback:false,provider:null,modelUsed:false};
+   }
+   return {cart:currentCart,reply:render(verifiedQuote,currentCart),preserveQuestion:true,rule:"deterministic_onsite_payment_optional_review",fallback:false,provider:null,modelUsed:false};
+  }catch{
+   return {cart:currentCart,reply:"Sem problema, você pode pagar no estabelecimento. Vou manter seu pedido e conferir o resumo antes de confirmar.",preserveQuestion:true,rule:"deterministic_onsite_payment_optional_validation",fallback:false,provider:null,modelUsed:false};
+  }
+ }
  if(settings.storeOpen!==false&&currentCart.phase==="review"&&currentCart.quote&&!missing(state,currentCart)&&reviewYes(text)){
   try{
    const verifiedQuote=quote(state,currentCart);
@@ -3040,8 +3067,12 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
  const closeIntent=/\b(?:pode encerrar(?: por aqui)?|pode fechar(?: por aqui)?|pode finalizar por aqui|era isso|so isso|obrigad[oa](?:,? era isso)?|valeu,? era isso)\b/i.test(norm(text));
  const newIntent=/\b(?:quanto|qual|quais|aceita(?:m)?|tem|horario|funcionamento|preco|valor|cardapio|entrega|retirada|retirar|pix|pedido|quero|queria|gostaria|vou pedir|adiciona|inclui)\b/i.test(norm(text));
  if(currentCart.closed){
-  if(currentCart.closedAfterQuestion&&norm(text)===norm(currentCart.closedAfterQuestion))return {cart:currentCart,reply:"",silent:true,preserveQuestion:true,rule:"deterministic_conversation_closed_repeat",fallback:false,provider:null,modelUsed:false};
-  if(newIntent||String(text||"").includes("?")){delete currentCart.closed;stored=currentCart;}
+  const history=Array.isArray(settings.history)?settings.history:[];
+  const repeatedEarlierQuestion=history.some(entry=>(entry?.role==="user"||entry?.role==="customer")&&norm(entry.text||entry.content||"")===norm(text));
+  if((currentCart.closedAfterQuestion&&norm(text)===norm(currentCart.closedAfterQuestion))||repeatedEarlierQuestion)
+   return {cart:currentCart,reply:"",silent:true,preserveQuestion:true,rule:"deterministic_conversation_closed_repeat",fallback:false,provider:null,modelUsed:false};
+  const explicitReopen=/\b(?:outra duvida|mais uma duvida|outra pergunta|quero fazer (?:um )?pedido|quero pedir|vamos voltar|retomar (?:o )?atendimento|pode me ajudar com outra coisa)\b/.test(norm(text));
+  if(explicitReopen){delete currentCart.closed;delete currentCart.closedAfterQuestion;stored=currentCart;}
   else return {cart:currentCart,reply:"",silent:true,preserveQuestion:true,rule:"deterministic_conversation_closed",fallback:false,provider:null,modelUsed:false};
  }
  if(!currentCart.items.length&&!currentCart.support?.active&&closeIntent&&!newIntent&&!String(text||"").includes("?")){

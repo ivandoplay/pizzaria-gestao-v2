@@ -2435,7 +2435,7 @@ const unqualifiedCoca=/\bcoca(?:[ -]?cola)?\b/.test(norm(text))&&!/\b(?:350\s*ml
   const answer=groundedInformation(state,text,settings)??trainingAnswer(text,settings)??retrievedKnowledge(text,settings);
   if(answer)return {cart,reply:answer,preserveQuestion:true,sidePending:true,catalogAnswer:true,rule:"deterministic_side_question",fallback:false,provider:null,modelUsed:false};
  }
- const checkoutDataLike=/\b(?:meu nome|me chamo|nome e|nome é|nome\\s+[\\p{L}]|rua|avenida|travessa|bairro|centro|pix|dinheiro|cart[aã]o|pagamento|pago|pagar|pagarei|endereco|endereço)\b/i.test(String(text||""));
+ const checkoutDataLike=/\b(?:meu nome|me chamo|nome e|nome é|nome\s+[\p{L}]|rua|avenida|travessa|bairro|centro|pix|dinheiro|cart[aã]o|pagamento|pago|pagar|pagarei|endereco|endereço)\b/i.test(String(text||""));
  if((cart.items.length||cart.pendingDrink||cart.drinkList)&&checkoutDataLike&&!asksDrinkOptions&&!unqualifiedCoca){
   const compound=compoundCheckout(state,cart,text);
   if(compound)return {...compound,rule:"deterministic_compound_checkout_capture",fallback:false,provider:null,modelUsed:false};

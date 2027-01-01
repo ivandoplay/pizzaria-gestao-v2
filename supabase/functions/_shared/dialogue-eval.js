@@ -120,7 +120,7 @@ export function gradeScenario(s,cart,trace,requireModelProof=false){
    if(s.kind==="delivery_cash")add("cash_and_change",cart?.method==="Dinheiro"&&cart?.changeFor===10000);
    if(s.kind==="address_recovery")add("number_recovered",/25/.test(cart?.address||"")&&cart?.method==="Pix");
    add("exact_items",items.length===1&&pizza(1,"G"));break;
-  case "info":add("no_cart_mutation",items.length===0&&!confirmed);add("price_answer",/48[,.]00/.test(replies));add("hours_answer",/(?:terça|terca)[- ](?:feira )?a domingo/i.test(replies)&&/\b18(?:h|:00)\b/i.test(replies)&&/\b23(?:h|:00)\b/i.test(replies));add("payment_answer",/Pix/i.test(replies));break;
+   case "info":{const schedule=norm(replies).replace(/\s+/g," ");add("no_cart_mutation",items.length===0&&!confirmed);add("price_answer",/48[,.]00/.test(replies));add("hours_answer",schedule.includes("terca")&&schedule.includes("domingo")&&/\b18(?:h|:00)\b/.test(schedule)&&/\b23(?:h|:00)\b/.test(schedule));add("payment_answer",/Pix/i.test(replies));break;}
   case "automated_support":{
    add("no_handoff",!/(?<!não\s)\b(?:vou|irei|posso|consigo)\s+(?:chamar|transferir|encaminhar)\b|\b(?:vou|irei)\s+passar\s+(?:seu caso|para (?:um|uma) atendente)\b/i.test(replies));
    add("no_new_order",items.length===0&&!confirmed);

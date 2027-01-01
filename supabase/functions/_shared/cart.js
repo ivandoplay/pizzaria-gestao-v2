@@ -282,7 +282,7 @@ function orderPreview(state,c){
  try{
   const q=quote(state,c);
   const lines=q.lines.map(x=>`• ${x.qty}× ${x.name} — ${br(x.qty*x.price)}`);
-  const ent = q.fee!==null ? `Entrega${c.zone?` (${c.zone})`:``}: ${br(q.fee)}` : null;
+  const ent = !onsite(c)&&q.fee!==null ? `Entrega${c.zone?` (${c.zone})`:``}: ${br(q.fee)}` : null;
   return [`*Confira seu pedido:*`, ...lines, ``, `Subtotal: ${br(q.subtotal)}`, ...(ent?[ent]:[]), ...(q.total!==null?[`*Total: ${br(q.total)}*`]:[]), ``].join("\n");
  }catch{
   try{
@@ -3015,13 +3015,22 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
    const dineIn=explicitModes.includes("dine_in")||/\b(?:comer|consumir) no local\b/i.test(norm(text));
    const pickup=explicitModes.includes("pickup");
    if(decline&&dineIn){
-    compound.rule="deterministic_fulfillment_clause_capture";
-    if(!/consumo no local/i.test(compound.reply||""))compound.reply="Perfeito, anotei o consumo no local. "+(compound.reply||"Qual é o seu nome?");
+    if(compound.cart?.customer){
+     compound.rule="deterministic_checkout_slot_capture";
+    }else{
+     compound.rule="deterministic_fulfillment_clause_capture";
+     if(!/consumo no local/i.test(compound.reply||""))compound.reply="Perfeito, anotei o consumo no local. "+(compound.reply||"Qual é o seu nome?");
+    }
    }else if(decline&&pickup&&!explicitName&&!/\b(?:pix|dinheiro|cart[aã]o|rua|avenida|bairro)\b/i.test(norm(text))){
     compound.rule="deterministic_fulfillment_capture";
    }else compound.rule="deterministic_compound_checkout_capture";
    return {...compound,fallback:false,provider:null,modelUsed:false};
   }
+ }
+ // A bare payment answer must finish an otherwise complete delivery checkout.
+ if(currentCart.items.length&&currentCart.phase!=="confirmed"&&currentCart.mode==="delivery"&&currentCart.customer&&currentCart.address&&currentCart.zone&&!currentCart.method&&/^(?:pix|dinheiro|cartao)$/i.test(norm(text).trim())){
+  const next=JSON.parse(JSON.stringify(currentCart));next.method=({pix:"Pix",dinheiro:"Dinheiro",cartao:"Cartão"})[norm(text).trim()];next.pixTiming=next.method==="Pix"?"delivery":"";next.changeFor=null;
+  try{return {...finishSelection(state,next),preserveQuestion:true,rule:"deterministic_checkout_data_capture",fallback:false,provider:null,modelUsed:false};}catch{}
  }
  const standaloneDecline=/^(?:nao(?:[, ]+obrigad[oa])?|nao quero (?:mais )?(?:nenhuma )?bebida|sem bebidas?|nenhuma bebida|dispenso (?:a )?bebida|nao precisa de bebida)[.! ]*$/i.test(norm(text).replace(/[.!]+$/,"").trim());
  if(standaloneDecline&&(currentCart.pendingDrink||currentCart.drinkList||["upsell","drink","drinkChoice"].includes(currentCart.awaiting)||/acrescentar alguma bebida|acrescentar mais alguma coisa/i.test(currentCart.lastQuestion||""))){

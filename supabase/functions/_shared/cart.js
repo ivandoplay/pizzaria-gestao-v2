@@ -1124,7 +1124,11 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  const compound=parseCompoundCatalogOrder(state,c,text);
  if(compound)return {...compound,fallback:false,rule:"deterministic_compound_catalog_order"};
  if(onsite(c)){c.changeFor=null;c.address="";c.zone="";if(c.awaiting==="method"&&!c.method){c.awaiting="";c.lastQuestion="";c.choice=null;}}
- if(c.method==="Pix"){if(c.pixTiming!=="delivery"&&c.phase==="review"){c.phase="collect";c.quote=null;c.awaiting=""}c.pixTiming="delivery";}
+ if(c.method==="Pix"){
+  const expectedPixTiming=c.mode==="delivery"?"delivery":c.mode==="pickup"?"pickup":c.mode==="dine_in"?"establishment":"";
+  if(c.phase==="review"&&c.pixTiming!==expectedPixTiming){c.phase="collect";c.quote=null;c.awaiting="";}
+  c.pixTiming=expectedPixTiming;
+ }
  const repeat=/^(?:(?:quero|gostaria de|pode|vamos|vou)\s+)?(?:repetir (?:o |meu |meu ultimo |o ultimo |ultimo )?pedido(?: anterior)?|(?:o )?mesmo pedido(?: de (?:sempre|ontem|antes))?|(?:o )?(?:pedido anterior|ultimo pedido)|(?:a |o )?(?:de sempre|habitual))[.!? ]*$/.test(norm(text));
  if(repeat){
   if(c.phase!=="confirmed"&&(c.items.length||c.pendingPizza||c.pendingDrink))return {cart:c,reply:"Já existe um pedido em montagem. Se quiser repetir o anterior, envie Novo pedido e depois Repetir último pedido."};
@@ -1839,7 +1843,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  if(onsite(c)){c.address="";c.zone="";c.changeFor=null;}
  if(declinedBeverage||c.mode||c.items.some(x=>state.products.find(p=>p.id===x.product)?.category==="Bebida")||c.customer||c.address||c.method)c.offered=true;
  if(["Pix","Dinheiro","Cartão"].includes(o.method)&&o.method!==c.method){c.method=o.method;c.pixTiming="";c.changeFor=null}
- if(c.method==="Pix")c.pixTiming="delivery";
+ if(c.method==="Pix")c.pixTiming=c.mode==="delivery"?"delivery":c.mode==="pickup"?"pickup":c.mode==="dine_in"?"establishment":"";
  if(needsChange(c)&&Number.isSafeInteger(o.changeFor)&&o.changeFor>=0&&o.changeFor<100000000)c.changeFor=o.changeFor;
  c.phase="collect";c.quote=null;
  const m=missing(state,c);

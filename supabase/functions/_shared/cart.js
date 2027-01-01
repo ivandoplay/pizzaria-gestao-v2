@@ -2102,37 +2102,38 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  }
  // Ground explicit half-and-half requests before model planning, including elliptical phrasing.
  const rawOrderText=String(text||""),normalizedOrderText=norm(rawOrderText);
- // Answer slice-count questions from configured size metadata; never guess.
- const asksSlices=/\b(?:quantos|quantas)\b.{0,40}\b(?:peda[cç]os|fatias)\b/i.test(rawOrderText);
- if(asksSlices){
-  const requestedSizes=sizeOf(state,rawOrderText);
-  const known=requestedSizes.length===1&&Number.isInteger(requestedSizes[0].slices)&&requestedSizes[0].slices>0
-   ?requestedSizes
-   :requestedSizes.length===0?state.pizzaSizes.filter(z=>z.active&&Number.isInteger(z.slices)&&z.slices>0):[];
-  if(known.length){
-   const answer=known.length===1?"A pizza "+known[0].name.toLowerCase()+" tem "+known[0].slices+" pedaços.":known.map(z=>z.name+": "+z.slices+" pedaços").join("\n");
-   return {cart,reply:answer,preserveQuestion:!!cart.items.length,rule:"deterministic_size_information",fallback:false,provider:null,modelUsed:false};
+ // Capture an explicit pizza request before answering a side question (such as
+  // slice count). Information requests must never cause the customer's order to be lost.
+  const asksSlices=/\b(?:quantos|quantas)\b.{0,40}\b(?:peda[cç]os|fatias)\b/i.test(rawOrderText);
+  const explicitPurchaseCue=/\b(?:quero|queria|gostaria|vou querer|adiciona|adicione|coloca|coloque|inclui|inclua|pedir|anota|anote)\b/.test(normalizedOrderText);
+  const halfAndHalf=/\b(?:meio a meio|metade)\b/.test(normalizedOrderText);
+  if(asksSlices&&explicitPurchaseCue&&halfAndHalf&&cart.phase!=="confirmed"){
+   const request=pizzaRequest(state,rawOrderText);
+   if(request?.item?.flavors?.length===2&&request.item.size){
+    try{
+     catalogItem(state,request.item);
+     const duplicate=cart.items.some(x=>x.size===request.item.size&&x.flavors?.length===2&&request.item.flavors.every(id=>x.flavors.includes(id)));
+     if(!duplicate)cart={...cart,items:[...cart.items,request.item],phase:"collect",quote:null,awaiting:"",lastQuestion:"",pendingPizza:false,selectedSize:""};
+    }catch{/* Keep the request for the validated planner if catalog validation fails. */}
+   }
   }
-  const label=requestedSizes.length===1?"a "+requestedSizes[0].name.toLowerCase():"esse tamanho";
-  return {cart,reply:"Não tenho essa informação cadastrada sobre quantos pedaços tem "+label+".",preserveQuestion:!!(cart.items.length||cart.pendingPizza),rule:"deterministic_size_information_unknown",fallback:false,provider:null,modelUsed:false};
- }
+  if(asksSlices){
+   const requestedSizes=sizeOf(state,rawOrderText);
+   const known=requestedSizes.length===1&&Number.isInteger(requestedSizes[0].slices)&&requestedSizes[0].slices>0
+    ?requestedSizes
+    :requestedSizes.length===0?state.pizzaSizes.filter(z=>z.active&&Number.isInteger(z.slices)&&z.slices>0):[];
+   const label=requestedSizes.length===1?"a "+requestedSizes[0].name.toLowerCase():"esse tamanho";
+   const answer=known.length
+    ?(known.length===1?"A pizza "+known[0].name.toLowerCase()+" tem "+known[0].slices+" pedaços.":known.map(z=>z.name+": "+z.slices+" pedaços").join("\n"))
+    :"Não tenho essa informação cadastrada sobre quantos pedaços tem "+label+".";
+   if(cart.items.length){
+    const next=finishSelection(state,cart,"");
+    return {...next,reply:[answer,next.reply].filter(Boolean).join("\n\n"),preserveQuestion:true,rule:known.length?"deterministic_size_information_with_order":"deterministic_size_information_unknown_with_order",fallback:false,provider:null,modelUsed:false};
+   }
+   return {cart,reply:answer,preserveQuestion:!!cart.pendingPizza,rule:known.length?"deterministic_size_information":"deterministic_size_information_unknown",fallback:false,provider:null,modelUsed:false};
+  }
 
- const explicitPurchaseCue=/\b(?:quero|queria|gostaria|vou querer|adiciona|adicione|coloca|coloque|inclui|inclua|pedir|anota|anote)\b/.test(normalizedOrderText);
- const halfAndHalf=/\b(?:meio a meio|metade)\b/.test(normalizedOrderText);
- if(!cart.items.length&&cart.phase!=="confirmed"&&explicitPurchaseCue&&halfAndHalf&&!/[?]/.test(rawOrderText)){
-  const flavors=state.products.filter(p=>available(p)&&p.category==="Pizza"&&mentioned(p,rawOrderText,state))
-   .map(p=>({p,at:normalizedOrderText.indexOf(norm(p.name))})).filter(x=>x.at>=0).sort((a,b)=>a.at-b.at);
-  const sizes=sizeOf(state,rawOrderText);
-  if(flavors.length===2&&sizes.length===1){
-   const item={product:flavors[0].p.id,qty:1,size:sizes[0].code,flavors:flavors.map(x=>x.p.id),extras:[],note:""};
-   try{
-    catalogItem(state,item);cart.items=[item];cart.phase="collect";cart.quote=null;cart.pendingPizza=false;cart.selectedSize="";cart.awaiting="";
-    const ack="Anotei sua pizza meio a meio: "+flavors.map(x=>x.p.name).join(" + ")+".";
-    return {...finishSelection(state,cart,ack),rule:"deterministic_half_and_half_capture",fallback:false,provider:null,modelUsed:false};
-   }catch{/* Invalid combinations continue through the validated planner. */}
-  }
- }
- // For pickup and dine-in, "pago lá mesmo" describes payment timing, not a
+  // For pickup and dine-in, "pago lá mesmo" describes payment timing, not a
  // payment method. Keep method empty and advance to the server-calculated review.
  if(onsite(cart)&&cart.items.length&&cart.customer&&/^(?:pago (?:la|lá|ai|aí) mesmo|vou pagar (?:la|lá|ai|aí)|pagamento (?:no estabelecimento|na retirada|no balcao|no balc[aã]o)|pago no estabelecimento|pago na retirada|pago no balcao|pago no balc[aã]o|pago quando (?:buscar|retirar))(?:[, ]+(?:ta bom|ok|beleza|certo))?[.! ]*$/i.test(norm(text).replace(/[.!]+$/,"").trim())){
   try{const reviewed=finishSelection(state,cart,"Certo, o pagamento fica para a retirada.");return {...reviewed,rule:"deterministic_onsite_payment_preference",fallback:false,provider:null,modelUsed:false};}

@@ -2912,6 +2912,10 @@ export async function cartTurnLegacyForTests(state,stored,text,settings,env,fetc
 export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
  const policy=aiPolicy(settings);
  const currentCart=stored&&Array.isArray(stored.items)?{...empty(),...JSON.parse(JSON.stringify(stored))}:empty();
+ const closeIntent=/\b(?:pode encerrar(?: por aqui)?|pode fechar(?: por aqui)?|pode finalizar por aqui|era isso|so isso|obrigad[oa](?:,? era isso)?|valeu,? era isso)\b/i.test(norm(text));
+ const newIntent=/\b(?:quanto|qual|quais|aceita|tem|horario|funcionamento|preco|valor|cardapio|entrega|retirada|pix|pedido|quero|queria|gostaria|vou pedir|adiciona|inclui)\b/i.test(norm(text));
+ if(currentCart.closed){if(newIntent||String(text||"").includes("?"))delete currentCart.closed;else return {cart:currentCart,reply:"",silent:true,preserveQuestion:true,rule:"deterministic_conversation_closed",fallback:false,provider:null,modelUsed:false};}
+ if(!currentCart.items.length&&!currentCart.support?.active&&closeIntent){currentCart.closed=true;return {cart:currentCart,reply:"Tudo bem! Se precisar, é só chamar.",preserveQuestion:true,rule:"deterministic_conversation_close",fallback:false,provider:null,modelUsed:false};}
  const browse=catalogBrowse(state,text);
  if(browse!==null){const menuImage=/\bcard[aá]pio\b/.test(norm(text));return {cart:currentCart,reply:browse,catalogAnswer:true,sendMenuImage:menuImage,preserveQuestion:!!(currentCart.items.length||currentCart.pendingPizza||currentCart.pendingDrink||currentCart.phase==="review"||currentCart.phase==="confirmed"),rule:menuImage?"deterministic_menu_request":"catalog_browse",fallback:false,provider:null,modelUsed:false};}
  const history=Array.isArray(settings.history)?settings.history:[];

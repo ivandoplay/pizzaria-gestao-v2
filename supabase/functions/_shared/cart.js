@@ -2200,14 +2200,15 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   // Customers often describe a mismatch in fragments ("pedi calabresa" / "veio frango").
   // Keep a short support-local fragment until both sides are clear, without asking them
   // to repeat the first half of the explanation.
-  const detailContext=[support.detailContext,raw].filter(Boolean).join(" ").replace(/\s+/g," ").slice(-500);
+  const detailContext=[support.detailContext,support.details,raw].filter(Boolean).join(" ").replace(/\s+/g," ").slice(-700);
   const ordered=/\b(?:pedi|solicitei|comprei|queria|era)\b/.test(norm(detailContext));
   const receivedText=norm(detailContext);
   const received=/\b(?:recebi|chegou|entregaram|mandaram)\b/.test(receivedText)||/\bveio\b(?!\s+(?:errado|incorreto|diferente|trocado|faltando|com defeito))/.test(receivedText);
-  if(pizzaNames.length>=2||(ordered&&received)){
-   support.details=detailContext.slice(-300);
+  const issueMatch=raw.match(/\b(?:pedi|solicitei|comprei|queria|era)\b[^.!?]{0,160}?(?:,?\s+(?:mas|por[eé]m|s[oó] que)\s+)?(?:veio|recebi|chegou|entregaram|mandaram)\b[^.!?]{0,120}/i);
+  if(issueMatch){
+   support.details=issueMatch[0].trim();
    delete support.detailContext;
-  }else if(ordered||received){
+  }else if(!support.details&&(ordered||received)){
    support.detailContext=detailContext;
   }
   if(!support.orderReference){support.awaiting="reference";cart.support=support;return {cart,reply:"Sinto muito que seu pedido tenha vindo errado. Vou entender o que aconteceu e explicar com clareza o que consigo orientar por aqui. Qual é o número do pedido?",preserveQuestion:true,rule:"deterministic_order_support_reference",fallback:false,provider:null,modelUsed:false};}
@@ -2216,6 +2217,11 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
    const nextQuestion=ordered?"E o que chegou no lugar?":received?"O que você havia pedido?":"O que você pediu e o que recebeu no lugar?";
    cart.support=support;
    return {cart,reply:"Encontrei o número "+support.orderReference+". "+nextQuestion,preserveQuestion:true,rule:"deterministic_order_support_details",fallback:false,provider:null,modelUsed:false};
+  }
+  if(support.orderReference&&support.details){
+   cart.support={...support,awaiting:"resolution"};
+   const cleanDetails=support.details.replace(/\s*(?:pedido\s*(?:n(?:umero)?\s*)?\d{3,})\s*$/i,"").trim();
+   return {cart,reply:"Entendi. No pedido "+support.orderReference+", você informou: “"+cleanDetails+"”. Sinto muito pela divergência. Não consigo consultar o registro nem executar uma correção por aqui, então não vou afirmar que já foi verificado ou resolvido. Não precisa informar seu endereço para eu reconhecer o problema.",preserveQuestion:true,rule:"deterministic_order_support_acknowledged",fallback:false,provider:null,modelUsed:false};
   }
   const closeSupport=/^(?:obrigad[oa](?:\s+(?:por tudo|pela ajuda|mesmo))?|valeu(?:\s+(?:pela ajuda|mesmo))?|pode encerrar(?: por aqui)?(?:[, ]+obrigad[oa])?|pode fechar(?: por aqui)?(?:[, ]+obrigad[oa])?|era isso|so isso|tudo certo,? pode encerrar|pode finalizar por aqui)[.! ]*$/i.test(t);
   if(support.closed&&closeSupport){

@@ -607,7 +607,7 @@ function beverageReference(text){
  const ml=v?Number(v[1])*(v[2]==="l"||v[2].startsWith("litro")?1000:1):null;
  const price=m?Number(m[1]||m[3])*100+Number((m[2]||m[4]||"").padEnd(2,"0")):null;
  let rest=t.replace(/(?:^|\s)\d{1,4}\s*(?:ml|mililitros?|l|litros?)\b/g," ").replace(/(?:r\$\s*\d{1,5}(?:[,.]\d{1,2})?(?![\d,.])\s*(?:reais?)?|\d{1,5}(?:[,.]\d{1,2})?\s*reais?\b)/g," ");
- rest=rest.replace(/\b(?:de|do|da|por|a|o|e|um|uma|mesmo|unidade|unidades|por favor|pfv)\b/g," ").replace(/[,\s]+/g," ").trim();
+ rest=rest.replace(/\b(?:por favor|por gentileza|pfv|de|do|da|por|a|o|e|um|uma|mesmo|unidade|unidades)\b/g," ").replace(/[,\s]+/g," ").trim();
  return {ml,price,brand:rest.replace(/coca[ -]cola/g,"coca")};
 }
 function beverageMatches(p,ref){
@@ -2070,8 +2070,17 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   else if(/\b(?:pedi|solicitei|comprei)\b/.test(t)&&/\b(?:recebi|veio|chegou|entregaram)\b/.test(t))support.details=raw.slice(0,300);
   if(!support.orderReference){support.awaiting="reference";cart.support=support;return {cart,reply:"Sinto muito que seu pedido tenha vindo errado. Vou verificar a divergência e ajudar por aqui. Qual é o número do pedido?",preserveQuestion:true,rule:"deterministic_order_support_reference",fallback:false,provider:null,modelUsed:false};}
   if(!support.details){support.awaiting="details";cart.support=support;return {cart,reply:"Encontrei o número "+support.orderReference+". O que você pediu e o que recebeu no lugar?",preserveQuestion:true,rule:"deterministic_order_support_details",fallback:false,provider:null,modelUsed:false};}
-  support.awaiting="evidence";cart.support=support;
-  return {cart,reply:"Entendi: no pedido "+support.orderReference+", você pediu um item e recebeu outro. Sinto muito pelo transtorno. Para verificar a divergência com segurança, você consegue enviar uma foto do item recebido ou do comprovante?",preserveQuestion:true,rule:"deterministic_order_support_evidence",fallback:false,provider:null,modelUsed:false};
+  support.awaiting="resolution";cart.support=support;
+  // The customer already supplied the order reference and described the mismatch.
+  // Avoid a repetitive photo/evidence loop. Use the unified model for a grounded
+  // empathetic response, without sales actions, human escalation or promises.
+  const supportSettings={...settings,instructions:String(settings.instructions||"")+"\\nSUPORTE DE PEDIDO: o cliente já informou o número e descreveu a divergência. Não solicite foto, comprovante ou transferência humana. Não afirme que consultou, registrou ou resolveu algo. Reconheça o relato, seja transparente sobre limitações e faça no máximo uma pergunta útil, se realmente necessária."};
+  let supportDecision=null;
+  try{supportDecision=await interpretTurn(state,cart,text,supportSettings,env,fetcher);}catch{}
+  const candidate=supportDecision&&!supportDecision.actions?.length?String(supportDecision.reply||"").trim():"";
+  const unsafe=/\\b(?:foto|comprovante|transferir|encaminhar|chamar (?:um |uma )?atendente|reembolso|reembolsar|reenviar|reenvio|trocar gratuitamente|já registrei|ja registrei|pedido registrado|já verifiquei|ja verifiquei|vou verificar|vou resolver)\\b/i.test(norm(candidate));
+  const reply=candidate&&!unsafe&&candidate.length<=700?candidate:"Entendi o que aconteceu no pedido "+support.orderReference+". Sinto muito pelo transtorno e obrigado por explicar a divergência. Não vou pedir foto agora nem afirmar que consultei ou corrigi algo sem conseguir verificar o registro do pedido.";
+  return {cart,reply,preserveQuestion:true,rule:"ai_only_order_support",fallback:false,provider:supportDecision?.provider||null,modelUsed:!!supportDecision?.provider};
  }
  // Resolve a previously offered beverage choice locally from the live catalog.
  // Price/volume selections must not require another model round or risk duplicate adds.

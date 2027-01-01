@@ -677,3 +677,32 @@ test("support fallback acknowledges the exact mismatch in natural Portuguese whe
  assert.match(result.reply,/não consigo consultar/i);
  assert.doesNotMatch(result.reply,/Você informou que pediu/);
 });
+
+test("declining the beverage and choosing dine-in in one message captures the mode locally",async()=>{
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"",lineId:"i1"}],customer:"",address:"",zone:"",method:"",mode:"",phase:"collect",awaiting:"upsell",offered:false,lastQuestion:"Gostaria de acrescentar alguma bebida?"};
+ let calls=0;
+ const result=await cartTurn(seed(),stored,"Não, obrigado. Quero comer no local.",settings,env,async()=>{calls++;throw new Error("explicit fulfillment must be captured locally")});
+ assert.equal(calls,0);
+ assert.equal(result.rule,"deterministic_fulfillment_clause_capture");
+ assert.equal(result.cart.mode,"dine_in");
+ assert.equal(result.cart.offered,true);
+ assert.equal(result.cart.awaiting,"name");
+ assert.equal(result.cart.quote,null);
+ assert.match(result.reply,/consumo no local/i);
+ assert.match(result.reply,/nome/i);
+ assert.doesNotMatch(result.reply,/bebida|entrega|retirada|pagamento/i);
+});
+
+test("dine-in clause capture clears stale delivery data and calculates zero fee",async()=>{
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"Ana Teste",address:"Rua das Flores 25",zone:"Centro",method:"Pix",mode:"",phase:"collect",awaiting:"mode",offered:true};
+ const result=await cartTurn(seed(),stored,"Na verdade, quero consumir aqui.",settings,env,async()=>{throw new Error("explicit fulfillment must be captured locally")});
+ assert.equal(result.cart.mode,"dine_in");
+ assert.equal(result.cart.address,"");
+ assert.equal(result.cart.zone,"");
+ assert.equal(result.cart.method,"");
+ assert.equal(result.cart.pixTiming,"");
+ assert.equal(result.cart.phase,"review");
+ assert.equal(result.cart.quote.fee,0);
+ assert.equal(result.cart.quote.total,result.cart.quote.subtotal);
+ assert.match(result.reply,/Consumo no local/);
+});

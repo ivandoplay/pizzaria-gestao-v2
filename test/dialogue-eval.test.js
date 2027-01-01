@@ -326,3 +326,14 @@ test("AI checkout confirms locally when review state has a stale awaiting slot",
  assert.equal(result.cart.phase,"confirmed");
  assert.equal(result.rule,"deterministic_review_confirmation");
 });
+
+test("local checkout can defer payment without a provider round-trip or repeated summary",async()=>{
+ const state=seed();
+ const cart={items:[{lineId:"i1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"Ana Teste",mode:"pickup",method:"",phase:"review",awaiting:"review",quote:{subtotal:4800,fee:0,total:4800}};
+ let calls=0;
+ const result=await cartTurnAi(state,cart,"Não vou informar pagamento agora. O resumo está correto.",{agent_ops:true,storeOpen:true,upsell:true},{},async()=>{calls++;throw new Error("network must not be called")});
+ assert.equal(calls,0);
+ assert.equal(result.rule,"deterministic_review_payment_optional");
+ assert.equal(result.cart.phase,"review");
+ assert.match(result.reply,/pagamento pode ser feito no estabelecimento/i);
+});

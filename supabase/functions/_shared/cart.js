@@ -450,7 +450,7 @@ function compoundCheckout(state,original,raw){
   }
   if(!changed||!next.items.length)return null;
   if(original.mode&&next.mode!==original.mode&&!seen.has("method")){next.method="";next.pixTiming="";}if(onsite(next)){next.address="";next.zone="";next.changeFor=null;if(next.infoPending?.kind==="deliveryZone")delete next.infoPending;}
-  if(next.method!==original.method)next.changeFor=null;
+  if(next.method!==original.method&&!seen.has("changeFor"))next.changeFor=null;
   if(next.method==="Pix")next.pixTiming=next.mode==="pickup"?"pickup":next.mode==="delivery"?"delivery":"";else next.pixTiming="";
   if(next.mode||next.customer||next.method)next.offered=true;
   next.awaiting="";next.optionsContext=null;
@@ -2102,7 +2102,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  // instruction. Do not reopen the cart or repeat the same operational question.
  // Deterministic removals take precedence over catalog browse or beverage upsell.
  const removalText=norm(text);
- const removalMatch=String(text||"").match(/\b(?:tira|tire|tirar|retira|retire|remove|remova|cancela|cancele)\s+(?:(?:a|o|as|os)\s+)?(?:pizza|bebida|coca|refrigerante|calabresa|margherita|portuguesa|quatro queijos|media|grande|pequena)\b[^.!?]*/i)
+ const removalMatch=String(text||"").match(/\b(?:tira|tire|tirar|retira|retire|remove|remova|cancela|cancele|cancelar|remover)\s+(?:(?:a|o|as|os)\s+)?(?:pizza|bebida|coca|refrigerante|calabresa|margherita|portuguesa|quatro queijos|media|grande|pequena)\b[^.!?]*/i)
   ||String(text||"").match(/\bnao quero (?:mais )?(?:nenhuma )?(?:bebida|coca(?:-cola)?|refrigerante)\b[^.!?]*/i);
  const targetText=norm((removalMatch?.[0]||"").replace(/[,;]\s*(?:fica so|fica apenas|mantem|deixa so|somente)\b.*$/i,""));
  if(cart.phase!=="confirmed"&&cart.items.length&&removalMatch){
@@ -2169,8 +2169,8 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  if(paymentDeferred)return {cart,reply:"Sem problema. O pagamento pode ser feito no estabelecimento. O resumo continua válido; quando quiser, é só confirmar.",preserveQuestion:true,rule:"deterministic_review_payment_optional",fallback:false,provider:null,modelUsed:false};
  // Capture a delivery number as its own checkout slot.
  if(cart.phase!=="confirmed"&&cart.items.length&&cart.awaiting==="number"){
-  const numberMatch=/^(?:o\s+)?(?:numero|n[º°.]?)\s*(?:e|é|:)?\s*(\d+[a-z]?)$/i.exec(norm(text).trim());
-  const noNumber=/^(?:nao tem numero|nao possui numero|nao ha numero|sem numero|s\/n)(?: ainda)?$/i.test(norm(text).trim());
+  const numberMatch=/(?:o\s+)?(?:numero|n[º°.]?)\s*(?:e|é|:)?\s*(\d+[a-z]?)/i.exec(String(text||"").trim());
+  const noNumber=/\b(?:nao tem numero|nao possui numero|nao ha numero|sem numero|s\/n)(?: ainda)?\b/i.test(norm(text).trim());
   if(numberMatch||noNumber){const base=String(cart.address||"").replace(/\s*,?\s*(?:nao tem numero|nao possui numero|nao ha numero|sem numero|s\/n).*$/i,"").trim();cart.address=noNumber?(base?base+", s/n":"s/n"):(base?base+", "+numberMatch[1]:numberMatch[1]);cart.awaiting="";cart.lastQuestion="";cart.phase="collect";cart.quote=null;const next=missing(state,cart);if(next){cart.awaiting=awaitingKeyFromPrompt(next);cart.lastQuestion=conciseMissingPrompt(state,cart)||next;return {cart,reply:cart.lastQuestion,preserveQuestion:true,rule:"deterministic_delivery_number_capture",fallback:false,provider:null,modelUsed:false};}try{cart.quote=quote(state,cart);cart.phase="review";cart.awaiting="review";return {cart,reply:render(cart.quote,cart),preserveQuestion:true,rule:"deterministic_delivery_number_capture",fallback:false,provider:null,modelUsed:false};}catch{}}
  }
  // A payment side-question and a pending size choice can be answered in one turn.
@@ -2183,7 +2183,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  }
  // A customer can correct the delivery number after initially saying the address has no number.
  if(cart.phase!=="confirmed"&&cart.mode==="delivery"&&cart.address){
-  const correction=/^(?:o\s+)?(?:numero|n[º°.]?)\s*(?:e|é|:)?\s*(\d+[a-z]?)$/i.exec(norm(text).trim());
+  const correction=/(?:o\s+)?(?:numero|n[º°.]?)\s*(?:e|é|:)?\s*(\d+[a-z]?)/i.exec(String(text||"").trim());
   if(correction){
    cart.address=String(cart.address).replace(/\s*,?\s*(?:s\/n|sem numero|nao tem numero|nao possui numero|nao ha numero).*$/i,"").replace(/(?:,\s*\d+[a-z]?)$/i,"").trim()+", "+correction[1];
    const outstanding=missing(state,cart);
@@ -2435,7 +2435,7 @@ const unqualifiedCoca=/\bcoca(?:[ -]?cola)?\b/.test(norm(text))&&!/\b(?:350\s*ml
   const answer=groundedInformation(state,text,settings)??trainingAnswer(text,settings)??retrievedKnowledge(text,settings);
   if(answer)return {cart,reply:answer,preserveQuestion:true,sidePending:true,catalogAnswer:true,rule:"deterministic_side_question",fallback:false,provider:null,modelUsed:false};
  }
- const checkoutDataLike=/\b(?:meu nome|me chamo|nome e|nome é|rua|avenida|travessa|bairro|centro|pix|dinheiro|cart[aã]o|pagamento|pago|pagar|pagarei|endereco|endereço)\b/i.test(String(text||""));
+ const checkoutDataLike=/\b(?:meu nome|me chamo|nome e|nome é|nome\\s+[\\p{L}]|rua|avenida|travessa|bairro|centro|pix|dinheiro|cart[aã]o|pagamento|pago|pagar|pagarei|endereco|endereço)\b/i.test(String(text||""));
  if((cart.items.length||cart.pendingDrink||cart.drinkList)&&checkoutDataLike&&!asksDrinkOptions&&!unqualifiedCoca){
   const compound=compoundCheckout(state,cart,text);
   if(compound)return {...compound,rule:"deterministic_compound_checkout_capture",fallback:false,provider:null,modelUsed:false};

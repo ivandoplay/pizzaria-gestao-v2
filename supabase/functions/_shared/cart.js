@@ -609,7 +609,7 @@ function adjustPizza(state,c,target,action){
 function beverageReference(text){
  let t=norm(text).replace(/[.!?]+$/,"").trim();
  // "a mais barata" is a qualifier for an already explicit volume, not a second choice.
- t=t.replace(/(?:,\s*)?(?:(?:e|é)\s+)?(?:a\s+)?mais\s+barata(?:\s+ne)?$/,"").trim();
+ t=t.replace(/(?:,\s*)?(?:(?:e|que\s+e|é|que\s+é)\s+)?(?:a\s+)?mais\s+barata(?:\s+ne)?$/,"").trim();
  t=t.replace(/^(?:vou levar|vou ficar com|fico com|vou de)\s+/,"quero ");
  if(t.includes("?")||/\b(?:nao|sem|troca|troque|tira|retira|cancela|quanto|qual|quais|preco|valor|mais|outra|duas|tres|pizza|entrega|retirada|pagar)\b/.test(t))return null;
  t=t.replace(/^(?:(?:eu )?(?:quero|queria|prefiro|vou querer|pode ser|escolho|me ve|adiciona|adicione|coloca|coloque|acrescenta|acrescente)\s+)?(?:a |o |uma |um |essa |esse |esta |este )?/,"").replace(/\s+entao$/,"");

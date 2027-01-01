@@ -75,9 +75,13 @@ test("purchase plus characteristic question uses catalog without inferring missi
 test("live lab regression: cheapest beverage qualifier is resolved with explicit volume and checkout details",async()=>{
  const a=await turn(null,"Quero uma Coca-Cola");
  assert.ok(!a.fallback);assert.match(a.reply,/350 ml/);
- const b=await turn(a.cart,"Quero a de 350 ml, a mais barata. Retirar, nome Ana Teste.");
+ const selected=await turn(a.cart,"Quero a de 350 ml, a mais barata.");
+ assert.ok(!selected.fallback,selected.reply);
+ assert.equal(selected.cart.items.length,1,selected.reply);
+ assert.equal(state.products.find(p=>p.id===selected.cart.items[0].product)?.name,"Coca-Cola 350 ml");
+ const b=await turn(selected.cart,"Retirar, nome Ana Teste.");
  assert.ok(!b.fallback,b.reply);
- assert.equal(b.cart.items.length,1,b.reply);\n assert.equal(state.products.find(p=>p.id===b.cart.items[0].product)?.name,"Coca-Cola 350 ml");
+ assert.equal(b.cart.items.length,1,b.reply);
  assert.equal(b.cart.mode,"pickup");
  assert.equal(b.cart.customer,"Ana Teste");
  assert.equal(b.cart.quote.total,800);

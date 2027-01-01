@@ -502,3 +502,13 @@ test("prefixed half-and-half requests are captured in one turn without a model c
  assert.match(result.reply,/Anotei sua pizza meio a meio/i);
  assert.doesNotMatch(result.reply,/Qual sabor você prefere/i);
 });
+
+
+test("an incomplete two-flavor pizza is acknowledged only once before asking its size",async()=>{
+ const result=await cartTurn(seed(),null,"Quero uma pizza de calabresa e quatro queijos",settings,env,async()=>{throw new Error("explicit two-flavor capture should be deterministic")});
+ assert.equal(result.rule,"deterministic_explicit_pizza_capture");
+ assert.equal(result.cart.items.length,1);
+ assert.equal(result.cart.items[0].size,null);
+ assert.equal((result.reply.match(/Anotei/gi)||[]).length,1);
+ assert.match(result.reply,/Qual tamanho da pizza você prefere/i);
+});

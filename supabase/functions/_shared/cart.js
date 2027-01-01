@@ -2139,10 +2139,25 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   const reference=t.match(/\b(?:pedido\s*(?:numero\s*)?[#:]?\s*|(?:numero|codigo)\s+(?:do\s+)?pedido\s*(?:e|:)?\s*)(\d{3,})\b/)||((cart.support?.awaiting==="reference")?t.match(/\b(\d{3,})\b/):null);
   if(reference)support.orderReference=reference[1];
   const pizzaNames=state.products.filter(p=>p.active&&p.category==="Pizza"&&(t.includes(norm(p.name))||norm(p.name).split(" ")[0].length>=4&&new RegExp("(?:^|\\s)"+norm(p.name).split(" ")[0]+"(?:$|\\s)").test(t))).map(p=>p.name);
-  if(pizzaNames.length>=2)support.details=raw.slice(0,300);
-  else if(/\b(?:pedi|solicitei|comprei)\b/.test(t)&&/\b(?:recebi|veio|chegou|entregaram)\b/.test(t))support.details=raw.slice(0,300);
+  // Customers often describe a mismatch in fragments ("pedi calabresa" / "veio frango").
+  // Keep a short support-local fragment until both sides are clear, without asking them
+  // to repeat the first half of the explanation.
+  const detailContext=[support.detailContext,raw].filter(Boolean).join(" ").replace(/\s+/g," ").slice(-500);
+  const ordered=/\b(?:pedi|solicitei|comprei|queria|era)\b/.test(norm(detailContext));
+  const received=/\b(?:recebi|veio|chegou|entregaram|mandaram)\b/.test(norm(detailContext));
+  if(pizzaNames.length>=2||(ordered&&received)){
+   support.details=detailContext.slice(-300);
+   delete support.detailContext;
+  }else if(ordered||received){
+   support.detailContext=detailContext;
+  }
   if(!support.orderReference){support.awaiting="reference";cart.support=support;return {cart,reply:"Sinto muito que seu pedido tenha vindo errado. Vou entender o que aconteceu e explicar com clareza o que consigo orientar por aqui. Qual é o número do pedido?",preserveQuestion:true,rule:"deterministic_order_support_reference",fallback:false,provider:null,modelUsed:false};}
-  if(!support.details){support.awaiting="details";cart.support=support;return {cart,reply:"Encontrei o número "+support.orderReference+". O que você pediu e o que recebeu no lugar?",preserveQuestion:true,rule:"deterministic_order_support_details",fallback:false,provider:null,modelUsed:false};}
+  if(!support.details){
+   support.awaiting="details";
+   const nextQuestion=ordered?"E o que chegou no lugar?":received?"O que você havia pedido?":"O que você pediu e o que recebeu no lugar?";
+   cart.support=support;
+   return {cart,reply:"Encontrei o número "+support.orderReference+". "+nextQuestion,preserveQuestion:true,rule:"deterministic_order_support_details",fallback:false,provider:null,modelUsed:false};
+  }
   const closeSupport=/^(?:obrigad[oa](?:\s+(?:por tudo|pela ajuda|mesmo))?|valeu(?:\s+(?:pela ajuda|mesmo))?|pode encerrar(?: por aqui)?(?:[, ]+obrigad[oa])?|pode fechar(?: por aqui)?(?:[, ]+obrigad[oa])?|era isso|so isso|tudo certo,? pode encerrar|pode finalizar por aqui)[.! ]*$/i.test(t);
   if(support.closed&&closeSupport){
    cart.support=support;

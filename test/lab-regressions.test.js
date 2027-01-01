@@ -363,19 +363,19 @@ test("pix: nova pergunta reabre conversa depois do encerramento",async()=>{
 test("side_question: responde horário cadastrado sem inventar indisponibilidade",async()=>{
  const state=seed();
  const cart={items:[{lineId:"i1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"",address:"",zone:"",method:"",mode:"",phase:"collect",quote:null,offered:true,awaiting:"mode"};
- const result=await cartTurnAi(state,cart,"Qual o horário de funcionamento?",{provider:"kilo",test_mode:true,history:[]},{});
- assert.match(result.reply,/terça a domingo/i);
- assert.match(result.reply,/18h às 23h/i);
+ const result=await cartTurnAi(state,cart,"Qual o horário de funcionamento?",{provider:"kilo",test_mode:true,history:[],hours:[{open:"18:00",close:"23:00"},null,{open:"18:00",close:"23:00"},{open:"18:00",close:"23:00"},{open:"18:00",close:"23:00"},{open:"18:00",close:"23:00"}]},{});
+ assert.match(result.reply,/Terça: 18:00/);
+ assert.match(result.reply,/Domingo: 18:00/);
  assert.equal(result.rule,"deterministic_side_question");
  assert.equal(result.cart.items.length,1);
 });
 
 test("info: agradecimento não encerra mensagem que ainda contém uma pergunta",async()=>{
  const state=seed();
- const result=await cartTurnAi(state,null,"Obrigada. Qual o horário de funcionamento e aceita Pix?",{provider:"kilo",test_mode:true,history:[]},{});
+ const result=await cartTurnAi(state,null,"Obrigada. Qual o horário de funcionamento e aceita Pix?",{provider:"kilo",test_mode:true,history:[],hours:[{open:"18:00",close:"23:00"},null,{open:"18:00",close:"23:00"},{open:"18:00",close:"23:00"},{open:"18:00",close:"23:00"},{open:"18:00",close:"23:00"}]},{});
  assert.notEqual(result.rule,"deterministic_conversation_close");
  assert.notEqual(result.cart.closed,true);
- assert.match(result.reply,/terça a domingo/i);
+ assert.match(result.reply,/Terça: 18:00/);
  assert.match(result.reply,/Pix/i);
 });
 

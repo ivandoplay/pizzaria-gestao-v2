@@ -2102,14 +2102,14 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  // instruction. Do not reopen the cart or repeat the same operational question.
  // Deterministic removals take precedence over catalog browse or beverage upsell.
  const removalText=norm(text);
- const removalRequested=/\b(?:tira|tire|retira|retire|remove|remova|cancela|cancele|nao quero mais|nao quero)\b/.test(removalText);
+ const removalEvidence=(String(text||"").match(/\\b(?:tira|tire|retira|retire|remove|remova|cancela|cancele|nao quero mais|nao quero)\\b[^.!?]*/i)||[])[0]||removalText;\n const targetText=removalEvidence.replace(/[,;]\\s*(?:fica so|fica apenas|mantem|deixa so|somente)\\b.*$/i,"");\n const removalRequested=/\b(?:tira|tire|retira|retire|remove|remova|cancela|cancele|nao quero mais|nao quero)\b/.test(targetText);
  if(cart.phase!=="confirmed"&&cart.items.length&&removalRequested){
   const beverageItems=cart.items.filter(item=>state.products.find(p=>p.id===item.product)?.category==="Bebida");
   const pizzaItems=cart.items.filter(item=>state.products.find(p=>p.id===item.product)?.category==="Pizza");
   const removeAllDrinks=/\b(?:nao quero (?:mais )?(?:nenhuma )?(?:bebida|coca)|sem bebidas?|tira(?:r)? (?:todas? as )?bebidas?|remove(?:r)? (?:todas? as )?bebidas?)\b/.test(removalText);
   let targets=[];
   if(beverageItems.length&&(/\b(?:coca|coca cola|bebida|refrigerante)\b/.test(removalText)||removeAllDrinks)){
-   const named=beverageItems.filter(item=>{const product=state.products.find(p=>p.id===item.product);return product&&mentioned(product,removalText,state)});
+   const named=beverageItems.filter(item=>{const product=state.products.find(p=>p.id===item.product);return product&&mentioned(product,targetText,state)});
    targets=removeAllDrinks?beverageItems:named.length===1?named:beverageItems.length===1?beverageItems:[];
   }
   if(!targets.length&&pizzaItems.length){
@@ -2117,7 +2117,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
     const flavors=(item.flavors?.length?item.flavors:[item.product]).map(id=>state.products.find(p=>p.id===id)).filter(Boolean);
     const flavorMatch=flavors.some(p=>mentioned(p,removalText,state));
     const size=state.pizzaSizes.find(z=>z.code===item.size);
-    const sizeMatch=!size||new RegExp("\\b"+norm(size.name)+"\\b").test(removalText);
+    const sizeMatch=!size||new RegExp("\\b"+norm(size.name)+"\\b").test(targetText);
     return flavorMatch&&sizeMatch;
    });
    if(named.length===1)targets=named;

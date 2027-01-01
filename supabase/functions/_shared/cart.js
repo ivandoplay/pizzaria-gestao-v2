@@ -1247,7 +1247,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
   if(/\b(?:entrega|frete|taxa|delivery)\b/.test(feeText)&&factual.includes("Qual é o seu bairro?")){
    c.infoPending={kind:"deliveryZone"};return {cart:c,reply:factual,preserveQuestion:true,sidePending:true,rule:"delivery_zone"};
   }
-  return {cart:c.phase==="review"?{...c,awaiting:""}:c,reply:factual,preserveQuestion:true,catalogAnswer:true,rule:"grounded_information"};
+  return {cart:c.phase==="review"?{...c,awaiting:""}:c,reply:factual,preserveQuestion:true,sidePending:!!(c.items.length||c.pendingPizza||c.pendingDrink),catalogAnswer:true,rule:"grounded_information"};
  }
  // Conversation has its own short-lived focus, distinct from the commercial
  // slots. A social or knowledge turn must not consume a name/payment answer.
@@ -1589,7 +1589,7 @@ async function rawTurn(state,stored,text,settings,env,fetcher=fetch){
  const nameMatch=/(?:meu nome (?:e|é)|me chamo|sou o|sou a|nome(?:\s*(?:é|e|:))?)\s+([\p{L}][\p{L}'-]*(?:\s+[\p{L}][\p{L}'-]*){0,4}?)(?=$|[,.!?]|\s+(?:e\s+)?(?:vou|quero|queria|gostaria|pago|pagarei|pix|cart[aã]o|dinheiro|entrega|retirada|rua|avenida|bairro)\b)/iu.exec(raw);
  const nameValue=nameMatch?.[1]||((awaiting==="name"||step==="Qual é o seu nome?")&&/^[\p{L}][\p{L} '-]{1,79}[.!]?$/u.test(raw)&&!/^(?:si+m+|nao|oi|ola|boa noite|bom dia|boa tarde|pix|dinheiro|cartao|entrega|retirada|cardapio|quero|pode|cancelar|obrigado|obrigada|qual|quais|quanto|como|quando|onde|tem|voces|voce|me|manda|mostra|espera|aguarde|valeu|beleza|ok|ta|tudo|certo|demora|prazo|ainda|troca|tira|adiciona)(?:\b|$)/.test(short)?raw.replace(/[.!]$/,""):null);
  const zoneMatch=state.zones.find(z=>norm(z.name)===short.replace(/^(?:bairro|no bairro|fica no bairro|e no bairro|é no bairro)\s+/,"")||norm(raw).includes(norm(z.name)));
- const streetMatch=/(?:rua|r\.|avenida|av\.|travessa|alameda|estrada|rodovia|praça|praca)\s+[^,.;!?]+(?:,\s*(?:n(?:[º°.]|ú?mero)?\s*)?(?:\d{1,7}(?:[-/][\p{L}\d]+)?|s\/n|sem número)(?:\s*(?:,|-)\s*(?:ap(?:to)?|apartamento|casa|bloco|fundos|sala|lote)\s*[\p{L}\d/-]+)?)?/iu.exec(raw);
+ const streetMatch=/\b(?:rua|r\.|avenida|av\.|travessa|alameda|estrada|rodovia|praça|praca)\s+[^,.;!?]+(?:,\s*(?:n(?:[º°.]|ú?mero)?\s*)?(?:\d{1,7}(?:[-/][\p{L}\d]+)?|s\/n|sem número)(?:\s*(?:,|-)\s*(?:ap(?:to)?|apartamento|casa|bloco|fundos|sala|lote)\s*[\p{L}\d/-]+)?)?/iu.exec(raw);
  const street=!!streetMatch;
  const methodMatch=/\b(?:vou pagar|pago|pagarei|pagamento|prefiro|aceito)\s+(?:no|na|com)?\s*(pix|dinheiro|cart[aã]o)\b/i.exec(raw)||(!/\b(?:não|nao|sem)\b.{0,20}\b(?:pix|dinheiro|cart[aã]o)\b/i.test(raw)?/\b(pix|dinheiro|cart[aã]o)\b/i.exec(raw):null);
  const cash=/^(?:(?:troco )?(?:para|pra) )?(?:r\$\s*)?(\d{1,6})(?:[,.](\d{1,2}))?(?:\s*reais)?$/i.exec(raw);

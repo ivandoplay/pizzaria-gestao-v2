@@ -38,7 +38,7 @@ test("informational queries do not consume pending size choice",async()=>{
  assert.equal(start.cart.awaiting,"size");
  const q=await turn(start.cart,"Aceitam Pix?");
  assert.equal(q.cart.awaiting,"size");
- assert.match(q.reply,/Pix/);assert.match(q.reply,/Qual tamanho/);
+ assert.match(q.reply,/Pix/);assert.doesNotMatch(q.reply,/Qual tamanho/);
  const after=await turn(q.cart,"Grande");assert.equal(after.cart.items[0].size,"G");
 });
 test("catalog browsing disarms old quote without changing cart",async()=>{

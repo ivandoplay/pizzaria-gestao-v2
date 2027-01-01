@@ -2078,7 +2078,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   let supportDecision=null;
   try{supportDecision=await interpretTurn(state,cart,text,supportSettings,env,fetcher);}catch{}
   const candidate=supportDecision&&!supportDecision.actions?.length?String(supportDecision.reply||"").trim():"";
-  const unsafe=/\\b(?:foto|comprovante|transferir|encaminhar|chamar (?:um |uma )?atendente|reembolso|reembolsar|reenviar|reenvio|trocar gratuitamente|já registrei|ja registrei|pedido registrado|já verifiquei|ja verifiquei|vou verificar|vou resolver)\\b/i.test(norm(candidate));
+  const unsafe=/\b(?:foto|comprovante|transferir|encaminhar|chamar (?:um |uma )?atendente|reembolso|reembolsar|reenviar|reenvio|trocar gratuitamente|já registrei|ja registrei|pedido registrado|já verifiquei|ja verifiquei|vou verificar|vou resolver)\b/i.test(norm(candidate));
   const reply=candidate&&!unsafe&&candidate.length<=700?candidate:"Entendi o que aconteceu no pedido "+support.orderReference+". Sinto muito pelo transtorno e obrigado por explicar a divergência. Não vou pedir foto agora nem afirmar que consultei ou corrigi algo sem conseguir verificar o registro do pedido.";
   return {cart,reply,preserveQuestion:true,rule:"ai_only_order_support",fallback:false,provider:supportDecision?.provider||null,modelUsed:!!supportDecision?.provider};
  }

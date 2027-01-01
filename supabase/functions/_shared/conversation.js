@@ -76,7 +76,7 @@ export function groundedInformation(state,text,settings){
    if(/\b(?:na (?:hora|retirada)|quando (?:eu )?(?:for|chegar|retirar|buscar|receber))\b/.test(t))answers.push("Sim, você pode pagar por Pix no momento da retirada ou da entrega. Não é necessário pagar antes.");
    else answers.push("Não trabalhamos com Pix antecipado. Você pode pagar por Pix quando receber o pedido ou retirar no balcão.");
   }else if(/\bpix\b/.test(t)&&/\b(?:na retirada|no balcao|na hora que (?:eu )?(?:for|chegar)|quando (?:eu )?(?:retirar|buscar))\b/.test(t))answers.push("Sim, aceitamos Pix no momento da retirada.");
-  else answers.push("Aceitamos Pix, dinheiro e cartão, na entrega ou na retirada e para consumo no local. Para entrega em dinheiro, informe se precisa de troco.");
+  else answers.push("Aceitamos Pix, dinheiro e cartão, na entrega ou na retirada e para consumo no local.");
  }
  if(/\b(?:quanto tempo|qual (?:o )?prazo|quanto demora|demora quanto|prazo de entrega)\b/.test(t))answers.push("O prazo depende da produção e da entrega. Ainda não tenho uma previsão confiável cadastrada para informar.");
  else if(/\b(?:taxa|frete|entregam|delivery|areas de entrega|bairros atendidos)\b/.test(t)&&!product){

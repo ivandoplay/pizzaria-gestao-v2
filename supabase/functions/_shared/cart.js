@@ -2117,9 +2117,9 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   if(!targets.length&&pizzaItems.length){
    const named=pizzaItems.filter(item=>{
     const flavors=(item.flavors?.length?item.flavors:[item.product]).map(id=>state.products.find(p=>p.id===id)).filter(Boolean);
-    const flavorMatch=flavors.some(p=>mentioned(p,targetText,state));
+    const flavorMatch=flavors.some(p=>targetText.includes(norm(p.name)));
     const size=state.pizzaSizes.find(z=>z.code===item.size);
-    const sizeMatch=!size||new RegExp("\\b"+norm(size.name)+"\\b").test(targetText);
+    const sizeMatch=!size||targetText.includes(norm(size.name));
     return flavorMatch&&sizeMatch;
    });
    if(named.length===1)targets=named;
@@ -2169,7 +2169,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  if(paymentDeferred)return {cart,reply:"Sem problema. O pagamento pode ser feito no estabelecimento. O resumo continua válido; quando quiser, é só confirmar.",preserveQuestion:true,rule:"deterministic_review_payment_optional",fallback:false,provider:null,modelUsed:false};
  // Capture a delivery number as its own checkout slot.
  if(cart.phase!=="confirmed"&&cart.items.length&&cart.awaiting==="number"){
-  const numberMatch=/(?:o\s+)?(?:numero|n[º°.]?)\s*(?:e|é|:)?\s*(\d+[a-z]?)/i.exec(String(text||"").trim());
+  const numberMatch=/(?:o\s+)?(?:n[uú]mero|numero|n[º°.]?)\s*(?:e|é|:)?\s*(\d+[a-z]?)/i.exec(String(text||"").trim());
   const noNumber=/\b(?:nao tem numero|nao possui numero|nao ha numero|sem numero|s\/n)(?: ainda)?\b/i.test(norm(text).trim());
   if(numberMatch||noNumber){const base=String(cart.address||"").replace(/\s*,?\s*(?:nao tem numero|nao possui numero|nao ha numero|sem numero|s\/n).*$/i,"").trim();cart.address=noNumber?(base?base+", s/n":"s/n"):(base?base+", "+numberMatch[1]:numberMatch[1]);cart.awaiting="";cart.lastQuestion="";cart.phase="collect";cart.quote=null;const next=missing(state,cart);if(next){cart.awaiting=awaitingKeyFromPrompt(next);cart.lastQuestion=conciseMissingPrompt(state,cart)||next;return {cart,reply:cart.lastQuestion,preserveQuestion:true,rule:"deterministic_delivery_number_capture",fallback:false,provider:null,modelUsed:false};}try{cart.quote=quote(state,cart);cart.phase="review";cart.awaiting="review";return {cart,reply:render(cart.quote,cart),preserveQuestion:true,rule:"deterministic_delivery_number_capture",fallback:false,provider:null,modelUsed:false};}catch{}}
  }
@@ -2183,7 +2183,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  }
  // A customer can correct the delivery number after initially saying the address has no number.
  if(cart.phase!=="confirmed"&&cart.mode==="delivery"&&cart.address){
-  const correction=/(?:o\s+)?(?:numero|n[º°.]?)\s*(?:e|é|:)?\s*(\d+[a-z]?)/i.exec(String(text||"").trim());
+  const correction=/(?:o\s+)?(?:n[uú]mero|numero|n[º°.]?)\s*(?:e|é|:)?\s*(\d+[a-z]?)/i.exec(String(text||"").trim());
   if(correction){
    cart.address=String(cart.address).replace(/\s*,?\s*(?:s\/n|sem numero|nao tem numero|nao possui numero|nao ha numero).*$/i,"").replace(/(?:,\s*\d+[a-z]?)$/i,"").trim()+", "+correction[1];
    const outstanding=missing(state,cart);

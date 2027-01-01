@@ -402,6 +402,19 @@ function compoundCheckout(state,original,raw){
  if(parts.length<2||parts.length>8)return null;
  const next=JSON.parse(JSON.stringify(original)),seen=new Set(),ack=[];let changed=false;
  const set=(key,value)=>{if(seen.has(key)&&next[key]!==value)throw Error("Dados conflitantes");seen.add(key);next[key]=value;changed=true};
+ // Parse the full delivery address before splitting its street, neighborhood and
+ // house number into separate clauses. This preserves "Rua X, Centro, nº 25".
+ const deliveryAddress=/\b(?:entrega|entregar)\s+(?:na|em|para)\s+((?:rua|r\.|avenida|av\.|travessa|alameda|estrada|rodovia|praca)\s+[^.!?]+)/i.exec(cleanedRaw);
+ if(deliveryAddress){
+  const tail=deliveryAddress[1],streetMatch=/^(?:rua|r\.|avenida|av\.|travessa|alameda|estrada|rodovia|praca)\s+[^,;]+/i.exec(tail);
+  const numberMatch=/\b(?:n[uú]mero|numero|n[º°.]|#)\s*(\d+[a-z]?)\b/i.exec(tail)||/\b(\d+[a-z]?)\s*$/i.exec(tail);
+  if(streetMatch){
+   set("mode","delivery");
+   set("address",streetMatch[0].trim().replace(/\s*,\s*/g,", ")+(numberMatch?", "+numberMatch[1]:""));
+  }
+  const zoneMatch=state.zones.find(zone=>norm(tail).includes(norm(zone.name)));
+  if(zoneMatch)set("zone",zoneMatch.name);
+ }
  try{
   for(let i=0;i<parts.length;i++){
    const p=parts[i],t=norm(p).replace(/^(?:e|entao)\s+/,"").replace(/(?:,?\s+por favor|,?\s+por gentileza|,?\s+pfv|,?\s+obrigad[oa])$/,"").trim();
@@ -418,12 +431,13 @@ function compoundCheckout(state,original,raw){
    const deliveryPrefix=/^(?:entrega|entregar|endereco(?: de entrega)?)\s+(?:na|em|para\s+)?/i.exec(p);
    const streetSource=deliveryPrefix?p.slice(deliveryPrefix[0].length):p;
    const street=/\b(?:rua|r\.|avenida|av\.|travessa|alameda|estrada|rodovia|praca)\s+[^,.;!?]+?(?:\s*,?\s*(?:n(?:[º°.]|umero)?\s*)?\d+[a-z]?)?(?=$|[,.;!?])/i.exec(streetSource);
-   if(street){set("address",street[0].trim().replace(/\s*,\s*/g,", "));if(deliveryPrefix||!next.mode)set("mode","delivery");continue;}
+   if(street){if(!seen.has("address"))set("address",street[0].trim().replace(/\s*,\s*/g,", "));if(deliveryPrefix||!next.mode)set("mode","delivery");continue;}
    const zone=state.zones.find(z=>norm(z.name)===t);
    if(zone){set("zone",zone.name);continue;}
    const standaloneNumber=/^(?:n(?:[º°.]|umero)?\s*|numero\s+)(\d+[a-z]?)$/i.exec(t);
-   if(standaloneNumber&&next.mode==="delivery"&&next.address&&!hasNumber(next.address)){
-    set("address",next.address.replace(/[, ]+$/,"")+", "+standaloneNumber[1]);continue;
+   if(standaloneNumber&&next.mode==="delivery"&&next.address){
+    if(!hasNumber(next.address))set("address",next.address.replace(/[, ]+$/,"")+", "+standaloneNumber[1]);
+    continue;
    }
    // Resolve a pending beverage using precisely the options previously displayed.
    // A reference must match a single current option. Unknown clauses abort the

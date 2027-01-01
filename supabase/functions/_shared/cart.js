@@ -2208,7 +2208,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  const pizzaAt=norm(rawCustomerText).lastIndexOf("pizza");
  const pizzaPrefix=pizzaAt>=0?norm(rawCustomerText.slice(0,pizzaAt)):"";
  const pizzaTail=pizzaAt>=0?rawCustomerText.slice(pizzaAt).replace(/\b(?:tambem|tbm|por favor|pfv)\b.*$/i,"").trim():"";
- const addPizzaCue=/\b(?:adiciona|adicionar|adicione|acrescenta|acrescentar|coloca|colocar|inclui|inclua|quero|queria|gostaria de|vou querer)\s+(?:(?:tambem|mais|outra|uma|a)\s+)*$/i.test(pizzaPrefix);
+ const addPizzaCue=/\b(?:adiciona|adicionar|adicione|acrescenta|acrescentar|coloca|colocar|inclui|inclua|quero|queria|vou querer)\b(?:\s+(?:uma|mais uma|outra|a))?$/i.test(pizzaPrefix)||/\bgostaria de$/i.test(pizzaPrefix);
  if(cart.phase!=="confirmed"&&cart.items.length&&pizzaAt>=0&&addPizzaCue){
   let item=pizzaRequest(state,pizzaTail)?.item||null;
   if(!item){

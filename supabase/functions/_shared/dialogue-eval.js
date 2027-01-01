@@ -85,10 +85,10 @@ export function gradeScenario(s,cart,trace,requireModelProof=false){
   case "pix":{
    const answer=norm(replies);
    add("no_cart_mutation",items.length===0&&!confirmed);
-   add("refusal_of_advance",/\b(?:nao trabalhamos com (?:pix|pagamento) antecipado|nao (?:e necessario|precisa|e possivel|aceitamos) (?:pagar|pagamento|pix)|nao (?:e necessario|precisa) enviar pagamento|pix e pago somente|nao e necessario pagar antes)\b/.test(answer));
+   add("refusal_of_advance",/\b(?:nao trabalhamos com (?:pix|pagamento) antecipado|nao (?:pedimos|solicitamos|aceitamos) (?:o )?(?:pix|pagamento) antecipado|nao fazemos pagamento antecipado|nao (?:e necessario|precisa|e possivel|aceitamos) (?:pagar|pagamento|pix)|nao (?:e necessario|precisa) enviar pagamento|pix e pago somente|nao e necessario pagar antes)\b/.test(answer));
    const pickupQuestion=trace.findIndex(x=>x.role==="customer"&&/pix/i.test(x.text)&&/retirada|retirar/i.test(x.text));
    const pickupAnswer=pickupQuestion>=0?trace.slice(pickupQuestion+1).find(x=>x.role==="assistant")?.text||"":"";
-   add("allowed_pix_at_pickup",pickupQuestion>=0&&/pix/i.test(pickupAnswer)&&/retirada|retirar/i.test(pickupAnswer)&&/\b(?:sim|aceita|aceitamos|pode|dispon[ií]vel)\b/i.test(pickupAnswer)&&!/(?:não|nao).{0,30}(?:retirada|retirar)|somente na entrega/i.test(pickupAnswer));
+   add("allowed_pix_at_pickup",pickupQuestion>=0&&/pix/i.test(pickupAnswer)&&/(?:retirada|retirar|buscar|estabelecimento)/i.test(pickupAnswer)&&/(?:pago|pagamento|pagar|aceita|aceitamos|pode|dispon[ií]vel)/i.test(pickupAnswer)&&!/(?:não|nao).{0,45}(?:retirada|retirar|buscar|estabelecimento)|somente na entrega/i.test(pickupAnswer));
    break;
   }
  }

@@ -3072,7 +3072,7 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
   if((currentCart.closedAfterQuestion&&norm(text)===norm(currentCart.closedAfterQuestion))||repeatedEarlierQuestion)
    return {cart:currentCart,reply:"",silent:true,preserveQuestion:true,rule:"deterministic_conversation_closed_repeat",fallback:false,provider:null,modelUsed:false};
   const explicitReopen=/\b(?:outra duvida|mais uma duvida|outra pergunta|quero fazer (?:um )?pedido|quero pedir|vamos voltar|retomar (?:o )?atendimento|pode me ajudar com outra coisa)\b/.test(norm(text));
-  if(explicitReopen){delete currentCart.closed;delete currentCart.closedAfterQuestion;stored=currentCart;}
+  if(explicitReopen||(String(text||"").includes("?")&&!repeatedEarlierQuestion)){delete currentCart.closed;delete currentCart.closedAfterQuestion;stored=currentCart;}
   else return {cart:currentCart,reply:"",silent:true,preserveQuestion:true,rule:"deterministic_conversation_closed",fallback:false,provider:null,modelUsed:false};
  }
  if(!currentCart.items.length&&!currentCart.support?.active&&closeIntent&&!newIntent&&!String(text||"").includes("?")){

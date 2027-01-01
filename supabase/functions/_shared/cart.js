@@ -2111,6 +2111,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
    const flavors=state.products.filter(p=>available(p)&&p.category==="Pizza"&&mentioned(p,rawOrderText,state))
     .map(p=>({p,at:normalizedOrderText.indexOf(norm(p.name))})).filter(x=>x.at>=0).sort((a,b)=>a.at-b.at);
    const sizes=sizeOf(state,rawOrderText);
+   console.warn("PF_HALF_CAPTURE_CHECK",JSON.stringify({explicitPurchaseCue,halfAndHalf,asksSlices,flavors:flavors.length,sizes:sizes.map(z=>z.code),phase:cart.phase,items:cart.items.length}));
    if(flavors.length===2&&sizes.length===1){
     const item={product:flavors[0].p.id,qty:1,size:sizes[0].code,flavors:flavors.map(x=>x.p.id),extras:[],note:""};
     try{

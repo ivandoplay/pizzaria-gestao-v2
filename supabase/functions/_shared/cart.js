@@ -2922,8 +2922,8 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
  const policy=aiPolicy(settings);
  const currentCart=stored&&Array.isArray(stored.items)?{...empty(),...JSON.parse(JSON.stringify(stored))}:empty();
  const closeIntent=/\b(?:pode encerrar(?: por aqui)?|pode fechar(?: por aqui)?|pode finalizar por aqui|era isso|so isso|obrigad[oa](?:,? era isso)?|valeu,? era isso)\b/i.test(norm(text));
- const newIntent=/\b(?:quanto|qual|quais|aceita|tem|horario|funcionamento|preco|valor|cardapio|entrega|retirada|pix|pedido|quero|queria|gostaria|vou pedir|adiciona|inclui)\b/i.test(norm(text));
- if(currentCart.closed){if(newIntent||String(text||"").includes("?"))delete currentCart.closed;else return {cart:currentCart,reply:"",silent:true,preserveQuestion:true,rule:"deterministic_conversation_closed",fallback:false,provider:null,modelUsed:false};}
+ const newIntent=/\b(?:quanto|qual|quais|aceita(?:m)?|tem|horario|funcionamento|preco|valor|cardapio|entrega|retirada|retirar|pix|pedido|quero|queria|gostaria|vou pedir|adiciona|inclui)\b/i.test(norm(text));
+ if(currentCart.closed){if(newIntent||String(text||"").includes("?"))delete currentCart.closed;stored=currentCart;}else return {cart:currentCart,reply:"",silent:true,preserveQuestion:true,rule:"deterministic_conversation_closed",fallback:false,provider:null,modelUsed:false};}
  if(!currentCart.items.length&&!currentCart.support?.active&&closeIntent){currentCart.closed=true;return {cart:currentCart,reply:"Tudo bem! Se precisar, é só chamar.",preserveQuestion:true,rule:"deterministic_conversation_close",fallback:false,provider:null,modelUsed:false};}
  const checkoutContinuation=currentCart.items.length&&/\b(?:retirar|retirada|entrega|nome|confirmar|confirma|cancelar|tira|remove|troco|pix|dinheiro|sem bebida|nao obrigado|obrigad[oa])\b/.test(norm(text));
  const browse=checkoutContinuation?null:catalogBrowse(state,text);

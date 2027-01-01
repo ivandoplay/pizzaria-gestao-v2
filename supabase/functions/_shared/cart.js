@@ -2176,6 +2176,24 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   const noNumber=/^(?:nao tem numero|nao possui numero|nao ha numero|sem numero|s\/n)(?: ainda)?$/i.test(norm(text).trim());
   if(numberMatch||noNumber){const base=String(cart.address||"").replace(/\s*,?\s*(?:nao tem numero|nao possui numero|nao ha numero|sem numero|s\/n).*$/i,"").trim();cart.address=noNumber?(base?base+", s/n":"s/n"):(base?base+", "+numberMatch[1]:numberMatch[1]);cart.awaiting="";cart.lastQuestion="";cart.phase="collect";cart.quote=null;const next=missing(state,cart);if(next){cart.awaiting=awaitingKeyFromPrompt(next);cart.lastQuestion=conciseMissingPrompt(state,cart)||next;return {cart,reply:cart.lastQuestion,preserveQuestion:true,rule:"deterministic_delivery_number_capture",fallback:false,provider:null,modelUsed:false};}try{cart.quote=quote(state,cart);cart.phase="review";cart.awaiting="review";return {cart,reply:render(cart.quote,cart),preserveQuestion:true,rule:"deterministic_delivery_number_capture",fallback:false,provider:null,modelUsed:false};}catch{}}
  }
+ // A payment side-question and a pending size choice can be answered in one turn.
+ const pendingSizeForQuestion=pendingSize(state,cart);
+ const sizeChoiceForQuestion=sizeOf(state,text);
+ if(cart.phase!=="confirmed"&&pendingSizeForQuestion&&sizeChoiceForQuestion.length===1&&/\b(?:aceita(?:m)?|posso pagar|paga(?:m)? com)\s+(?:o\s+)?pix\b/i.test(norm(text))){
+  pendingSizeForQuestion.size=sizeChoiceForQuestion[0].code;cart.pendingPizza=false;cart.selectedSize="";cart.awaiting="";cart.lastQuestion="";cart.phase="collect";cart.quote=null;
+  const paymentAnswer=groundedInformation(state,"Aceitam Pix?",settings)||"Sim, aceitamos Pix na entrega ou no estabelecimento, sem pagamento antecipado.";
+  return {...finishSelection(state,cart,paymentAnswer+" Anotei o tamanho "+sizeChoiceForQuestion[0].name+"."),preserveQuestion:true,rule:"deterministic_size_and_payment_answer",fallback:false,provider:null,modelUsed:false};
+ }
+ // A customer can correct the delivery number after initially saying the address has no number.
+ if(cart.phase!=="confirmed"&&cart.mode==="delivery"&&cart.address){
+  const correction=/^(?:o\\s+)?(?:numero|n[º°.]?)\\s*(?:e|é|:)?\\s*(\\d+[a-z]?)$/i.exec(norm(text).trim());
+  if(correction){
+   cart.address=String(cart.address).replace(/\\s*,?\\s*(?:s\\/n|sem numero|nao tem numero|nao possui numero|nao ha numero).*$/i,"").replace(/(?:,\\s*\\d+[a-z]?)$/i,"").trim()+", "+correction[1];
+   const outstanding=missing(state,cart);
+   if(outstanding){cart.awaiting=awaitingKeyFromPrompt(outstanding);cart.lastQuestion=conciseMissingPrompt(state,cart)||outstanding;return {cart,reply:cart.lastQuestion,preserveQuestion:true,rule:"deterministic_delivery_number_correction",fallback:false,provider:null,modelUsed:false};}
+   try{cart.quote=quote(state,cart);cart.phase="review";cart.awaiting="review";return {cart,reply:render(cart.quote,cart),preserveQuestion:true,rule:"deterministic_delivery_number_correction",fallback:false,provider:null,modelUsed:false};}catch{}
+  }
+ }
  // Resolve explicit customer identity locally when the checkout slot is open.
  // Never let a model claim a name was saved without persisting it in the cart.
  const requiredNow=missing(state,cart);

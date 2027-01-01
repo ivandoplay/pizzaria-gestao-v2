@@ -530,6 +530,17 @@ test("a direct pizza replacement preserves size and other cart lines without a p
  assert.equal(result.cart.items[1].product,6);
 });
 
+test("declining a beverage and choosing pickup in the same turn advances checkout locally",async()=>{
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],phase:"collect",offered:false,awaiting:"upsell",lastQuestion:"Gostaria de acrescentar alguma bebida?"};
+ const result=await cartTurn(seed(),stored,"Não, obrigado. Quero retirar.",settings,env,async()=>{throw new Error("compound decline and pickup must be local")});
+ assert.equal(result.rule,"deterministic_fulfillment_capture");
+ assert.equal(result.cart.mode,"pickup");
+ assert.equal(result.cart.offered,true);
+ assert.equal(result.cart.awaiting,"name");
+ assert.match(result.reply,/nome/i);
+ assert.doesNotMatch(result.reply,/bebida|pagamento/i);
+});
+
 test("declining an upsell from the last displayed question advances without repeating it",async()=>{
  const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],phase:"collect",mode:"",customer:"",offered:false,awaiting:"",lastQuestion:"Gostaria de acrescentar alguma bebida?"};
  const result=await cartTurn(seed(),stored,"Não, obrigada.",settings,env,async()=>{throw new Error("a clear beverage decline must be local")});

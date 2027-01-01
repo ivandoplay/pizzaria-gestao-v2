@@ -2082,7 +2082,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  const rawOrderText=String(text||""),normalizedOrderText=norm(rawOrderText);
  const purchaseCue=/\b(?:quero|queria|gostaria|vou querer|adiciona|adicione|coloca|coloque|inclui|inclua|pedir|anota|anote)\b/.test(normalizedOrderText);
  const halfAndHalf=/\b(?:meio a meio|metade)\b/.test(normalizedOrderText);
- if(!cart.items.length&&cart.phase!=="confirmed"&&purchaseCue&&halfAndHalf&&!/[?]/.test(rawOrderText)){
+ if(!cart.items.length&&cart.phase!=="confirmed"&&explicitPurchaseCue&&halfAndHalf&&!/[?]/.test(rawOrderText)){
   const flavors=state.products.filter(p=>available(p)&&p.category==="Pizza"&&mentioned(p,rawOrderText,state))
    .map(p=>({p,at:normalizedOrderText.indexOf(norm(p.name))})).filter(x=>x.at>=0).sort((a,b)=>a.at-b.at);
   const sizes=sizeOf(state,rawOrderText);

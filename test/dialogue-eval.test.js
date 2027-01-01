@@ -302,3 +302,25 @@ test("support grader accepts mismatch details accumulated across separate messag
  assert.equal(result.checks.find(x=>x.id==="issue_details_captured").ok,true);
  assert.equal(result.passed,true);
 });
+
+
+import {cartTurnAi,reviewYes} from "../supabase/functions/_shared/cart.js";
+test("review confirmation accepts explicit approval with repeated order details",()=>{
+ assert.equal(reviewYes("Sim, pode confirmar. O resumo está correto: Coca-Cola 350 ml e calabresa grande, retirada, Ana Teste."),true);
+ assert.equal(reviewYes("Sim, o resumo está correto. Não vou informar pagamento agora."),true);
+ assert.equal(reviewYes("Sim, não quero confirmar agora."),false);
+ assert.equal(reviewYes("Não, quero alterar a pizza antes de confirmar."),false);
+});
+test("AI checkout confirms locally when review state has a stale awaiting slot",async()=>{
+ const state=seed();
+ const cart={
+  items:[{lineId:"i1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],
+  customer:"Ana Teste",mode:"pickup",method:"",phase:"review",awaiting:"name",
+  quote:{subtotal:4800,fee:0,total:4800}
+ };
+ let calls=0;
+ const result=await cartTurnAi(state,cart,"Sim, pode confirmar. O resumo está correto: 1 pizza grande de calabresa, retirada, Ana Teste.",{agent_ops:true,storeOpen:true,upsell:true},{},async()=>{calls++;throw new Error("network must not be called for a trusted review confirmation")});
+ assert.equal(calls,0);
+ assert.equal(result.cart.phase,"confirmed");
+ assert.equal(result.rule,"deterministic_review_confirmation");
+});

@@ -222,8 +222,9 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,cu
  const functionalComplete=gradeScenario(s,cart,trace,false).passed;
  const lastCustomer=trace.filter(x=>x.role==="customer").at(-1)?.text||"";
  const customerClosed=/^(?:obrigad[oa](?:\s+(?:por tudo|pela ajuda|mesmo))?|valeu(?:\s+(?:pela ajuda|mesmo))?|pode encerrar(?: por aqui)?(?:[, ]+obrigad[oa])?|pode fechar(?: por aqui)?(?:[, ]+obrigad[oa])?|era isso|s[oó] isso|tudo certo,? pode encerrar|pode finalizar por aqui)[.! ]*$/i.test(norm(lastCustomer));
- const done=cart?.phase==="confirmed"||cart?.support?.closed===true||(ending&&functionalComplete)||(customerClosed&&functionalComplete)||trace.length>=28;
- return {trace,cart,done,reason:cart?.phase==="confirmed"?"confirmed":cart?.support?.closed===true?"support_closed":(ending||customerClosed)&&functionalComplete?"customer_finished":done?"turn_limit":"continue",grade:measuredGrade(),calls,elapsedMs:Date.now()-start};
+ const assistantClosed=result.rule==="deterministic_conversation_close"||result.rule==="deterministic_order_support_close";
+  const done=cart?.phase==="confirmed"||cart?.support?.closed===true||(ending&&functionalComplete)||(customerClosed&&functionalComplete)||(assistantClosed&&functionalComplete)||trace.length>=28;
+ return {trace,cart,done,reason:cart?.phase==="confirmed"?"confirmed":cart?.support?.closed===true?"support_closed":(ending||customerClosed||assistantClosed)&&functionalComplete?"customer_finished":done?"turn_limit":"continue",grade:measuredGrade(),calls,elapsedMs:Date.now()-start};
 }
 export async function runScenario(options,cfg,fetcher=fetch){
  let session=null,calls={customer:0,attendant:0},elapsedMs=0;

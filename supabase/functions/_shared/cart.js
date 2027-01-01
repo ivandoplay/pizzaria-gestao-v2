@@ -3131,7 +3131,7 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
   const drinkCue=/\b(?:quero|queria|gostaria|vou querer|me ve|me manda|adiciona|adicione|coloca|inclui|anota|anote)\b/.test(t);
   const coca=/\bcoca(?:[ -]?cola)?\b/.test(t);
   const volume=t.match(/\b(350)\s*ml\b|\b(2)\s*(?:l|litros?)\b|\bdois\s*litros?\b/);
-  if(parsedPizza?.item?.size&&parsedPizza.item.flavors?.length===1){
+  if(parsedPizza?.item?.size&&parsedPizza.item.flavors?.length===1&&(requestedMode==="dine_in"||(drinkCue&&coca&&volume))){
    const items=[parsedPizza.item];
    if(drinkCue&&coca&&volume){
     const ml=volume[1]?350:2000;

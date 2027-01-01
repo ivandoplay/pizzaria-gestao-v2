@@ -730,6 +730,23 @@ test("repeated identical customer order message is idempotent and does not dupli
  assert.match(result.reply,/Já anotei esses itens/);
 });
 
+test("compound checkout ignores a greeting question and confirms repeated pizza details",async()=>{
+ const state=seed();
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"",lineId:"pizza-1"}],mode:"",phase:"collect",awaiting:"upsell",offered:true,customer:"",address:"",zone:"",method:"",pendingDrink:false};
+ const first="Oi, tudo bem? Quero pedir uma pizza grande de calabresa para retirar, nome Ana Teste. Pode confirmar só a pizza grande?";
+ const captured=await cartTurn(state,stored,first,settings,env,async()=>{throw new Error("compound checkout should be deterministic")});
+ assert.equal(captured.cart.mode,"pickup");
+ assert.equal(captured.cart.customer,"Ana Teste");
+ assert.equal(captured.cart.phase,"review");
+ assert.equal(captured.cart.quote.fee,0);
+ assert.match(captured.reply,/Retirada no balcão/);
+ const confirmation="Sim, está correto. Pizza grande de calabresa para retirar, nome Ana Teste.";
+ const confirmed=await cartTurn(state,captured.cart,confirmation,{...settings,history:[{role:"user",text:first},{role:"user",text:confirmation}]},env,async()=>{throw new Error("review confirmation should be deterministic")});
+ assert.equal(confirmed.cart.phase,"confirmed");
+ assert.equal(confirmed.rule,"deterministic_review_confirmation");
+ assert.equal(confirmed.cart.items.length,1);
+});
+
 test("pending Coca-Cola selection accepts checkout details in the same message",async()=>{
  const state=seed();
  const stored={items:[],mode:"",phase:"collect",awaiting:"drink",offered:true,pendingDrink:true,optionsContext:{kind:"drink",options:[{id:6,price:800},{id:10,price:1800}]},customer:"",address:"",zone:"",method:""};

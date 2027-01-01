@@ -799,7 +799,9 @@ function drinkSelection(state,c,t){
  if(ordinal){
   const k=ordinal[1],index=["primeir","segund","terceir","quart","quint"].findIndex(s=>k.startsWith(s));
   const ref=pending.options[index<0?Number(k)-1:index];
-  ps=all.filter(p=>p.id===ref?.id&&p.price===ref.price);
+  const current=all.find(p=>p.id===ref?.id);
+  if(!current||current.price!==ref.price)return choose(all,"As opções foram atualizadas. Qual bebida você prefere?");
+  ps=[current];
   if(!ps.length)return choose(all,"Confira as opções atuais. Qual delas prefere?");
  }
  if(!ps.length||!pending&&!/^(?:e |mais |quero |me ve |adiciona |coloca |manda |um |uma |1 )/.test(t)&&c.awaiting!=="upsell")return null;
@@ -2332,7 +2334,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  }
  // Fulfillment is a deterministic checkout slot, not a language-model decision.
  // Resolve it locally so short answers cannot be dropped by a provider response.
- const normalizedModeText=norm(text).replace(/^(?:nao(?:[, .!? ]+obrigad[oa])?|sem bebidas?|dispenso bebidas?)[, ]+/,"").trim();
+ const normalizedModeText=norm(text).replace(/^(?:nao(?:[, .!? ]+obrigad[oa])?|sem bebidas?|dispenso bebidas?)[, .!?]+/,"").trim();
  const declineThenPickup=/^(?:nao(?:[, ]+obrigad[oa])?|sem bebidas?|dispenso bebidas?)[, ]+(?:(?:eu )?(?:quero|prefiro|vou|gostaria de)\s+)?(?:retirar|buscar|pegar)(?:\s+(?:no|no balcao|no balc[aã]o))?$/i.test(norm(text));
  const selectedMode=cart.phase!=="confirmed"&&cart.items.length?(declineThenPickup?"pickup":fulfillmentChoice(normalizedModeText)):null;
  if(selectedMode){

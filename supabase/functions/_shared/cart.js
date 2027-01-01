@@ -622,7 +622,7 @@ function beverageReference(text){
  const ml=v?Number(v[1])*(v[2]==="l"||v[2].startsWith("litro")?1000:1):null;
  const price=m?Number(m[1]||m[3])*100+Number((m[2]||m[4]||"").padEnd(2,"0")):null;
  let rest=t.replace(/(?:^|\s)\d{1,4}\s*(?:ml|mililitros?|l|litros?)\b/g," ").replace(/(?:r\$\s*\d{1,5}(?:[,.]\d{1,2})?(?![\d,.])\s*(?:reais?)?|\d{1,5}(?:[,.]\d{1,2})?\s*reais?\b)/g," ");
- rest=rest.replace(/\b(?:por favor|por gentileza|pfv|de|do|da|por|a|o|e|um|uma|mesmo|unidade|unidades)\b/g," ").replace(/[,\s]+/g," ").trim();
+ rest=rest.replace(/\b(?:por favor|por gentileza|pfv|de|do|da|por|para|a|o|e|um|uma|mesmo|unidade|unidades)\b/g," ").replace(/[,\s]+/g," ").trim();
  return {ml,price,brand:rest.replace(/coca[ -]cola/g,"coca")};
 }
 function beverageMatches(p,ref){
@@ -2793,6 +2793,15 @@ export async function cartTurn(state,stored,text,settings,env,fetcher=fetch){
   return {cart:c,reply:renderCatalogPage(p),catalogAnswer:true,preserveQuestion:true,rule:"catalog_page"};
  }
  const input=stored?.catalogPage?{...stored,catalogPage:undefined}:stored;
+ // Idempotency guard: repeating the same customer message must not append
+ // the same purchase again if the previous reply failed to acknowledge it.
+ const history=Array.isArray(settings.history)?settings.history:[];
+ const priorUser=[...history].reverse().find(x=>x?.role==="user"||x?.role==="customer");
+ const repeatedText=priorUser&&norm(priorUser.text||priorUser.content||"")===norm(text);
+ if(repeatedText&&input?.items?.length&&input.phase!=="confirmed"&&!input.correction&&!input.editPizza){
+  const reply=orderPreview(state,input);
+  return {cart:input,reply:(reply?reply+"\\n":"")+"Já anotei esses itens. Vamos continuar de onde paramos: "+(input.mode?"qual é o seu nome?":modeQuestion),preserveQuestion:true,rule:"idempotent_repeated_customer_message",fallback:false,modelUsed:false};
+ }
  const result=await cartTurnInternal(state,input,text,settings,env,fetcher);
  if(!result.cart||result.silent)return result;
  // Última camada social: só atua quando o motor operacional não entendeu a intenção.

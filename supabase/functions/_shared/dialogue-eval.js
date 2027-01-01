@@ -33,7 +33,7 @@ function configuredProviderEnv(cfg){
  for(const p of providers){const prefix=p.toUpperCase();if(cfg[prefix+"_API_KEY"]){env[prefix+"_API_KEY"]=cfg[prefix+"_API_KEY"];env[prefix+"_MODEL"]=cfg[prefix+"_MODEL"]|| (p==="nvidia"?cfg.settings?.model:null);}}
  return env;
 }
-function configuredFallback(cfg,provider){
+export function configuredFallback(cfg,provider){
  const primary=cfg.settings?.provider;
  const configured=cfg.settings?.fallback;
  const routed=cfg.settings?.fallback_routes?.[provider];

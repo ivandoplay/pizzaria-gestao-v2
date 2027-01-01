@@ -49,7 +49,7 @@ async function request(url,body,token){
  const raw=await response.text();let data;try{data=raw?JSON.parse(raw):{}}catch{data={message:raw.slice(0,300)}}
  if(!response.ok){
   const providerError=typeof data.error==="string"?data.error:data.error?.message;
-  const detail=data.error_description||data.msg||providerError||data.message||data.code||("HTTP "+response.status);
+  const detail=data.errorCode||data.error_description||data.msg||providerError||data.message||data.code||("HTTP "+response.status);
   const error=new Error(String(detail).slice(0,500));
   error.status=response.status;error.data=data;
   error.retryAfter=response.headers.get("retry-after");
@@ -75,7 +75,8 @@ async function stepWithRetry(token,payload){
   catch(error){
    const retryable=error.status===429||/Provedor do cliente virtual retornou HTTP 429|HTTP 429/i.test(String(error.message||""));
    if(!retryable||attempt>=delays.length)throw error;
-   const wait=delays[attempt];
+   const headerWait=error.retryAfter?(Number.isFinite(Number(error.retryAfter))?Number(error.retryAfter)*1000:Date.parse(error.retryAfter)-Date.now()):0;
+   const wait=Math.max(delays[attempt],Math.min(60000,Number.isFinite(headerWait)?headerWait:0));
    console.log("  [RATE LIMIT] "+payload.scenarioId+" — tentativa "+(attempt+2)+"/"+(delays.length+1)+" em "+Math.round(wait/1000)+"s");
    await sleep(wait);
   }
@@ -119,7 +120,7 @@ async function main(){
   }
   return 1;
  })();
- if(!Number.isSafeInteger(providerConcurrencyArg)||providerConcurrencyArg<1)throw new Error("Use --provider-concurrency com um inteiro positivo. Padrão: 2.");
+ if(!Number.isSafeInteger(providerConcurrencyArg)||providerConcurrencyArg<1)throw new Error("Use --provider-concurrency com um inteiro positivo. Padrão: 1.");
  const providerIntervalArg=(()=>{
   for(let i=2;i<argv.length;i++){
    if(argv[i]==="--provider-interval-ms")return Number(argv[i+1]);

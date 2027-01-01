@@ -262,3 +262,53 @@ test("half_half_pickup: recusa de bebida, retirada e nome na mesma mensagem cheg
  assert.equal(result.cart.items.length,1);
 });
 
+
+
+test("context: tamanho e pergunta sobre Pix são resolvidos no mesmo turno",async()=>{
+ const state=seed();
+ const cart={items:[{lineId:"i1",product:1,qty:1,size:null,flavors:[1,5],extras:[],note:""}],customer:"",address:"",zone:"",method:"",mode:"",phase:"collect",quote:null,offered:false,awaiting:"size"};
+ const result=await cartTurnAi(state,cart,"Aceita Pix? Quero média.",{provider:"kilo",test_mode:true,history:[]},{});
+ assert.equal(result.cart.items[0].size,"M");
+ assert.match(result.reply,/Pix/i);
+});
+
+test("delivery_cash: dinheiro e troco são capturados juntos sem duplicar pizza",async()=>{
+ const state=seed();
+ const cart={items:[{lineId:"i1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"Ana Teste",address:"Rua das Flores 25",zone:"Centro",method:"",changeFor:null,mode:"delivery",phase:"collect",quote:null,offered:true,awaiting:"method"};
+ const result=await cartTurnAi(state,cart,"Dinheiro, por favor. Preciso de troco para R$ 100.",{provider:"kilo",test_mode:true,history:[]},{});
+ assert.equal(result.cart.method,"Dinheiro");
+ assert.equal(result.cart.changeFor,10000);
+ assert.equal(result.cart.items.length,1);
+ assert.equal(result.cart.quote.total,5300);
+ assert.equal(result.cart.phase,"review");
+});
+
+test("remove_pizza: remove somente a pizza explicitamente identificada",async()=>{
+ const state=seed();
+ const cart={items:[
+  {lineId:"i1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:""},
+  {lineId:"i2",product:5,qty:1,size:"M",flavors:[5],extras:[],note:""}
+ ],customer:"",address:"",zone:"",method:"",mode:"",phase:"collect",quote:null,offered:false,awaiting:"upsell"};
+ const result=await cartTurnAi(state,cart,"Não, obrigado. Quero cancelar a pizza média de quatro queijos, fica só a grande de calabresa.",{provider:"kilo",test_mode:true,history:[]},{});
+ assert.deepEqual(result.cart.items.map(x=>x.lineId),["i1"]);
+ assert.equal(result.cart.items[0].size,"G");
+ assert.equal(result.cart.items[0].product,1);
+});
+
+test("review: confirmação não é bloqueada pelo guard de mensagem repetida",async()=>{
+ const state=seed();
+ const cart={items:[{lineId:"i1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"Ana Teste",address:"",zone:"",method:"",mode:"pickup",phase:"review",quote:{lines:[{name:"Calabresa",qty:1,price:4800,note:""}],subtotal:4800,fee:0,total:4800},offered:true,awaiting:"review"};
+ const result=await cartTurnAi(state,cart,"Sim",{provider:"kilo",test_mode:true,history:[{role:"customer",text:"Sim"},{role:"assistant",text:"*Resumo do pedido*"}]},{});
+ assert.equal(result.cart.phase,"confirmed");
+});
+
+test("info: encerramento informativo não reinicia a conversa",async()=>{
+ const state=seed();
+ const settings={provider:"kilo",test_mode:true,history:[]};
+ const first=await cartTurnAi(state,null,"Obrigada. Pode encerrar por aqui.",settings,{});
+ assert.equal(first.cart.closed,true);
+ const second=await cartTurnAi(state,first.cart,"Pode encerrar por aqui, obrigado.",settings,{});
+ assert.equal(second.silent,true);
+ assert.equal(second.rule,"deterministic_conversation_closed");
+});
+

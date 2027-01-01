@@ -363,8 +363,8 @@ function awaitingKeyFromPrompt(value){
  if(/entrega.*retirada|como.*receber|modalidade/.test(question))return "mode";
  if(/tamanho/.test(question))return "size";
  if(/sabor/.test(question))return "flavor";
- if(/bebida/.test(question))return "drinkChoice";
  if(/acrescentar/.test(question))return "upsell";
+ if(/bebida/.test(question))return "drinkChoice";
  if(/produto|pedir/.test(question))return "items";
  return "";
 }
@@ -2063,6 +2063,15 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   ? {...empty(),phase:"confirmed",...(stored.orderId!=null?{orderId:stored.orderId}:{})}
   : stored&&Array.isArray(stored.items)?{...empty(),...JSON.parse(JSON.stringify(stored))}:empty();
  if(settings.upsell===false)cart.offered=true;
+  const explicitPickupAfterDecline=/^(?:nao(?:[, ]+obrigad[oa])?|sem bebidas?|dispenso bebidas?)[, ]+(?:(?:eu )?(?:quero|prefiro|vou|gostaria de)\s+)?(?:retirar|buscar|pegar)(?:\s+(?:no|no balcao|no balc[aã]o))?$/i.test(norm(text));
+  if(explicitPickupAfterDecline&&cart.phase!=="confirmed"&&cart.items.length&&
+     (cart.awaiting==="upsell"||/acrescentar alguma bebida|acrescentar mais alguma coisa/i.test(cart.lastQuestion||""))){
+   cart.offered=true;cart.pendingDrink=false;cart.awaiting="";cart.optionsContext=null;delete cart.drinkList;
+   applyMode(cart,"pickup");cart.phase="collect";cart.quote=null;cart.lastQuestion="";
+   const outstanding=missing(state,cart);
+   if(outstanding){cart.awaiting=awaitingKeyFromPrompt(outstanding);cart.lastQuestion=outstanding;return {cart,reply:conciseMissingPrompt(state,cart)||outstanding,preserveQuestion:true,rule:"deterministic_fulfillment_capture",fallback:false,provider:null,modelUsed:false};}
+   try{cart.quote=quote(state,cart);cart.phase="review";cart.awaiting="review";return {cart,reply:render(cart.quote,cart),preserveQuestion:true,rule:"deterministic_fulfillment_review",fallback:false,provider:null,modelUsed:false};}catch{/* Continue through validated planner. */}
+  }
  // A bare acknowledgement after a completed farewell is not a new checkout
  // instruction. Do not reopen the cart or repeat the same operational question.
  const previousGoodbye=/\b(?:obrigado pelo contato|se precisar de algo mais.{0,30}chamar|pode encerrar por aqui mesmo)\b/i.test(norm(cart.lastReply||""));
@@ -2208,7 +2217,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   if(issueMatch){
    support.details=issueMatch[0].trim();
    delete support.detailContext;
-  }else if(ordered&&received){
+  }else if(!support.details&&ordered&&received){
    support.details=detailContext;
    delete support.detailContext;
   }else if(!support.details&&(ordered||received)){

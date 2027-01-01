@@ -59,7 +59,7 @@ export const reviewYes=t=>{
  const reviewedAsCorrect=/\b(?:resumo|pedido)\s+(?:esta|ta|ficou)\s+(?:correto|certo)\b/.test(n)||/\btudo\s+(?:esta|ta)\s+certo\b/.test(n)||affirmative&&/\b(?:esta|ta|ficou)\s+(?:tudo\s+)?(?:correto|certo)\b/.test(n);
  const repeatsOrderDetails=/\b(?:pedido|resumo)\b/.test(n)||n.length>=55;
  const directConfirmo=/^sim\b.*\bconfirmo\b/.test(n);
- const explicitPoliteConfirm=/^(?:sim|pode|confirmo)\b.*\b(?:pode\s+)?(?:confirmar|finalizar|fechar|seguir|prosseguir)\b/.test(n);
+ const explicitPoliteConfirm=/^(?:sim|pode|confirmo)\s+(?:pode\s+)?(?:confirmar|finalizar|fechar|seguir|prosseguir)(?:\s+(?:obrigad[oa]|por favor))?$/.test(n);
  return affirmative&&((confirms&&(repeatsOrderDetails||directConfirmo||explicitPoliteConfirm))||reviewedAsCorrect);
 };
 

@@ -2091,6 +2091,8 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
    const answer=known.length===1?"A pizza "+known[0].name.toLowerCase()+" tem "+known[0].slices+" pedaços.":known.map(z=>z.name+": "+z.slices+" pedaços").join("\n");
    return {cart,reply:answer,preserveQuestion:!!cart.items.length,rule:"deterministic_size_information",fallback:false,provider:null,modelUsed:false};
   }
+  const label=requestedSizes.length===1?"a "+requestedSizes[0].name.toLowerCase():"esse tamanho";
+  return {cart,reply:"Não tenho essa informação cadastrada sobre quantos pedaços tem "+label+".",preserveQuestion:!!(cart.items.length||cart.pendingPizza),rule:"deterministic_size_information_unknown",fallback:false,provider:null,modelUsed:false};
  }
 
  const explicitPurchaseCue=/\b(?:quero|queria|gostaria|vou querer|adiciona|adicione|coloca|coloque|inclui|inclua|pedir|anota|anote)\b/.test(normalizedOrderText);
@@ -2267,7 +2269,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  }
  // Asking for beverage options creates a grounded pending choice instead of relying
  // on the model to remember that it just presented a list.
- const asksDrinkOptions=/\b(?:tem|quais|que)\s+(?:bebidas?|refrigerantes?|cocas?)\b|\bquais\s+(?:opcoes|opções)\s+(?:de )?(?:bebidas?|refrigerantes?)\b/.test(norm(text));
+ const asksDrinkOptions=/\b(?:tem|quais|que)\s+(?:bebidas?|refrigerantes?|cocas?)\b|\bquais\s+(?:opcoes|opções)\s+(?:de )?(?:bebidas?|refrigerantes?)\b|\bquais\s+op[cç][oõ]es\b/i.test(norm(text))&&/\b(?:bebida|refrigerante|coca|refri)\b/i.test(norm(text));
  const unqualifiedCoca=/\bcoca(?:[ -]?cola)?\b/.test(norm(text))&&!/\b(?:350\s*ml|2\s*l|2\s*litros?|dois\s*litros?|r\$\s*\d|\d+(?:[,.]\d{1,2})?\s*reais?)\b/.test(norm(text));
  if(cart.phase!=="confirmed"&&(asksDrinkOptions||unqualifiedCoca)){
   const rawDrinkContext=String(text||"");

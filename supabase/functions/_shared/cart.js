@@ -2315,7 +2315,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  const asksDrinkOptions=(/\b(?:tem|quais|que)\s+(?:bebidas?|refrigerantes?|cocas?)\b|\bquais\s+(?:opcoes|opções)\s+(?:de )?(?:bebidas?|refrigerantes?)\b|\bquais\s+op[cç][oõ]es\b/i.test(norm(text))&&/\b(?:bebida|refrigerante|coca|refri)\b/i.test(norm(text)))||(/\bquais\b.*\b(?:vc|vcs|voce|voces)\s+tem\b|\bquais\s+(?:opcoes|opções)\b/i.test(norm(text))&&/\b(?:bebida|refrigerante|acrescentar|adicionar)\b/i.test(norm(previousAssistantText)));
 const unqualifiedCoca=/\bcoca(?:[ -]?cola)?\b/.test(norm(text))&&!/\b(?:350\s*ml|2\s*l|2\s*litros?|dois\s*litros?|r\$\s*\d|\d+(?:[,.]\d{1,2})?\s*reais?)\b/.test(norm(text));
  const checkoutDataLike=/\b(?:meu nome|me chamo|nome e|nome é|rua|avenida|travessa|bairro|centro|pix|dinheiro|cart[aã]o|pagamento|pago|pagar|pagarei|endereco|endereço)\b/i.test(String(text||""));
- if(cart.items.length&&checkoutDataLike&&!asksDrinkOptions&&!unqualifiedCoca){
+ if((cart.items.length||cart.pendingDrink||cart.drinkList)&&checkoutDataLike&&!asksDrinkOptions&&!unqualifiedCoca){
   const compound=compoundCheckout(state,cart,text);
   if(compound)return {...compound,rule:"deterministic_compound_checkout_capture",fallback:false,provider:null,modelUsed:false};
   const before=JSON.stringify({customer:cart.customer,address:cart.address,zone:cart.zone,method:cart.method,mode:cart.mode,changeFor:cart.changeFor,items:cart.items,phase:cart.phase});
@@ -2438,7 +2438,24 @@ const unqualifiedCoca=/\bcoca(?:[ -]?cola)?\b/.test(norm(text))&&!/\b(?:350\s*ml
   if(localCart&&local.reply&&local.fallback!==true&&local.rule!=="ai_provider_unavailable")return {...local,rule:"local_private_data_capture",fallback:false,modelUsed:false};
   return {cart:localCart||cart,reply:prompts[(localCart||cart).awaiting]||genericPrompt,rule:"privacy_safe_clarification",fallback:false,modelUsed:false};
  }
- // Apply an unambiguous shorthand flavor correction locally before model planning.
+ // A single unambiguous pizza line can be replaced without asking the model
+  // to infer which item or size the customer means.
+  const directReplacement=/^(?:na verdade[, ]+)?(?:troque|trocar|mude|mudar|substitua|substituir)(?:\s+(?:a pizza|o sabor))?\s+(?:por|para|pra)\s+(?:a |uma )?(?:pizza de )?(.+?)(?:[, ]+(?:mesmo|por favor))?$/i.exec(norm(text).replace(/[.!?]+$/,"").trim());
+  const replacementCue=/^(?:ta bom[, ]+)?(?:deixa|fica com|vou ficar com|pode deixar)\s+(?:a |uma )?(?:pizza de )?(.+?)(?:\s+(?:mesmo|grande|media|m[eé]dia|pequena))?$/i.exec(norm(text).replace(/[.!?]+$/,"").trim());
+  const replacementName=directReplacement?.[1]||replacementCue?.[1]||"";
+  if(replacementName&&cart.phase!=="confirmed"&&!cart.correction){
+   const pizzas=cart.items.filter(x=>x.flavors?.length===1&&x.qty===1);
+   const replacements=state.products.filter(p=>available(p)&&p.category==="Pizza"&&mentioned(p,replacementName,state));
+   if(pizzas.length===1&&replacements.length===1&&!pizzas[0].flavors.includes(replacements[0].id)){
+    const target=pizzas[0],replacement=replacements[0],updated={...target,product:replacement.id,flavors:[replacement.id]};
+    try{
+     catalogItem(state,updated);
+     const next={...cart,items:cart.items.map(x=>x===target?updated:x),phase:"collect",quote:null,awaiting:""};
+     return {...finishSelection(state,next,"Troquei para "+replacement.name+", mantendo o tamanho e os demais itens."),rule:"deterministic_direct_flavor_replacement",fallback:false,provider:null,modelUsed:false};
+    }catch{/* Keep the existing cart unchanged when the replacement is invalid. */}
+   }
+  }
+  // Apply an unambiguous shorthand flavor correction locally before model planning.
  // This retains the existing line identity, size, quantity, extras and notes.
  const shorthandSwap=/^(?:(?:na verdade|isso|quero|pode|prefiro)[, ]+)?(?:trocar?|troque|mudar?|mude|substituir?|substitua)\s+(?:s[oó]|somente|apenas)\s+(?:(?:o|esse|este)\s+)?sabor\s+(?:por|para|pra)\s+(?:a\s+)?(.+)$/i.exec(norm(text).replace(/[.!?]+$/,"").trim());
  if(shorthandSwap&&cart.phase!=="confirmed"&&!cart.correction){

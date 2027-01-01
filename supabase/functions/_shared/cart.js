@@ -2073,10 +2073,10 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
    const prompt=conciseMissingPrompt(state,cart)||next;
    cart.awaiting=awaitingKeyFromPrompt(next)||"";
    cart.lastQuestion=prompt;
-   return {cart,reply:prompt,preserveQuestion:true,rule:"deterministic_customer_capture",fallback:false,provider:null,modelUsed:false};
+   return {cart,reply:prompt,preserveQuestion:true,rule:"local_private_data_capture",fallback:false,provider:null,modelUsed:false};
   }
-  try{cart.quote=quote(state,cart);cart.phase="review";cart.awaiting="review";return {cart,reply:render(cart.quote,cart),preserveQuestion:true,rule:"deterministic_customer_review",fallback:false,provider:null,modelUsed:false};}
-  catch{return {cart,reply:"Seu nome ficou salvo. Preciso conferir um detalhe do pedido antes de montar o resumo.",preserveQuestion:true,rule:"deterministic_customer_capture",fallback:false,provider:null,modelUsed:false};}
+  try{cart.quote=quote(state,cart);cart.phase="review";cart.awaiting="review";return {cart,reply:render(cart.quote,cart),preserveQuestion:true,rule:"local_private_data_capture",fallback:false,provider:null,modelUsed:false};}
+  catch{return {cart,reply:"Seu nome ficou salvo. Preciso conferir um detalhe do pedido antes de montar o resumo.",preserveQuestion:true,rule:"local_private_data_capture",fallback:false,provider:null,modelUsed:false};}
  }
  // For pickup and dine-in, "pago lá mesmo" describes payment timing, not a
  // payment method. Keep method empty and advance to the server-calculated review.
@@ -2204,13 +2204,20 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  // A clearly requested additional pizza must be committed before a pending
  // beverage-choice prompt is returned. This prevents the drink slot from
  // swallowing a second product in the same customer message.
- const extraPizzaMatch=String(text||"").match(/\b(?:adiciona|adicionar|adicione|acrescenta|acrescentar|coloca|colocar|inclui|inclua|quero|queria|gostaria de|vou querer)\s+(?:(?:tamb[eé]m|mais|outra|uma|a)\s+)*pizza\b([^.!?]*)/i);
- if(cart.phase!=="confirmed"&&cart.items.length&&extraPizzaMatch){
-  const tail=String(extraPizzaMatch[1]||"").replace(/\b(?:tambem|tbm|por favor|pfv)\b.*$/i,"").trim();
-  const parsed=pizzaRequest(state,"pizza "+tail);
-  if(parsed?.item?.flavors?.length){
-   const item=parsed.item,next={...cart,items:[...cart.items,item],phase:"collect",quote:null,awaiting:"",pendingPizza:false,selectedSize:"",offered:true};
-   if(/\bcoca(?:[ -]?cola)?\b/i.test(text)&&! /\b(?:350\s*ml|2\s*l|2\s*litros?|dois\s*litros?)\b/i.test(text))next.pendingDrink=true;
+ const rawCustomerText=String(text||"");
+ const pizzaAt=norm(rawCustomerText).lastIndexOf("pizza");
+ const pizzaPrefix=pizzaAt>=0?norm(rawCustomerText.slice(0,pizzaAt)):"";
+ const pizzaTail=pizzaAt>=0?rawCustomerText.slice(pizzaAt).replace(/\b(?:tambem|tbm|por favor|pfv)\b.*$/i,"").trim():"";
+ const addPizzaCue=/\b(?:adiciona|adicionar|adicione|acrescenta|acrescentar|coloca|colocar|inclui|inclua|quero|queria|gostaria de|vou querer)\s+(?:(?:tambem|mais|outra|uma|a)\s+)*$/i.test(pizzaPrefix);
+ if(cart.phase!=="confirmed"&&cart.items.length&&pizzaAt>=0&&addPizzaCue){
+  let item=pizzaRequest(state,pizzaTail)?.item||null;
+  if(!item){
+   const parsed=parsePizzasDeterministic(state,pizzaTail)[0];
+   if(parsed?.flavors?.length)item={product:parsed.flavors[0],qty:1,size:parsed.size,flavors:parsed.flavors,extras:[],note:""};
+  }
+  if(item?.flavors?.length){
+   const next={...cart,items:[...cart.items,item],phase:"collect",quote:null,awaiting:"",pendingPizza:false,selectedSize:"",offered:true};
+   if(/\bcoca(?:[ -]?cola)?\b/i.test(rawCustomerText)&&!/\b(?:350\s*ml|2\s*l|2\s*litros?|dois\s*litros?)\b/i.test(rawCustomerText))next.pendingDrink=true;
    delete next.drinkList;next.optionsContext=null;
    try{return {...finishSelection(state,next,"Acrescentei "+catalogItem(state,item).name+" ao seu pedido."),rule:"deterministic_interrupted_pizza_capture",fallback:false,provider:null,modelUsed:false};}
    catch{return {cart,reply:"Quero manter os itens que já estão no pedido. Qual tamanho e sabor da nova pizza você deseja?",preserveQuestion:true,rule:"deterministic_interrupted_pizza_clarify",fallback:false,provider:null,modelUsed:false};}
@@ -2220,7 +2227,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  // Incomplete pizzas retain their flavors while waiting only for the size.
  const explicitPizzaCue=/\b(?:quero|queria|gostaria|vou querer|adiciona|adicione|coloca|coloque|inclui|inclua|pedir|anota|anote)\b/i.test(String(text||""));
  const explicitPizzaRequest=cart.phase!=="confirmed"&&!cart.items.length&&explicitPizzaCue&&!/[?]/.test(String(text||""))?pizzaRequest(state,text):null;
- if(explicitPizzaRequest?.item?.flavors?.length){
+ if(explicitPizzaRequest?.item?.flavors?.length>=2&&!explicitPizzaRequest.item.size){
   const item=explicitPizzaRequest.item,next={...cart,items:[item],phase:"collect",quote:null,awaiting:"",pendingPizza:false,selectedSize:""};
   try{return {...finishSelection(state,next,"Anotei "+(item.size?catalogItem(state,item).name:"sua pizza com "+item.flavors.map(id=>state.products.find(p=>p.id===id)?.name).join(" e "))+"."),rule:"deterministic_explicit_pizza_capture",fallback:false,provider:null,modelUsed:false};}
   catch{return {cart,reply:"Não consegui validar essa combinação no cardápio. Quais sabores e tamanho você deseja?",preserveQuestion:true,rule:"deterministic_explicit_pizza_clarify",fallback:false,provider:null,modelUsed:false};}

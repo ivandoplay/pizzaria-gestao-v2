@@ -199,8 +199,8 @@ export async function labProviderDiagnostic(response){
     void reader.cancel().catch(()=>{});
     if(/insufficient.quota|quota.exhausted|daily.limit|daily.quota|credit.balance|insufficient.credit|billing|payment.required/i.test(raw))reason="quota_or_billing";
     else if(/overload|capacity|temporarily.unavailable|concurrency|too.many.concurrent/i.test(raw))reason="capacity_or_concurrency";
-    else if(/tokens.per.minute|token.rate|token.limit|\\btpm\\b/i.test(raw))reason="token_rate";
-    else if(/requests.per.minute|request.rate|rate.limit|too.many.requests|\\brpm\\b/i.test(raw))reason="request_rate";
+    else if(/tokens.per.minute|token.rate|token.limit|\btpm\b/i.test(raw))reason="token_rate";
+    else if(/requests.per.minute|request.rate|rate.limit|too.many.requests|\brpm\b/i.test(raw))reason="request_rate";
    }
   }catch{/* Missing or unreadable diagnostic body is not a new failure. */}
  }

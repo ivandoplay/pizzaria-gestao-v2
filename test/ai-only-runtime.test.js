@@ -1016,3 +1016,16 @@ test("first-turn delivery pizza and known neighborhood are captured without a pr
  assert.equal(result.cart.zone,"Centro");
  assert.equal(result.cart.phase,"collect");
 });
+
+
+test("a clear affirmative pizza order with pickup and name is captured locally",async()=>{
+ const state=seed();let calls=0;
+ const result=await cartTurn(state,null,"Sim, pizza grande de calabresa. Não quero bebida, retiro no balcão. Nome: Ana Teste.",settings,env,async()=>{calls++;throw Error("clear pickup order should not require a model call")});
+ assert.equal(calls,0);
+ assert.equal(result.modelUsed,false);
+ assert.equal(result.cart.items.length,1);
+ assert.equal(result.cart.items[0].size,"G");
+ assert.equal(result.cart.mode,"pickup");
+ assert.equal(result.cart.customer,"Ana Teste");
+ assert.equal(result.cart.phase,"review");
+});

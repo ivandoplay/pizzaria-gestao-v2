@@ -332,7 +332,7 @@ test("explicit menu requests send the menu without an LLM round",async()=>{
 
 test("a standalone yes confirms a validated pending review without another model round",async()=>{
  const state=seed();let calls=0;
- const stored={items:[{lineId:"i1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"Ana Teste",address:"",zone:"",method:"Pix",mode:"pickup",phase:"review",awaiting:"review",quote:{lines:[{qty:1,name:"Calabresa",price:4800}],subtotal:4800,fee:0,total:4800}};
+ const stored={items:[{lineId:"i1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"Ana Teste",address:"",zone:"",method:"Pix",mode:"pickup",phase:"review",awaiting:"review",quote:{lines:[{qty:1,name:"Calabresa · Grande",price:4800,note:""}],subtotal:4800,fee:0,total:4800}};
  const result=await cartTurn(state,stored,"Sim",settings,env,async()=>{calls++;throw new Error("model should not be called")});
  assert.equal(calls,0);
  assert.equal(result.cart.phase,"confirmed");
@@ -829,7 +829,7 @@ test("checkout captures a customer name introduced by 'no nome de'",async()=>{
 });
 
 test("direct flavor correction replaces only the named flavor and preserves size",async()=>{
- const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"",lineId:"pizza-1"}],customer:"Ana Teste",mode:"pickup",phase:"review",offered:true,quote:{subtotal:4800,fee:0,total:4800,lines:[]},awaiting:"review"};
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"",lineId:"pizza-1"}],customer:"Ana Teste",mode:"pickup",phase:"review",offered:true,quote:{subtotal:4800,fee:0,total:4800,lines:[{qty:1,name:"Calabresa · Grande",price:4800,note:""}]},awaiting:"review"};
  const result=await cartTurn(seed(),stored,"Troca só o sabor: a calabresa vira Margherita, continua grande.",settings,env,async()=>{throw Error("explicit flavor correction should be deterministic")});
  assert.equal(result.rule,"deterministic_direct_flavor_replacement");
  assert.equal(result.cart.items.length,1);

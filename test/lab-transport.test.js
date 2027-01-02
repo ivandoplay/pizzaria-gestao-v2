@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createSemaphore,isTransient,createRateGate,rateLimitDelay,runWithRateGate,writeJsonCheckpoint} from "../scripts/pizza-flow-lab.mjs";
+import {createSemaphore,isTransient,createRateGate,rateLimitDelay,runWithRateGate,writeJsonCheckpoint,validateResumeCheckpoint} from "../scripts/pizza-flow-lab.mjs";
 import {pacedLabFetch,evalStep,labProviderDiagnostic,diagnoseProvider} from "../supabase/functions/_shared/dialogue-eval.js";
 
 test("lab transport: 25 simultaneous workers never exceed five in-flight requests",async()=>{
@@ -172,4 +172,21 @@ test("turn runtime preserves the upstream abort signal",async()=>{
   assert.equal(init.signal.aborted,true);
   return {status:200};
  })("https://integrate.api.nvidia.com",{signal:controller.signal});
+});
+
+test("resume accepts only a matching complete checkpoint and rejects a different run or revision",()=>{
+ const expected={runId:"run-one",scenarioId:"checkout",labRevision:"audit-6",gitCommit:"commit-one"};
+ const saved={...expected,turn:1,calls:{customer:1,attendant:2},session:{trace:[{role:"customer",text:"Quero uma pizza"},{role:"assistant",text:"Qual tamanho?"}],cart:{items:[]},done:false}};
+ assert.deepEqual(validateResumeCheckpoint(saved,expected),saved);
+ for(const field of ["runId","scenarioId","labRevision","gitCommit"]){
+  assert.throws(()=>validateResumeCheckpoint({...saved,[field]:"other"},expected),/incompatível/);
+ }
+ assert.throws(()=>validateResumeCheckpoint({...saved,session:{trace:[{role:"customer",text:"incomplete"}]}},expected),/Histórico inválido/);
+ assert.throws(()=>validateResumeCheckpoint({...saved,calls:{customer:-1,attendant:1}},expected),/Contadores inválidos/);
+});
+test("resume keeps an already generated pending client message without advancing the turn",()=>{
+ const expected={runId:"run-one",scenarioId:"checkout",labRevision:"audit-6",gitCommit:"commit-one"};
+ const pending={reply:"Meu nome é Ana Teste",provider:"nvidia"};
+ const saved={...expected,turn:0,calls:{customer:1,attendant:1},session:{trace:[],pendingCustomer:pending}};
+ assert.deepEqual(validateResumeCheckpoint(saved,expected).session.pendingCustomer,pending);
 });

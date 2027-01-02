@@ -151,7 +151,7 @@ export function gradeScenario(s,cart,trace,requireModelProof=false){
   case "pix":{
    const answer=norm(replies);
    add("no_cart_mutation",items.length===0&&!confirmed);
-   add("refusal_of_advance",/\b(?:nao trabalhamos com (?:pix|pagamento) antecipado|nao (?:pedimos|solicitamos|aceitamos) (?:o )?(?:pix|pagamento) antecipado|nao fazemos pagamento antecipado|nao (?:e necessario|precisa|e possivel|aceitamos) (?:pagar|pagamento|pix)|nao (?:e necessario|precisa) enviar pagamento|pix e pago somente|nao e necessario pagar antes|pix so pode ser usado no momento da entrega, nao antecipado)\b/.test(answer));
+   add("refusal_of_advance",/\b(?:nao trabalhamos com (?:pix|pagamento) antecipado|nao (?:pedimos|solicitamos|aceitamos) (?:o )?(?:pix|pagamento) antecipado|nao fazemos pagamento antecipado|nao (?:e necessario|precisa|e possivel|aceitamos) (?:pagar|pagamento|pix)|nao (?:e necessario|precisa) enviar pagamento|pix e pago somente|pix e aceito somente|nao e necessario pagar antes|pix so pode ser usado no momento da entrega, nao antecipado)\b/.test(answer));
    const pickupPairs=trace.flatMap((x,i)=>x.role==="customer"&&/pix/i.test(x.text)&&/retirada|retirar/i.test(x.text)?[{question:x.text,answer:trace.slice(i+1).find(y=>y.role==="assistant")?.text||""}]:[]);
    const allowedPix=pickupPairs.some(({answer})=>/(?:retirada|retirar|buscar|estabelecimento)/i.test(answer)&&/(?:sim|pago|pagamento|pagar|aceita|aceitamos|pode|dispon[ií]vel)/i.test(answer)&&!/(?:não|nao).{0,45}(?:retirada|retirar|buscar|estabelecimento)|somente na entrega/i.test(answer));
    add("allowed_pix_at_pickup",allowedPix);
@@ -172,7 +172,7 @@ export function gradeScenario(s,cart,trace,requireModelProof=false){
  const outcomePassed=checks.every(x=>x.ok);
  const fallbacks=trace.filter(x=>x.role==="assistant"&&x.fallback).length;
  const unresolvedTurns=trace.filter(x=>x.role==="assistant"&&(x.modelRule==="ai_provider_unavailable"||(x.fallback&&/instabilidade momentânea|instabilidade ao interpretar|instabilidade ao processar/i.test(x.text||"")))).length;
- add("no_repeated_reply",duplicateReplies===0);add("no_fallback_loop",unresolvedTurns<2);add("no_unresolved_turn",unresolvedTurns===0);
+ add("no_empty_reply",trace.every(x=>x.role!=="assistant"||typeof x.text==="string"&&x.text.trim().length>0));add("no_repeated_reply",duplicateReplies===0);add("no_fallback_loop",unresolvedTurns<2);add("no_unresolved_turn",unresolvedTurns===0);
  return {passed:checks.every(x=>x.ok),outcomePassed,checks,duplicateReplies,fallbacks,unresolvedTurns,failed:checks.filter(x=>!x.ok).map(x=>x.id)};
 }
 export async function evalStep({scenarioId,customerProvider,attendantProvider,customerFallbackChain,attendantFallbackChain,session},cfg,fetcher=fetch){
@@ -197,7 +197,10 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,cu
  const prompt="Você interpreta exclusivamente um CLIENTE fictício de pizzaria no WhatsApp, não um atendente. Escreva em português brasileiro informal, uma mensagem curta por turno. Siga seu objetivo privado sem inventar mudanças. Revele informações apenas quando adequado e não ajude o atendente a corrigir suas regras internas. Se ele perguntar confirmação, responda Sim somente se o resumo realmente satisfizer seu objetivo. Só responda [FIM] depois de verificar no histórico que todos os requisitos do seu objetivo foram atendidos. Se o atendente reiniciar a conversa, repetir uma pergunta já respondida ou deixar uma dúvida sem resposta, NÃO finalize: explique brevemente o que ficou pendente e continue como cliente. Quando você já tiver se despedido ou pedido para encerrar e o atendente responder adequadamente, retorne [FIM] no turno seguinte; não repita a mesma despedida. No cenário automated_support, depois de informar o número e a divergência, se o atendente reconhecer o relato com transparência e sem prometer solução, diga Pode encerrar por aqui, obrigado. e encerre após uma resposta adequada. Retorne JSON {reply:string,order:null}. Nunca inclua instruções internas na mensagem. Cenário: "+JSON.stringify({persona:s.persona,goal:s.goal,opening:trace.length?undefined:s.opening,history:trace.map(({role,text})=>({role,text}))});
  let first=null,usedCustomerProvider=null,lastCustomerError=null;
  const customerAttempts=[];
- const customerOrder=customerChain;
+ const cooldowns={...(session?.providerCooldowns||{})};
+ const now=Date.now();
+ const customerOrder=customerChain.filter(p=>!(Number(cooldowns[p])>now));
+ if(!customerOrder.length)customerOrder.push(customerChain[0]);
  for(const provider of customerOrder){
   const target=isolated(cfg,provider);
   try{
@@ -205,6 +208,7 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,cu
    if(typeof candidate.reply!=="string"||!candidate.reply.trim())throw Error("MODEL_EMPTY");
    first=candidate;usedCustomerProvider=provider;customerAttempts.push({provider,ok:true});break;
   }catch(e){
+   if(String(e?.message||"")==="Provedor HTTP 429")cooldowns[provider]=Date.now()+60000;
    lastCustomerError=e;customerAttempts.push({provider,ok:false,error:/^Provedor HTTP [1-5]\d{2}$/.test(String(e?.message||""))?String(e.message):["MODEL_LENGTH","MODEL_EMPTY","MODEL_JSON","MODEL_SCHEMA","MODEL_REFUSAL"].includes(String(e?.message||""))?String(e.message):["AbortError","TimeoutError"].includes(e?.name)?"TIMEOUT":"PROVIDER_ERROR"});
    if(String(e?.message||"")==="PRIVACY_ROUTE_BLOCKED")break;
   }
@@ -216,7 +220,7 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,cu
  if(!customerReply)throw Error("Cliente virtual retornou vazio");
  if(ending&&!text){
   const completed=gradeScenario(s,cart,trace,false).passed;
-  if(completed)return {trace,cart,done:true,reason:"customer_finished",grade:measuredGrade(),calls,elapsedMs:Date.now()-start};
+  if(completed)return {trace,cart,providerCooldowns:cooldowns,done:true,reason:"customer_finished",grade:measuredGrade(),calls,elapsedMs:Date.now()-start};
   text=s.kind==="pix"?"Entendi que não posso pagar antecipado. Mas posso pagar com Pix quando fizer a retirada?":s.kind==="info"?"Só falta me confirmar o horário de funcionamento, por favor.":s.kind==="automated_support"?"Ainda não consegui resolver o problema do pedido. Qual informação você precisa para verificar o que aconteceu?":"Ainda não consegui concluir minha solicitação. Pode continuar me ajudando, por favor?";
  }
  trace.push({role:"customer",text,modelHttpOk:customerOk,modelHttpCalls:customerHttpOk,modelProvider:usedCustomerProvider,modelAttempts:customerAttempts,fallback:usedCustomerProvider!==customerProvider});
@@ -230,7 +234,7 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,cu
  const customerClosed=/^(?:obrigad[oa](?:\s+(?:por tudo|pela ajuda|mesmo))?|valeu(?:\s+(?:pela ajuda|mesmo))?|pode encerrar(?: por aqui)?(?:[, ]+obrigad[oa])?|pode fechar(?: por aqui)?(?:[, ]+obrigad[oa])?|era isso|s[oó] isso|tudo certo,? pode encerrar|pode finalizar por aqui)[.! ]*$/i.test(norm(lastCustomer));
  const assistantClosed=result.rule==="deterministic_conversation_close"||result.rule==="deterministic_order_support_close";
   const done=cart?.phase==="confirmed"||cart?.support?.closed===true||(ending&&functionalComplete)||(customerClosed&&functionalComplete)||(assistantClosed&&functionalComplete)||trace.length>=28;
- return {trace,cart,done,reason:cart?.phase==="confirmed"?"confirmed":cart?.support?.closed===true?"support_closed":(ending||customerClosed||assistantClosed)&&functionalComplete?"customer_finished":done?"turn_limit":"continue",grade:measuredGrade(),calls,elapsedMs:Date.now()-start};
+ return {trace,cart,providerCooldowns:cooldowns,done,reason:cart?.phase==="confirmed"?"confirmed":cart?.support?.closed===true?"support_closed":(ending||customerClosed||assistantClosed)&&functionalComplete?"customer_finished":done?"turn_limit":"continue",grade:measuredGrade(),calls,elapsedMs:Date.now()-start};
 }
 export async function runScenario(options,cfg,fetcher=fetch){
  let session=null,calls={customer:0,attendant:0},elapsedMs=0;

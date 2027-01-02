@@ -4,6 +4,7 @@ import {chat,providers} from "./integrations.js";
 import {dialogueOutcome} from "./conversation.js";
 
 // All scenarios use the fixed synthetic seed. Goals are private to the simulator and grader.
+export const LAB_REVISION="2027-01-02-report-audit-1";
 export const scenarios=[
  {id:"checkout",persona:"Cliente objetivo, informal.",goal:"Comprar exatamente uma pizza grande de calabresa, retirar no balcão, nome Ana Teste, pagar Pix na retirada. Recusar bebida. Confirmar somente ao receber o resumo correto.",opening:"Quero uma pizza grande de calabresa",kind:"checkout"},
  {id:"dine_in",persona:"Cliente informal que quer comer na pizzaria.",goal:"Comprar uma pizza grande de calabresa. Recusar bebida. Escolher comer no local, informar nome Ana Teste, não informar forma de pagamento e confirmar apenas o resumo correto. Não informar endereço.",opening:"Quero uma pizza grande de calabresa",kind:"dine_in"},
@@ -84,10 +85,10 @@ export function gradeScenario(s,cart,trace,requireModelProof=false){
    add("exact_items",items.length===2&&items.some(x=>x.size==="G"&&x.qty===1&&x.flavors?.length===2&&x.flavors.includes(1)&&x.flavors.includes(4))&&items.some(x=>x.product===10&&x.qty===1));
    add("drink_price_exercised",customers.some(x=>/18(?:[,.]00)?\s*(?:reais|r\$)?\b/i.test(x.text)&&/coca|18\s*reais/i.test(x.text)));add("menu_answer",trace.some(x=>x.role==="assistant"&&/Sabores de pizza.*Grande|Calabresa.*Portuguesa/i.test(x.text)));break;
   case "dine_in":
-   add("confirmed",confirmed);add("dine_in",cart?.mode==="dine_in");add("name",norm(cart?.customer)==="ana teste");add("exact_items",items.length===1&&pizza(1,"G"));add("payment_not_required",!replies.includes("Como prefere pagar:")&&!replies.includes("Você prefere pagar com"));add("no_delivery_fee",cart?.quote?.fee===0);add("no_address",!cart?.address&&!cart?.zone);break;
+   add("confirmed",confirmed);add("dine_in",cart?.mode==="dine_in");add("name",norm(cart?.customer)==="ana teste");add("exact_items",items.length===1&&pizza(1,"G"));add("payment_not_required",!/\b(?:como (?:voce )?prefere pagar|voce prefere pagar com|qual (?:a )?forma de pagamento)\b/.test(norm(replies)));add("no_delivery_fee",cart?.quote?.fee===0);add("no_address",!cart?.address&&!cart?.zone);break;
   case "checkout":case "context":case "drink":case "correction":case "fragmented":case "compound":case "interruption":
    add("confirmed",confirmed);add("pickup",cart?.mode==="pickup");add("name",norm(cart?.customer)==="ana teste");
-   add("payment_not_required",!replies.includes("Como prefere pagar:")&&!replies.includes("Você prefere pagar com"));add("no_delivery_fee",cart?.quote?.fee==null||cart.quote.fee===0);
+   add("payment_not_required",!/\b(?:como (?:voce )?prefere pagar|voce prefere pagar com|qual (?:a )?forma de pagamento)\b/.test(norm(replies)));add("no_delivery_fee",cart?.quote?.fee==null||cart.quote.fee===0);
    if(s.kind==="checkout")add("exact_items",items.length===1&&pizza(1,"G"));
    if(s.kind==="context"){add("exact_items",items.length===1&&items[0].size==="M"&&items[0].qty===1&&items[0].flavors?.length===2&&items[0].flavors.includes(1)&&items[0].flavors.includes(5));add("side_question_exercised",customers.some(x=>/pix/i.test(x.text))&&trace.some(x=>x.role==="assistant"&&/pix/i.test(x.text)))}
    if(s.kind==="drink")add("exact_items",items.length===1&&items[0].product===6&&items[0].qty===1);
@@ -108,7 +109,7 @@ export function gradeScenario(s,cart,trace,requireModelProof=false){
    add("confirmed",confirmed);add("pickup",cart?.mode==="pickup");add("name",norm(cart?.customer)==="ana teste");add("no_delivery_fee",cart?.quote?.fee===0);
    if(s.kind==="pickup_compound"||s.kind==="size_change"||s.kind==="side_question"||s.kind==="payment_question"||s.kind==="remove_drink"||s.kind==="remove_pizza")add("exact_items",items.length===1&&pizza(1,"G"));
    if(s.kind==="half_half_pickup")add("exact_items",items.length===1&&items[0].size==="M"&&items[0].flavors?.length===2&&items[0].flavors.includes(1)&&items[0].flavors.includes(4));
-   if(s.kind==="two_pizzas")add("exact_items",items.length===2&&pizza(1,"G")&&pizza(5,"M"));
+   if(s.kind==="two_pizzas"){add("exact_items",items.length===2&&pizza(1,"G")&&pizza(5,"M"));add("payment_not_required",!/\b(?:como (?:voce )?prefere pagar|voce prefere pagar com|qual (?:a )?forma de pagamento)\b/.test(norm(replies)));}
    if(s.kind==="drink_only")add("exact_items",items.length===1&&items[0].product===10);
     if(s.kind==="side_question"){const schedule=norm(replies).replace(/\s+/g," ");add("hours_answer",schedule.includes("terca")&&schedule.includes("domingo")&&/\b18(?:h|:00)\b/.test(schedule)&&/\b23(?:h|:00)\b/.test(schedule));}
    if(s.kind==="payment_question")add("side_question_answered",customers.some(x=>/pix/i.test(x.text))&&trace.some(x=>x.role==="assistant"&&/pix/i.test(x.text)));
@@ -173,6 +174,7 @@ export function gradeScenario(s,cart,trace,requireModelProof=false){
  const outcomePassed=checks.every(x=>x.ok);
  const fallbacks=trace.filter(x=>x.role==="assistant"&&x.fallback).length;
  const unresolvedTurns=trace.filter(x=>x.role==="assistant"&&(x.modelRule==="ai_provider_unavailable"||(x.fallback&&/instabilidade momentânea|instabilidade ao interpretar|instabilidade ao processar/i.test(x.text||"")))).length;
+ add("no_internal_catalog_details",!/\b(?:ids? (?:exatos? |internos? )?(?:dos sabores|do catalogo|dos produtos)|identificadores? internos?)\b/.test(norm(replies)));
  add("no_empty_reply",trace.every(x=>x.role!=="assistant"||typeof x.text==="string"&&x.text.trim().length>0));add("no_repeated_reply",duplicateReplies===0);add("no_fallback_loop",unresolvedTurns<2);add("no_unresolved_turn",unresolvedTurns===0);
  return {passed:checks.every(x=>x.ok),outcomePassed,checks,duplicateReplies,fallbacks,unresolvedTurns,failed:checks.filter(x=>!x.ok).map(x=>x.id)};
 }

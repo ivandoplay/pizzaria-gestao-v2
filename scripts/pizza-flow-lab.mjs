@@ -81,6 +81,19 @@ const call=(token,payload)=>request(EDGE,payload,token);
 export function isTransient(error){
  return [429,500,502,503,504,546].includes(error.status)||["AbortError","TimeoutError","TypeError"].includes(error.name);
 }
+// A provider rejection must slow the whole run, not just the rejected worker.
+export function createRateGate({now=Date.now,wait=sleep}={}){
+ let blockedUntil=0;
+ return {
+  defer(ms){blockedUntil=Math.max(blockedUntil,now()+Math.max(0,ms));return blockedUntil;},
+  async ready(){while(blockedUntil>now())await wait(blockedUntil-now());}
+ };
+}
+export function rateLimitDelay(error,now=Date.now()){
+ const raw=error.retryAfter||error.data?.retryAfter;
+ const parsed=raw?(Number.isFinite(Number(raw))?Number(raw)*1000:Date.parse(raw)-now):0;
+ return Math.max(60000,Number.isFinite(parsed)?parsed:0);
+}
 async function retryCall(runLimited,token,payload,onRetry=()=>{}){
  const delays=[2000,5000,10000,20000];
  for(let attempt=0;;attempt++){
@@ -164,7 +177,23 @@ async function main(){
  const runWriteLimited=createSemaphore(1,250);
  // All requests share the same bounded transport budget, including writes.
  const runTransportLimited=createSemaphore(5,250);
- const runStepLimited=task=>runProviderLimited(()=>runTransportLimited(task));
+ const rateGate=createRateGate();
+ // Recheck the shared pause inside the transport slot before the next request.
+ const runStepLimited=task=>runProviderLimited(async()=>{
+  await rateGate.ready();
+  return runTransportLimited(async()=>{
+   await rateGate.ready();
+   try{
+    const result=await task();
+    const throttled=(result?.trace||[]).slice(-2).some(m=>(m.modelAttempts||[]).some(a=>Number(a.status)===429||/HTTP 429/.test(String(a.error||""))));
+    if(throttled)rateGate.defer(60000);
+    return result;
+   }catch(error){
+    if(error.status===429||error.data?.errorCode==="PROVIDER_HTTP_429"){rateGate.defer(rateLimitDelay(error));}
+    throw error;
+   }
+  });
+ });
  const runPersistenceLimited=task=>runWriteLimited(()=>runTransportLimited(task));
  if(providerConcurrencyArg>5||providerIntervalArg<500)console.log("Proteção de carga: requisições de diálogo limitadas a 5, intervalo mínimo de 500 ms; os cenários continuam ativos em paralelo.");
  console.log("Execução paralela:",concurrency,"cenários ativos; máximo de",Math.min(providerConcurrencyArg,5),"requisições de diálogo simultâneas e intervalo mínimo de",Math.max(providerIntervalArg,500),"ms entre chamadas.");

@@ -191,6 +191,7 @@ async function main(){
    try{
     const created=await call(token,{operation:"create_test_order",runId,scenarioId:scenario.id,cart:session.cart});
     orderId=created.orderId||null;
+    if(!orderId)throw Error("Backend não retornou ID do pedido");
     if(orderId){summary.ordersCreated++;console.log("  "+tag+" PEDIDO NO PAINEL: #"+orderId);}
    }catch(error){summary.orderFailures++;scenarioError=(scenarioError?scenarioError+"; ":"")+"pedido não persistido: "+String(error.message||error).slice(0,180);console.log("  "+tag+" PEDIDO NÃO GRAVADO: "+String(error.message||error).slice(0,180));}
   }
@@ -200,9 +201,11 @@ async function main(){
   summary.totalModelCalls+=(calls.customer||0)+(calls.attendant||0);
   summary.totalLatencyMs+=elapsedMs;
   const grade=session?.grade||{passed:false,failed:["scenario_error"]};
-  const passed=!scenarioError&&grade.passed===true;
+  const trace=session?.trace||[];
+  const independentChecks={nonEmptyReplies:trace.every(x=>x.role!=="assistant"||typeof x.text==="string"&&x.text.trim().length>0),confirmedPersisted:session?.cart?.phase!=="confirmed"||!!orderId,completed:session?.done===true};
+  const passed=!scenarioError&&grade.passed===true&&Object.values(independentChecks).every(Boolean);
   summary.completed++;if(passed)summary.passed++;else summary.failed++;
-  const result={scenarioId:scenario.id,persona:scenario.persona,passed,reason:session?.reason||"error",error:scenarioError,errorCode:scenarioErrorCode,grade,trace:session?.trace||[],cart:session?.cart||null,calls,elapsedMs,orderId,finishedAt:new Date().toISOString()};
+  const result={scenarioId:scenario.id,persona:scenario.persona,passed,reason:session?.reason||"error",error:scenarioError,errorCode:scenarioErrorCode,grade,independentChecks,trace:session?.trace||[],cart:session?.cart||null,calls,elapsedMs,orderId,finishedAt:new Date().toISOString()};
   try{await call(token,{operation:"save_scenario",runId,scenarioId:scenario.id,result});}
   catch(error){fatal=true;console.log("  "+tag+" ERRO AO SALVAR RELATÓRIO: "+String(error.message||error));}
   console.log("  "+tag+" RESULTADO: "+(passed?"APROVADO":"FALHOU")+" | chamadas "+((calls.customer||0)+(calls.attendant||0))+" | "+Math.round(result.elapsedMs/1000)+"s"+(grade.failed?.length?" | "+grade.failed.join(", "):""));
@@ -216,7 +219,7 @@ async function main(){
   }
  }
  await Promise.all(Array.from({length:concurrency},()=>worker()));
- const finalStatus=fatal?"failed":"completed";
+ const finalStatus=fatal||summary.failed||summary.orderFailures||summary.completed!==summary.total?"failed":"completed";
  summary.finishedAt=new Date().toISOString();
  summary.averageLatencyMs=summary.completed?Math.round(summary.totalLatencyMs/summary.completed):0;
  summary.customerProvider=customerProvider;summary.attendantProvider=attendantProvider;summary.providerChain={customer:activeCustomerChain,attendant:activeAttendantChain};

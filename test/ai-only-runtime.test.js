@@ -889,8 +889,10 @@ test("compound checkout captures a separately stated house number after the neig
 test("onsite payment can be deferred after the customer already approved the summary",async()=>{
  const state=seed();
  const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"",lineId:"i1"}],customer:"Ana Teste",address:"",zone:"",method:"",changeFor:null,mode:"dine_in",phase:"review",awaiting:"review",offered:true};
- const history=[{role:"customer",text:"Sim, o resumo está correto."}];
- const result=await cartTurn(state,stored,"Não vou informar a forma de pagamento. Pode finalizar o pedido?",{...settings,history},env,async()=>{throw Error("onsite payment deferral must be local")});
+ const reviewed=await cartTurn(state,{...stored,phase:"collect",customer:"",awaiting:"name"},"Meu nome é Ana Teste.",settings,env,async()=>{throw Error("name capture must be local")});
+ assert.equal(reviewed.cart.phase,"review");
+ const history=[{role:"assistant",text:reviewed.reply},{role:"customer",text:"Sim, o resumo está correto."},{role:"assistant",text:"Qual a forma de pagamento?"}];
+ const result=await cartTurn(state,reviewed.cart,"Não vou informar a forma de pagamento. Pode finalizar o pedido?",{...settings,history},env,async()=>{throw Error("onsite payment deferral must be local")});
  assert.equal(result.cart.phase,"confirmed");
  assert.equal(result.cart.method,"");
  assert.equal(result.rule,"deterministic_onsite_payment_optional_confirmation");
@@ -1119,4 +1121,23 @@ test("live v129: declining drinks while editing pizza size does not trigger anot
  const fetcher=async()=>response(turn("order_change","",[{name:"cart.update_item",arguments:{line_id:"i1",fields:{size:"G"},evidence:"mudar para grande, mesma calabresa"}}]));
  const result=await cartTurn(seed(),stored,"Não, obrigado. Quero mudar para grande, mesma calabresa.",settings,env,fetcher);
  assert.equal(result.cart.items[0].size,"G",result.reply);assert.equal(result.cart.offered,true);assert.doesNotMatch(result.reply,/Gostaria de acrescentar alguma bebida/);assert.match(result.reply,/retirar no balcão/i);
+});
+
+test("an approval from a different summary never authorizes a changed onsite order",async()=>{
+ const state=seed();
+ const initial={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"",lineId:"i1"}],customer:"",address:"",zone:"",method:"",changeFor:null,mode:"dine_in",phase:"collect",awaiting:"name",offered:true};
+ const local=async()=>{throw Error("review must be local");};
+ const original=await cartTurn(state,initial,"Meu nome é Ana Teste.",settings,env,local);
+ const changed=await cartTurn(state,{...initial,items:[{...initial.items[0],size:"M"}]},"Meu nome é Ana Teste.",settings,env,local);
+ const history=[{role:"assistant",text:original.reply},{role:"customer",text:"Sim, o resumo está correto."},{role:"customer",text:"Troque para média."},{role:"assistant",text:changed.reply}];
+ const result=await cartTurn(state,changed.cart,"Não vou informar a forma de pagamento. Pode finalizar o pedido?",{...settings,history},env,local);
+ assert.equal(result.cart.phase,"review");
+ assert.match(result.reply,/Posso confirmar esse pedido/);
+});
+test("an isolated yes without a verifiable review never authorizes onsite payment deferral",async()=>{
+ const state=seed();
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"",lineId:"i1"}],customer:"Ana Teste",address:"",zone:"",method:"",changeFor:null,mode:"dine_in",phase:"review",awaiting:"review",offered:true};
+ const result=await cartTurn(state,stored,"Não vou informar a forma de pagamento. Pode finalizar o pedido?",{...settings,history:[{role:"customer",text:"Sim, o resumo está correto."}]},env,async()=>{throw Error("review must be local")});
+ assert.equal(result.cart.phase,"review");
+ assert.match(result.reply,/Posso confirmar esse pedido/);
 });

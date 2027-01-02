@@ -2998,7 +2998,7 @@ export async function cartTurn(state,stored,text,settings,env,fetcher=fetch){
    const addressMatch=/(?:\b(?:o\s+)?endere[cç]o(?:\s+de\s+entrega)?\s*(?:e|é|:)\s*|\bentrega\s+(?:na|em|para)\s*)((?:rua|r\.|avenida|av\.|travessa|alameda|estrada|rodovia|praca)\s+[^,.;!?]+)(?:,\s*([^,.;!?]+))?(?:,\s*(?:n[uú]mero|numero|n[º°.]|#)\s*(\d+[a-z]?))?/i.exec(addressText);
    const addressCustomer=extractCustomerName(addressText);
    const addressPayment=/\b(?:vou pagar|pagarei|pagamento|pagar)\s+(?:(?:no|na|com|via|por|em)\s+)?(pix|dinheiro|cart[aã]o)\b/i.exec(norm(addressText));
-   if(addressMatch&&addressCustomer&&addressPayment){
+   if(addressMatch&&addressCustomer&&addressPayment&&addressPayment[1]!=="dinheiro"){
     const zone=state.zones.find(z=>norm(z.name)===norm(addressMatch[2]||"")||norm(addressText).includes(norm(z.name)));
     const street=addressMatch[1].trim();
     const address=addressMatch[3]?street+", "+addressMatch[3]:street;
@@ -3152,7 +3152,7 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
   const addressMatch=/(?:\b(?:o\s+)?endere[cç]o(?:\s+de\s+entrega)?\s*(?:e|é|:)\s*|\bentrega\s+(?:na|em|para)\s*)((?:rua|r\.|avenida|av\.|travessa|alameda|estrada|rodovia|praca)\s+[^,.;!?]+)(?:,\s*([^,.;!?]+))?(?:,\s*(?:n[uú]mero|numero|n[º°.]|#)\s*(\d+[a-z]?))?/i.exec(addressText);
   const addressCustomer=extractCustomerName(addressText);
   const addressPayment=/\b(?:vou pagar|pagarei|pagamento|pagar)\s+(?:(?:no|na|com|via|por|em)\s+)?(pix|dinheiro|cart[aã]o)\b/i.exec(norm(addressText));
-  if(addressMatch&&addressCustomer&&addressPayment){
+  if(addressMatch&&addressCustomer&&addressPayment&&addressPayment[1]!=="dinheiro"){
    const zone=state.zones.find(z=>norm(z.name)===norm(addressMatch[2]||"")||norm(addressText).includes(norm(z.name)));
    const street=addressMatch[1].trim(),address=addressMatch[3]?street+", "+addressMatch[3]:street;
    if(zone&&address){
@@ -3273,6 +3273,9 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
  const history=Array.isArray(settings.history)?settings.history:[];
  const priorUser=[...history].reverse().find(x=>x?.role==="user"||x?.role==="customer");
  const containsCheckoutUpdate=/\b(?:rua|avenida|travessa|endereco|endereço|numero|número|bairro|centro|retirada|retirar|entrega|entregar|pix|dinheiro|cart[aã]o|meu nome|me chamo|nome|troco|pizza grande|pizza media|pizza média|pizza pequena|mudar para|trocar para)\b/i.test(norm(text));
+ if(containsCheckoutUpdate&&priorUser&&norm(priorUser.text||priorUser.content||"")===norm(text)&&currentCart.items.length&&currentCart.phase!=="confirmed"&&!currentCart.correction&&!currentCart.editPizza&&!(currentCart.phase==="review"&&currentCart.quote&&reviewYes(text))){
+  const recovered=compoundCheckout(state,currentCart,text);if(recovered)return {...recovered,reply:"Já anotei esses itens.\n\n"+recovered.reply,rule:"idempotent_repeated_customer_message",fallback:false,provider:null,modelUsed:false};
+ }
  if(!containsCheckoutUpdate&&priorUser&&norm(priorUser.text||priorUser.content||"")===norm(text)&&currentCart.items.length&&currentCart.phase!=="confirmed"&&!(currentCart.phase==="review"&&currentCart.quote&&reviewYes(text))&&!currentCart.correction&&!currentCart.editPizza){
   const pending=currentCart.lastQuestion||(currentCart.awaiting==="upsell"?"Gostaria de acrescentar alguma bebida?":currentCart.awaiting==="drink"?drinkMenu(state):currentCart.awaiting==="mode"?modeQuestion:currentCart.awaiting==="name"?"Qual é o seu nome?":modeQuestion);
   const preview=orderPreview(state,currentCart);

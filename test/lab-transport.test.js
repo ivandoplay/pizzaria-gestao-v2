@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createSemaphore,isTransient,createRateGate,rateLimitDelay} from "../scripts/pizza-flow-lab.mjs";
+import {pacedLabFetch,evalStep} from "../supabase/functions/_shared/dialogue-eval.js";
 
 test("lab transport: 25 simultaneous workers never exceed five in-flight requests",async()=>{
  const run=createSemaphore(5);let active=0,peak=0;
@@ -47,4 +48,25 @@ test("lab rate gate: respects Retry-After and enforces a sixty second minimum",(
  assert.equal(rateLimitDelay({retryAfter:"3"},0),60000);
  assert.equal(rateLimitDelay({data:{retryAfter:"180"}},0),180000);
  assert.equal(rateLimitDelay({},0),60000);
+});
+
+test("lab upstream pacing spaces each internal HTTP call and stops repeated requests to a throttled host",async()=>{
+ let now=1000;const actual=[];
+ const paced=pacedLabFetch(async url=>{actual.push([url,now]);return {status:actual.length===2?429:200,headers:{get:()=> "120"}};},5000,{now:()=>now,wait:async ms=>{now+=ms;}});
+ const n="https://integrate.api.nvidia.com/v1/chat/completions",k="https://ai-gateway.kilo.ai/api/gateway/chat/completions";
+ await paced(n);await paced(n);
+ await assert.rejects(()=>paced(n),e=>e.status===429&&e.retryAfter==="120"&&e.labBlocked===true);
+ await paced(k);
+ assert.deepEqual(actual,[[n,1000],[n,6000],[k,11000]]);
+});
+test("lab resumed customer checkpoint does not call the client model again",async()=>{
+ const cfg={NVIDIA_API_KEY:"fake",NVIDIA_MODEL:"fake",settings:{provider:"nvidia"}};
+ const pendingCustomer={reply:"Quero uma Coca-Cola de 2 litros",provider:"nvidia",attempts:[{provider:"nvidia",ok:true}],httpOk:true,httpCalls:1};
+ let calls=0;
+ const result=await evalStep({scenarioId:"drink_only",customerProvider:"nvidia",attendantProvider:"nvidia",customerFallbackChain:["nvidia"],attendantFallbackChain:["nvidia"],session:{trace:[],cart:null,pendingCustomer},providerIntervalMs:500},cfg,async()=>{calls++;throw Error("unexpected upstream call");});
+ assert.equal(calls,0);
+ assert.equal(result.calls.customer,0);
+ assert.equal(result.trace[0].text,pendingCustomer.reply);
+ assert.equal(result.cart.items.length,1);
+ assert.equal(result.cart.items[0].product,10);
 });

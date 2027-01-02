@@ -261,8 +261,8 @@ function applyMode(c,mode){
  return c;
 }
 function extractCustomerName(text){
- const m=/(?:meu nome\s*(?:é|e|:)?|me chamo|nome\s*(?:é|e|:)?\s*(?:de\s+)?|já falei que\s+meu nome\s*(?:é|e)|ja falei que\s+meu nome\s*e)\s*([\p{L}][\p{L}'-]*(?:\s+[\p{L}][\p{L}'-]*){0,4})(?=$|[.!?,;]|\s+(?:e|para|pra|pode|quero|nao|não|retirada|retirar|pix|dinheiro|cartao|cartão)\b)/iu.exec(String(text||""));
- const name=m?.[1]?.replace(/\s+(?:e\s+)?(?:pagamento|pago|pagarei|vou pagar|pix|dinheiro|cart[aã]o|troco|retirada|entrega)\b.*$/iu,"").trim()||"";
+ const m=/(?:sou\s+(?:a\s+|o\s+)?|[ée]\s+pra\s+|meu nome\s*(?:é|e|:)?|me chamo|nome\s*(?:é|e|:)?\s*(?:de\s+)?|já falei que\s+meu nome\s*(?:é|e)|ja falei que\s+meu nome\s*e)\s*([\p{L}][\p{L}'-]*(?:\s+[\p{L}][\p{L}'-]*){0,4})(?=$|[.!?,;]|\s+(?:e|para|pra|pode|quero|nao|não|retirada|retirar|pix|dinheiro|cartao|cartão)\b)/iu.exec(String(text||""));
+ const name=m?.[1]?.replace(/\s+(?:e\s+)?(?:n[eé]|pagamento|pago|pagarei|vou pagar|pix|dinheiro|cart[aã]o|troco|retirada|entrega)\b.*$/iu,"").trim()||"";
  return name.split(/\s+/).length>=2?name:"";
 }
 function needsChange(c){return c.mode==="delivery"&&c.method==="Dinheiro"}
@@ -400,9 +400,9 @@ function compoundCheckout(state,original,raw){
  const paymentQuestion=/^\s*(?:voces?\s+)?(?:aceita(?:m)?|posso pagar|tem como pagar)\s+(?:no\s+)?(pix|dinheiro|cart[aã]o)\s*\?\s*(.+)$/i.exec(rawText);
  const questionAck=paymentQuestion?"Sim, aceitamos "+({pix:"Pix",dinheiro:"dinheiro",cartao:"cartão"})[norm(paymentQuestion[1])]+". O pagamento é feito no estabelecimento, na retirada.":"";
  const checkoutText=paymentQuestion?paymentQuestion[2]:rawText;
- const cleanedRaw=checkoutText.replace(/\s*(?:pode me mostrar (?:o )?resumo|pode mostrar (?:o )?resumo|me mostra (?:o )?resumo|me manda (?:o )?resumo|pode me mandar (?:o )?resumo|pode confirmar(?: o pedido)?|confirma(?:r)? o pedido|pode confirmar[^?]*|pode fechar[^?]*|confere(?: pra mim)? (?:o )?(?:resumo|pedido)|o (?:resumo|pedido) (?:confere|esta correto))\s*\?*$/i,"").replace(/^(?:oi|ol[aá]|opa|bom dia|boa tarde|boa noite)(?:[,! ]+tudo bem)?[?!,. ]*/i,"").trim();
+ const cleanedRaw=checkoutText.replace(/([.!;]\s*)(?:confere(?: pra mim)?|confirma|confirme)\s*:?\s+[^?]*\?\s*$/i,"$1").replace(/([.!;]\s*)pode confirmar o pedido com ela e a\s+(?=pizza\b)/i,"$1").replace(/\s+(?:por enquanto)(?=[.!;,]|$)/gi,"").replace(/\s*(?:pode me mostrar (?:o )?resumo|pode mostrar (?:o )?resumo|me mostra (?:o )?resumo|me manda (?:o )?resumo|pode me mandar (?:o )?resumo|pode confirmar(?: o pedido)?|confirma(?:r)? o pedido|pode confirmar[^?]*|pode fechar[^?]*|confere(?: pra mim)? (?:o )?(?:resumo|pedido)|o (?:resumo|pedido) (?:confere|esta correto))\s*\?*$/i,"").replace(/^(?:oi|ol[aá]|opa|bom dia|boa tarde|boa noite)(?:[,! ]+tudo bem)?[?!,. ]*/i,"").trim();
  if(original.phase==="confirmed"||original.correction||original.editPizza||original.needsReview||original.infoPending||original.hypothetical||cleanedRaw.includes("?")||/\b(?:antecipad[oa]|comprovante|chave pix|pagar antes)\b/.test(norm(cleanedRaw)))return null;
- const source=cleanedRaw.replace(/(^|[.!]\s*)n[aã]o,\s*obrigad[oa]\b/gi,"$1Não obrigado").replace(/\s+e\s+(?=(?:pagamento|pago|vou pagar|pagarei|pagar|meu nome|me chamo|vou retirar|retiro|vou buscar|vou comer|quero retirar|quero comer|(?:uma? |duas? )?pizza|quero (?:uma|1) pizza|adiciona (?:uma|1) pizza|mais uma pizza)\b)/gi,", ").replace(/\s+(?=sem bebida(?:s)?\b)/gi,", ").replace(/([^.!;,]+?)\s+(?=(?:para|pra) (?:retirada|retirar|entrega|comer no local)\b)/gi,(whole,prefix)=>/\b(?:pizza|coca|guarana|refrigerante|bebida)\b|\b\d+\s*(?:ml|l|litros?)\b/.test(norm(prefix))?prefix+", ":whole).replace(/\s+(?=(?:retiro|vou retirar|vou buscar|vou comer|meu nome é|me chamo|pago (?:no |com |via )?pix|vou pagar|pagamento)\b)/gi,", ");
+ const source=cleanedRaw.replace(/\b(?:quero|queria)\s+tamb[eé]m\s+/gi,"quero ").replace(/(^|[.!]\s*)n[aã]o,\s*obrigad[oa]\b/gi,"$1Não obrigado").replace(/\s+e\s+(?=(?:pagamento|pago|vou pagar|pagarei|pagar|meu nome|me chamo|vou retirar|retiro|vou buscar|vou comer|quero retirar|quero comer|(?:uma? |duas? )?pizza|quero (?:uma|1) pizza|adiciona (?:uma|1) pizza|mais uma pizza)\b)/gi,", ").replace(/\s+(?=sem bebida(?:s)?\b)/gi,", ").replace(/([^.!;,]+?)\s+(?=(?:para|pra) (?:retirada|retirar|entrega|comer no local)\b)/gi,(whole,prefix)=>/\b(?:pizza|coca|guarana|refrigerante|bebida)\b|\b\d+\s*(?:ml|l|litros?)\b/.test(norm(prefix))?prefix+", ":whole).replace(/\s+(?=(?:retiro|vou retirar|vou buscar|vou comer|meu nome é|me chamo|pago (?:no |com |via )?pix|vou pagar|pagamento)\b)/gi,", ");
  const parts=source.split(/[.!;]\s*|,(?!\d)/).map(x=>x.trim()).filter(Boolean);
  if(parts.length<2||parts.length>8)return null;
  const next=JSON.parse(JSON.stringify(original)),seen=new Set(),ack=[];let changed=false;
@@ -424,7 +424,7 @@ function compoundCheckout(state,original,raw){
  }
  try{
   for(let i=0;i<parts.length;i++){
-   const p=parts[i],t=norm(p).replace(/^(?:e|entao)\s+/,"").replace(/(?:,?\s+por favor|,?\s+por gentileza|,?\s+pfv|,?\s+obrigad[oa])$/,"").trim();
+   const p=parts[i],t=norm(p).replace(/^(?:e|entao)\s+/,"").replace(/^a pizza e\s+/,"pizza ").replace(/^(?:quero|queria) tambem\s+/,"quero ").replace(/(?:,?\s+por favor|,?\s+por gentileza|,?\s+pfv|,?\s+obrigad[oa])$/,"").trim();
    const existingPizzas=next.items.filter(item=>state.products.find(product=>product.id===item.product)?.category==="Pizza");
    if(existingPizzas.length===1&&/^(?:uma pizza so|so uma pizza|apenas uma pizza)$/.test(t))continue;
    const repeatedPizzaClause=/^(?:ja falei que e|já falei que é|eu disse que e|eu disse que é)\s+(.+)$/i.exec(t);
@@ -475,7 +475,7 @@ function compoundCheckout(state,original,raw){
     }
    }
    const named=original.awaiting==="name"?p.replace(/^(?:[ée]|aqui [ée])\s+/iu,"Meu nome é "):p;
-   const name=/^(?:meu nome (?:é|e)|me chamo|(?:no )?nome(?:\s*(?:é|e|:|de))?|sou(?: o| a)?)\s+([\p{L}][\p{L} '-]{1,79})$/iu.exec(named);
+   const name=/^(?:meu nome (?:é|e)|me chamo|(?:no )?nome(?:\s*(?:é|e|:|de))?|sou(?: o| a)?|[ée] pra)\s+([\p{L}][\p{L} '-]{1,79})$/iu.exec(named);
    if(name&&!/\b(?:pix|cartao|dinheiro|entrega|retirada|quero|pago|vou)\b/.test(norm(name[1]))){set("customer",name[1].trim());continue;}
    // A standalone name can appear after a fulfillment clause in a fragmented checkout.
    // Accept it only when no name is stored and a later clause supplies another checkout fact.
@@ -2416,8 +2416,8 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  // Resolve a pending drink and an explicit pizza/checkout request as one
   // transaction before the single-item beverage shortcut can intercept it.
   // An explicit additional pizza must not be swallowed by a pending drink choice.
-  if((cart.pendingDrink||cart.drinkList)&&cart.phase!=="confirmed"&&!cart.correction&&!cart.editPizza){
-   const addition=/\b(?:quero (?:tambem )?|adicionar |adiciona |adicione |incluir |inclua )(?:(?:tambem|mais) )?(?:uma |a |1 )?(pizza\s+[^.!?,]+?)(?=\s+antes de|\s+ao pedido|\s+no pedido|[.!?,]|$)/i.exec(norm(text));
+  if((cart.pendingDrink||cart.drinkList)&&cart.phase!=="confirmed"&&!cart.correction&&!cart.editPizza&&!/\b\d{1,5}\s*(?:ml|l|litros?|reais?)\b|r\$\s*\d/i.test(String(text))){
+   const addition=/\b(?:(?:quero|queria) (?:tambem )?|adicionar |adiciona |adicione |incluir |inclua )(?:(?:tambem|mais) )?(?:uma |a |1 )?(pizza\s+[^.!?,]+?)(?=\s+antes de|\s+ao pedido|\s+no pedido|[.!?,]|$)/i.exec(norm(text));
    const parsed=addition&&pizzaRequest(state,addition[1]);
    if(parsed?.item?.size&&cart.items.length<30){
     const item=parsed.item;
@@ -2436,9 +2436,10 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
   }
 // Resolve a previously offered beverage choice locally from the live catalog.
  // Price/volume selections must not require another model round or risk duplicate adds.
- const drinkSelectionText=String(text||"").split(/\b(?:entrega|retirada|retirar|nome|me chamo|meu nome|bairro|rua|avenida|pix|dinheiro|cart[aã]o)\b/i)[0].replace(/[,. ]+$/,"");
+ const drinkSelectionText=String(text||"").split(/[.!?](?!\d)/)[0].split(/\b(?:entrega|retirada|retirar|nome|me chamo|meu nome|bairro|rua|avenida|pix|dinheiro|cart[aã]o)\b/i)[0].replace(/[,. ]+$/,"");
  const selectedDrink=legacyDrinkReference(state,cart,drinkSelectionText.replace(/^(?:ja escolhi|já escolhi)\s+/i,"quero "));
  if(selectedDrink){
+  if(selectedDrink.cart.items.length>cart.items.length)delete selectedDrink.cart.drinkList;
   const hasCheckoutDetails=/\b(?:entrega|retirada|retirar|nome|me chamo|meu nome|bairro|rua|avenida|pix|dinheiro|cart[aã]o)\b/i.test(String(text||""));
   if(hasCheckoutDetails){
    const blockedFetcher=async()=>{throw Error("LOCAL_CHECKOUT_CAPTURE_ONLY")};
@@ -2996,7 +2997,7 @@ export async function cartTurn(state,stored,text,settings,env,fetcher=fetch){
    const addressText=String(text||"");
    const addressMatch=/(?:\b(?:o\s+)?endere[cç]o(?:\s+de\s+entrega)?\s*(?:e|é|:)\s*|\bentrega\s+(?:na|em|para)\s*)((?:rua|r\.|avenida|av\.|travessa|alameda|estrada|rodovia|praca)\s+[^,.;!?]+)(?:,\s*([^,.;!?]+))?(?:,\s*(?:n[uú]mero|numero|n[º°.]|#)\s*(\d+[a-z]?))?/i.exec(addressText);
    const addressCustomer=extractCustomerName(addressText);
-   const addressPayment=/\b(?:vou pagar|pagarei|pagamento|pagar)\s+(?:(?:no|na|com|via)\s+)?(pix|dinheiro|cart[aã]o)\b/i.exec(norm(addressText));
+   const addressPayment=/\b(?:vou pagar|pagarei|pagamento|pagar)\s+(?:(?:no|na|com|via|por|em)\s+)?(pix|dinheiro|cart[aã]o)\b/i.exec(norm(addressText));
    if(addressMatch&&addressCustomer&&addressPayment){
     const zone=state.zones.find(z=>norm(z.name)===norm(addressMatch[2]||"")||norm(addressText).includes(norm(z.name)));
     const street=addressMatch[1].trim();
@@ -3114,6 +3115,21 @@ function deterministicCartRemoval(state,cart,text){
 export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
  const policy=aiPolicy(settings);
  const currentCart=stored&&Array.isArray(stored.items)?{...empty(),...JSON.parse(JSON.stringify(stored))}:empty();
+ const faqText=String(text||"");
+ const paymentSide=/(?:^|[.!;,]\s*)(?:(?:antes|antes disso)[, ]+)?(?:voc[eê]s\s+)?aceitam?\s+(pix|dinheiro|cart[aã]o)\s*\?\s*$/i.exec(faqText);
+ if(paymentSide&&currentCart.phase!=="confirmed"&&!currentCart.closed){
+  const prefix=faqText.slice(0,paymentSide.index).trim().replace(/[.!;,]+$/,"").trim();
+  const answer="Sim, aceitamos "+({pix:"Pix",dinheiro:"dinheiro",cartao:"cartão"})[norm(paymentSide[1])]+". O pagamento é feito na entrega ou no estabelecimento.";
+  if(prefix&&/\bpizza\b/i.test(prefix)&&/\b(?:quero|queria|gostaria|uma pizza)\b/i.test(prefix)){
+   const result=await cartTurnAi(state,currentCart,prefix,settings,env,fetcher);
+   return {...result,reply:answer+"\n\n"+result.reply};
+  }
+ }
+ if(onsite(currentCart)&&currentCart.items.length&&currentCart.phase!=="confirmed"&&/^(?:nao[, ]+)?(?:quero pagar|vou pagar|pago) no estabelecimento[, ]+nao (?:vou pagar (?:com |no )?)?pix[.! ]*$/i.test(norm(text))){
+  currentCart.method="";currentCart.pixTiming="";currentCart.changeFor=null;
+  return {...finishSelection(state,currentCart,"Sem problema. Você pode pagar no estabelecimento."),preserveQuestion:true,rule:"deterministic_onsite_payment_preference",fallback:false,provider:null,modelUsed:false};
+ }
+
  // Capture explicit payment FAQs combined with a pickup choice and name before
  // the model can reopen a fulfillment slot or ask for an unnecessary payment.
  if(currentCart.items.length&&currentCart.phase!=="confirmed"){
@@ -3135,7 +3151,7 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
   const addressText=String(text||"");
   const addressMatch=/(?:\b(?:o\s+)?endere[cç]o(?:\s+de\s+entrega)?\s*(?:e|é|:)\s*|\bentrega\s+(?:na|em|para)\s*)((?:rua|r\.|avenida|av\.|travessa|alameda|estrada|rodovia|praca)\s+[^,.;!?]+)(?:,\s*([^,.;!?]+))?(?:,\s*(?:n[uú]mero|numero|n[º°.]|#)\s*(\d+[a-z]?))?/i.exec(addressText);
   const addressCustomer=extractCustomerName(addressText);
-  const addressPayment=/\b(?:vou pagar|pagarei|pagamento|pagar)\s+(?:(?:no|na|com|via)\s+)?(pix|dinheiro|cart[aã]o)\b/i.exec(norm(addressText));
+  const addressPayment=/\b(?:vou pagar|pagarei|pagamento|pagar)\s+(?:(?:no|na|com|via|por|em)\s+)?(pix|dinheiro|cart[aã]o)\b/i.exec(norm(addressText));
   if(addressMatch&&addressCustomer&&addressPayment){
    const zone=state.zones.find(z=>norm(z.name)===norm(addressMatch[2]||"")||norm(addressText).includes(norm(z.name)));
    const street=addressMatch[1].trim(),address=addressMatch[3]?street+", "+addressMatch[3]:street;
@@ -3146,7 +3162,7 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
   }
  }
  if(currentCart.pendingPizza&&currentCart.items.some(item=>state.products.find(product=>product.id===item.product)?.category==="Pizza"&&item.size&&item.flavors?.length)){currentCart.pendingPizza=false;currentCart.selectedSize="";}
- const directReplacement=directFlavorReplacement(state,currentCart,text);if(directReplacement)return directReplacement;
+ const directReplacement=directFlavorReplacement(state,currentCart,text);if(directReplacement){const tail=String(text).split(/[.!;]+/).slice(1).join(". ").trim();const checkout=tail&&compoundCheckout(state,directReplacement.cart,tail);return checkout?{...checkout,rule:directReplacement.rule,fallback:false,provider:null,modelUsed:false}:directReplacement;}
  // A customer may explicitly decline to choose a payment method for an onsite
  // order. Payment is optional there; retain the reviewed cart and honor a prior
  // explicit approval instead of routing this sentence to the information handler.
@@ -3257,17 +3273,17 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
  const history=Array.isArray(settings.history)?settings.history:[];
  const priorUser=[...history].reverse().find(x=>x?.role==="user"||x?.role==="customer");
  const containsCheckoutUpdate=/\b(?:rua|avenida|travessa|endereco|endereço|numero|número|bairro|centro|retirada|retirar|entrega|entregar|pix|dinheiro|cart[aã]o|meu nome|me chamo|nome|troco|pizza grande|pizza media|pizza média|pizza pequena|mudar para|trocar para)\b/i.test(norm(text));
- if(priorUser&&norm(priorUser.text||priorUser.content||"")===norm(text)&&currentCart.items.length&&currentCart.phase!=="confirmed"&&!(currentCart.phase==="review"&&currentCart.quote&&reviewYes(text))&&!currentCart.correction&&!currentCart.editPizza){
+ if(!containsCheckoutUpdate&&priorUser&&norm(priorUser.text||priorUser.content||"")===norm(text)&&currentCart.items.length&&currentCart.phase!=="confirmed"&&!(currentCart.phase==="review"&&currentCart.quote&&reviewYes(text))&&!currentCart.correction&&!currentCart.editPizza){
   const pending=currentCart.lastQuestion||(currentCart.awaiting==="upsell"?"Gostaria de acrescentar alguma bebida?":currentCart.awaiting==="drink"?drinkMenu(state):currentCart.awaiting==="mode"?modeQuestion:currentCart.awaiting==="name"?"Qual é o seu nome?":modeQuestion);
   const preview=orderPreview(state,currentCart);
   return {cart:currentCart,reply:(preview?preview+"\n":"")+"Já anotei esses itens. Vamos continuar de onde paramos: "+pending,preserveQuestion:true,rule:"idempotent_repeated_customer_message",fallback:false,modelUsed:false};
  }
  // Correct an existing pizza size while the order is under review.
-  const reviewSize=/\b(?:quero|confirmar|ficar com|mudar para|trocar para|prefiro)\s+(?:a\s+)?(pequena|media|grande)\b/i.exec(norm(text));
+  const reviewSize=/\b(?:quero|confirmar|ficar com|mudar(?: a pizza)? para|trocar(?: a pizza)? para|prefiro)\s+(?:a\s+)?(pequena|media|grande)\b/i.exec(norm(text));
   if(currentCart.phase==="review"&&currentCart.quote&&currentCart.items.length===1&&reviewSize&&/\b(?:nao|trocar|mudar|alterar|em vez de)\b/i.test(norm(text))){
    const targetSize=state.pizzaSizes.find(z=>z.active&&norm(z.name)===reviewSize[1]);
    const existing=currentCart.items[0],product=state.products.find(p=>p.id===existing.product);
-   if(targetSize&&product?.category==="Pizza"&&existing.size!==targetSize.code){
+   if(targetSize&&product?.category==="Pizza"&&existing.size!==targetSize.code&&!state.products.some(p=>p.category==="Pizza"&&!(existing.flavors||[existing.product]).includes(p.id)&&tokens(norm(text)).includes(tokens(p.name)))){
     try{
      const updated={...existing,size:targetSize.code};catalogItem(state,updated);
      const next={...currentCart,items:[updated],phase:"review",awaiting:"review"};

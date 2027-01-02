@@ -229,7 +229,7 @@ export function dialogueOutcome(result,previous,settings={}){
     ?"Seu resumo continua salvo. Tive uma instabilidade ao conferir sua última mensagem. Quer manter o pedido como está?"
     :"Tive uma instabilidade ao interpretar sua mensagem. Seu pedido continua salvo. Pode explicar de outra forma o que deseja?";
   }else if(!reply.trim()){
-   reply="Tive uma pequena instabilidade aqui, mas seu pedido continua salvo. Pode me mandar essa mensagem novamente?";
+   reply="Entendi sua mensagem. Seu pedido continua salvo com tudo anotado. Pode me dizer se quer confirmar ou se tem outra dúvida?";
   }
  }else if(!result.catalogAnswer&&!result.preserveQuestion&&!result.repair){
   if(!previous?.needsReview||cart.needsReview===false)cart.needsReview=false;

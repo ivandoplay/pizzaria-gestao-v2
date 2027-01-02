@@ -148,3 +148,28 @@ test("second report 24: number and Pix in the same reply",async()=>{
  assert.equal(a.cart.method,"Pix");
  assert.equal(a.cart.phase,"review");
 });
+
+test("stress report 04: explicit single pizza with two named flavors and a separate Pix question",async()=>{
+ const a=await turn(seed(),null,"Oi, tudo bem? Queria uma pizza só, com dois sabores: calabresa e quatro queijos. Vocês aceitam Pix?");
+ assert.equal(a.cart.items.length,1);
+ assert.deepEqual(a.cart.items[0].flavors,[1,5]);
+ assert.equal(a.cart.items[0].size,null);
+ assert.match(a.reply,/Pix/);
+});
+test("stress report 24: bare house number is persisted before asking for payment",async()=>{
+ const cart={items:[pizzaLine(1,"G")],mode:"delivery",customer:"Ana Teste",address:"Rua das Flores",zone:"Centro",phase:"collect",offered:true,awaiting:"number"};
+ const a=await turn(seed(),cart,"25");
+ assert.match(a.cart.address,/25/);
+ assert.equal(a.cart.customer,"Ana Teste");
+ assert.match(a.reply,/pagar/);
+});
+test("stress report 10: payment deferred after review acknowledges the prior summary",async()=>{
+ const s=seed(),cart={items:[pizzaLine(1,"G")],mode:"pickup",customer:"Ana Teste",phase:"collect",offered:true,awaiting:"name"};
+ const a=await turn(s,cart,"Meu nome é Ana Teste. Vou retirar no balcão.");
+ assert.equal(a.cart.phase,"review");
+ const b=await turn(s,a.cart,"Pago no estabelecimento.");
+ assert.equal(b.cart.phase,"review");
+ assert.equal(b.cart.quote.total,4800);
+ assert.notEqual(a.reply,b.reply);
+ assert.match(b.reply,/pagamento.*estabelecimento/i);
+});

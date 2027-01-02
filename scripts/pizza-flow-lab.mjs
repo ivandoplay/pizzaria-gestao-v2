@@ -169,7 +169,7 @@ async function main(){
  console.log("Execução paralela:",concurrency,"cenários ativos; máximo de",Math.min(providerConcurrencyArg,5),"requisições de diálogo simultâneas e intervalo mínimo de",Math.max(providerIntervalArg,500),"ms entre chamadas.");
  if(parallelArg>config.scenarios.length)console.log("Aviso: foram solicitados",parallelArg,"paralelos, mas há apenas",config.scenarios.length,"cenários nesta bateria.");
  const startedAt=new Date().toISOString();
- const started=await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.4.8",labRevision:LAB_REVISION,gitCommit,customerProvider,attendantProvider,providerChain:{customer:activeCustomerChain,attendant:activeAttendantChain},scenarioCount:config.scenarios.length,parallelism:concurrency,providerConcurrency:Math.min(providerConcurrencyArg,5),providerIntervalMs:Math.max(providerIntervalArg,500),startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
+ const started=await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.4.9",labRevision:LAB_REVISION,gitCommit,customerProvider,attendantProvider,providerChain:{customer:activeCustomerChain,attendant:activeAttendantChain},scenarioCount:config.scenarios.length,parallelism:concurrency,providerConcurrency:Math.min(providerConcurrencyArg,5),providerIntervalMs:Math.max(providerIntervalArg,500),startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
  const runId=started.runId;
  if(!runId)throw new Error("Não foi possível abrir a execução no Supabase.");
  console.log("\nExecução:",runId,"\n");
@@ -181,12 +181,12 @@ async function main(){
   const tag="["+String(index+1).padStart(2,"0")+"/"+config.scenarios.length+"]";
   console.log(tag,scenario.id,"—",scenario.persona);
   let session=null,lastCount=0,scenarioError=null,scenarioErrorCode=null,orderId=null;
-  const scenarioCalls={customer:0,attendant:0};let scenarioLatency=0;
+  const scenarioCalls={customer:0,attendant:0};
   const scenarioStart=Date.now();
   for(let turn=0;turn<14;turn++){
    try{
     session=await retryCall(runStepLimited,token,{operation:"step",scenarioId:scenario.id,customerProvider,attendantProvider,customerFallbackChain:activeCustomerChain,attendantFallbackChain:activeAttendantChain,session},error=>{summary.retries++;scenarioCalls.customer+=error.data?.calls?.customer||0;scenarioCalls.attendant+=error.data?.calls?.attendant||0;});
-    scenarioCalls.customer+=session.calls?.customer||0;scenarioCalls.attendant+=session.calls?.attendant||0;scenarioLatency+=session.elapsedMs||0;
+    scenarioCalls.customer+=session.calls?.customer||0;scenarioCalls.attendant+=session.calls?.attendant||0;
     const trace=session.trace||[];
     for(const message of trace.slice(lastCount)){
      const who=message.role==="customer"?"CLIENTE":"PIZZA FLOW";
@@ -211,7 +211,7 @@ async function main(){
   }
   if(session?.cart?.phase==="confirmed"){
    try{
-    const created=await runPersistenceLimited(()=>call(token,{operation:"create_test_order",runId,scenarioId:scenario.id,cart:session.cart}));
+    const created=await retryCall(runPersistenceLimited,token,{operation:"create_test_order",runId,scenarioId:scenario.id,cart:session.cart},()=>{summary.retries++;});
     orderId=created.orderId||null;
     if(!orderId)throw Error("Backend não retornou ID do pedido");
     if(orderId){summary.ordersCreated++;console.log("  "+tag+" PEDIDO NO PAINEL: #"+orderId);}

@@ -411,3 +411,20 @@ test("live v128: support must not require asking an order reference that was sup
  const noRef=gradeScenario(scenario,{items:[],phase:"collect"},[{role:"customer",text:"Meu pedido veio errado."},{role:"assistant",text:"Sinto muito pelo transtorno."}],false);
  assert.equal(noRef.checks.find(x=>x.id==="asks_order_reference").ok,false);
 });
+
+test("v129 audit: a recovered final order does not hide an unintended empty cart during removal",()=>{
+ const scenario=scenarios.find(x=>x.id==="remove_drink");
+ const trace=[
+  {role:"customer",text:"Quero uma pizza grande e uma Coca-Cola"},
+  {role:"assistant",text:"Resumo com os dois itens",cartAudit:{itemCount:2,phase:"review"}},
+  {role:"customer",text:"Tira a Coca-Cola, por favor."},
+  {role:"assistant",text:"O que você gostaria de manter?",cartAudit:{itemCount:0,phase:"collect"}},
+  {role:"customer",text:"Só a pizza grande de calabresa."},
+  {role:"assistant",text:"Resumo da pizza",cartAudit:{itemCount:1,phase:"review"}}
+ ];
+ const cart={items:[{product:1,size:"G",qty:1,flavors:[1]}],phase:"confirmed",mode:"pickup",customer:"Ana Teste",quote:{fee:0,total:4800}};
+ const grade=gradeScenario(scenario,cart,trace,false);
+ assert.equal(grade.checks.find(x=>x.id==="no_unintended_empty_cart").ok,false);
+ trace[3].cartAudit.itemCount=1;
+ assert.equal(gradeScenario(scenario,cart,trace,false).checks.find(x=>x.id==="no_unintended_empty_cart").ok,true);
+});

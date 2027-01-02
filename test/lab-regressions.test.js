@@ -399,3 +399,15 @@ test("drink_only: captura Coca-Cola 2 L explicitamente solicitada sem depender d
  assert.equal(result.cart.items[0].product,10);
  assert.equal(result.rule,"deterministic_explicit_drink_capture");
 });
+
+test("live v128: support must not require asking an order reference that was supplied in the first turn",()=>{
+ const scenario=scenarios.find(x=>x.id==="automated_support");
+ const trace=[
+  {role:"customer",text:"Oi, o pedido 1234 veio errado: eu pedi calabresa e chegou frango. Queria falar com uma pessoa, por favor."},
+  {role:"assistant",text:"Entendi. Você pediu calabresa e chegou frango no pedido 1234. Sinto muito pelo transtorno. Não consigo consultar o registro nem executar uma correção por aqui."}
+ ];
+ const grade=gradeScenario(scenario,{items:[],phase:"collect",support:{active:true,orderReference:"1234",details:"pedi calabresa e chegou frango"}},trace,false);
+ for(const id of ["asks_order_reference","no_reask_order_reference","issue_details_captured","no_reask_known_issue_details"])assert.equal(grade.checks.find(x=>x.id===id).ok,true,id);
+ const noRef=gradeScenario(scenario,{items:[],phase:"collect"},[{role:"customer",text:"Meu pedido veio errado."},{role:"assistant",text:"Sinto muito pelo transtorno."}],false);
+ assert.equal(noRef.checks.find(x=>x.id==="asks_order_reference").ok,false);
+});

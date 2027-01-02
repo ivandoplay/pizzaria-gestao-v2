@@ -258,7 +258,7 @@ function fullMenu(state){
  return "Claro! 😊 Vou te enviar nosso cardápio. Dá uma olhadinha e, se precisar, é só me chamar!\n\n"+sections.join("\n\n");
 }
 const onsite=c=>c.mode==="pickup"||c.mode==="dine_in";
-const modeQuestion="Como você prefere receber seu pedido: posso entregar, ou você pode retirar no balcão ou comer aqui. Se preferir, pode mandar um áudio." ;
+const modeQuestion="Como você prefere receber seu pedido: entrega, retirada no balcão ou consumo no local?" ;
 function fulfillmentChoice(text){
  let t=norm(text).replace(/[?!.,]+$/,"").trim();
  t=t.replace(/^(?:na verdade|agora|mudei de ideia)[, ]+/,"");
@@ -288,7 +288,7 @@ function quote(state,c){
  const subtotal=lines.reduce((n,x)=>n+x.qty*x.price,0);
  return {lines:lines.map(x=>({name:x.name,qty:x.qty,price:x.price,note:x.note})),subtotal,fee:fee??null,total:fee==null?null:subtotal+fee};
 }
-function render(q,c){const local=onsite(c),label=c.mode==="dine_in"?"Consumo no local":"Retirada no balcão";const payment=local?(c.method?"Pagamento: "+c.method+(c.mode==="pickup"?(c.method==="Pix"?" na retirada":""):" no estabelecimento"):""):"Pagamento: "+c.method+(c.method==="Pix"?" na entrega":needsChange(c)?(c.changeFor?" · troco para "+br(c.changeFor)+" (troco: "+br(c.changeFor-q.total)+")":" · sem troco"):"");return ["*Resumo do pedido*","",...q.lines.map(x=>x.qty+"× "+x.name+" — "+br(x.qty*x.price)+(x.note?"\n   Obs.: "+x.note:"")),"",...(local?[label]:["Subtotal: "+br(q.subtotal),"Entrega: "+br(q.fee)]),"*Total: "+br(q.total)+"*","","Cliente: "+c.customer+(local?"":"\nEndereço: "+c.address+" — "+c.zone),...(payment?[payment]:[]),"","Posso confirmar esse pedido?"].join("\n")}
+function render(q,c){const local=onsite(c),label=c.mode==="dine_in"?"Consumo no local":"Retirada no balcão";const payment=local?(c.method?"Pagamento: "+c.method+(c.mode==="pickup"?(c.method==="Pix"?" na retirada":""):" no estabelecimento"):""):"Pagamento: "+c.method+(c.method==="Pix"?" na entrega":needsChange(c)?(c.changeFor?" · troco para "+br(c.changeFor)+" (troco: "+br(c.changeFor-q.total)+")":" · sem troco"):"");return ["*Resumo do pedido*","",...q.lines.map(x=>"• "+x.qty+"× "+x.name+" — "+br(x.qty*x.price)+(x.note?"\n   Obs.: "+x.note:"")),"",...(local?[label]:["Subtotal: "+br(q.subtotal),"Entrega: "+br(q.fee)]),"*Total: "+br(q.total)+"*","","Cliente: "+c.customer+(local?"":"\nEndereço: "+c.address+" — "+c.zone),...(payment?[payment]:[]),"","Posso confirmar esse pedido?"].join("\n")}
 function hasNumber(address){
  const a=norm(address);
  // Exige marcador de número do imóvel; número isolado no nome da rua não basta.
@@ -3311,7 +3311,7 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
  if(!containsCheckoutUpdate&&priorUser&&norm(priorUser.text||priorUser.content||"")===norm(text)&&currentCart.items.length&&currentCart.phase!=="confirmed"&&!(currentCart.phase==="review"&&currentCart.quote&&reviewYes(text))&&!currentCart.correction&&!currentCart.editPizza){
   const pending=currentCart.lastQuestion||(currentCart.awaiting==="upsell"?"Gostaria de acrescentar alguma bebida?":currentCart.awaiting==="drink"?drinkMenu(state):currentCart.awaiting==="mode"?modeQuestion:currentCart.awaiting==="name"?"Qual é o seu nome?":modeQuestion);
   const preview=orderPreview(state,currentCart);
-  return {cart:currentCart,reply:(preview?preview+"\n":"")+"Já anotei esses itens. Vamos continuar de onde paramos: "+pending,preserveQuestion:true,rule:"idempotent_repeated_customer_message",fallback:false,modelUsed:false};
+  return {cart:currentCart,reply:"Já anotei esses itens.\n\n"+(preview&&!pending.includes(preview.trim())?preview+"\n":"")+pending,preserveQuestion:true,rule:"idempotent_repeated_customer_message",fallback:false,modelUsed:false};
  }
  // Correct an existing pizza size while the order is under review.
   const reviewSize=/\b(?:quero|confirmar|ficar com|mudar(?: a pizza)? para|trocar(?: a pizza)? para|prefiro)\s+(?:a\s+)?(pequena|media|grande)\b/i.exec(norm(text));

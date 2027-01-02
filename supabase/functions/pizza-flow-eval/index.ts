@@ -28,6 +28,8 @@ Deno.serve(async req=>{
   // The queue secret already used for internal PizzaFlow jobs authorizes bounded, synthetic batches.
   // Browser operations require the existing authenticated administrator role.
   let cfg:Awaited<ReturnType<typeof configuration>>|undefined;
+  let readyState:boolean|undefined;
+  const engineReady=async()=>{if(readyState!==undefined)return readyState;try{const ready=await rpc("pf_engine_lab_ready");readyState=ready?.ready===true&&ready.schemaVersion===2;}catch{readyState=false;}return readyState;};
   const internal=req.headers.has("x-pf-audit-signature")&&await signedAudit(req.clone(),(cfg=await configuration()).WEBHOOK_SECRET);
   const actor=internal?null:await authenticateLabAdmin(req);
   const b=await parse(req,64000);
@@ -46,6 +48,7 @@ Deno.serve(async req=>{
    }
    if(b.forcePrimaryFailure===true)env[p.toUpperCase()+"_MODEL"]="pizza-flow-invalid-provider-smoke-model";
    const statuses:number[]=[];
+   const upstream=await engineReady()?gatewayFetch(rpc,fetch,{scope:"lab"}):fetch;
    const audit:unknown[]=[];
    const settings={provider:p,fallback,model:cfg[p.toUpperCase()+"_MODEL"],agent_ops:true,test_mode:true,emoji:false,upsell:true,history:b.history,customerMemory:null,hours:{},instructions:"Somente simulação.",
     onDecision:(entry:any)=>audit.push({type:"decision",provider:entry.provider,accepted:entry.accepted===true,intent:entry.intent||null,actionCount:entry.actionCount||0,reason:entry.reason||null,attempt:entry.attempt||null}),
@@ -53,17 +56,18 @@ Deno.serve(async req=>{
    };
    const auditState=seed();const coke2l=auditState.products.find(p=>p.id===10);if(coke2l)coke2l.price=1800;
    const result=await cartTurn(auditState,b.cart,b.text,settings,env,async(url:string,options:RequestInit)=>{
-    const r=await fetch(url,options);statuses.push(r.status);return r;
+    const r=await upstream(url,options);statuses.push(r.status);return r;
    });
    return json({...dialogueOutcome(result,b.cart,settings),statuses,audit},200,true);
   }
-  if(b.operation==="list"){cfg??=await configuration();let durableReady=false;try{const ready=await rpc("pf_engine_lab_ready");durableReady=ready?.ready===true&&ready.schemaVersion===2;}catch{}return json({labRevision:LAB_REVISION,durableReady,providers:configuredProviders(cfg),defaults:{customerProvider:cfg.settings?.fallback||cfg.settings?.provider||"nvidia",attendantProvider:cfg.settings?.provider||"nvidia"},providerChain:configuredProviders(cfg),probeIds,scenarios:scenarios.map(({id,persona})=>({id,persona}))},200,true);}
+  if(b.operation==="list"){cfg??=await configuration();const durableReady=await engineReady();return json({labRevision:LAB_REVISION,durableReady,providers:configuredProviders(cfg),defaults:{customerProvider:cfg.settings?.fallback||cfg.settings?.provider||"nvidia",attendantProvider:cfg.settings?.provider||"nvidia"},providerChain:configuredProviders(cfg),probeIds,scenarios:scenarios.map(({id,persona})=>({id,persona}))},200,true);}
   if(b.operation==="diagnose"){
    cfg??=await configuration();
    if(!configuredProviders(cfg).includes(b.provider))return json({error:"Provedor não configurado"},400,true);
-   return json(await diagnoseProvider(b.provider,cfg,b.durable===true?gatewayFetch(rpc,fetch,{scope:"lab"}):fetch),200,true);
+   return json(await diagnoseProvider(b.provider,cfg,(await engineReady())?gatewayFetch(rpc,fetch,{scope:"lab"}):fetch),200,true);
   }
   if(b.operation==="start_run"){
+   if(b.metadata?.durable===true&&(!(await engineReady())||b.metadata.labRevision!==LAB_REVISION))return json({error:"Schema ou revisão Engine V2 indisponível"},409,true);
    const runId=await rpc("pf_test_start_run",{p_actor:actor.id,p_metadata:b.metadata||{}});
    return json({ok:true,runId},200,true);
   }
@@ -121,10 +125,10 @@ Deno.serve(async req=>{
     const upstream=gatewayFetch(rpc,fetch,{intervalMs:b.providerIntervalMs,onEvent:(entry:unknown)=>console.log("PF_ENGINE_GATE",JSON.stringify(entry))});
     return json(await durableLabStep({rpc,actor:actor.id,body:b,execute:(session:unknown,onCustomer:any)=>evalStep({...b,session},cfg,upstream,{onCustomer})}),200,true);
    }
-   return json(await evalStep(b,cfg),200,true);
+   return json(await evalStep(b,cfg,await engineReady()?gatewayFetch(rpc,fetch,{scope:"lab",intervalMs:b.providerIntervalMs}):fetch),200,true);
   }
-  if(b.operation==="probe"&&probeIds.includes(b.scenarioId))return json(await probe(b,cfg),200,true);
-  if(b.operation==="run"&&internal)return json(await runScenario(b,cfg),200,true);
+  if(b.operation==="probe"&&probeIds.includes(b.scenarioId))return json(await probe(b,cfg,await engineReady()?gatewayFetch(rpc,fetch,{scope:"lab"}):fetch),200,true);
+  if(b.operation==="run"&&internal)return json(await runScenario(b,cfg,await engineReady()?gatewayFetch(rpc,fetch,{scope:"lab"}):fetch),200,true);
   return json({error:"Operação inválida"},400,true);
  }catch(e){
   // An upstream model failure is not a malformed client request. Expose only

@@ -30,12 +30,12 @@ function outbound(body,data){
 async function drain(cfg,jid){
  const statuses=[];const started=Date.now();
  for(let i=0;i<3&&Date.now()-started<70000;i++){
-  const b=await queue("claim",jid?{jid}:{});if(b.status!=="ready")break;
+  const b=await queue("claim",{...(jid?{jid}:{}),engine_v2:Deno.env.get("PF_ENGINE_V2_LIVE")==="true"});if(b.status!=="ready")break;
   const entries=b.entries||[],first=entries[0];let status="uncertain";
-  try{if(!first)throw Error("Lote vazio");const ev={...first,id:b.batch,text:entries.map(x=>x.text).filter(Boolean).join("\n").slice(0,4000),fragmentCount:entries.length};
+  try{if(!first)throw Error("Lote vazio");const ev={...first,id:b.batch,text:entries.map(x=>x.text).filter(Boolean).join("\n").slice(0,4000),fragmentCount:entries.length,queueLease:b.lease||null};
    status=await process(ev,await configuration());
   }catch{console.warn("PF_BATCH_UNCERTAIN")}
-  await queue("complete",{batch:b.batch,result:status});statuses.push(status);
+  if(status!=="deferred")await queue("complete",{batch:b.batch,result:status,lease:b.lease||null});statuses.push(status);
   if(status==="busy"||status==="deferred")break;
  }
   return statuses;
@@ -65,8 +65,8 @@ async function process(ev,cfg){
       stage="generation";
        const started=Date.now(),result=dialogueOutcome(await cartTurn(state,init.cart,text,settings,cfg,engineFetch),init.cart,settings);
        // Only defer before sending any reply/media or committing an order.
-       if(engineV2&&result.rule==="ai_provider_unavailable"&&deferMs>0){
-        const deferred=await rpc("pf_engine_live_defer",{p_id:init.id,p_event:ev.id,p_retry_ms:Math.min(86400000,Math.ceil(deferMs))});
+       if(engineV2&&ev.queueLease&&result.rule==="ai_provider_unavailable"&&deferMs>0){
+        const deferred=await rpc("pf_engine_live_defer",{p_id:init.id,p_event:ev.id,p_retry_ms:Math.min(86400000,Math.ceil(deferMs)),p_lease:ev.queueLease});
         if(deferred?.status==="deferred")return "deferred";
        }
        cart=result.cart;reply=result.reply;if(result.silent){await serviceEvent("finish",{...args,text,reply:"",test_mode:!!cfg.settings.test_mode,cart});return "silent"}if(result.sendMenuImage){const media=cfg.settings.menu_media_available?await rpc("pf_menu_media_get"):null;stage="media_send";if(media&&await trySendMenuImage(cfg,number,media,ev.jid,before)){/* The NVIDIA-authored reply is preserved. */}else{const fallback=await cartTurn(state,cart,"cardápio completo",{...settings,menu_media_available:false},cfg,engineFetch);cart=fallback.cart;reply=fallback.reply||"";}}generationFallback=!!result.fallback||generationFallback;console.log("PF_DIALOGUE_DECISION",JSON.stringify({thread:init.id,rule:result.rule||"existing_engine",before:init.cart?.phase||"new",after:cart?.phase||"none",providerConfigured:settings.provider,fallback:generationFallback,durationMs:Date.now()-started}));

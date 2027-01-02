@@ -13,9 +13,10 @@ export function gatewayFetch(rpc,fetcher=fetch,{intervalMs=1000,scope="lab",now=
   if(!provider)throw Error("GATEWAY_UNKNOWN_PROVIDER");
   const acquired=await rpc("pf_engine_provider_acquire",{p_provider:provider,p_interval_ms:interval,p_scope:scope});
   if(acquired?.status==="deferred"){
-   const delay=Math.max(1,Number(acquired.retryMs)||1000);
+   const cooldown=acquired.reason==="cooldown";
+   const delay=cooldown?Math.max(1,Number(acquired.retryMs)||1000):Math.max(1000,Math.min(5000,Number(acquired.retryMs)||1000));
    onEvent({provider,status:"deferred",reason:acquired.reason,retryMs:delay});
-   throw Object.assign(Error("Provedor HTTP 429"),{status:429,retryAfter:String(Math.ceil(delay/1000)),labBlocked:true,gateDeferred:true});
+   throw Object.assign(Error(cooldown?"Provedor HTTP 429":"GATEWAY_DEFERRED"),{status:cooldown?429:503,retryAfter:String(Math.ceil(delay/1000)),labBlocked:true,gateDeferred:true,gateReason:acquired.reason});
   }
   if(acquired?.status!=="acquired"||!acquired.lease)throw Error("GATEWAY_INVALID_LEASE");
   let status=0,retryMs=0;

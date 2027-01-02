@@ -2964,6 +2964,15 @@ export async function cartTurn(state,stored,text,settings,env,fetcher=fetch){
  const input=stored?.catalogPage?{...stored,catalogPage:undefined}:stored;
  const explicitModes=String(text||"").split(/[.!;]+/).map(part=>fulfillmentChoice(part)).filter(Boolean);
  if(input?.items?.length&&new Set(explicitModes).size>1)return {cart:input,reply:"Vi duas modalidades diferentes na sua mensagem. Você prefere entrega, retirada ou consumo no local?",preserveQuestion:true,rule:"deterministic_conflicting_fulfillment",fallback:false,provider:null,modelUsed:false};
+ // A combined payment FAQ and checkout must be resolved before idempotency.
+ const paymentComposite=/^\s*(?:voces?\s+)?(?:aceita(?:m)?|posso pagar|tem como pagar)\s+(?:no\s+)?(pix|dinheiro|cart[aã]o)\s*\?\s*(.+)$/i.exec(String(text||""));
+ if(input?.items?.length&&paymentComposite){
+  const parsed=compoundCheckout(state,input,paymentComposite[2]);
+  if(parsed){
+   const label=({pix:"Pix",dinheiro:"dinheiro",cartao:"cartão"})[norm(paymentComposite[1])];
+   return {...parsed,reply:"Sim, aceitamos "+label+". O pagamento é feito no estabelecimento, na retirada.\n\n"+parsed.reply,rule:"deterministic_payment_faq_checkout",fallback:false,provider:null,modelUsed:false};
+  }
+ }
  // Idempotency guard: repeating the same customer message must not append
  // the same purchase again if the previous reply failed to acknowledge it.
   const history=Array.isArray(settings.history)?settings.history:[];
@@ -2972,7 +2981,8 @@ export async function cartTurn(state,stored,text,settings,env,fetcher=fetch){
  const priorAssistantText=norm(priorAssistant?.text||priorAssistant?.content||"");
  const assistantIsAwaitingChoice=/(?:qual|quais|escolha|prefere|opcoes foram atualizadas|diga|informe)/.test(priorAssistantText);
  const repeatedText=priorUser&&norm(priorUser.text||priorUser.content||"")===norm(text);
- if(repeatedText&&!assistantIsAwaitingChoice&&input?.items?.length&&input.phase!=="confirmed"&&!(input.phase==="review"&&input.quote&&reviewYes(text))&&!input.correction&&!input.editPizza){
+ const containsCheckoutUpdate=/\b(?:rua|avenida|travessa|endereco|número|numero|bairro|centro|retirada|retirar|entrega|entregar|pix|dinheiro|cart[aã]o|meu nome|me chamo|nome|troco|pizza grande|pizza media|pizza pequena|mudar para|trocar para)\b/i.test(norm(text));
+  if(repeatedText&&!containsCheckoutUpdate&&!assistantIsAwaitingChoice&&input?.items?.length&&input.phase!=="confirmed"&&!(input.phase==="review"&&input.quote&&reviewYes(text))&&!input.correction&&!input.editPizza){
   const reply=orderPreview(state,input);
   return {cart:input,reply:(reply?reply+"\\n":"")+"Já anotei esses itens. Vamos continuar de onde paramos: "+(input.mode?"qual é o seu nome?":modeQuestion),preserveQuestion:true,rule:"idempotent_repeated_customer_message",fallback:false,modelUsed:false};
  }

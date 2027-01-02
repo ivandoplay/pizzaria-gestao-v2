@@ -222,7 +222,8 @@ async function main(){
   return 1000;
  })();
  if(!Number.isSafeInteger(providerIntervalArg)||providerIntervalArg<0)throw new Error("Use --provider-interval-ms com um inteiro não negativo. Padrão: 1000.");
- const runProviderLimited=createSemaphore(Math.min(providerConcurrencyArg,5),Math.max(providerIntervalArg,500));
+ const effectiveConcurrency=Math.min(providerConcurrencyArg,5,durable?new Set([...activeCustomerChain,...activeAttendantChain]).size:5);
+ const runProviderLimited=createSemaphore(effectiveConcurrency,Math.max(providerIntervalArg,500));
  const runWriteLimited=createSemaphore(1,250);
  // All requests share the same bounded transport budget, including writes.
  const runTransportLimited=createSemaphore(5,250);
@@ -240,11 +241,11 @@ async function main(){
    }
  }));
  const runPersistenceLimited=task=>runWriteLimited(()=>runTransportLimited(task));
- if(providerConcurrencyArg>5||providerIntervalArg<500)console.log("Proteção de carga: requisições de diálogo limitadas a 5, intervalo mínimo de 500 ms; os cenários continuam ativos em paralelo.");
- console.log("Execução paralela:",concurrency,"cenários ativos; máximo de",Math.min(providerConcurrencyArg,5),"requisições de diálogo simultâneas e intervalo mínimo por chamada interna de",Math.max(providerIntervalArg,500),"ms entre chamadas.");
+ if(providerConcurrencyArg>effectiveConcurrency||providerIntervalArg<500)console.log("Proteção de carga: "+effectiveConcurrency+" requisições de diálogo simultâneas, intervalo mínimo de 500 ms; os cenários continuam ativos em paralelo.");
+ console.log("Execução paralela:",concurrency,"cenários ativos; máximo de",effectiveConcurrency,"requisições de diálogo simultâneas e intervalo mínimo por chamada interna de",Math.max(providerIntervalArg,500),"ms entre chamadas.");
  if(parallelArg>config.scenarios.length)console.log("Aviso: foram solicitados",parallelArg,"paralelos, mas há apenas",config.scenarios.length,"cenários nesta bateria.");
  const startedAt=new Date().toISOString();
- const started=resumeId?{runId:resumeId}:await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.7.0",durable,labRevision:LAB_REVISION,gitCommit,customerProvider,attendantProvider,providerChain:{customer:activeCustomerChain,attendant:activeAttendantChain},scenarioCount:config.scenarios.length,parallelism:concurrency,providerConcurrency:Math.min(providerConcurrencyArg,5),providerIntervalMs:Math.max(providerIntervalArg,500),startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
+ const started=resumeId?{runId:resumeId}:await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.7.0",durable,labRevision:LAB_REVISION,gitCommit,customerProvider,attendantProvider,providerChain:{customer:activeCustomerChain,attendant:activeAttendantChain},scenarioCount:config.scenarios.length,parallelism:concurrency,providerConcurrency:effectiveConcurrency,providerIntervalMs:Math.max(providerIntervalArg,500),startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
  const runId=started.runId;
  if(!runId)throw new Error("Não foi possível abrir a execução no Supabase.");
  console.log("\nExecução:",runId,"\n");

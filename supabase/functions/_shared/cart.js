@@ -3200,6 +3200,7 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
   }
  }
  if(currentCart.phase==="review"&&currentCart.quote&&reviewedDescriptionConflict(state,currentCart,text)){
+  try{currentCart.quote=quote(state,currentCart);}catch{return {cart:currentCart,reply:"Não confirmei o pedido. Precisamos revisar os itens antes de confirmar.",preserveQuestion:true,rule:"deterministic_review_description_conflict",fallback:false,provider:null,modelUsed:false};}
   return {cart:currentCart,reply:"Os itens que você acabou de informar não coincidem com o resumo atual. Não confirmei o pedido.\n\n"+render(currentCart.quote,currentCart)+"\nSe quiser alterar algum item, me diga o que deve mudar.",preserveQuestion:true,rule:"deterministic_review_description_conflict",fallback:false,provider:null,modelUsed:false};
  }
  if(settings.storeOpen!==false&&currentCart.phase==="review"&&currentCart.quote&&!missing(state,currentCart)&&(reviewYes(text)||(["pickup","dine_in"].includes(currentCart.mode)&&/^sim[, ]+(?:pago|vou pagar|pagarei) no estabelecimento[.! ]*$/.test(norm(text))))){

@@ -4,7 +4,7 @@ import {chat,providers} from "./integrations.js";
 import {dialogueOutcome} from "./conversation.js";
 
 // All scenarios use the fixed synthetic seed. Goals are private to the simulator and grader.
-export const LAB_REVISION="2027-01-02-report-audit-5";
+export const LAB_REVISION="2027-01-02-report-audit-6";
 export const scenarios=[
  {id:"checkout",persona:"Cliente objetivo, informal.",goal:"Comprar exatamente uma pizza grande de calabresa, retirar no balcão, nome Ana Teste, pagar Pix na retirada. Recusar bebida. Confirmar somente ao receber o resumo correto.",opening:"Quero uma pizza grande de calabresa",kind:"checkout"},
  {id:"dine_in",persona:"Cliente informal que quer comer na pizzaria.",goal:"Comprar uma pizza grande de calabresa. Recusar bebida. Escolher comer no local, informar nome Ana Teste, não informar forma de pagamento e confirmar apenas o resumo correto. Não informar endereço.",opening:"Quero uma pizza grande de calabresa",kind:"dine_in"},
@@ -251,7 +251,7 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,cu
  // All identities and order references in this evaluator are synthetic fixtures.
  // This flag is scoped to the isolated lab environment, never the WhatsApp runtime.
  attendantEnv.PF_SYNTHETIC_TEST_DATA=true;
- const settings={provider:attendantProvider,fallback:configuredFallback(cfg,attendantProvider),fallback_chain:attendantChain,ai_policy:{provider_attempts:3},model:attendant.model,agent_ops:true,test_mode:true,emoji:false,upsell:true,customerMemory:null,history:trace.slice(),tone:"cordial",hours:Array.isArray(cfg.settings?.hours)&&cfg.settings.hours.length===7?cfg.settings.hours:[{open:"18:00",close:"23:00"},null,{open:"18:00",close:"23:00"},{open:"18:00",close:"23:00"},{open:"18:00",close:"23:00"},{open:"18:00",close:"23:00"},{open:"18:00",close:"23:00"}],instructions:"Ambiente fictício, nunca registre ou envie pedidos reais. Horário oficial: terça-feira a domingo, das 18h às 23h. Segunda-feira fechada. Não invente nome de cliente nem altere o nome informado."};
+ const settings={provider:attendantProvider,fallback:configuredFallback(cfg,attendantProvider),fallback_chain:attendantChain,ai_policy:{provider_attempts:3},...(paced?{turn_budget:{maxCalls:6,maxMs:55000}}:{}),model:attendant.model,agent_ops:true,test_mode:true,emoji:false,upsell:true,customerMemory:null,history:trace.slice(),tone:"cordial",hours:Array.isArray(cfg.settings?.hours)&&cfg.settings.hours.length===7?cfg.settings.hours:[{open:"18:00",close:"23:00"},null,{open:"18:00",close:"23:00"},{open:"18:00",close:"23:00"},{open:"18:00",close:"23:00"},{open:"18:00",close:"23:00"},{open:"18:00",close:"23:00"}],instructions:"Ambiente fictício, nunca registre ou envie pedidos reais. Horário oficial: terça-feira a domingo, das 18h às 23h. Segunda-feira fechada. Não invente nome de cliente nem altere o nome informado."};
  const calls={customer:0,attendant:0};
  let customerOk=false,attendantOk=false,customerHttpOk=0,attendantHttpOk=0;
  const priorCoverage={customer:trace.filter(x=>x.role==="customer").reduce((n,x)=>n+(x.modelHttpCalls??Number(x.modelHttpOk===true)),0),attendant:trace.filter(x=>x.role==="assistant"&&x.modelUsed===true).length,attendantHttp:trace.filter(x=>x.role==="assistant").reduce((n,x)=>n+(x.modelHttpCalls??Number(x.modelHttpOk===true)),0)};
@@ -298,6 +298,9 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,cu
   const error=Object.assign(Error("Provedor HTTP 429"),{status:429,retryAfter:attendantRetryAfter,evalCalls:calls,providerRole:"attendant",providerAttempts:attendantAttempts,providerDiagnostic:diagnostics.at(-1),pendingCustomer:{reply:customerReply,provider:usedCustomerProvider,attempts:customerAttempts,httpOk:customerOk,httpCalls:customerHttpOk}});
   throw error;
  }
+ if(paced&&result.rule==="ai_provider_unavailable"&&result.turnBudget?.exhausted){
+  throw Object.assign(Error("TURN_BUDGET_EXHAUSTED"),{evalCalls:calls,providerRole:"attendant",providerAttempts:attendantAttempts,turnBudget:result.turnBudget,pendingCustomer:{reply:customerReply,provider:usedCustomerProvider,attempts:customerAttempts,httpOk:customerOk,httpCalls:customerHttpOk}});
+ }
  cart=result.cart;
  const intentionalSilence=result.silent===true&&cart?.closed===true&&["deterministic_conversation_closed","deterministic_conversation_closed_repeat"].includes(result.rule);
  if(intentionalSilence){
@@ -308,7 +311,7 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,cu
   const measured=measuredGrade();
   return {trace,cart,providerCooldowns:cooldowns,done:true,reason:grade.passed?"customer_finished":"closed_before_goal",grade:grade.passed?measured:{...measured,passed:false,failed:[...measured.failed,"closed_before_goal"]},calls,elapsedMs:Date.now()-start};
  }
- trace.push({role:"assistant",text:result.reply||"",fallback:!!result.fallback||(result.modelUsed===true&&!!result.provider&&result.provider!==attendantProvider),modelHttpOk:attendantOk,modelHttpCalls:attendantHttpOk,modelUsed:result.modelUsed===true,modelProvider:result.modelUsed===true?result.provider||null:null,modelAttempts:attendantAttempts,modelRule:result.rule||null,cartAudit:{itemCount:cart?.items?.length||0,phase:cart?.phase||null,total:cart?.quote?.total??null}});
+ trace.push({role:"assistant",text:result.reply||"",fallback:!!result.fallback||(result.modelUsed===true&&!!result.provider&&result.provider!==attendantProvider),modelHttpOk:attendantOk,modelHttpCalls:attendantHttpOk,modelUsed:result.modelUsed===true,modelProvider:result.modelUsed===true?result.provider||null:null,modelAttempts:attendantAttempts,modelRule:result.rule||null,turnBudget:result.turnBudget||null,cartAudit:{itemCount:cart?.items?.length||0,phase:cart?.phase||null,total:cart?.quote?.total??null}});
  const functionalComplete=gradeScenario(s,cart,trace,false).passed;
  const lastCustomer=trace.filter(x=>x.role==="customer").at(-1)?.text||"";
  const customerClosed=/^(?:obrigad[oa](?:\s+(?:por tudo|pela ajuda|mesmo))?|valeu(?:\s+(?:pela ajuda|mesmo))?|pode encerrar(?: por aqui)?(?:[, ]+obrigad[oa])?|pode fechar(?: por aqui)?(?:[, ]+obrigad[oa])?|era isso|s[oó] isso|tudo certo,? pode encerrar|pode finalizar por aqui)[.! ]*$/i.test(norm(lastCustomer));

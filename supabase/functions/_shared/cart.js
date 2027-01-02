@@ -2895,6 +2895,13 @@ const unqualifiedCoca=/\bcoca(?:[ -]?cola)?\b/.test(norm(text))&&!/\b(?:350\s*ml
    }else if(action.name==="faq.search"){
     const candidates=(decision.context?.faqCandidates||[]).filter(x=>norm(x.question).includes(norm(a.query))||norm(a.query).includes(norm(x.question)));
     result.knowledge=candidates.map(x=>({id:x.id,question:x.question,answer:groundedKnowledge(text,settings,x.id)||null}));
+   }else if(action.name==="pricing.quote"){
+    // Deterministic quote: o modelo nunca faz aritmética; os valores vêm do cálculo do servidor.
+    try{
+     const q=quote(state,cart);
+     result.quote=q;
+     result.summary=q?render(q,cart):"Carrinho vazio.";
+    }catch{result={ok:false,action:action.name,error:"QUOTE_FAILED"};}
    }else{
     result={ok:false,action:action.name,error:"TOOL_NOT_IMPLEMENTED"};
    }

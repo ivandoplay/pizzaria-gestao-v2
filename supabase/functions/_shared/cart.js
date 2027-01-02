@@ -275,7 +275,7 @@ function applyMode(c,mode){
  return c;
 }
 function extractCustomerName(text){
- const m=/(?:sou\s+(?:a\s+|o\s+)?|[ée]\s+pra\s+|meu nome\s*(?:é|e|:)?|me chamo|nome\s*(?:é|e|:)?\s*(?:de\s+)?|já falei que\s+meu nome\s*(?:é|e)|ja falei que\s+meu nome\s*e)\s*([\p{L}][\p{L}'-]*(?:\s+[\p{L}][\p{L}'-]*){0,4})(?=$|[.!?,;]|\s+(?:e|para|pra|pode|quero|nao|não|retirada|retirar|pix|dinheiro|cartao|cartão)\b)/iu.exec(String(text||""));
+ const m=/(?:sou\s+(?:a\s+|o\s+)?|[ée]\s+pra\s+|meu nome\s*(?:é|e|:)?|me chamo|nome\s*(?:é|e|:)?\s*(?:de\s+)?|já falei que\s+meu nome\s*(?:é|e)|ja falei que\s+meu nome\s*e)\s*([\p{L}][\p{L}'-]*(?:\s+[\p{L}][\p{L}'-]*){0,4})(?=$|[.!?,;]|\s+(?:e|para|pra|pode|quero|nao|não|retirada|retirar|pix|dinheiro|cartao|cartão)\b)/iu.exec(String(text||"").replace(/\b(meu nome|nome)\s+j[áa]\s+(?:é|e)\s+/giu,"$1 é "));
  const name=m?.[1]?.replace(/\s+(?:e\s+)?(?:n[eé]|pagamento|pago|pagarei|vou pagar|pix|dinheiro|cart[aã]o|troco|retirada|entrega)\b.*$/iu,"").trim()||"";
  return name.split(/\s+/).length>=2?name:"";
 }
@@ -325,7 +325,7 @@ function finishSelection(state,c,ack=""){
 }
 // Parse only unambiguous, simple pizza phrases; retain incomplete pizza instead of guessing size.
 function pizzaRequest(state,t){
- t=normalizeBR(t);
+ t=normalizeBR(t).replace(/,?\s+(?:so|apenas|somente)\s+uma pizza(?:\s+(?:com|de)\s+dois sabores)?[.! ]*$/,"").replace(/[.!]+$/,"").trim();
  const m=/^(?:(?:eu )?(?:quero|queria|gostaria de|gostaria de pedir|vou querer|me ve|me manda|pode ser|adiciona|adicionar|adicione|coloca|colocar|inclui|inclua|alterar quero adicionar) (?:uma |1 )?|(?:uma |1 ))?pizza\b(.*)$/.exec(t);
  if(!m)return null;
  let rest=normalizeBR(m[1]),flavors=[];
@@ -687,6 +687,8 @@ function adjustPizza(state,c,target,action){
 // Only invoked in a live, displayed beverage selection. No global fuzzy purchases.
 function beverageReference(text){
  let t=norm(text).replace(/[.!?]+$/,"").trim();
+ // Quantity one is not part of the beverage brand; other quantities stay with the planner.
+ t=t.replace(/\b(?:1|uma?)\s+unidades?\b/g,"").replace(/^(?:a\s+)?mais\s+barata,?\s+(?:a\s+)?(?:de\s+)?(?=\d)/,"");
  t=t.replace(/\b(?:para|pra)\s+(?:retirar|retirada|entregar|entrega|buscar|comer no local)\b.*$/,"").replace(/\b(?:meu nome|nome)\s*(?:e|é|:)?\s+.*$/,"").trim();
  // "a mais barata" is a qualifier for an already explicit volume, not a second choice.
  t=t.replace(/(?:,\s*)?(?:(?:e|que\s+e|é|que\s+é)\s+)?(?:a\s+)?mais\s+barata(?:\s+ne)?$/,"").trim();
@@ -2276,7 +2278,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  // Never let a model claim a name was saved without persisting it in the cart.
  const requiredNow=missing(state,cart);
  const namePending=cart.phase!=="confirmed"&&cart.items.length>0&&(cart.awaiting==="name"||/qual (?:e|é) (?:o )?seu nome|qual nome (?:posso|devo)|informe (?:seu )?nome/i.test(requiredNow));
- const suppliedName=String(text||"").trim().replace(/\.\s*(?:confirmo|pode confirmar)\b.*$/i,"").replace(/^(?:meu nome (?:e|é)|me chamo|nome\s*(?:e|é|:))\s*/i,"").replace(/[.!]+$/,"").trim();
+ const suppliedName=String(text||"").trim().replace(/\.\s*(?:confirmo|pode confirmar)\b.*$/i,"").replace(/^(?:meu nome (?:j[áa]\s+)?(?:e|é)|me chamo|nome\s*(?:e|é|:))\s*/i,"").replace(/[.!]+$/,"").trim();
  const nameIsValid=/^[\p{L}][\p{L}'-]*(?:\s+[\p{L}][\p{L}'-]*){0,4}$/u.test(suppliedName)&&! /^(?:sim|nao|não|ok|beleza|certo|pix|dinheiro|cartao|cartão|retirada|entrega|balcao|balc[aã]o|endereco|endereço)$/i.test(suppliedName);
  if(namePending&&nameIsValid){
   cart.customer=suppliedName.slice(0,100);cart.awaiting="";cart.lastQuestion="";cart.phase="collect";cart.quote=null;
@@ -2397,7 +2399,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
    support.awaiting="details";
    const nextQuestion=ordered?"E o que chegou no lugar?":received?"O que você havia pedido?":"O que você pediu e o que recebeu no lugar?";
    cart.support=support;
-   return {cart,reply:"Encontrei o número "+support.orderReference+". "+nextQuestion,preserveQuestion:true,rule:"deterministic_order_support_details",fallback:false,provider:null,modelUsed:false};
+   return {cart,reply:"Anotei o número "+support.orderReference+". "+nextQuestion,preserveQuestion:true,rule:"deterministic_order_support_details",fallback:false,provider:null,modelUsed:false};
   }
   const closeSupport=/(?:^|[.!?]\s*)(?:obrigad[oa](?:\s+(?:por tudo|pela ajuda|mesmo))?|valeu(?:\s+(?:pela ajuda|mesmo))?|pode encerrar(?: por aqui)?(?:[, ]+obrigad[oa])?|pode fechar(?: por aqui)?(?:[, ]+obrigad[oa])?|era isso|so isso|tudo certo,? pode encerrar|pode finalizar por aqui)[.! ]*$/i.test(t);
   if(support.closed&&closeSupport){
@@ -2627,7 +2629,7 @@ const unqualifiedCoca=/\bcoca(?:[ -]?cola)?\b/.test(norm(text))&&!/\b(?:350\s*ml
  // A single explicit pizza request is stored before answering side questions.
  // Incomplete pizzas retain their flavors while waiting only for the size.
  const explicitPizzaCue=/\b(?:quero|queria|gostaria|vou querer|adiciona|adicione|coloca|coloque|inclui|inclua|pedir|anota|anote)\b/i.test(String(text||""));
- const explicitPizzaRequest=cart.phase!=="confirmed"&&!cart.items.length&&explicitPizzaCue&&!/[?]/.test(String(text||""))?pizzaRequest(state,text):null;
+ const explicitPizzaRequest=cart.phase!=="confirmed"&&!cart.items.length&&explicitPizzaCue&&!/[?]/.test(String(text||""))?pizzaRequest(state,String(text||"").replace(/^\s*(?:oi|ol[aá]|opa|bom dia|boa tarde|boa noite)(?:[,! ]+tudo bem)?[?!,. ]*/i,"")):null;
  if(explicitPizzaRequest?.item?.flavors?.length>=2&&!explicitPizzaRequest.item.size){
   const item=explicitPizzaRequest.item,next={...cart,items:[item],phase:"collect",quote:null,awaiting:"",pendingPizza:false,selectedSize:""};
   try{return {...finishSelection(state,next,item.size?"Anotei "+catalogItem(state,item).name+".":""),rule:"deterministic_explicit_pizza_capture",fallback:false,provider:null,modelUsed:false};}

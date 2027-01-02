@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createSemaphore,isTransient,createRateGate,rateLimitDelay} from "../scripts/pizza-flow-lab.mjs";
-import {pacedLabFetch,evalStep} from "../supabase/functions/_shared/dialogue-eval.js";
+import {pacedLabFetch,evalStep,labProviderDiagnostic,diagnoseProvider} from "../supabase/functions/_shared/dialogue-eval.js";
 
 test("lab transport: 25 simultaneous workers never exceed five in-flight requests",async()=>{
  const run=createSemaphore(5);let active=0,peak=0;
@@ -69,4 +69,45 @@ test("lab resumed customer checkpoint does not call the client model again",asyn
  assert.equal(result.trace[0].text,pendingCustomer.reply);
  assert.equal(result.cart.items.length,1);
  assert.equal(result.cart.items[0].product,10);
+});
+
+test("lab diagnostics expose only safe throttle metadata and classify quota failures",async()=>{
+ const response=new Response(JSON.stringify({error:{message:"Daily quota exhausted",private:"SECRET_VALUE"}}),{status:429,headers:{"Retry-After":"120","X-RateLimit-Remaining":"0","Authorization":"SECRET_KEY"}});
+ const d=await labProviderDiagnostic(response);
+ assert.equal(d.reason,"quota_or_billing");
+ assert.equal(d.headers["retry-after"],"120");
+ assert.equal(d.headers["x-ratelimit-remaining"],"0");
+ assert.doesNotMatch(JSON.stringify(d),/SECRET/);
+ assert.equal((await response.json()).error.message,"Daily quota exhausted");
+});
+test("lab provider diagnosis performs one synthetic request and never returns raw credentials or provider errors",async()=>{
+ let calls=0;
+ const result=await diagnoseProvider("nvidia",{NVIDIA_API_KEY:"secret",NVIDIA_MODEL:"fake",settings:{provider:"nvidia"}},async()=>{
+  calls++;return new Response('{"error":{"message":"Too many requests","detail":"SECRET_KEY"}}',{status:429,headers:{"Retry-After":"30"}});
+ });
+ assert.equal(calls,1);
+ assert.equal(result.ok,false);
+ assert.equal(result.errorCode,"PROVIDER_HTTP_429");
+ assert.equal(result.diagnostic.reason,"request_rate");
+ assert.doesNotMatch(JSON.stringify(result),/secret/i);
+});
+test("lab admin authentication checks only identity and current active profile, not the dashboard snapshot",async()=>{
+ const prior=globalThis.Deno;
+ globalThis.Deno={env:{get:()=>""}};
+ try{
+  const {authenticateLabAdmin}=await import("../supabase/functions/_shared/common.js");
+  const id="00000000-0000-4000-8000-000000000001";
+  const req=new Request("https://example.invalid",{headers:{authorization:"Bearer synthetic"}});
+  const calls=[];
+  const actor=await authenticateLabAdmin(req,async path=>{
+   calls.push(path);
+   return path==="/auth/v1/user"?{id,user_metadata:{role:"cash"}}:[{id,role:"admin",active:true}];
+  });
+  assert.equal(actor.id,id);
+  assert.equal(calls.length,2);
+  assert.doesNotMatch(calls.join(" "),/snapshot/);
+  for(const profile of [{id,role:"cash",active:true},{id,role:"admin",active:false},{id:"other",role:"admin",active:true}]){
+   await assert.rejects(()=>authenticateLabAdmin(req,async path=>path==="/auth/v1/user"?{id,user_metadata:{role:"admin"}}:[profile]),e=>e.status===403);
+  }
+ }finally{if(prior===undefined)delete globalThis.Deno;else globalThis.Deno=prior;}
 });

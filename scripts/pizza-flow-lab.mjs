@@ -8,9 +8,19 @@ import {join} from "node:path";
 import {pathToFileURL} from "node:url";
 import {LAB_REVISION} from "../supabase/functions/_shared/dialogue-eval.js";
 
-const SUPABASE_URL="https://zazwnxzwfnsetkfzbual.supabase.co";
-const SUPABASE_ANON_KEY="sb_publishable_na-pJZyQjWaJU3S8If15Tg_IbRo0QnW";
-const ADMIN_EMAIL="ivanjeffersong8@gmail.com";
+export function labTarget(env=process.env){
+ const override=env.PF_LAB_SUPABASE_URL;
+ if(!override&&(env.PF_LAB_SUPABASE_ANON_KEY||env.PF_LAB_ADMIN_EMAIL))throw Error("Para homologação, informe URL, chave publicável e administrador juntos.");
+ if(override){
+  const url=new URL(override);
+  if(url.protocol!=="https:"||!/^\w[\w-]*\.supabase\.co$/.test(url.hostname)||url.port||url.username||url.password||url.pathname!=="/"||url.search||url.hash)throw Error("URL de homologação inválida.");
+  if(!env.PF_LAB_SUPABASE_ANON_KEY||!env.PF_LAB_ADMIN_EMAIL||!/^sb_publishable_/.test(env.PF_LAB_SUPABASE_ANON_KEY))throw Error("Informe chave publicável e administrador de homologação.");
+  return {url:url.origin,key:env.PF_LAB_SUPABASE_ANON_KEY,email:env.PF_LAB_ADMIN_EMAIL,staging:true};
+ }
+ return {url:"https://zazwnxzwfnsetkfzbual.supabase.co",key:"sb_publishable_na-pJZyQjWaJU3S8If15Tg_IbRo0QnW",email:"ivanjeffersong8@gmail.com",staging:false};
+}
+const target=labTarget();
+const SUPABASE_URL=target.url,SUPABASE_ANON_KEY=target.key,ADMIN_EMAIL=target.email;
 const EDGE=SUPABASE_URL+"/functions/v1/pizza-flow-eval";
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 export function createSemaphore(limit,minIntervalMs=0){
@@ -67,14 +77,27 @@ async function request(url,body,token){
 }
 async function login(){
  console.log("\nPizza Flow · Laboratório de conversas IA × IA");
+ console.log("Projeto: "+SUPABASE_URL+(target.staging?" (homologação configurada)":" (projeto padrão)"));
  console.log("Administrador: "+ADMIN_EMAIL);
  const password=await secret("Senha do administrador: ");
  if(!password)throw new Error("Senha vazia.");
  const session=await request(SUPABASE_URL+"/auth/v1/token?grant_type=password",{email:ADMIN_EMAIL,password});
  if(!session.access_token)throw new Error("O Supabase não retornou uma sessão.");
- return session.access_token;
+ return createSessionToken(session,refreshToken=>request(SUPABASE_URL+"/auth/v1/token?grant_type=refresh_token",{refresh_token:refreshToken}));
 }
-const call=(token,payload)=>request(EDGE,payload,token);
+export function createSessionToken(initial,refresh,{now=Date.now}={}){
+ let session=initial,expires=now()+Math.max(1,Number(session.expires_in)||3600)*1000,pending=null;
+ return async()=>{
+  if(now()+120000<expires||!session.refresh_token)return session.access_token;
+  if(!pending)pending=(async()=>{
+   const next=await refresh(session.refresh_token);
+   if(!next?.access_token||!next?.refresh_token)throw Error("Não foi possível renovar a sessão do administrador.");
+   session=next;expires=now()+Math.max(1,Number(next.expires_in)||3600)*1000;
+  })().finally(()=>{pending=null;});
+  await pending;return session.access_token;
+ };
+}
+const call=async(token,payload)=>request(EDGE,payload,typeof token==="function"?await token():token);
 // Only retry operations that are safe to repeat. A step has no database side effects;
 // save_scenario overwrites the same scenario key. Order creation is serialized and
 // the RPC checks the existing run/scenario link before inserting a new order.
@@ -146,7 +169,7 @@ async function main(){
  if(argv[2]==="--diagnose"){
   const provider=String(argv[3]||"").toLowerCase();
   if(!["nvidia","kilo","openrouter"].includes(provider))throw Error("Uso: node pizza-flow-lab.mjs --diagnose nvidia|kilo|openrouter");
-  const result=await call(token,{operation:"diagnose",provider});
+  const result=await call(token,{operation:"diagnose",provider,durable:argv.includes("--durable")});
   console.log("Diagnóstico do provedor:",JSON.stringify(result,null,2));
   if(!result.ok)process.exitCode=1;
   return;
@@ -166,13 +189,14 @@ async function main(){
  if(argv.includes("--resume")&&!resumeId)throw Error("Use --resume ID_DA_EXECUCAO");
  if(resumeId&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(resumeId))throw Error("ID de execução inválido.");
  const manifest=resumeId?await readOptionalJson(join(homedir(),"pizza-flow-lab-runs",resumeId,"manifest.json")):null;
- if(resumeId&&(!manifest||manifest.runId!==resumeId||manifest.labRevision!==LAB_REVISION||!gitCommit||manifest.gitCommit!==gitCommit||JSON.stringify(manifest.scenarioIds)!==JSON.stringify(config.scenarios.map(s=>s.id))))throw Error("Retomada exige o manifesto original e o mesmo código/revisão. Não misture versões.");
+ if(resumeId&&(!manifest||manifest.runId!==resumeId||manifest.projectUrl!==SUPABASE_URL||manifest.labRevision!==LAB_REVISION||!gitCommit||manifest.gitCommit!==gitCommit||JSON.stringify(manifest.scenarioIds)!==JSON.stringify(config.scenarios.map(s=>s.id))))throw Error("Retomada exige o manifesto original e o mesmo código/revisão. Não misture versões.");
  if(resumeId){
   const remote=await call(token,{operation:"run_status",runId:resumeId});
   if(remote.status!=="running"||remote.metadata?.gitCommit!==gitCommit||remote.metadata?.labRevision!==LAB_REVISION||!!remote.metadata?.durable!==!!manifest.durable||!["customer","attendant"].every(role=>JSON.stringify(remote.metadata?.providerChain?.[role])===JSON.stringify(manifest.providerChain?.[role])))throw Error("Execução não está aberta ou não corresponde ao manifesto local.");
  }
  const durable=resumeId?manifest.durable===true:argv.includes("--durable");
  if(resumeId&&argv.includes("--durable")&&!durable)throw Error("Não é possível mudar o modo de uma execução existente.");
+ if(durable&&!config.durableReady)throw Error("O banco remoto ainda não possui o schema Engine V2 validado. Instale em homologação antes de iniciar.");
  if(durable)console.log("Modo durável: checkpoints no banco e gateway compartilhado entre execuções.");
  const customerOverride=option("--customer","--customer-provider");
  const attendantOverride=option("--attendant","--attendant-provider");
@@ -251,7 +275,7 @@ async function main(){
  console.log("\nExecução:",runId,"\n");
  const reportDir=join(homedir(),"pizza-flow-lab-runs",runId);await mkdir(reportDir,{recursive:true});
  console.log("Cópia local das transcrições:",reportDir);
- if(!resumeId)await writeJsonCheckpoint(join(reportDir,"manifest.json"),{runId,labRevision:LAB_REVISION,gitCommit,durable,scenarioIds:config.scenarios.map(s=>s.id),providerChain:{customer:activeCustomerChain,attendant:activeAttendantChain},startedAt});
+ if(!resumeId)await writeJsonCheckpoint(join(reportDir,"manifest.json"),{runId,labRevision:LAB_REVISION,gitCommit,durable,projectUrl:SUPABASE_URL,scenarioIds:config.scenarios.map(s=>s.id),providerChain:{customer:activeCustomerChain,attendant:activeAttendantChain},startedAt});
  else console.log("Retomando checkpoints da execução original; pedidos existentes serão reconciliados pela chave de cenário.");
  const summary={technicalFailures:0,inconclusive:0,functionalFailed:0,retries:0,reportFailures:0,total:config.scenarios.length,completed:0,passed:0,failed:0,ordersCreated:0,orderFailures:0,totalModelCalls:0,totalLatencyMs:0,providerUsage:{customer:{},attendant:{}},providerAttempts:{customer:{},attendant:{}}};
  let fatal=false;
@@ -269,6 +293,13 @@ async function main(){
     previousElapsed=Number.isFinite(valid.elapsedMs)&&valid.elapsedMs>=0?valid.elapsedMs:0;
     console.log("  "+tag+" RETOMADA: "+startTurn+" turnos concluídos.");
    }
+  }
+  if(resumeId&&durable){
+   const remote=await retryCall(runPersistenceLimited,token,{operation:"lab_progress",runId,scenarioId:scenario.id});
+   if(!Number.isSafeInteger(remote.nextTurn)||remote.nextTurn<0||remote.nextTurn>14)throw Error("Checkpoint remoto inválido.");
+   if(remote.nextTurn<startTurn)throw Error("Checkpoint local avançou além do estado persistido.");
+   startTurn=remote.nextTurn;session=remote.session||null;lastCount=session?.trace?.length||0;
+   Object.assign(scenarioCalls,remote.calls||{customer:0,attendant:0});
   }
   const checkpoint=async(current,turn)=>{try{await writeJsonCheckpoint(join(reportDir,scenario.id+".checkpoint.json"),{runId,scenarioId:scenario.id,labRevision:LAB_REVISION,gitCommit,turn,session:current,calls:scenarioCalls,elapsedMs:previousElapsed+Date.now()-scenarioStart,updatedAt:new Date().toISOString()});}catch(error){fatal=true;console.log("  "+tag+" ERRO NO CHECKPOINT LOCAL: "+String(error.message||error));}};
   for(let turn=startTurn;turn<14&&!session?.done;turn++){
@@ -333,12 +364,12 @@ async function main(){
   }
  }
  await Promise.all(Array.from({length:concurrency},()=>worker()));
- const finalStatus=fatal||summary.failed||summary.orderFailures||summary.completed!==summary.total?"failed":"completed";
+ let finalStatus=fatal||summary.failed||summary.orderFailures||summary.completed!==summary.total?"failed":"completed";
  summary.finishedAt=new Date().toISOString();
  summary.averageLatencyMs=summary.completed?Math.round(summary.totalLatencyMs/summary.completed):0;
  summary.customerProvider=customerProvider;summary.attendantProvider=attendantProvider;summary.providerChain={customer:activeCustomerChain,attendant:activeAttendantChain};
- try{await writeJsonCheckpoint(join(reportDir,"summary.json"),{...summary,runId,status:finalStatus});}catch(error){fatal=true;console.log("Aviso: cópia local do resumo não gravada: "+String(error.message||error));}
- try{await runPersistenceLimited(()=>call(token,{operation:"finish_run",runId,status:finalStatus,summary}));}
+ try{await writeJsonCheckpoint(join(reportDir,"summary.json"),{...summary,runId,status:finalStatus});}catch(error){fatal=true;finalStatus="failed";console.log("Aviso: cópia local do resumo não gravada: "+String(error.message||error));}
+ try{await retryCall(runPersistenceLimited,token,{operation:"finish_run",runId,status:finalStatus,summary});}
  catch(error){fatal=true;console.log("Aviso: não foi possível fechar o relatório: "+String(error.message||error));}
  console.log("\n========== RELATÓRIO ==========");
  console.log("Execução:",runId);

@@ -101,6 +101,7 @@ async function retryCall(runLimited,token,payload,onRetry=()=>{}){
   catch(error){
    if(!isTransient(error)||attempt>=delays.length)throw error;
    onRetry(error);
+   if(error.data?.providerDiagnostic)console.log("  [DIAGNÓSTICO DO PROVEDOR]",JSON.stringify(error.data.providerDiagnostic));
    if(payload.operation==="step"&&error.data?.pendingCustomer)payload.session={...(payload.session||{}),pendingCustomer:error.data.pendingCustomer};
    const retryAfter=error.retryAfter||error.data?.retryAfter;
    const headerWait=retryAfter?(Number.isFinite(Number(retryAfter))?Number(retryAfter)*1000:Date.parse(retryAfter)-Date.now()):0;
@@ -116,6 +117,14 @@ async function cleanup(token,runId){
 }
 async function main(){
  const token=await login();
+ if(argv[2]==="--diagnose"){
+  const provider=String(argv[3]||"").toLowerCase();
+  if(!["nvidia","kilo","openrouter"].includes(provider))throw Error("Uso: node pizza-flow-lab.mjs --diagnose nvidia|kilo|openrouter");
+  const result=await call(token,{operation:"diagnose",provider});
+  console.log("Diagnóstico do provedor:",JSON.stringify(result,null,2));
+  if(!result.ok)process.exitCode=1;
+  return;
+ }
  if(argv[2]==="--cleanup"){
   if(!argv[3])throw new Error("Uso: node pizza-flow-lab.mjs --cleanup ID_DA_EXECUCAO");
   await cleanup(token,argv[3]);return;
@@ -200,7 +209,7 @@ async function main(){
  console.log("Execução paralela:",concurrency,"cenários ativos; máximo de",Math.min(providerConcurrencyArg,5),"requisições de diálogo simultâneas e intervalo mínimo por chamada interna de",Math.max(providerIntervalArg,500),"ms entre chamadas.");
  if(parallelArg>config.scenarios.length)console.log("Aviso: foram solicitados",parallelArg,"paralelos, mas há apenas",config.scenarios.length,"cenários nesta bateria.");
  const startedAt=new Date().toISOString();
- const started=await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.5.0",labRevision:LAB_REVISION,gitCommit,customerProvider,attendantProvider,providerChain:{customer:activeCustomerChain,attendant:activeAttendantChain},scenarioCount:config.scenarios.length,parallelism:concurrency,providerConcurrency:Math.min(providerConcurrencyArg,5),providerIntervalMs:Math.max(providerIntervalArg,500),startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
+ const started=await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.5.1",labRevision:LAB_REVISION,gitCommit,customerProvider,attendantProvider,providerChain:{customer:activeCustomerChain,attendant:activeAttendantChain},scenarioCount:config.scenarios.length,parallelism:concurrency,providerConcurrency:Math.min(providerConcurrencyArg,5),providerIntervalMs:Math.max(providerIntervalArg,500),startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
  const runId=started.runId;
  if(!runId)throw new Error("Não foi possível abrir a execução no Supabase.");
  console.log("\nExecução:",runId,"\n");

@@ -509,7 +509,7 @@ function compoundCheckout(state,original,raw){
   if(next.method==="Pix")next.pixTiming=next.mode==="pickup"?"pickup":next.mode==="delivery"?"delivery":"";else next.pixTiming="";
   if(next.mode||next.customer||next.method)next.offered=true;
   next.awaiting="";next.optionsContext=null;
-  return finishSelection(state,next,[questionAck,...ack].filter(Boolean).join("\n\n"));
+  const finished=finishSelection(state,next);return {...finished,reply:[questionAck,...ack,finished.reply].filter(Boolean).join("\n\n")};
  }catch{return null}
 }
 // Deterministic repairs are limited to one validated target. A consultation never adds an item.
@@ -2974,7 +2974,7 @@ export async function cartTurn(state,stored,text,settings,env,fetcher=fetch){
      if(next.mode!=="delivery"){next.address="";next.zone="";next.changeFor=null;}
      try{
       const answer="Sim, aceitamos "+({pix:"Pix",dinheiro:"dinheiro",cartao:"cartão"})[norm(paymentFaq[1])]+". Na retirada, o pagamento é feito no estabelecimento.";
-      return {...finishSelection(state,next,answer),preserveQuestion:true,rule:"deterministic_payment_faq_checkout",fallback:false,provider:null,modelUsed:false};
+      const finished=finishSelection(state,next);return {...finished,reply:[answer,finished.reply].filter(Boolean).join("\n\n"),preserveQuestion:true,rule:"deterministic_payment_faq_checkout",fallback:false,provider:null,modelUsed:false};
      }catch{}
     }
    }

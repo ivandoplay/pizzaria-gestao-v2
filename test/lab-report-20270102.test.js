@@ -102,3 +102,49 @@ test("report 18: evaluator rejects compulsory payment questions for pickup",()=>
  const grade=gradeScenario(scenario,cart,trace);
  assert.ok(grade.failed.includes("payment_not_required"));
 });
+
+test("second report 01: complete first pickup order preserves declared Pix and drink refusal",async()=>{
+ const a=await turn(seed(),null,"Oi, quero uma pizza grande de calabresa, só uma, pra retirar no balcão. Meu nome é Ana Teste. Vou pagar Pix na retirada e não quero bebida.");
+ assert.equal(a.cart.customer,"Ana Teste");
+ assert.equal(a.cart.method,"Pix");
+ assert.equal(a.cart.pixTiming,"pickup");
+ assert.equal(a.cart.phase,"review");
+ assert.match(a.reply,/Sem bebida/);
+ assert.match(a.reply,/Pagamento: Pix na retirada/);
+});
+test("second report 01: explicit missing payment correction creates a fresh quote",async()=>{
+ const s=seed(),cart={items:[pizzaLine(1,"G")],mode:"pickup",customer:"Ana Teste",phase:"collect",offered:true};
+ const a=await turn(s,cart,"Faltou mencionar que vou pagar Pix na retirada. Pode confirmar com isso?");
+ assert.equal(a.cart.method,"Pix");
+ assert.equal(a.cart.phase,"review");
+ assert.match(a.reply,/Pagamento: Pix na retirada/);
+});
+test("second report 14: explicit refusal is visible in the reviewed order",async()=>{
+ const s=seed(),cart={items:[pizzaLine(1,"G")],mode:"pickup",customer:"Ana Teste",phase:"review",offered:true,quote:{total:4800,fee:0,subtotal:4800}};
+ const a=await turn(s,cart,"Ainda falta incluir no resumo que não quero bebida. Pode ajustar e confirmar novamente?");
+ assert.equal(a.cart.phase,"review");
+ assert.match(a.reply,/Sem bebida/);
+});
+test("second report 15: name and address with declared payment by Pix",async()=>{
+ const s=seed(),cart={items:[pizzaLine(1,"G")],mode:"delivery",phase:"collect",offered:true,awaiting:"name"};
+ const a=await turn(s,cart,"Ana Teste. Entrega na Rua das Flores 25, Centro. Quero pagar por Pix na entrega.");
+ assert.equal(a.cart.customer,"Ana Teste");
+ assert.match(a.cart.address,/25/);
+ assert.equal(a.cart.method,"Pix");
+ assert.equal(a.cart.phase,"review");
+});
+test("second report 20: rejected drink does not reopen beverage menu",async()=>{
+ const s=seed(),cart={items:[pizzaLine(1,"G")],mode:"pickup",customer:"Ana Teste",phase:"review",offered:true,quote:{total:4800,fee:0,subtotal:4800}};
+ const a=await turn(s,cart,"Não quero Coca-Cola, só a pizza grande de calabresa. Retirada no balcão, no nome Ana Teste. Pode confirmar isso?");
+ assert.equal(a.cart.items.length,1);
+ assert.equal(a.cart.phase,"review");
+ assert.match(a.reply,/Sem bebida/);
+ assert.doesNotMatch(a.reply,/Qual opção você prefere/);
+});
+test("second report 24: number and Pix in the same reply",async()=>{
+ const s=seed(),cart={items:[pizzaLine(1,"G")],mode:"delivery",customer:"Ana Teste",address:"Rua das Flores",zone:"Centro",phase:"collect",offered:true,awaiting:"number"};
+ const a=await turn(s,cart,"O número é 25. Pode ser Pix na entrega, por favor.");
+ assert.match(a.cart.address,/25/);
+ assert.equal(a.cart.method,"Pix");
+ assert.equal(a.cart.phase,"review");
+});

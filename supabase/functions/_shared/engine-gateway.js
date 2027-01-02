@@ -6,12 +6,12 @@ export function retryAfterMs(raw,now=Date.now()){
  const n=Number(raw),ms=Number.isFinite(n)?n*1000:Date.parse(raw)-now;
  return Number.isFinite(ms)?Math.min(86400000,Math.max(0,Math.ceil(ms))):0;
 }
-export function gatewayFetch(rpc,fetcher=fetch,{intervalMs=1000,now=Date.now,onEvent=()=>{}}={}){
+export function gatewayFetch(rpc,fetcher=fetch,{intervalMs=1000,scope="lab",now=Date.now,onEvent=()=>{}}={}){
  const interval=Math.max(500,Math.min(60000,Math.floor(intervalMs)||1000));
  return async(url,init)=>{
   const provider=HOSTS[new URL(String(url)).hostname];
   if(!provider)throw Error("GATEWAY_UNKNOWN_PROVIDER");
-  const acquired=await rpc("pf_engine_provider_acquire",{p_provider:provider,p_interval_ms:interval});
+  const acquired=await rpc("pf_engine_provider_acquire",{p_provider:provider,p_interval_ms:interval,p_scope:scope});
   if(acquired?.status==="deferred"){
    const delay=Math.max(1,Number(acquired.retryMs)||1000);
    onEvent({provider,status:"deferred",reason:acquired.reason,retryMs:delay});
@@ -25,7 +25,7 @@ export function gatewayFetch(rpc,fetcher=fetch,{intervalMs=1000,now=Date.now,onE
    retryMs=retryAfterMs(response.headers?.get?.("retry-after"),now());
    return response;
   }finally{
-   try{await rpc("pf_engine_provider_release",{p_provider:provider,p_lease:acquired.lease,p_status:status,p_retry_ms:retryMs});}
+   try{const released=await rpc("pf_engine_provider_release",{p_provider:provider,p_lease:acquired.lease,p_status:status,p_retry_ms:retryMs});retryMs=Math.max(retryMs,Number(released?.cooldownMs)||0);}
    catch{onEvent({provider,status:"lease_release_failed"});}
    onEvent({provider,status,durationMs:Math.max(0,now()-start),retryMs});
   }

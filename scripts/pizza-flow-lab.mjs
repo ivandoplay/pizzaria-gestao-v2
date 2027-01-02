@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 import readline from "node:readline";
 import {stdin,stdout,argv,exit} from "node:process";
+import {execFileSync} from "node:child_process";
+import {LAB_REVISION} from "../supabase/functions/_shared/dialogue-eval.js";
 
 const SUPABASE_URL="https://zazwnxzwfnsetkfzbual.supabase.co";
 const SUPABASE_ANON_KEY="sb_publishable_na-pJZyQjWaJU3S8If15Tg_IbRo0QnW";
@@ -96,6 +98,9 @@ async function main(){
  }
  console.log("\nVerificando provedores e cenários...");
  const config=await call(token,{operation:"list"});
+ if(config.labRevision!==LAB_REVISION)throw Error("Versão remota incompatível: "+(config.labRevision||"não identificada")+". Esperada: "+LAB_REVISION+". Atualize somente a Edge Function pizza-flow-eval antes de testar.");
+ let gitCommit=null;try{gitCommit=execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim();}catch{}
+ console.log("Revisão do laboratório:",LAB_REVISION,"| commit:",gitCommit||"não identificado");
  if(!Array.isArray(config.scenarios)||!config.scenarios.length)throw new Error("Nenhum cenário disponível.");
  const option=(...names)=>{for(let i=2;i<argv.length;i++){if(names.includes(argv[i]))return argv[i+1]||"";}return "";};
  const customerOverride=option("--customer","--customer-provider");
@@ -149,7 +154,7 @@ async function main(){
  console.log("Execução paralela:",concurrency,"cenários ativos; máximo de",providerConcurrencyArg,"chamadas simultâneas e intervalo mínimo de",providerIntervalArg,"ms entre chamadas.");
  if(parallelArg>config.scenarios.length)console.log("Aviso: foram solicitados",parallelArg,"paralelos, mas há apenas",config.scenarios.length,"cenários nesta bateria.");
  const startedAt=new Date().toISOString();
- const started=await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.4.7",customerProvider,attendantProvider,providerChain:{customer:activeCustomerChain,attendant:activeAttendantChain},scenarioCount:config.scenarios.length,parallelism:concurrency,providerConcurrency:providerConcurrencyArg,providerIntervalMs:providerIntervalArg,startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
+ const started=await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.4.8",labRevision:LAB_REVISION,gitCommit,customerProvider,attendantProvider,providerChain:{customer:activeCustomerChain,attendant:activeAttendantChain},scenarioCount:config.scenarios.length,parallelism:concurrency,providerConcurrency:providerConcurrencyArg,providerIntervalMs:providerIntervalArg,startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
  const runId=started.runId;
  if(!runId)throw new Error("Não foi possível abrir a execução no Supabase.");
  console.log("\nExecução:",runId,"\n");

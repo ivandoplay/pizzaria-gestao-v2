@@ -482,7 +482,7 @@ function compoundCheckout(state,original,raw){
       !/\b(?:meu|me|nome|eu|sim|nao|oi|ola|aqui|obrigad[oa]|ok|vou|quero|pedido|pode|pix|entrega|retirada|troco|dinheiro|cartao|pagar|pizza|sem|ja|isso|para|falei|disse|sou|favor|certo|media|grande|pequena)\b/.test(t)&&
       !state.products.some(x=>mentioned(x,t,state))&&parts.slice(i+1).some(x=>/\b(?:pix|cartao|dinheiro|retirada|retirar|entrega|comer no local|pagar no local|pagamento no local)\b/.test(norm(x)))){set("customer",p);continue;}
    if(onsite(next)&&/^(?:pago|vou pagar|pagamento|pagar)\s+(?:no|na)\s+(?:estabelecimento|local|retirada|balcao|balc[aã]o)$/.test(t))continue;
-   const pay=/^(?:(?:pago|vou pagar|pagarei|pagamento|pagar)\s+)?(?:(?:no|na|em|com|via)\s+)?(pix|cartao|dinheiro)(?:\s+na\s+(?:entrega|retirada))?(?: mesmo)?$/.exec(t)||/\b(?:pago|vou pagar|pagarei|pagamento|pagar)\s+(?:(?:no|na|em|com|via)\s+)?(pix|cartao|dinheiro)\b/.exec(t);
+   const pay=/^(?:(?:pago|vou pagar|pagarei|pagamento|pagar|pode ser)\s+)?(?:(?:no|na|em|com|via)\s+)?(pix|cartao|dinheiro)(?:\s+na\s+(?:entrega|retirada))?(?: mesmo)?$/.exec(t)||/\b(?:pago|vou pagar|pagarei|pagamento|pagar)\s+(?:(?:no|na|em|com|via)\s+)?(pix|cartao|dinheiro)\b/.exec(t);
    if(pay)set("method",({pix:"Pix",cartao:"Cartão",dinheiro:"Dinheiro"})[pay[1]]);
    const changeMatch=/(?:troco(?:\s+para)?|para troco)\s*(?:r\$\s*)?(\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?|\d+(?:[,.]\d{1,2})?)/i.exec(p);
    if(changeMatch){const amount=Math.round(Number(changeMatch[1].replace(/\./g,"").replace(",","."))*100);if(Number.isSafeInteger(amount))set("changeFor",amount);}

@@ -267,10 +267,12 @@ export async function interpretTurn(state, cart, text, settings, env, fetcher=fe
       } catch(error) {
         const message=String(error?.message||error);
         const invalidDecision=/^TURN_/.test(message);
-        if(attempt<maxAttemptsPerProvider-1&&invalidDecision&&message!=="TURN_INTENT_ACTION_MISMATCH"){
+        const retryIntentMismatch=message==="TURN_INTENT_ACTION_MISMATCH"&&attempt===0&&maxAttemptsPerProvider>1;
+        if(attempt<maxAttemptsPerProvider-1&&invalidDecision&&(message!=="TURN_INTENT_ACTION_MISMATCH"||retryIntentMismatch)){
           console.warn("PF_UNIFIED_ENGINE_REPLAN",provider,message.slice(0,100));
           const priceCorrection=message==="TURN_UNGROUNDED_PRICE"?" Para dúvidas de preço, use catalog.search e aguarde os valores retornados. Não escreva nenhum valor monetário em reply sem fonte no catálogo ou em toolResults; se não conseguir consultar, faça uma pergunta objetiva sem preço.":"";
-          prompt+="\n\nCORREÇÃO OBRIGATÓRIA: sua decisão anterior foi rejeitada pelo validador: "+message+". Releia o contexto atualizado e produza uma nova decisão válida. Não repita a ação inválida. orders.confirm só pode ser usado quando o cliente responder afirmativamente ao resumo atual e o carrinho estiver aguardando confirmação. Se intent for order_change, execute uma ferramenta de carrinho ou preencha clarification com a pergunta necessária; não responda com saudação genérica."+priceCorrection;
+          const mismatchCorrection=message==="TURN_INTENT_ACTION_MISMATCH"?" A intenção e as ações precisam ser compatíveis: para adicionar ou alterar itens, use intent order_change; para conversa ou informação, não envie ações de carrinho. Reemita uma decisão coerente com o pedido do cliente.":"";
+          prompt+="\n\nCORREÇÃO OBRIGATÓRIA: sua decisão anterior foi rejeitada pelo validador: "+message+". Releia o contexto atualizado e produza uma nova decisão válida. Não repita a ação inválida. orders.confirm só pode ser usado quando o cliente responder afirmativamente ao resumo atual e o carrinho estiver aguardando confirmação. Se intent for order_change, execute uma ferramenta de carrinho ou preencha clarification com a pergunta necessária; não responda com saudação genérica."+mismatchCorrection+priceCorrection;
           continue;
         }
         if(invalidDecision){

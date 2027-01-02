@@ -110,18 +110,20 @@ test("sensitive data skips an unapproved primary and uses only an approved secon
 });
 
 
-test("semantic intent/action mismatch fails over instead of repeating the primary model",async()=>{
+test("semantic intent/action mismatch gets one corrective retry before provider fallback",async()=>{
  const calls=[];
  const env={NVIDIA_API_KEY:"nvidia-test",NVIDIA_MODEL:"test-model",KILO_API_KEY:"kilo-test",KILO_MODEL:"test/model"};
- const result=await interpretTurn(state,null,"Quero adicionar uma Calabresa média",{...settings,provider:"nvidia",fallback:"kilo",history:[]},env,async(url)=>{
+ const result=await interpretTurn(state,null,"Quero adicionar uma Calabresa média",{...settings,provider:"nvidia",fallback:"kilo",history:[]},env,async(url,init)=>{
   const host=new URL(url).hostname;calls.push(host);
-  const decision=host==="integrate.api.nvidia.com"
+  const prompt=JSON.parse(init.body).messages.map(x=>x.content||"").join("\n");
+  const decision=calls.length===1
    ?{intent:"conversation",reply:"Claro!",actions:[{name:"cart.add_items",arguments:{items:[{product:1,qty:1,size:"M",flavors:[1],extras:[],note:"",evidence:"Calabresa"}]}}],clarification:null,dadosParciais:null}
    :{intent:"order_change",reply:"Anotei!",actions:[{name:"cart.add_items",arguments:{items:[{product:1,qty:1,size:"M",flavors:[1],extras:[],note:"",evidence:"Calabresa"}]}}],clarification:null,dadosParciais:null};
+  if(calls.length===2)assert.match(prompt,/intenção e as ações precisam ser compatíveis/i);
   return {ok:true,json:async()=>({choices:[{message:{content:JSON.stringify(decision)}}]})};
  });
- assert.equal(result.provider,"kilo");
- assert.deepEqual(calls,["integrate.api.nvidia.com","ai-gateway.kilo.ai"]);
+ assert.equal(result.provider,"nvidia");
+ assert.deepEqual(calls,["integrate.api.nvidia.com","integrate.api.nvidia.com"]);
 });
 
 

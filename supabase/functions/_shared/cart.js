@@ -466,7 +466,7 @@ function compoundCheckout(state,original,raw){
    if(zone){set("zone",zone.name);continue;}
    const standaloneNumber=/^(?:n(?:[º°.]|umero)?\s*|numero\s+)(\d+[a-z]?)$/i.exec(t);
    if(standaloneNumber&&next.mode==="delivery"&&next.address){
-    if(!hasNumber(next.address))set("address",next.address.replace(/[, ]+$/,"")+", "+standaloneNumber[1]);
+    if(!hasNumber(next.address)){next.address=next.address.replace(/[, ]+$/,"")+", "+standaloneNumber[1];seen.add("address");changed=true;}
     continue;
    }
    // Resolve a pending beverage using precisely the options previously displayed.

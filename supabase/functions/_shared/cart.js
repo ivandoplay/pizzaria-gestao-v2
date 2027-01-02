@@ -2,7 +2,7 @@ import {chat,providerOrder,simpleCustomerReply,privacyOptionsFor,canProviderProc
 import {interpretTurn} from "./orchestrator.js";
 import {AI_AUTONOMY_LIMITS,actionFingerprint,canExecuteActions,selectReasoningEffort,createTurnBudget} from "./autonomy.js";
 import {catalogItem} from "./core.js";
-import {reviewFingerprint,reviewReady,canCommitReviewedOrder} from "./order-state.js";
+import {reviewFingerprint,reviewReady,canCommitReviewedOrder,normalizeReviewCart} from "./order-state.js";
 import {applyOperations,identifyLines} from "./agent.js";
 import {agentPolicy,recentDialogue,groundedInformation,courtesy,informationalCourtesy,trainingAnswer,optionReference,safeModelReply,retrievedKnowledge,groundedKnowledge,dialogueResponse,aiPolicy,humanRequest} from "./conversation.js";
 const norm=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
@@ -3164,12 +3164,12 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
   const previous=stored?JSON.parse(JSON.stringify(stored)):null;
   const result=await cartTurnAi(state,stored,text,{...settings,[REVIEW_GUARD]:true},env,fetcher);
   if(!result?.cart)return result;
-  let next={...result.cart};
+  let next=normalizeReviewCart(result.cart);
   if(next.phase==="confirmed"&&previous?.phase!=="confirmed"){
    let allowed=false;
    try{allowed=settings.storeOpen!==false&&await canCommitReviewedOrder(previous,next,text)&&sameReviewedQuote(quote(state,next),previous.quote)&&!missing(state,{...next});}catch{}
    if(!allowed){
-    const retained=previous?{...previous}:next;
+    const retained=normalizeReviewCart(previous?{...previous}:next);
     try{
      const review=finishSelection(state,retained);
      if(reviewReady(review.cart))review.cart.reviewFingerprint=await reviewFingerprint(review.cart);
@@ -3179,10 +3179,14 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
    }
   }
   if(reviewReady(next)){
-   const hash=await reviewFingerprint(next);
-   const shown=typeof result.reply==="string"&&/Resumo do pedido/i.test(result.reply)&&/Posso confirmar esse pedido\?/i.test(result.reply);
-   if(shown||previous?.reviewFingerprint===hash)next.reviewFingerprint=hash;
-   else delete next.reviewFingerprint;
+   try{
+    if(!sameReviewedQuote(quote(state,next),next.quote)||missing(state,{...next}))throw Error("Incomplete review");
+    const hash=await reviewFingerprint(next),canonical=render(next.quote,next);
+    const shown=typeof result.reply==="string"&&result.reply.includes(canonical);
+    if(shown||previous?.reviewFingerprint===hash)next.reviewFingerprint=hash;
+    else if(!result.fallback&&!result.silent){next.reviewFingerprint=hash;return {...result,cart:next,reply:canonical,rule:"engine_v2_canonical_review"};}
+    else delete next.reviewFingerprint;
+   }catch{delete next.reviewFingerprint;}
   }else if(next.phase!=="confirmed")delete next.reviewFingerprint;
   return {...result,cart:next};
  }

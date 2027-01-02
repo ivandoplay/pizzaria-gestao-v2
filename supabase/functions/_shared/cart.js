@@ -459,7 +459,7 @@ function compoundCheckout(state,original,raw){
    // entire compound transaction; no partial item is committed.
    if(!seen.has("drink")&&(next.pendingDrink||next.drinkList)){
     const selection=t.replace(/^(?:vou levar|vou ficar com|fico com|escolho|quero|prefiro|vou querer)\s+/,"").replace(/(?:,? por favor| mesmo| entao)$/,"");
-    const ref=beverageReference(selection);
+    const ref=beverageReference(selection.replace(/^ja escolhi\s+/,"quero "));
     if(ref){
      const current=state.products.filter(p=>available(p)&&p.category==="Bebida"&&(next.drinkList||/coca/i.test(p.name)));
      const options=next.drinkList?.options||(next.optionsContext?.kind==="drink"?next.optionsContext.options:null);
@@ -2237,7 +2237,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  if(cart.phase!=="confirmed"&&cart.items.length&&cart.awaiting==="number"){
   const numberMatch=/(?:o\s+)?(?:n[uú]mero|numero|n[º°.]?)\s*(?:e|é|:)?\s*(\d+[a-z]?)/i.exec(String(text||"").trim());
   const noNumber=/\b(?:nao tem numero|nao possui numero|nao ha numero|sem numero|s\/n)(?: ainda)?\b/i.test(norm(text).trim());
-  if(numberMatch||noNumber){const base=String(cart.address||"").replace(/\s*,?\s*(?:nao tem numero|nao possui numero|nao ha numero|sem numero|s\/n).*$/i,"").trim();cart.address=noNumber?(base?base+", s/n":"s/n"):(base?base+", "+numberMatch[1]:numberMatch[1]);cart.awaiting="";cart.lastQuestion="";cart.phase="collect";cart.quote=null;const next=missing(state,cart);if(next){cart.awaiting=awaitingKeyFromPrompt(next);cart.lastQuestion=conciseMissingPrompt(state,cart)||next;return {cart,reply:cart.lastQuestion,preserveQuestion:true,rule:"deterministic_delivery_number_capture",fallback:false,provider:null,modelUsed:false};}try{cart.quote=quote(state,cart);cart.phase="review";cart.awaiting="review";return {cart,reply:render(cart.quote,cart),preserveQuestion:true,rule:"deterministic_delivery_number_capture",fallback:false,provider:null,modelUsed:false};}catch{}}
+  if(numberMatch||noNumber){const base=String(cart.address||"").replace(/\s*,?\s*(?:nao tem numero|nao possui numero|nao ha numero|sem numero|s\/n).*$/i,"").trim();cart.address=noNumber?(base?base+", s/n":"s/n"):(base?base+", "+numberMatch[1]:numberMatch[1]);const payment=/\b(?:pagamento(?: via| com)?|vou pagar(?: via| com)?|pago(?: via| com)?)\s+(pix|dinheiro|cartao)\b/.exec(norm(text));if(payment){cart.method=({pix:"Pix",dinheiro:"Dinheiro",cartao:"Cartão"})[payment[1]];cart.pixTiming=cart.method==="Pix"?"delivery":"";cart.changeFor=null;}cart.awaiting="";cart.lastQuestion="";cart.phase="collect";cart.quote=null;const next=missing(state,cart);if(next){cart.awaiting=awaitingKeyFromPrompt(next);cart.lastQuestion=conciseMissingPrompt(state,cart)||next;return {cart,reply:cart.lastQuestion,preserveQuestion:true,rule:"deterministic_delivery_number_capture",fallback:false,provider:null,modelUsed:false};}try{cart.quote=quote(state,cart);cart.phase="review";cart.awaiting="review";return {cart,reply:render(cart.quote,cart),preserveQuestion:true,rule:"deterministic_delivery_number_capture",fallback:false,provider:null,modelUsed:false};}catch{}}
  }
  // A payment side-question and a pending size choice can be answered in one turn.
  const pendingSizeForQuestion=pendingSize(state,cart);
@@ -2261,7 +2261,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  // Never let a model claim a name was saved without persisting it in the cart.
  const requiredNow=missing(state,cart);
  const namePending=cart.phase!=="confirmed"&&cart.items.length>0&&(cart.awaiting==="name"||/qual (?:e|é) (?:o )?seu nome|qual nome (?:posso|devo)|informe (?:seu )?nome/i.test(requiredNow));
- const suppliedName=String(text||"").trim().replace(/^(?:meu nome (?:e|é)|me chamo|nome\s*(?:e|é|:))\s*/i,"").replace(/[.!]+$/,"").trim();
+ const suppliedName=String(text||"").trim().replace(/\.\s*(?:confirmo|pode confirmar)\b.*$/i,"").replace(/^(?:meu nome (?:e|é)|me chamo|nome\s*(?:e|é|:))\s*/i,"").replace(/[.!]+$/,"").trim();
  const nameIsValid=/^[\p{L}][\p{L}'-]*(?:\s+[\p{L}][\p{L}'-]*){0,4}$/u.test(suppliedName)&&! /^(?:sim|nao|não|ok|beleza|certo|pix|dinheiro|cartao|cartão|retirada|entrega|balcao|balc[aã]o|endereco|endereço)$/i.test(suppliedName);
  if(namePending&&nameIsValid){
   cart.customer=suppliedName.slice(0,100);cart.awaiting="";cart.lastQuestion="";cart.phase="collect";cart.quote=null;
@@ -2423,7 +2423,7 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
 // Resolve a previously offered beverage choice locally from the live catalog.
  // Price/volume selections must not require another model round or risk duplicate adds.
  const drinkSelectionText=String(text||"").split(/\b(?:entrega|retirada|retirar|nome|me chamo|meu nome|bairro|rua|avenida|pix|dinheiro|cart[aã]o)\b/i)[0].replace(/[,. ]+$/,"");
- const selectedDrink=legacyDrinkReference(state,cart,drinkSelectionText);
+ const selectedDrink=legacyDrinkReference(state,cart,drinkSelectionText.replace(/^(?:ja escolhi|já escolhi)\s+/i,"quero "));
  if(selectedDrink){
   const hasCheckoutDetails=/\b(?:entrega|retirada|retirar|nome|me chamo|meu nome|bairro|rua|avenida|pix|dinheiro|cart[aã]o)\b/i.test(String(text||""));
   if(hasCheckoutDetails){
@@ -2812,6 +2812,7 @@ const unqualifiedCoca=/\bcoca(?:[ -]?cola)?\b/.test(norm(text))&&!/\b(?:350\s*ml
     const startsNewOrder=cart.phase==="confirmed";
     const applied=applyOperations(state,cart,text,{intent:"update",ops});
     cart={...cart,...applied,quote:null,phase:"collect",awaiting:"",lastQuestion:"",misses:0};
+     cart.pixTiming=cart.method==="Pix"?({delivery:"delivery",pickup:"pickup",dine_in:"establishment"}[cart.mode]||""):"";
     if(startsNewOrder)delete cart.orderId;
     result={...result,applied:{items:cart.items.length,hasCustomer:!!cart.customer,hasAddress:!!cart.address,hasZone:!!cart.zone,mode:cart.mode||null,method:cart.method||null}};
     if(action.name==="cart.add_items"){
@@ -3153,7 +3154,7 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
    return {cart:currentCart,reply:"Sem problema, você pode pagar no estabelecimento. Vou manter seu pedido e conferir o resumo antes de confirmar.",preserveQuestion:true,rule:"deterministic_onsite_payment_optional_validation",fallback:false,provider:null,modelUsed:false};
   }
  }
- if(settings.storeOpen!==false&&currentCart.phase==="review"&&currentCart.quote&&!missing(state,currentCart)&&reviewYes(text)){
+ if(settings.storeOpen!==false&&currentCart.phase==="review"&&currentCart.quote&&!missing(state,currentCart)&&(reviewYes(text)||(["pickup","dine_in"].includes(currentCart.mode)&&/^sim[, ]+(?:pago|vou pagar|pagarei) no estabelecimento[.! ]*$/.test(norm(text))))){
   try{
    const verifiedQuote=quote(state,currentCart);
    if(verifiedQuote.total===currentCart.quote.total&&verifiedQuote.subtotal===currentCart.quote.subtotal&&verifiedQuote.fee===currentCart.quote.fee){
@@ -3261,8 +3262,8 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
     }catch{}
    }
   }
-  const removalResult=deterministicCartRemoval(state,currentCart,text);if(removalResult)return removalResult;
- const drinkCheckout=currentCart.pendingDrink&&/\b\d{1,4}\s*(?:ml|l|litros?)\b/i.test(String(text))&&/\b(?:retirar|retirada|entrega|nome|me chamo)\b/i.test(String(text));
+  const removalResult=deterministicCartRemoval(state,currentCart,text);if(removalResult){const tail=String(text).split(/[.!;]+/).slice(1).join(". ").trim();const checkout=tail&&compoundCheckout(state,removalResult.cart,tail);return checkout?{...checkout,rule:removalResult.rule,fallback:false,provider:null,modelUsed:false}:removalResult;}
+ const drinkCheckout=(currentCart.pendingDrink||currentCart.drinkList)&&/\b\d{1,5}\s*(?:ml|l|litros?|reais?)\b|r\$\s*\d/i.test(String(text))&&/\b(?:retirar|retirada|entrega|nome|me chamo)\b/i.test(String(text));
  const addressCheckout=currentCart.items.length>0&&/\b(?:rua|avenida|travessa)\b/i.test(String(text))&&/\b(?:nome|me chamo)\b/i.test(String(text))&&/\b(?:pix|dinheiro|cart[aã]o)\b/i.test(String(text));
  const compoundParts=String(text||"").split(/[.!;]|,(?!\d)/).map(x=>x.trim()).filter(Boolean);
  const compoundCue=/\b(?:sem bebidas?|nao quero bebidas?|nao[, ]+obrigad[oa]|retirada|retirar|buscar|entrega|entregar|consumo no local|comer no local|nome|me chamo|pix|dinheiro|cart[aã]o|rua|avenida|travessa|bairro|pagar no local)\b/i.test(norm(text));
@@ -3320,7 +3321,7 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
   const result=await aiOnlyTurn(state,currentCart,text,{...settings,agent_ops:true},env,fetcher);
   if(explicitName&&result?.cart?.items?.length&&!result.cart.customer){result.cart.customer=explicitName;if(result.cart.mode&&result.cart.offered){try{const completed=finishSelection(state,result.cart);if(completed.cart.phase==="review")return {...completed,preserveQuestion:true,rule:"deterministic_initial_name_checkout_capture",fallback:false,provider:null,modelUsed:false};}catch{}}}
   if(result?.rule==="deterministic_fulfillment_capture"&&norm(text).includes("obrigado")&&norm(text).includes("local")){result.rule="deterministic_fulfillment_clause_capture";if(result.cart?.mode==="dine_in"&&!/consumo no local/i.test(result.reply||""))result.reply="Perfeito, anotei o consumo no local. "+(result.reply||"Qual é o seu nome?");}
-  if(result?.reply&&result.cart?.phase!=="confirmed")result.reply=String(result.reply).replace(/\b(?:seu )?pedido está pronto\b/gi,"seu pedido está anotado").replace(/\bpedido pronto\b/gi,"pedido anotado");
+  if(result?.reply&&result.cart?.phase!=="confirmed")result.reply=String(result.reply).replace(/(?:Posso|Vou) (?:te )?enviar a chave[^.!?]*[.!?]?/gi,"").trim().replace(/\b(?:seu )?pedido está pronto\b/gi,"seu pedido está anotado").replace(/\bpedido pronto\b/gi,"pedido anotado");
    return result?.provider&&result.provider!==settings.provider?{...result,fallback:true}:result;
  }catch(error){
   console.warn("PF_AI_ONLY_RUNTIME_FAILED",String(error?.message||"unknown").slice(0,180));

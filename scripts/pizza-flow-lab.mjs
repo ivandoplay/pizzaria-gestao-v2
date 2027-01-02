@@ -153,7 +153,7 @@ async function main(){
  const runId=started.runId;
  if(!runId)throw new Error("Não foi possível abrir a execução no Supabase.");
  console.log("\nExecução:",runId,"\n");
- const summary={total:config.scenarios.length,completed:0,passed:0,failed:0,ordersCreated:0,orderFailures:0,totalModelCalls:0,totalLatencyMs:0,providerUsage:{customer:{},attendant:{}}};
+ const summary={total:config.scenarios.length,completed:0,passed:0,failed:0,ordersCreated:0,orderFailures:0,totalModelCalls:0,totalLatencyMs:0,providerUsage:{customer:{},attendant:{}},providerAttempts:{customer:{},attendant:{}}};
  let fatal=false;
  async function runOne(scenario,index){
   const tag="["+String(index+1).padStart(2,"0")+"/"+config.scenarios.length+"]";
@@ -168,9 +168,9 @@ async function main(){
     const trace=session.trace||[];
     for(const message of trace.slice(lastCount)){
      const who=message.role==="customer"?"CLIENTE":"PIZZA FLOW";
-     const attempts=Array.isArray(message.modelAttempts)?message.modelAttempts.map(x=>String(x.provider||"?").toUpperCase()+(x.ok===false?"!":Number(x.status)>=400?"!"+x.status:"")).join("→"):"";
+     const attempts=Array.isArray(message.modelAttempts)?message.modelAttempts.map(x=>String(x.provider||"?").toUpperCase()+(x.ok===false?"!"+(String(x.error||"").match(/HTTP (\d{3})/)?.[1]||String(x.error||"ERRO")):Number(x.status)>=400?"!"+x.status:x.error?"!"+x.error:"")).join("→"):"";
      const provider=message.modelProvider?" ["+String(message.modelProvider).toUpperCase()+(message.fallback?" · FALLBACK":"")+(attempts?" · "+attempts:"")+"]":attempts?" ["+attempts+"]":"";
-     const line=String(message.text||"").replace(/\\s+/g," ").slice(0,320);
+     const line=String(message.text||"");
      console.log("  "+tag+" "+who+provider+": "+line);
     }
     lastCount=trace.length;
@@ -195,7 +195,7 @@ async function main(){
    }catch(error){summary.orderFailures++;scenarioError=(scenarioError?scenarioError+"; ":"")+"pedido não persistido: "+String(error.message||error).slice(0,180);console.log("  "+tag+" PEDIDO NÃO GRAVADO: "+String(error.message||error).slice(0,180));}
   }
   const calls=scenarioCalls;
-  for(const message of session?.trace||[]){const role=message.role==="customer"?"customer":message.role==="assistant"?"attendant":null;const provider=message.modelProvider;if(role&&provider)summary.providerUsage[role][provider]=(summary.providerUsage[role][provider]||0)+1;}
+  for(const message of session?.trace||[]){const role=message.role==="customer"?"customer":message.role==="assistant"?"attendant":null;const provider=message.modelProvider;if(role&&provider)summary.providerUsage[role][provider]=(summary.providerUsage[role][provider]||0)+1;if(role)for(const attempt of message.modelAttempts||[]){const key=String(attempt.provider||"unknown"),counts=summary.providerAttempts[role][key]??={ok:0,failed:0,reasons:{}};const status=Number(attempt.status);const failure=attempt.ok===false||status>=400||!!attempt.error;if(failure){counts.failed++;const reason=String(attempt.error||("HTTP "+status));counts.reasons[reason]=(counts.reasons[reason]||0)+1;}else counts.ok++;}}
   const elapsedMs=scenarioLatency||Date.now()-scenarioStart;
   summary.totalModelCalls+=(calls.customer||0)+(calls.attendant||0);
   summary.totalLatencyMs+=elapsedMs;
@@ -229,6 +229,7 @@ async function main(){
  console.log("Pedidos de teste gravados:",summary.ordersCreated," | Falhas ao gravar:",summary.orderFailures);
  console.log("Chamadas de IA:",summary.totalModelCalls);
  console.log("Uso de provedores por turno:",JSON.stringify(summary.providerUsage));
+ console.log("Tentativas e falhas por provedor:",JSON.stringify(summary.providerAttempts));
  console.log("Cadeia cliente:",summary.providerChain.customer.join(" → "));
  console.log("Cadeia atendente:",summary.providerChain.attendant.join(" → "));
  console.log("Latência média por cenário:",Math.round(summary.averageLatencyMs/1000)+"s");

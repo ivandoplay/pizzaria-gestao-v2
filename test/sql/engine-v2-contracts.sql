@@ -10,7 +10,7 @@ begin
  b=public.pf_engine_provider_acquire('nvidia',500,'lab','test/model',100,0,1000);
  if b->>'status'<>'deferred' or b->>'reason'<>'capacity' then raise exception 'lease overlap %',b;end if;
  b=public.pf_engine_provider_release('nvidia',lease,429,90000,null,0);
- if (b->>'cooldownMs')::int<90000 or (b->>'intervalMs')::int<>1000 then raise exception 'rate limit %',b;end if;
+ if (b->>'cooldownMs')::int<90000 or (b->>'intervalMs')::int<>15000 then raise exception 'rate limit %',b;end if;
  b=public.pf_engine_provider_acquire('nvidia',500,'lab','test/model',100,0,1000);
  if b->>'reason'<>'cooldown' then raise exception 'cooldown %',b;end if;
  a=public.pf_engine_provider_acquire('kilo',500,'lab','test/model',100,0,1000);

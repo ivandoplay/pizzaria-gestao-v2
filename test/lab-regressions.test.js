@@ -297,7 +297,7 @@ test("remove_pizza: remove somente a pizza explicitamente identificada",async()=
 
 test("review: confirmação não é bloqueada pelo guard de mensagem repetida",async()=>{
  const state=seed();
- const cart={items:[{lineId:"i1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"Ana Teste",address:"",zone:"",method:"",mode:"pickup",phase:"review",quote:{lines:[{name:"Calabresa",qty:1,price:4800,note:""}],subtotal:4800,fee:0,total:4800},offered:true,awaiting:"review"};
+ const cart={items:[{lineId:"i1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"Ana Teste",address:"",zone:"",method:"",mode:"pickup",phase:"review",quote:{lines:[{name:"Calabresa · Grande",qty:1,price:4800,note:""}],subtotal:4800,fee:0,total:4800},offered:true,awaiting:"review"};
  const result=await cartTurnAi(state,cart,"Sim",{provider:"kilo",test_mode:true,history:[{role:"customer",text:"Sim"},{role:"assistant",text:"*Resumo do pedido*"}]},{});
  assert.equal(result.cart.phase,"confirmed");
 });

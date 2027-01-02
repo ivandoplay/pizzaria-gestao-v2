@@ -61,7 +61,7 @@ export function gatewayFetch(rpc,fetcher=fetch,{intervalMs=1000,scope="lab",now=
   if(acquired?.status==="rejected")throw Object.assign(Error("GATEWAY_TOKEN_BUDGET"),{status:422,labBlocked:true,gateReason:acquired.reason});
   if(acquired?.status==="deferred"){
    const cooldown=acquired.reason==="cooldown",quota=acquired.reason==="token_budget";
-   const delay=cooldown||quota?Math.max(1,Number(acquired.retryMs)||1000):Math.max(1000,Math.min(10000,Number(acquired.retryMs)||1000));
+   const delay=cooldown||quota?Math.max(1,Number(acquired.retryMs)||1000):Math.max(1000,Math.min(5000,Number(acquired.retryMs)||1000));
    onEvent({provider,model,status:"deferred",reason:acquired.reason,retryMs:delay});
    throw Object.assign(Error(cooldown?"Provedor HTTP 429":"GATEWAY_DEFERRED"),{status:cooldown?429:503,retryAfter:String(Math.ceil(delay/1000)),labBlocked:true,gateDeferred:true,gateReason:acquired.reason});
   }
@@ -105,12 +105,12 @@ export async function durableLabStep({rpc,actor,body,execute}){
  try{
   result=await execute(checkpoint,stage);
  }catch(error){
-  try{await rpc("pf_engine_lab_checkpoint",{...lease,p_session:checkpoint,p_complete:false});}catch{/* Lease expires; staged state is retained. */}
+  try{await rpc("pf_engine_lab_checkpoint",{...lease,p_session:checkpoint,p_complete:false,p_calls:error?.evalCalls||{}});}catch{/* Lease expires; staged state is retained. */}
   throw error;
  }
  // A failed response from checkpoint RPC may mean it committed. Never release
  // or overwrite an uncertain completion. The next claim reconciles it.
- const saved=await rpc("pf_engine_lab_checkpoint",{...lease,p_session:result,p_complete:true});
+ const saved=await rpc("pf_engine_lab_checkpoint",{...lease,p_session:result,p_complete:true,p_calls:result?.calls||{}});
  if(saved?.status!=="saved")throw Error("LAB_TURN_STALE");
  return result;
 }

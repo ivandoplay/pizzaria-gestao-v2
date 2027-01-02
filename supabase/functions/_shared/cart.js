@@ -1,6 +1,6 @@
 import {chat,providerOrder,simpleCustomerReply,privacyOptionsFor,canProviderProcessPersonalData,wantsMenuImage} from "./integrations.js";
 import {interpretTurn} from "./orchestrator.js";
-import {AI_AUTONOMY_LIMITS,actionFingerprint,canExecuteActions,selectReasoningEffort} from "./autonomy.js";
+import {AI_AUTONOMY_LIMITS,actionFingerprint,canExecuteActions,selectReasoningEffort,createTurnBudget} from "./autonomy.js";
 import {catalogItem} from "./core.js";
 import {applyOperations,identifyLines} from "./agent.js";
 import {agentPolicy,recentDialogue,groundedInformation,courtesy,informationalCourtesy,trainingAnswer,optionReference,safeModelReply,retrievedKnowledge,groundedKnowledge,dialogueResponse,aiPolicy,humanRequest} from "./conversation.js";
@@ -3156,7 +3156,13 @@ function deterministicCartRemoval(state,cart,text){
  if(!next.items.length)return {cart:next,reply:"Retirei o item solicitado. Seu carrinho está vazio. Quer pedir outra coisa?",preserveQuestion:true,rule:"deterministic_cart_item_removal",fallback:false,provider:null,modelUsed:false};
  try{const labels=removed.map(item=>catalogItem(state,item).name);const ack="Retirei "+labels.join(" e ")+" do pedido.";const result=finishSelection(state,next,ack);if(result.cart.phase==="review")result.reply=ack+"\n\n"+result.reply;return {...result,preserveQuestion:true,rule:"deterministic_cart_item_removal",fallback:false,provider:null,modelUsed:false};}catch{return null;}
 }
+const TURN_BUDGET=Symbol("pizza_flow_turn_budget");
 export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
+ if(settings.turn_budget&&!settings[TURN_BUDGET]){
+  const budget=createTurnBudget(settings.turn_budget);
+  const result=await cartTurnAi(state,stored,text,{...settings,[TURN_BUDGET]:true},env,budget.wrap(fetcher));
+  return {...result,turnBudget:budget.snapshot()};
+ }
  const policy=aiPolicy(settings);
  const currentCart=stored&&Array.isArray(stored.items)?{...empty(),...JSON.parse(JSON.stringify(stored))}:empty();
  const noDrink=explicitNoDrink(text);
@@ -3249,9 +3255,16 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
  if(onsitePaymentDeclined&&settings.storeOpen!==false){
   try{
    const verifiedQuote=quote(state,currentCart);
-   currentCart.quote=verifiedQuote;currentCart.phase="review";currentCart.awaiting="review";currentCart.method="";currentCart.pixTiming="";
    const history=Array.isArray(settings.history)?settings.history:[];
-   const priorApproval=history.some(entry=>(entry?.role==="user"||entry?.role==="customer")&&reviewYes(entry.text||entry.content||""));
+   const normalizeReview=value=>norm(value).replace(/\*/g,"").replace(/\s+/g," ");
+   const expected=normalizeReview(render(verifiedQuote,currentCart));
+   const validReview=currentCart.phase==="review"&&currentCart.awaiting==="review"&&!!currentCart.quote&&!currentCart.method&&!missing(state,currentCart)&&sameReviewedQuote(verifiedQuote,currentCart.quote);
+   const reviewIndex=validReview?history.findLastIndex(entry=>entry?.role==="assistant"&&normalizeReview(entry.text||entry.content||"").includes(expected)):-1;
+   const subsequentCustomers=reviewIndex<0?[]:history.slice(reviewIndex+1).filter(entry=>entry?.role==="user"||entry?.role==="customer");
+   // An old yes, a different summary or intervening customer corrections are
+   // not authorization for this order. When in doubt issue a fresh review.
+   const priorApproval=subsequentCustomers.length===1&&reviewYes(subsequentCustomers[0].text||subsequentCustomers[0].content||"")&&!reviewedDescriptionConflict(state,currentCart,subsequentCustomers[0].text||subsequentCustomers[0].content||"");
+   currentCart.quote=verifiedQuote;currentCart.phase="review";currentCart.awaiting="review";currentCart.method="";currentCart.pixTiming="";
    if(priorApproval){
     currentCart.phase="confirmed";currentCart.awaiting="";currentCart.misses=0;
     return {cart:currentCart,reply:"Pedido confirmado! 🍕 Obrigado. O pagamento fica para o estabelecimento.",preserveQuestion:true,rule:"deterministic_onsite_payment_optional_confirmation",fallback:false,provider:null,modelUsed:false};

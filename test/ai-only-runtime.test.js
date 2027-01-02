@@ -168,7 +168,7 @@ test("NVIDIA outage never falls through to deterministic chatbot replies",async(
  assert.equal(calls,1);
  assert.notEqual(result.silent,true);
  assert.equal(result.fallback,true);
- assert.equal(result.rule,"ai_provider_unavailable");
+ assert.equal(result.rule,"model_retry");
  assert.match(result.reply,/pedido continua salvo/i);
 });
 

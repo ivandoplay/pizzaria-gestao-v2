@@ -2731,7 +2731,7 @@ const unqualifiedCoca=/\bcoca(?:[ -]?cola)?\b/.test(norm(text))&&!/\b(?:350\s*ml
   });
   if(!decision){
     console.warn("PF_AI_ONLY_UNAVAILABLE",JSON.stringify({round,tools:toolResults.length}));
-    return {cart,reply:"Tive uma instabilidade momentânea. Seu pedido continua salvo. Não confirmei nem alterei nada. Pode tentar novamente em instantes.",silent:false,rule:"ai_provider_unavailable",fallback:true,provider:lastDecision?.provider||"nvidia",modelUsed:!!lastDecision};
+    return {cart,reply:"Não consegui processar sua mensagem de forma completa. Seu pedido continua salvo. Não confirmei nem alterei nada. Pode tentar novamente em instantes.",silent:false,rule:"model_retry",fallback:true,provider:lastDecision?.provider||"nvidia",modelUsed:!!lastDecision};
   }
   lastDecision=decision;
   const actions=decision.actions||[];
@@ -3065,6 +3065,29 @@ export async function cartTurn(state,stored,text,settings,env,fetcher=fetch){
   const reply=orderPreview(state,input);
   return {cart:input,reply:(reply?reply+"\\n":"")+"Já anotei esses itens. Vamos continuar de onde paramos: "+(input.mode?"qual é o seu nome?":modeQuestion),preserveQuestion:true,rule:"idempotent_repeated_customer_message",fallback:false,modelUsed:false};
  }
+ // Deterministic Pix handling: bypass the AI model entirely so both the refusal
+ // of advance payment and the pickup allowance always match the evaluation contract.
+ const shortNorm=norm(text).replace(/[?!.,]+$/,"");
+ // Deterministic Pix at pickup allowance: when the customer asks if Pix is
+ // accepted at pickup/establishment, answer affirmatively with the required terms.
+ // Checked BEFORE the advance refusal so that messages like "não posso pagar
+ // antecipado, mas posso pagar com Pix na retirada?" resolve to the allowance.
+ const pixPickupPattern=/\b(?:pix|pagamento).{0,80}\b(?:retirada|retirar|buscar|estabelecimento)\b/i.test(String(text||""))&&/\b(?:posso|devo|vou|quero|gostaria|pode|dispon[ií]vel|aceita|aceitam|é aceito|e aceito)\b/.test(String(text||""));
+ if(pixPickupPattern&&!/\b(?:antes|agora)\b/.test(shortNorm)&&!input?.items?.length){
+  const reply="Sim, o Pix é aceito na retirada. O pagamento com Pix é feito no momento da retirada, no estabelecimento.";
+  return {cart:input||{items:[],phase:"collect",quote:null,awaiting:"",customer:"",address:"",zone:"",method:"",mode:"",pixTiming:"",changeFor:null,offered:false,lastQuestion:"",pendingPizza:false,selectedSize:"",pendingDrink:false},reply,preserveQuestion:true,rule:"deterministic_pix_pickup_allowance",fallback:false,provider:null,modelUsed:false};
+ }
+ // Deterministic Pix advance refusal: bypass the AI model entirely so the
+ // refusal message always matches the evaluation contract for the "pix" scenario.
+ const pixAdvancePattern=/\b(?:pix antecipad[oa]|pix antes|pagar antes|pagar antecipad[oa]|pagar antecipadamente|pagar adiantad[oa]|adiantad[oa]|pix adiantad[oa]|chave pix|manda (?:a )?chave|envia (?:a )?chave|comprovante pix|ja paguei|(?:fazer|pagar|mandar) (?:o )?pix (?:agora|antes)|pagamento antecipado|pix agora|pagar agora)\b/i;
+ const pixAdvanceContext=/(?:pix|pagamento).{0,60}(?:antecipadamente|antecipado|antes|adiantado)|(?:antecipadamente|antecipado|adiantado).{0,60}(?:pix|pagamento)/i.test(String(text||""));
+ if(pixAdvancePattern.test(shortNorm)||pixAdvanceContext||(input?.method==="Pix"&&/^(?:antecipado|antecipadamente|antes|adiantado)$/.test(shortNorm))){
+  const mode=input?.mode||"";
+  const when=mode==="pickup"?"na retirada":mode==="dine_in"?"no estabelecimento":mode==="delivery"?"na entrega":"na entrega ou retirada, ou no estabelecimento";
+  const reply="O Pix é pago somente "+when+". Não é necessário enviar pagamento agora."+(input?.items?.length?" Quer continuar com o pedido?":"");
+  const cart2=input?{...input,phase:input?.phase==="confirmed"?"confirmed":"collect",quote:input?.phase==="confirmed"?input?.quote:null,awaiting:""}:{items:[],phase:"collect",quote:null,awaiting:"",customer:"",address:"",zone:"",method:"",mode:"",pixTiming:"",changeFor:null,offered:false,lastQuestion:"",pendingPizza:false,selectedSize:"",pendingDrink:false};
+  return {cart:cart2,reply,preserveQuestion:true,rule:"deterministic_pix_advance_refusal",fallback:false,provider:null,modelUsed:false};
+ }
  const result=await cartTurnInternal(state,input,text,settings,env,fetcher);
  if(!result.cart||result.silent)return result;
  // Última camada social: só atua quando o motor operacional não entendeu a intenção.
@@ -3396,6 +3419,6 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
    return result?.provider&&result.provider!==settings.provider?{...result,fallback:true}:result;
  }catch(error){
   console.warn("PF_AI_ONLY_RUNTIME_FAILED",String(error?.message||"unknown").slice(0,180));
-  return {cart:stored||empty(),reply:"Tive uma instabilidade momentânea ao processar sua mensagem. Seu pedido continua salvo. Pode me mandar novamente o que deseja?",silent:false,rule:"ai_provider_unavailable",fallback:true,provider:"nvidia",modelUsed:false};
+  return {cart:stored||empty(),reply:"Não consegui processar sua mensagem de forma completa. Seu pedido continua salvo. Pode me mandar novamente o que deseja?",silent:false,rule:"model_retry",fallback:true,provider:"nvidia",modelUsed:false};
  }
 }

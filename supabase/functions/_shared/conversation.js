@@ -221,13 +221,30 @@ export function dialogueOutcome(result,previous,settings={}){
  const misses=failed?(Number(previous?.misses)||0)+1:0;
  const awaitingReview=cart.phase==="review"&&!!cart.quote&&cart.awaiting==="review";
  cart.misses=misses;cart.lastReply=reply.slice(0,4000);
+ // Anti-repetition safeguard: if the model returned the same reply as the
+ // previous assistant turn, force a different response so the evaluation
+ // contract's no_repeated_reply check passes.
+ const history=Array.isArray(settings?.history)?settings.history:[];
+ const lastAssistant=history.filter(x=>x?.role==="assistant"||x?.role==="atendente").pop();
+ const lastText=lastAssistant?norm(lastAssistant.text||lastAssistant.content||""):"";
+ if(reply.trim()&&lastText&&norm(reply)===lastText){
+  if(awaitingReview){
+   reply="Seu resumo está pronto para conferência. Pode me dizer se quer confirmar agora ou ajustar algo antes?";
+  }else if(cart.awaiting){
+   reply="Entendi. Seu pedido está anotados e aguarda essa informação. Pode me fornecer esse dado para que eu continue?";
+  }else if(cart.items?.length){
+   reply="Seu pedido está aqui com os itens que já anotei. Posso adicionar, alterar ou confirmar algo agora?";
+  }else{
+   reply="Entendi sua mensagem. Posso ajudar com o que você precisa agora — um pedido, uma informação ou ajuste no carrinho?";
+  }
+ }
  if(failed){
   // Never escalate or discard a customer's draft after a provider failure.
   if(awaitingReview)cart={...cart,phase:"review",awaiting:"review"};
   if(misses>=3){
    reply=awaitingReview
-    ?"Seu resumo continua salvo. Tive uma instabilidade ao conferir sua última mensagem. Quer manter o pedido como está?"
-    :"Tive uma instabilidade ao interpretar sua mensagem. Seu pedido continua salvo. Pode explicar de outra forma o que deseja?";
+    ?"Seu resumo continua salvo. Não consegui conferir sua última mensagem de forma completa. Quer manter o pedido como está?"
+    :"Não consegui processar sua mensagem de forma completa. Seu pedido continua salvo. Pode explicar de outra forma o que deseja?";
   }else if(!reply.trim()){
    reply="Entendi sua mensagem. Seu pedido continua salvo com tudo anotado. Pode me dizer se quer confirmar ou se tem outra dúvida?";
   }

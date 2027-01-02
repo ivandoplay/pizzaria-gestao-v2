@@ -3099,6 +3099,37 @@ function deterministicCartRemoval(state,cart,text){
 export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
  const policy=aiPolicy(settings);
  const currentCart=stored&&Array.isArray(stored.items)?{...empty(),...JSON.parse(JSON.stringify(stored))}:empty();
+ // Capture explicit payment FAQs combined with a pickup choice and name before
+ // the model can reopen a fulfillment slot or ask for an unnecessary payment.
+ if(currentCart.items.length&&currentCart.phase!=="confirmed"){
+  const paymentFaq=/^\s*(?:voces?\s+)?(?:aceita(?:m)?|posso pagar|tem como pagar)\s+(?:no\s+)?(pix|dinheiro|cart[aã]o)\s*\?\s*(.+)$/i.exec(String(text||""));
+  if(paymentFaq){
+   const tail=paymentFaq[2],clauses=tail.split(/[.!?;,]+/).map(x=>x.trim()).filter(Boolean);
+   const modes=[...new Set(clauses.map(fulfillmentChoice).filter(Boolean))],customer=extractCustomerName(tail);
+   if(modes.length===1&&customer){
+    const next=JSON.parse(JSON.stringify(currentCart));next.mode=modes[0];next.customer=customer;next.offered=true;next.pendingDrink=false;next.awaiting="";next.phase="collect";next.quote=null;
+    if(next.mode!=="delivery"){next.address="";next.zone="";next.changeFor=null;}
+    try{
+     const answer="Sim, aceitamos "+({pix:"Pix",dinheiro:"dinheiro",cartao:"cartão"})[norm(paymentFaq[1])]+". Na retirada, o pagamento é feito no estabelecimento.";
+     return {...finishSelection(state,next,answer),preserveQuestion:true,rule:"deterministic_payment_faq_checkout",fallback:false,provider:null,modelUsed:false};
+    }catch{}
+   }
+  }
+  // Capture a fully specified delivery address even when the house number is
+  // written after the neighborhood ("Rua X, Centro, número 25").
+  const addressText=String(text||"");
+  const addressMatch=/(?:\b(?:o\s+)?endere[cç]o(?:\s+de\s+entrega)?\s*(?:e|é|:)\s*|\bentrega\s+(?:na|em|para)\s*)((?:rua|r\.|avenida|av\.|travessa|alameda|estrada|rodovia|praca)\s+[^,.;!?]+)(?:,\s*([^,.;!?]+))?(?:,\s*(?:n[uú]mero|numero|n[º°.]|#)\s*(\d+[a-z]?))?/i.exec(addressText);
+  const addressCustomer=extractCustomerName(addressText);
+  const addressPayment=/\b(?:vou pagar|pagarei|pagamento|pagar)\s+(?:(?:no|na|com|via)\s+)?(pix|dinheiro|cart[aã]o)\b/i.exec(norm(addressText));
+  if(addressMatch&&addressCustomer&&addressPayment){
+   const zone=state.zones.find(z=>norm(z.name)===norm(addressMatch[2]||"")||norm(addressText).includes(norm(z.name)));
+   const street=addressMatch[1].trim(),address=addressMatch[3]?street+", "+addressMatch[3]:street;
+   if(zone&&address){
+    const next=JSON.parse(JSON.stringify(currentCart));next.mode="delivery";next.address=address;next.zone=zone.name;next.customer=addressCustomer;next.method=({pix:"Pix",dinheiro:"Dinheiro",cartao:"Cartão"})[addressPayment[1]];next.pixTiming=next.method==="Pix"?"delivery":"";next.offered=true;next.pendingDrink=false;next.awaiting="";next.phase="collect";next.quote=null;
+    try{return {...finishSelection(state,next),preserveQuestion:true,rule:"deterministic_address_checkout_recovery",fallback:false,provider:null,modelUsed:false};}catch{}
+   }
+  }
+ }
  if(currentCart.pendingPizza&&currentCart.items.some(item=>state.products.find(product=>product.id===item.product)?.category==="Pizza"&&item.size&&item.flavors?.length)){currentCart.pendingPizza=false;currentCart.selectedSize="";}
  const directReplacement=directFlavorReplacement(state,currentCart,text);if(directReplacement)return directReplacement;
  // A customer may explicitly decline to choose a payment method for an onsite

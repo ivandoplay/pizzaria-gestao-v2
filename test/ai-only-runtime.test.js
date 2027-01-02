@@ -953,3 +953,52 @@ test("repeated catalog inquiry gets a contextual response instead of repeating t
  assert.match(result.reply,/mostrei as opções/i);
  assert.doesNotMatch(result.reply,/Calabresa — R\$/i);
 });
+
+
+test("combined Pix FAQ and pickup details are captured without asking the fulfillment again",async()=>{
+ const state=seed();
+ const stored={items:[{lineId:"i1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"",address:"",zone:"",method:"",mode:"",phase:"collect",awaiting:"mode",offered:true};
+ const result=await cartTurn(state,stored,"Aceita Pix? Quero retirar na loja, nome Ana Teste.",settings,env,async()=>{throw Error("combined payment FAQ and checkout should be local")});
+ assert.equal(result.cart.mode,"pickup");
+ assert.equal(result.cart.customer,"Ana Teste");
+ assert.equal(result.cart.phase,"review");
+ assert.equal(result.cart.quote.fee,0);
+ assert.match(result.reply,/aceitamos Pix/i);
+ assert.match(result.reply,/Retirada no balcão/i);
+});
+
+test("address, neighborhood and separate house number survive repeated checkout messages",async()=>{
+ const state=seed();
+ const message="O endereço é Rua das Flores, Centro, número 25. Meu nome é Ana Teste. Vou pagar Pix na entrega.";
+ const stored={items:[{lineId:"i1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"",address:"",zone:"",method:"",mode:"",phase:"collect",awaiting:"mode",offered:true};
+ const result=await cartTurn(state,stored,message,{...settings,history:[{role:"user",text:message}]},env,async()=>{throw Error("repeated checkout details must be parsed locally")});
+ assert.equal(result.cart.mode,"delivery");
+ assert.equal(result.cart.address,"Rua das Flores, 25");
+ assert.equal(result.cart.zone,"Centro");
+ assert.equal(result.cart.customer,"Ana Teste");
+ assert.equal(result.cart.method,"Pix");
+ assert.equal(result.cart.phase,"review");
+});
+
+test("a requested size correction updates the existing pizza during review",async()=>{
+ const state=seed();
+ const stored={items:[{lineId:"i1",product:1,qty:1,size:"M",flavors:[1],extras:[],note:""}],customer:"Ana Teste",address:"",zone:"",method:"",mode:"pickup",phase:"review",awaiting:"review",offered:true,quote:{lines:[{qty:1,name:"Calabresa · Média",price:4000}],subtotal:4000,fee:0,total:4000}};
+ const result=await cartTurn(state,stored,"Não, quero confirmar a grande de calabresa, não a média.",settings,env,async()=>{throw Error("review size correction must be local")});
+ assert.equal(result.rule,"deterministic_review_size_correction");
+ assert.equal(result.cart.items.length,1);
+ assert.equal(result.cart.items[0].size,"G");
+ assert.equal(result.cart.phase,"review");
+ assert.equal(result.cart.quote.total,4800);
+ assert.match(result.reply,/Calabresa · Grande/);
+});
+
+test("repeated catalog question stays concise even while a cart is active",async()=>{
+ const state=seed();
+ const query="Quais sabores tem meio a meio? E quantos pedaços tem a grande?";
+ const stored={items:[{lineId:"i1",product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"Ana Teste",address:"",zone:"",method:"",mode:"",phase:"collect",awaiting:"mode",offered:true};
+ const history=[{role:"user",text:query},{role:"assistant",text:"*Sabores de pizza — Grande*\\n• Calabresa — R$ 48,00\\nQual sabor você prefere?"}];
+ const result=await cartTurn(state,stored,query,{...settings,history},env,async()=>{throw Error("repeated catalog inquiry must be local")});
+ assert.equal(result.rule,"deterministic_catalog_repeat");
+ assert.match(result.reply,/Já mostrei/i);
+ assert.doesNotMatch(result.reply,/Calabresa — R\\$/i);
+});

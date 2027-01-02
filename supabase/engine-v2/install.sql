@@ -91,4 +91,19 @@ begin
 end $$;
 revoke all on function public.pf_engine_lab_claim(uuid,uuid,text,integer),public.pf_engine_lab_checkpoint(uuid,uuid,text,integer,uuid,jsonb,boolean) from public,anon,authenticated;
 grant execute on function public.pf_engine_lab_claim(uuid,uuid,text,integer),public.pf_engine_lab_checkpoint(uuid,uuid,text,integer,uuid,jsonb,boolean) to service_role;
+-- Save the generated customer message before calling the attendant, without
+-- releasing the current lease or advancing the turn.
+create function public.pf_engine_lab_stage(p_run uuid,p_actor uuid,p_scenario text,p_turn integer,p_lease uuid,p_session jsonb)
+returns jsonb language plpgsql security invoker set search_path='' as $
+declare n integer;
+begin
+ if not exists(select 1 from public.pf_test_runs where id=p_run and created_by=p_actor and status='running') then raise exception 'Invalid run';end if;
+ if p_session is null or jsonb_typeof(p_session->'pendingCustomer') is distinct from 'object' then raise exception 'Invalid pending message';end if;
+ update private.pf_engine_lab_turn set checkpoint=p_session,updated_at=clock_timestamp()
+ where run_id=p_run and scenario_id=p_scenario and next_turn=p_turn and lease=p_lease and lease_until>clock_timestamp();
+ get diagnostics n=row_count;
+ return jsonb_build_object('status',case when n=1 then 'saved' else 'stale' end);
+end $;
+revoke all on function public.pf_engine_lab_stage(uuid,uuid,text,integer,uuid,jsonb) from public,anon,authenticated;
+grant execute on function public.pf_engine_lab_stage(uuid,uuid,text,integer,uuid,jsonb) to service_role;
 commit;

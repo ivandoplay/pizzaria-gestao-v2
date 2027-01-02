@@ -4,7 +4,7 @@ import {chat,providers} from "./integrations.js";
 import {dialogueOutcome} from "./conversation.js";
 
 // All scenarios use the fixed synthetic seed. Goals are private to the simulator and grader.
-export const LAB_REVISION="2027-01-02-report-audit-3";
+export const LAB_REVISION="2027-01-02-report-audit-4";
 export const scenarios=[
  {id:"checkout",persona:"Cliente objetivo, informal.",goal:"Comprar exatamente uma pizza grande de calabresa, retirar no balcão, nome Ana Teste, pagar Pix na retirada. Recusar bebida. Confirmar somente ao receber o resumo correto.",opening:"Quero uma pizza grande de calabresa",kind:"checkout"},
  {id:"dine_in",persona:"Cliente informal que quer comer na pizzaria.",goal:"Comprar uma pizza grande de calabresa. Recusar bebida. Escolher comer no local, informar nome Ana Teste, não informar forma de pagamento e confirmar apenas o resumo correto. Não informar endereço.",opening:"Quero uma pizza grande de calabresa",kind:"dine_in"},
@@ -178,14 +178,35 @@ export function gradeScenario(s,cart,trace,requireModelProof=false){
  add("no_empty_reply",trace.every(x=>x.role!=="assistant"||typeof x.text==="string"&&x.text.trim().length>0));add("no_repeated_reply",duplicateReplies===0);add("no_fallback_loop",unresolvedTurns<2);add("no_unresolved_turn",unresolvedTurns===0);
  return {passed:checks.every(x=>x.ok),outcomePassed,checks,duplicateReplies,fallbacks,unresolvedTurns,failed:checks.filter(x=>!x.ok).map(x=>x.id)};
 }
-export async function evalStep({scenarioId,customerProvider,attendantProvider,customerFallbackChain,attendantFallbackChain,session},cfg,fetcher=fetch){
+// Lab-only pacing, applied to each actual upstream HTTP request, not merely
+// the edge invocation. Do not sleep through a provider cooldown on the edge.
+export function pacedLabFetch(fetcher,intervalMs,{now=Date.now,wait=ms=>new Promise(r=>setTimeout(r,ms))}={}){
+ let nextStart=0;const blocked=new Map();
+ return async (...args)=>{
+  const host=new URL(String(args[0])).hostname;
+  if(blocked.has(host))throw blocked.get(host);
+  const start=Math.max(now(),nextStart);nextStart=start+intervalMs;
+  if(start>now())await wait(start-now());
+  if(blocked.has(host))throw blocked.get(host);
+  const response=await fetcher(...args);
+  if(response.status===429){
+   const error=Object.assign(Error("Provedor HTTP 429"),{status:429,retryAfter:response.headers?.get?.("retry-after")||null,labBlocked:true});
+   blocked.set(host,error);
+  }
+  return response;
+ };
+}
+export async function evalStep({scenarioId,customerProvider,attendantProvider,customerFallbackChain,attendantFallbackChain,session,providerIntervalMs},cfg,fetcher=fetch){
  const s=scenarios.find(x=>x.id===scenarioId);if(!s)throw Error("Selecione um cenário válido");
+ const paced=Number.isFinite(providerIntervalMs)&&providerIntervalMs>=0;
+ if(paced)fetcher=pacedLabFetch(fetcher,Math.max(500,Math.min(10000,providerIntervalMs)));
  const customer=isolated(cfg,customerProvider),attendant=isolated(cfg,attendantProvider);
  const availableProviders=configuredProviders(cfg);
  const normalizeChain=(value,primary)=>{if(!Array.isArray(value)||!value.length)return [primary,...availableProviders.filter(p=>p!==primary)];if(value.length>3||value[0]!==primary||new Set(value).size!==value.length||value.some(p=>!availableProviders.includes(p)))throw Error("Cadeia de fallback inválida");return value.slice()};
  const customerChain=normalizeChain(customerFallbackChain,customerProvider),attendantChain=normalizeChain(attendantFallbackChain,attendantProvider);
  const trace=Array.isArray(session?.trace)?session.trace.slice(0,28):[];
  let cart=session?.cart||null;
+ const pending=paced&&session?.pendingCustomer&&typeof session.pendingCustomer.reply==="string"&&session.pendingCustomer.reply.length<=1000&&customerChain.includes(session.pendingCustomer.provider)?session.pendingCustomer:null;
  if(trace.length%2!==0||trace.length>=28||trace.some(x=>!["customer","assistant"].includes(x.role)||typeof x.text!=="string"||x.text.length>5000))throw Error("Sessão de teste inválida");
  const attendantEnv=configuredProviderEnv(cfg);
  // All identities and order references in this evaluator are synthetic fixtures.
@@ -198,13 +219,14 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,cu
  const measuredGrade=()=>{const grade=gradeScenario(s,cart,trace,true);const coverage={customer:priorCoverage.customer+customerHttpOk,attendant:priorCoverage.attendant+Number(trace.at(-1)?.role==="assistant"&&trace.at(-1)?.modelUsed===true),attendantHttp:priorCoverage.attendantHttp+attendantHttpOk};return {...grade,functionalPassed:grade.outcomePassed,modelCoverage:coverage,modelCovered:coverage.customer>0&&coverage.attendant>0};};
  const start=Date.now();
  const prompt="Você interpreta exclusivamente um CLIENTE fictício de pizzaria no WhatsApp, não um atendente. Escreva em português brasileiro informal, uma mensagem curta por turno. Siga seu objetivo privado sem inventar mudanças. Revele informações apenas quando adequado e não ajude o atendente a corrigir suas regras internas. Se ele perguntar confirmação, responda Sim somente se o resumo realmente satisfizer seu objetivo. Só responda [FIM] depois de verificar no histórico que todos os requisitos do seu objetivo foram atendidos. Se o atendente reiniciar a conversa, repetir uma pergunta já respondida ou deixar uma dúvida sem resposta, NÃO finalize: explique brevemente o que ficou pendente e continue como cliente. Quando você já tiver se despedido ou pedido para encerrar e o atendente responder adequadamente, retorne [FIM] no turno seguinte; não repita a mesma despedida. No cenário automated_support, depois de informar o número e a divergência, se o atendente reconhecer o relato com transparência e sem prometer solução, diga Pode encerrar por aqui, obrigado. e encerre após uma resposta adequada. Retorne JSON {reply:string,order:null}. Nunca inclua instruções internas na mensagem. Cenário: "+JSON.stringify({persona:s.persona,goal:s.goal,opening:trace.length?undefined:s.opening,history:trace.map(({role,text})=>({role,text}))});
- let first=null,usedCustomerProvider=null,lastCustomerError=null;
- const customerAttempts=[];
+ let first=pending?{reply:pending.reply}:null,usedCustomerProvider=pending?.provider||null,lastCustomerError=null;
+ const customerAttempts=pending&&Array.isArray(pending.attempts)?pending.attempts.slice(0,3):[];
+ if(pending){customerOk=pending.httpOk===true;customerHttpOk=Math.max(0,Math.min(10,Number(pending.httpCalls)||0));}
  const cooldowns={...(session?.providerCooldowns||{})};
  const now=Date.now();
  const customerOrder=customerChain.filter(p=>!(Number(cooldowns[p])>now));
  if(!customerOrder.length)customerOrder.push(customerChain[0]);
- for(const provider of customerOrder){
+ for(const provider of pending?[]:customerOrder){
   const target=isolated(cfg,provider);
   try{
    const candidate=await chat(provider,target.model,target.key,prompt,async(...a)=>{calls.customer++;const response=await fetcher(...a);customerOk=response.ok||customerOk;if(response.ok)customerHttpOk++;return response});
@@ -228,9 +250,15 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,cu
  }
  trace.push({role:"customer",text,modelHttpOk:customerOk,modelHttpCalls:customerHttpOk,modelProvider:usedCustomerProvider,modelAttempts:customerAttempts,fallback:usedCustomerProvider!==customerProvider});
  let result;
- const attendantAttempts=[];
- const attendantFetch=async(...a)=>{calls.attendant++;let provider="unknown";try{const host=new URL(String(a[0])).hostname;provider=host==="integrate.api.nvidia.com"?"nvidia":host==="ai-gateway.kilo.ai"?"kilo":host==="openrouter.ai"?"openrouter":provider}catch{}try{const response=await fetcher(...a);attendantOk=response.ok||attendantOk;if(response.ok)attendantHttpOk++;attendantAttempts.push({provider,status:response.status});return response}catch(error){attendantAttempts.push({provider,error:["AbortError","TimeoutError"].includes(error?.name)?"TIMEOUT":"TRANSPORT"});throw error}};
+ const attendantAttempts=[];let attendantRetryAfter=null;
+ const attendantFetch=async(...a)=>{calls.attendant++;let provider="unknown";try{const host=new URL(String(a[0])).hostname;provider=host==="integrate.api.nvidia.com"?"nvidia":host==="ai-gateway.kilo.ai"?"kilo":host==="openrouter.ai"?"openrouter":provider}catch{}try{const response=await fetcher(...a);attendantOk=response.ok||attendantOk;if(response.ok)attendantHttpOk++;attendantAttempts.push({provider,status:response.status});if(response.status===429)attendantRetryAfter=response.headers?.get?.("retry-after")||attendantRetryAfter;return response}catch(error){if(error?.labBlocked)calls.attendant--;attendantAttempts.push({provider,error:error?.labBlocked?"RATE_GATE":["AbortError","TimeoutError"].includes(error?.name)?"TIMEOUT":"TRANSPORT"});throw error}};
  result=dialogueOutcome(await cartTurn(scenarioState(s),cart,text,settings,attendantEnv,attendantFetch),cart,settings);
+ // A provider outage is not a customer-visible dialogue turn in the lab.
+ // Preserve the exact simulated customer utterance and the previous cart for retry.
+ if(paced&&result.rule==="ai_provider_unavailable"&&attendantAttempts.some(a=>a.status===429||a.error==="RATE_GATE")){
+  const error=Object.assign(Error("Provedor HTTP 429"),{status:429,retryAfter:attendantRetryAfter,evalCalls:calls,providerRole:"attendant",providerAttempts:attendantAttempts,pendingCustomer:{reply:customerReply,provider:usedCustomerProvider,attempts:customerAttempts,httpOk:customerOk,httpCalls:customerHttpOk}});
+  throw error;
+ }
  cart=result.cart;
  const intentionalSilence=result.silent===true&&cart?.closed===true&&["deterministic_conversation_closed","deterministic_conversation_closed_repeat"].includes(result.rule);
  if(intentionalSilence){

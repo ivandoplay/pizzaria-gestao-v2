@@ -1029,3 +1029,15 @@ test("a clear affirmative pizza order with pickup and name is captured locally",
  assert.equal(result.cart.customer,"Ana Teste");
  assert.equal(result.cart.phase,"review");
 });
+
+test("live audit: offered beverage price and compound delivery checkout are captured in one turn",async()=>{
+ const state=seed();state.products.find(p=>p.id===10).price=1800;
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1,4],extras:[],note:""}],pendingDrink:true,offered:true,phase:"collect",awaiting:"drink"};
+ const result=await cartTurn(state,stored,"Vou querer a Coca-Cola de 18 reais, por favor. Entrega na Rua das Flores 25, Centro, nome Jefferson Teste, e pode ser Pix na entrega.",settings,env,async()=>{throw Error("unexpected network")});
+ assert.equal(result.cart.items.length,2,result.reply);assert.equal(result.cart.items[1].product,10);assert.equal(result.cart.method,"Pix");assert.equal(result.cart.pixTiming,"delivery");assert.equal(result.cart.customer,"Jefferson Teste");assert.equal(result.cart.phase,"review");assert.equal(result.cart.quote.total,8060);
+});
+test("live audit: explicit onsite affirmation with deferred payment confirms reviewed order",async()=>{
+ const state=seed();const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"Ana Teste",mode:"pickup",phase:"review",awaiting:"review",offered:true,quote:{total:4800,subtotal:4800,fee:0}};
+ const result=await cartTurn(state,stored,"Sim, pago no estabelecimento.",settings,env,async()=>{throw Error("unexpected network")});
+ assert.equal(result.cart.phase,"confirmed");
+});

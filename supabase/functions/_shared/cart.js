@@ -3235,7 +3235,7 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
    if(requestedMode==="delivery"&&deliveryStreet&&deliveryZone){next.address=deliveryStreet;next.zone=deliveryZone.name;}
    if(items.length>1||requestedMode){
     const compound=compoundCheckout(state,next,rawInitial);
-    if(compound)return {...compound,rule:"deterministic_explicit_compound_order",fallback:false,provider:null,modelUsed:false};
+    if(compound)return {...compound,rule:items.length>1?"deterministic_explicit_compound_order":"deterministic_explicit_pizza_capture",fallback:false,provider:null,modelUsed:false};
    }
    return {...finishSelection(state,next,"Anotei "+items.map(item=>catalogItem(state,item).name).join(" e ")+"."),
     rule:items.length>1?"deterministic_explicit_compound_order":"deterministic_explicit_pizza_capture",fallback:false,provider:null,modelUsed:false};

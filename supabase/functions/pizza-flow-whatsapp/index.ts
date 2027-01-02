@@ -1,5 +1,6 @@
 import {configuration,serviceEvent,catalog,equalSecret,json,parse,rpc} from "../_shared/common.js";
 import {seed} from "../_shared/core.js";
+import {gatewayFetch} from "../_shared/engine-gateway.js";
 import {cartTurnAi as cartTurn} from "../_shared/cart.js";
 import {resolveChoice} from "../_shared/choices.js";
 import {normalizeEvent,transcribe,isOpen,closedReply,whatsappText,sendWhatsAppText,wantsMenuImage,sendMenuImage} from "../_shared/integrations.js";
@@ -35,7 +36,7 @@ async function drain(cfg,jid){
    status=await process(ev,await configuration());
   }catch{console.warn("PF_BATCH_UNCERTAIN")}
   await queue("complete",{batch:b.batch,result:status});statuses.push(status);
-  if(status==="busy")break;
+  if(status==="busy"||status==="deferred")break;
  }
   return statuses;
 }
@@ -53,10 +54,22 @@ async function process(ev,cfg){
     if(ev.audio){try{text=await transcribe(ev,cfg)}catch{text="";reply="Não consegui compreender esse áudio. Pode escrever sua mensagem?"}}
     if(!reply&&text.trim()){
      const db=await catalog(),state={...seed(),products:db.products.map(p=>({...p,min:p.min_stock,prices:p.size_prices})),pizzaSizes:db.sizes.map(z=>({...z,maxFlavors:z.max_flavors})),zones:db.zones};
-     const settings={...cfg.settings,agent_ops:true,storeOpen:!closed,history:init.history||[],customerMemory:init.memory||null,instructions:String(cfg.settings.instructions||"")+(cfg.settings.test_mode?"\nMODO DE HOMOLOGAÇÃO: apenas simule o atendimento. Não confirme compra, pagamento ou entrega.":"\nATENDIMENTO REAL: Pix somente na entrega ou no estabelecimento. Pergunte forma de pagamento somente para entrega. Não solicite chave, comprovante ou pagamento antecipado. Confirmação e registro são exclusivos do servidor.")};
+     const engineV2=Deno.env.get("PF_ENGINE_V2_LIVE")==="true";
+     let deferMs=0;
+     const engineFetch=engineV2?gatewayFetch(rpc,fetch,{scope:"live",intervalMs:1000,onEvent:(entry:any)=>{
+      if(entry.status==="deferred"||entry.status===429||entry.status===0||Number(entry.status)>=500)deferMs=Math.max(deferMs,Number(entry.retryMs)||2000);
+      console.log("PF_ENGINE_GATE",JSON.stringify(entry));
+     }}):fetch;
+     const settings={...cfg.settings,...(engineV2?{engine_v2:true,turn_budget:{maxCalls:6,maxMs:55000}}:{}),agent_ops:true,storeOpen:!closed,history:init.history||[],customerMemory:init.memory||null,instructions:String(cfg.settings.instructions||"")+(cfg.settings.test_mode?"\nMODO DE HOMOLOGAÇÃO: apenas simule o atendimento. Não confirme compra, pagamento ou entrega.":"\nATENDIMENTO REAL: Pix somente na entrega ou no estabelecimento. Pergunte forma de pagamento somente para entrega. Não solicite chave, comprovante ou pagamento antecipado. Confirmação e registro são exclusivos do servidor.")};
      if(!reply){
       stage="generation";
-       const started=Date.now(),result=dialogueOutcome(await cartTurn(state,init.cart,text,settings,cfg),init.cart,settings);cart=result.cart;reply=result.reply;if(result.silent){await serviceEvent("finish",{...args,text,reply:"",test_mode:!!cfg.settings.test_mode,cart});return "silent"}if(result.sendMenuImage){const media=cfg.settings.menu_media_available?await rpc("pf_menu_media_get"):null;stage="media_send";if(media&&await trySendMenuImage(cfg,number,media,ev.jid,before)){/* The NVIDIA-authored reply is preserved. */}else{const fallback=await cartTurn(state,cart,"cardápio completo",{...settings,menu_media_available:false},cfg);cart=fallback.cart;reply=fallback.reply||"";}}generationFallback=!!result.fallback||generationFallback;console.log("PF_DIALOGUE_DECISION",JSON.stringify({thread:init.id,rule:result.rule||"existing_engine",before:init.cart?.phase||"new",after:cart?.phase||"none",providerConfigured:settings.provider,fallback:generationFallback,durationMs:Date.now()-started}));
+       const started=Date.now(),result=dialogueOutcome(await cartTurn(state,init.cart,text,settings,cfg,engineFetch),init.cart,settings);
+       // Only defer before sending any reply/media or committing an order.
+       if(engineV2&&result.rule==="ai_provider_unavailable"&&deferMs>0){
+        const deferred=await rpc("pf_engine_live_defer",{p_id:init.id,p_event:ev.id,p_retry_ms:Math.min(86400000,Math.ceil(deferMs))});
+        if(deferred?.status==="deferred")return "deferred";
+       }
+       cart=result.cart;reply=result.reply;if(result.silent){await serviceEvent("finish",{...args,text,reply:"",test_mode:!!cfg.settings.test_mode,cart});return "silent"}if(result.sendMenuImage){const media=cfg.settings.menu_media_available?await rpc("pf_menu_media_get"):null;stage="media_send";if(media&&await trySendMenuImage(cfg,number,media,ev.jid,before)){/* The NVIDIA-authored reply is preserved. */}else{const fallback=await cartTurn(state,cart,"cardápio completo",{...settings,menu_media_available:false},cfg,engineFetch);cart=fallback.cart;reply=fallback.reply||"";}}generationFallback=!!result.fallback||generationFallback;console.log("PF_DIALOGUE_DECISION",JSON.stringify({thread:init.id,rule:result.rule||"existing_engine",before:init.cart?.phase||"new",after:cart?.phase||"none",providerConfigured:settings.provider,fallback:generationFallback,durationMs:Date.now()-started}));
        // Atendimento exclusivamente conversacional: nenhuma opção numerada ou botão.
        if(cart)cart={...cart,choice:null};
        if(!cfg.settings.test_mode&&cart?.phase==="confirmed"){

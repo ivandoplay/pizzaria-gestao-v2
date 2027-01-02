@@ -26,7 +26,7 @@ jobs:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           set -euo pipefail
-          for sql in test/sql/engine-v2-baseline.sql supabase/engine-v2/install.sql supabase/engine-v2/live-integration.sql test/sql/engine-v2-contracts.sql; do
+          for sql in test/sql/engine-v2-baseline.sql supabase/engine-v2/install.sql supabase/engine-v2/adaptive-recovery.sql supabase/engine-v2/live-integration.sql test/sql/engine-v2-contracts.sql; do
             echo "Validating $sql"
             docker exec -i "$POSTGRES_CONTAINER" psql -X -U postgres -d pizza_flow -v ON_ERROR_STOP=1 < "$sql"
           done

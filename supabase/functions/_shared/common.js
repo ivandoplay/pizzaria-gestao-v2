@@ -13,6 +13,18 @@ export const rpc=(name,body={})=>call("/rest/v1/rpc/"+name,{body});
 export const select=(table,query)=>call("/rest/v1/"+table+"?"+query,{method:"GET"});
 export const insert=(table,body)=>call("/rest/v1/"+table,{body,prefer:"return=minimal"});
 export async function authenticate(req){const value=req.headers.get("authorization")||"";if(!value.startsWith("Bearer ")||value.length>10000)throw Object.assign(Error("Sessão inválida"),{status:401});const token=value.slice(7);const user=await call("/auth/v1/user",{token,apikey:ANON,method:"GET"});const snapshot=await call("/rest/v1/rpc/pf_snapshot",{token,apikey:ANON,body:{}});if(!user?.id||snapshot?.actor?.id!==user.id||snapshot.actor.role!=="admin"||!snapshot.actor.active)throw Object.assign(Error("Acesso administrativo necessário"),{status:403});return snapshot.actor;}
+// Lab authorization needs the same active administrator check as authenticate(),
+// not the entire sales, stock and order snapshot. Never trust user_metadata.
+export async function authenticateLabAdmin(req,request=call){
+ const value=req.headers.get("authorization")||"";
+ if(!value.startsWith("Bearer ")||value.length>10000)throw Object.assign(Error("Sessão inválida"),{status:401});
+ const user=await request("/auth/v1/user",{token:value.slice(7),apikey:ANON,method:"GET"});
+ if(typeof user?.id!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(user.id))throw Object.assign(Error("Sessão inválida"),{status:401});
+ const rows=await request("/rest/v1/pf_profiles?select=id,role,active&id=eq."+encodeURIComponent(user.id)+"&limit=1",{method:"GET"});
+ const actor=Array.isArray(rows)&&rows.length===1?rows[0]:null;
+ if(actor?.id!==user.id||actor.role!=="admin"||actor.active!==true)throw Object.assign(Error("Acesso administrativo necessário"),{status:403});
+ return actor;
+}
 const LOGIN_DOMAIN="login.pizzaflow.example.com";
 export function usernameEmail(value){const login=String(value??"").trim().toLowerCase();if(!/^[a-z0-9][a-z0-9._-]{2,31}$/.test(login)||login.endsWith(".")||login.includes(".."))throw Error("Usuário inválido: use de 3 a 32 caracteres, letras, números, ponto, hífen ou sublinhado.");return login+"@"+LOGIN_DOMAIN}
 export async function createUser(actor,data){

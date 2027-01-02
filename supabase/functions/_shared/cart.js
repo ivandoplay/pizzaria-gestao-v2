@@ -3147,6 +3147,28 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
  const policy=aiPolicy(settings);
  const currentCart=stored&&Array.isArray(stored.items)?{...empty(),...JSON.parse(JSON.stringify(stored))}:empty();
  const faqText=String(text||"");
+ // Record a clearly stated fulfillment preference even before the first item.
+ if(!currentCart.items.length&&!currentCart.closed&&!currentCart.support?.active&&currentCart.phase!=="confirmed"){
+  const clauses=faqText.replace(/^\s*(?:oi|ol[aá]|opa)[,! ]+/i,"").split(/[.!?;,]+/).map(x=>x.trim()).filter(Boolean);
+  const modes=clauses.map(fulfillmentChoice).filter(Boolean);
+  const declines=clauses.filter(x=>/^(?:nao quero bebidas?|sem bebidas?|dispenso bebidas?|nao obrigad[oa])$/.test(norm(x)));
+  if(clauses.length===2&&modes.length===1&&declines.length===1&&!faqText.includes("?")){
+   applyMode(currentCart,modes[0]);currentCart.offered=true;currentCart.awaiting="items";
+   return {cart:currentCart,reply:"Certo, "+(currentCart.mode==="pickup"?"retirada no balcão":currentCart.mode==="dine_in"?"consumo no local":"entrega")+", sem bebida. O que você gostaria de pedir?",preserveQuestion:true,rule:"deterministic_preorder_fulfillment",fallback:false,provider:null,modelUsed:false};
+  }
+ }
+ // Preserve a fully specified purchase when followed by a factual hours question.
+ const hoursSide=/[.!;]\s*((?:(?:antes de escolher a modalidade|antes disso)[, ]+)?(?:voc[eê] pode me dizer|qual (?:e|é)|quais (?:sao|são)|me informa|me diz)\s+(?:o |os )?hor[aá]rios?(?: de funcionamento)?\s*\?)\s*$/i.exec(faqText);
+ if(hoursSide&&currentCart.phase!=="confirmed"&&!currentCart.closed){
+  const prefix=faqText.slice(0,hoursSide.index).trim().replace(/[.!;,]+$/,"").trim();
+  const stripped=prefix.replace(/^\s*(?:oi|ol[aá]|opa)(?:[,! ]+tudo bem)?[?!,. ]*/i,"");
+  const parsed=pizzaRequest(state,stripped);
+  const answer=groundedInformation(state,hoursSide[1],settings);
+  if(!currentCart.items.length&&parsed?.item?.size&&answer&&/\b(?:quero|queria|gostaria|vou querer)\b/.test(norm(stripped))){
+   const next={...currentCart,items:[parsed.item],phase:"collect",quote:null};
+   try{const line=catalogItem(state,parsed.item);const result=finishSelection(state,next,"Anotei "+line.name+" — "+br(line.price)+".");return {...result,reply:answer+"\n\n"+result.reply,preserveQuestion:true,rule:"deterministic_hours_and_purchase",fallback:false,provider:null,modelUsed:false};}catch{}
+  }
+ }
  const paymentSide=/(?:^|[.!;,]\s*)(?:(?:antes|antes disso)[, ]+)?(?:voc[eê]s\s+)?aceitam?\s+(pix|dinheiro|cart[aã]o)\s*\?\s*$/i.exec(faqText);
  if(paymentSide&&currentCart.phase!=="confirmed"&&!currentCart.closed){
   const prefix=faqText.slice(0,paymentSide.index).trim().replace(/[.!;,]+$/,"").trim();
@@ -3266,7 +3288,7 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
  // This is order parsing, not a conversational fallback: social turns still require AI.
  const rawInitial=String(text||"");
  if(!currentCart.items.length&&currentCart.phase!=="confirmed"&&!rawInitial.includes("?")){
-  const requestedMode=/\b(?:comer|consumir|consumo) (?:no local|aqui|na pizzaria|no estabelecimento)\b/i.test(norm(rawInitial))?"dine_in":/\b(?:retirada|retirar|retiro|buscar|pegar|balcao|balc[aã]o)\b/i.test(norm(rawInitial))?"pickup":/\b(?:entrega|entregar|delivery)\b/i.test(norm(rawInitial))?"delivery":null;
+  const requestedMode=/\b(?:comer|consumir|consumo) (?:no local|aqui|na pizzaria|no estabelecimento)\b/i.test(norm(rawInitial))?"dine_in":/\b(?:retirada|retirar|retiro|buscar|pegar|balcao|balc[aã]o)\b/i.test(norm(rawInitial))?"pickup":/\b(?:entrega|entregar|delivery)\b/i.test(norm(rawInitial))?"delivery":currentCart.mode||null;
   const pizzaClause=rawInitial.replace(/^\s*(?:oi|ol[aá]|opa|bom dia|boa tarde|boa noite)(?:[,! ]+tudo bem)?[?!,. ]*/i,"").replace(/^\s*(?:sim|ok|certo|beleza)[,!. ]+/i,"").split(/\s+(?:e\s+)?(?:quero|para|vou)\s+(?:comer|consumir)\b|\s+e\s+(?:uma?|dois?|duas?)\s+(?:coca(?:[- ]cola)?|guarana|guaran[aá]|refrigerante|bebida)\b/i)[0].split(/[.!?]/)[0].trim();
   const parsedPizza=pizzaRequest(state,pizzaClause.split(/\s+(?:para|pra)\s+(?:entrega|entregar|retirada|retirar)\b/i)[0]);
   const t=norm(rawInitial);

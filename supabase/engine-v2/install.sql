@@ -1,0 +1,94 @@
+-- Engine V2 installation candidate. Apply ONLY in staging after review.
+-- Existing operational tables, functions, orders and queues are not replaced.
+begin;
+create table private.pf_engine_provider_gate (
+ provider text primary key check(provider in ('nvidia','kilo','openrouter')),
+ next_at timestamptz not null default '-infinity',
+ blocked_until timestamptz not null default '-infinity',
+ strikes integer not null default 0 check(strikes between 0 and 10),
+ lease uuid, lease_until timestamptz,
+ last_status integer, updated_at timestamptz not null default now()
+);
+alter table private.pf_engine_provider_gate enable row level security;
+revoke all on private.pf_engine_provider_gate from public,anon,authenticated;
+grant select,insert,update on private.pf_engine_provider_gate to service_role;
+-- Conservative shared gate per provider/account: one upstream request at a time.
+-- Lease fencing ensures a late response cannot unlock a newer request.
+create function public.pf_engine_provider_acquire(p_provider text,p_interval_ms integer)
+returns jsonb language plpgsql security invoker set search_path='' as $$
+declare g private.pf_engine_provider_gate%rowtype; t timestamptz; deadline timestamptz; ticket uuid;
+begin
+ if p_provider not in ('nvidia','kilo','openrouter') or p_interval_ms is null or p_interval_ms not between 500 and 60000 then raise exception 'Invalid provider gate'; end if;
+ insert into private.pf_engine_provider_gate(provider) values(p_provider) on conflict do nothing;
+ select * into g from private.pf_engine_provider_gate where provider=p_provider for update;
+ t=clock_timestamp();
+ deadline=greatest(g.next_at,g.blocked_until,coalesce(g.lease_until,'-infinity'::timestamptz));
+ if deadline>t then return jsonb_build_object('status','deferred','retryMs',greatest(1,ceil(extract(epoch from deadline-t)*1000)),'reason',case when g.blocked_until>t then 'cooldown' else 'capacity' end);end if;
+ ticket=gen_random_uuid();
+ update private.pf_engine_provider_gate set lease=ticket,lease_until=t+interval '100 seconds',next_at=t+make_interval(secs=>p_interval_ms/1000.0),updated_at=t where provider=p_provider;
+ return jsonb_build_object('status','acquired','lease',ticket);
+end $$;
+create function public.pf_engine_provider_release(p_provider text,p_lease uuid,p_status integer,p_retry_ms integer)
+returns jsonb language plpgsql security invoker set search_path='' as $$
+declare g private.pf_engine_provider_gate%rowtype; t timestamptz; pause_ms integer; n integer;
+begin
+ select * into g from private.pf_engine_provider_gate where provider=p_provider for update;
+ if not found or g.lease is distinct from p_lease or p_lease is null then return jsonb_build_object('status','stale');end if;
+ t=clock_timestamp();n=g.strikes;
+ if p_status=429 then
+  n=least(10,n+1);pause_ms=greatest(coalesce(p_retry_ms,0),least(900000,60000*power(2,least(n-1,4))::integer));
+ elsif p_status between 500 and 599 or p_status=0 then
+  n=least(10,n+1);pause_ms=least(60000,2000*power(2,least(n-1,5))::integer);
+ else
+  n=0;pause_ms=0;
+ end if;
+ update private.pf_engine_provider_gate set lease=null,lease_until=null,strikes=n,last_status=p_status,blocked_until=greatest(blocked_until,t+make_interval(secs=>pause_ms/1000.0)),updated_at=t where provider=p_provider;
+ return jsonb_build_object('status','released','cooldownMs',pause_ms);
+end $$;
+revoke all on function public.pf_engine_provider_acquire(text,integer),public.pf_engine_provider_release(text,uuid,integer,integer) from public,anon,authenticated;
+grant execute on function public.pf_engine_provider_acquire(text,integer),public.pf_engine_provider_release(text,uuid,integer,integer) to service_role;
+
+create table private.pf_engine_lab_turn (
+ run_id uuid not null references public.pf_test_runs(id) on delete cascade,
+ scenario_id text not null check(scenario_id ~ '^[a-z0-9_]{1,80}$'),
+ next_turn integer not null default 0 check(next_turn between 0 and 14),
+ checkpoint jsonb, lease uuid, lease_until timestamptz,
+ updated_at timestamptz not null default now(),
+ primary key(run_id,scenario_id),
+ check(checkpoint is null or (jsonb_typeof(checkpoint)='object' and octet_length(checkpoint::text)<=262144))
+);
+alter table private.pf_engine_lab_turn enable row level security;
+revoke all on private.pf_engine_lab_turn from public,anon,authenticated;
+grant select,insert,update on private.pf_engine_lab_turn to service_role;
+grant usage on schema private to service_role;
+create function public.pf_engine_lab_claim(p_run uuid,p_actor uuid,p_scenario text,p_turn integer)
+returns jsonb language plpgsql security invoker set search_path='' as $$
+declare j private.pf_engine_lab_turn%rowtype; t timestamptz; ticket uuid;
+begin
+ if p_turn is null or p_turn not between 0 and 13 then raise exception 'Invalid turn';end if;
+ if not exists(select 1 from public.pf_test_runs where id=p_run and created_by=p_actor and status='running') then raise exception 'Invalid run';end if;
+ insert into private.pf_engine_lab_turn(run_id,scenario_id) values(p_run,p_scenario) on conflict do nothing;
+ select * into j from private.pf_engine_lab_turn where run_id=p_run and scenario_id=p_scenario for update;
+ t=clock_timestamp();
+ if j.next_turn=p_turn+1 then return jsonb_build_object('status','cached','session',j.checkpoint);end if;
+ if j.next_turn<>p_turn then return jsonb_build_object('status','conflict','nextTurn',j.next_turn);end if;
+ if j.lease_until>t then return jsonb_build_object('status','busy','retryMs',ceil(extract(epoch from j.lease_until-t)*1000));end if;
+ if coalesce((j.checkpoint->>'done')::boolean,false) then return jsonb_build_object('status','conflict','nextTurn',j.next_turn);end if;
+ ticket=gen_random_uuid();
+ update private.pf_engine_lab_turn set lease=ticket,lease_until=t+interval '150 seconds',updated_at=t where run_id=p_run and scenario_id=p_scenario;
+ return jsonb_build_object('status','acquired','lease',ticket,'session',j.checkpoint);
+end $$;
+create function public.pf_engine_lab_checkpoint(p_run uuid,p_actor uuid,p_scenario text,p_turn integer,p_lease uuid,p_session jsonb,p_complete boolean)
+returns jsonb language plpgsql security invoker set search_path='' as $$
+declare n integer;
+begin
+ if not exists(select 1 from public.pf_test_runs where id=p_run and created_by=p_actor and status='running') then raise exception 'Invalid run';end if;
+ if p_complete is null or p_session is null and p_complete then raise exception 'Invalid checkpoint';end if;
+ update private.pf_engine_lab_turn set checkpoint=coalesce(p_session,checkpoint),next_turn=next_turn+case when p_complete then 1 else 0 end,lease=null,lease_until=null,updated_at=clock_timestamp()
+ where run_id=p_run and scenario_id=p_scenario and next_turn=p_turn and lease=p_lease and lease_until>clock_timestamp();
+ get diagnostics n=row_count;
+ return jsonb_build_object('status',case when n=1 then 'saved' else 'stale' end);
+end $$;
+revoke all on function public.pf_engine_lab_claim(uuid,uuid,text,integer),public.pf_engine_lab_checkpoint(uuid,uuid,text,integer,uuid,jsonb,boolean) from public,anon,authenticated;
+grant execute on function public.pf_engine_lab_claim(uuid,uuid,text,integer),public.pf_engine_lab_checkpoint(uuid,uuid,text,integer,uuid,jsonb,boolean) to service_role;
+commit;

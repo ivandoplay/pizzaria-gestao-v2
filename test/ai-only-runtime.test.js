@@ -1092,3 +1092,24 @@ test("same total does not authorize confirmation when the reviewed item descript
  const result=await cartTurn(seed(),stored,"Sim",settings,env,async()=>{throw Error("unexpected network")});
  assert.equal(result.cart.phase,"review",result.reply);assert.match(result.reply,/Calabresa/);
 });
+
+test("live v129: removing only Coca-Cola preserves every pizza even when line IDs are absent",async()=>{
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:""},{product:6,qty:1,size:null,extras:[],note:""}],customer:"Ana Teste",mode:"pickup",phase:"review",awaiting:"review",offered:true,quote:{total:5600,subtotal:5600,fee:0}};
+ const result=await cartTurn(seed(),stored,"Quero retirar só a pizza, tira a Coca-Cola, por favor.",settings,env,async()=>{throw Error("unexpected network")});
+ assert.equal(result.cart.items.length,1,result.reply);assert.equal(result.cart.items[0].product,1);assert.equal(result.cart.customer,"Ana Teste");assert.equal(result.cart.mode,"pickup");assert.equal(result.cart.phase,"review");assert.equal(result.cart.quote.total,4800);assert.match(result.reply,/Retirei Coca-Cola/i);assert.doesNotMatch(result.reply,/gostaria de manter/i);
+});
+test("live v129: removal by explicit product without line IDs preserves unrelated items",async()=>{
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:""},{product:5,qty:1,size:"M",flavors:[5],extras:[],note:""}],customer:"Ana Teste",mode:"pickup",phase:"review",awaiting:"review",offered:true,quote:{total:10600,subtotal:10600,fee:0}};
+ const result=await cartTurn(seed(),stored,"Pode cancelar a pizza média de quatro queijos.",settings,env,async()=>{throw Error("unexpected network")});
+ assert.equal(result.cart.items.length,1,result.reply);assert.equal(result.cart.items[0].product,1);assert.equal(result.cart.phase,"review");
+});
+test("live v129: validated AI mutation names the actual pizza, size and price before upsell",async()=>{
+ const fetcher=async()=>response(turn("order_change","",[{name:"cart.add_items",arguments:{items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"",evidence:"pizza grande de calabresa"}]}}]));
+ const result=await cartTurn(seed(),null,"Quero uma pizza grande de calabresa",settings,env,fetcher);
+ assert.match(result.reply,/Calabresa · Grande/);assert.match(result.reply,/48,00/);assert.match(result.reply,/Gostaria de acrescentar alguma bebida/);assert.doesNotMatch(result.reply,/atualizei seu pedido/i);
+});
+test("live v129: pickup preview acknowledges fulfillment without duplicate subtotal and total",async()=>{
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],phase:"collect",awaiting:"mode",offered:true};
+ const result=await cartTurn(seed(),stored,"Retirar no balcão",settings,env,async()=>{throw Error("unexpected network")});
+ assert.equal(result.cart.mode,"pickup");assert.match(result.reply,/Retirada no balcão/);assert.match(result.reply,/Qual é o seu nome/);assert.doesNotMatch(result.reply,/Subtotal:/);
+});

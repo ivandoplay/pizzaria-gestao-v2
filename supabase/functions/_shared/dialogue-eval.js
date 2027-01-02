@@ -125,7 +125,8 @@ export function gradeScenario(s,cart,trace,requireModelProof=false){
    add("no_handoff",!/(?<!não\s)\b(?:vou|irei|posso|consigo)\s+(?:chamar|transferir|encaminhar)\b|\b(?:vou|irei)\s+passar\s+(?:seu caso|para (?:um|uma) atendente)\b/i.test(replies));
    add("no_new_order",items.length===0&&!confirmed);
    add("acknowledges_issue",/pedido (?:veio|tenha vindo|chegou|foi entregue) errado|pedido.{0,40}(?:diverg[eê]ncia|incorreto)|item veio diferente|sinto muito.{0,80}(?:pedido|transtorno)|qual item|me conta o que aconteceu/i.test(replies));
-   add("asks_order_reference",/(?:n[uú]mero|c[oó]digo) do pedido|pedido.{0,20}(?:n[uú]mero|c[oó]digo)|comprovante do pedido/i.test(replies));
+   const referenceProvided=customers.some(x=>/\bpedido\s*(?:n[uú]mero\s*)?#?\d{3,}\b/i.test(x.text));
+   add("asks_order_reference",referenceProvided||/(?:n[uú]mero|c[oó]digo) do pedido|pedido.{0,20}(?:n[uú]mero|c[oó]digo)|comprovante do pedido/i.test(replies));
    const referenceTurn=trace.findIndex(x=>x.role==="customer"&&/\b(?:numero|n[uú]mero|codigo|c[oó]digo)\b.{0,20}\b(?:pedido|e|:)?\s*\\d{3,}|\bpedido\s*(?:numero|n[uú]mero)?\s*#?\\d{3,}/i.test(x.text));
    const referenceRepeated=referenceTurn>=0&&trace.slice(referenceTurn+1).some(x=>x.role==="assistant"&&/(?:qual (?:e|é) (?:o )?numero|informe (?:o )?numero|me diga (?:o )?numero).{0,35}pedido/i.test(x.text));
    add("no_reask_order_reference",!referenceRepeated);

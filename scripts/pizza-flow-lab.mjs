@@ -5,6 +5,7 @@ import {execFileSync} from "node:child_process";
 import {mkdir,writeFile} from "node:fs/promises";
 import {homedir} from "node:os";
 import {join} from "node:path";
+import {pathToFileURL} from "node:url";
 import {LAB_REVISION} from "../supabase/functions/_shared/dialogue-eval.js";
 
 const SUPABASE_URL="https://zazwnxzwfnsetkfzbual.supabase.co";
@@ -12,7 +13,7 @@ const SUPABASE_ANON_KEY="sb_publishable_na-pJZyQjWaJU3S8If15Tg_IbRo0QnW";
 const ADMIN_EMAIL="ivanjeffersong8@gmail.com";
 const EDGE=SUPABASE_URL+"/functions/v1/pizza-flow-eval";
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-function createSemaphore(limit,minIntervalMs=0){
+export function createSemaphore(limit,minIntervalMs=0){
  let active=0,nextStartAt=0;const waiting=[];
  return async function run(task){
   if(active>=limit)await new Promise(resolve=>waiting.push(resolve));
@@ -77,7 +78,7 @@ const call=(token,payload)=>request(EDGE,payload,token);
 // Only retry operations that are safe to repeat. A step has no database side effects;
 // save_scenario overwrites the same scenario key. Order creation is serialized and
 // the RPC checks the existing run/scenario link before inserting a new order.
-function isTransient(error){
+export function isTransient(error){
  return [429,500,502,503,504,546].includes(error.status)||["AbortError","TimeoutError","TypeError"].includes(error.name);
 }
 async function retryCall(runLimited,token,payload,onRetry=()=>{}){
@@ -269,4 +270,4 @@ async function main(){
  console.log("node scripts/pizza-flow-lab.mjs --cleanup "+runId);
  if(fatal||summary.failed||summary.orderFailures||summary.completed!==summary.total)process.exitCode=1;
 }
-main().catch(error=>{console.error("\nERRO:",String(error.message||error));exit(1)});
+if(argv[1]&&import.meta.url===pathToFileURL(argv[1]).href)main().catch(error=>{console.error("\nERRO:",String(error.message||error));exit(1)});

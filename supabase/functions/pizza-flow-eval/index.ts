@@ -1,8 +1,9 @@
 import {seed} from "../_shared/core.js";
+import {gatewayFetch,durableLabStep} from "../_shared/engine-gateway.js";
 import {cartTurnAi as cartTurn} from "../_shared/cart.js";
 import {dialogueOutcome} from "../_shared/conversation.js";
-import {authenticate,configuration,equalSecret,json,parse,cors,rpc} from "../_shared/common.js";
-import {scenarios,configuredProviders,evalStep,runScenario,probe,probeIds} from "../_shared/dialogue-eval.js";
+import {authenticateLabAdmin,configuration,equalSecret,json,parse,cors,rpc,select} from "../_shared/common.js";
+import {LAB_REVISION,scenarios,configuredProviders,evalStep,runScenario,probe,probeIds,diagnoseProvider} from "../_shared/dialogue-eval.js";
 // Internal synthetic audit uses a time-bound signature, not the raw webhook secret.
  // SQL pg_net serializes JSONB as text. Sign exactly those UTF-8 bytes, scoped to this endpoint.
 async function signedAudit(req:Request,key:unknown){
@@ -26,12 +27,16 @@ Deno.serve(async req=>{
  try{
   // The queue secret already used for internal PizzaFlow jobs authorizes bounded, synthetic batches.
   // Browser operations require the existing authenticated administrator role.
-  const cfg=await configuration();
-  const internal=req.headers.has("x-pf-audit-signature")&&await signedAudit(req.clone(),cfg.WEBHOOK_SECRET);
-  const actor=internal?null:await authenticate(req);
+  let cfg:Awaited<ReturnType<typeof configuration>>|undefined;
+  let readyState:boolean|undefined;
+  const engineReady=async()=>{if(readyState!==undefined)return readyState;try{const ready=await rpc("pf_engine_lab_ready");readyState=ready?.ready===true&&ready.schemaVersion===2;}catch{readyState=false;}return readyState;};
+  const internal=req.headers.has("x-pf-audit-signature")&&await signedAudit(req.clone(),(cfg=await configuration()).WEBHOOK_SECRET);
+  const actor=internal?null:await authenticateLabAdmin(req);
   const b=await parse(req,64000);
+  if(internal&&!["turn","run"].includes(b.operation))return json({error:"Operação interna não autorizada"},403,true);
   // Internal single-turn audit. No customer database, order commits or outbound messaging.
   if(internal&&b.operation==="turn"){
+   cfg??=await configuration();
    const p=b.attendantProvider;
    const available=configuredProviders(cfg);
    const fallback=typeof b.attendantFallback==="string"?b.attendantFallback:"";
@@ -43,6 +48,7 @@ Deno.serve(async req=>{
    }
    if(b.forcePrimaryFailure===true)env[p.toUpperCase()+"_MODEL"]="pizza-flow-invalid-provider-smoke-model";
    const statuses:number[]=[];
+   const upstream=await engineReady()?gatewayFetch(rpc,fetch,{scope:"lab"}):fetch;
    const audit:unknown[]=[];
    const settings={provider:p,fallback,model:cfg[p.toUpperCase()+"_MODEL"],agent_ops:true,test_mode:true,emoji:false,upsell:true,history:b.history,customerMemory:null,hours:{},instructions:"Somente simulação.",
     onDecision:(entry:any)=>audit.push({type:"decision",provider:entry.provider,accepted:entry.accepted===true,intent:entry.intent||null,actionCount:entry.actionCount||0,reason:entry.reason||null,attempt:entry.attempt||null}),
@@ -50,14 +56,30 @@ Deno.serve(async req=>{
    };
    const auditState=seed();const coke2l=auditState.products.find(p=>p.id===10);if(coke2l)coke2l.price=1800;
    const result=await cartTurn(auditState,b.cart,b.text,settings,env,async(url:string,options:RequestInit)=>{
-    const r=await fetch(url,options);statuses.push(r.status);return r;
+    const r=await upstream(url,options);statuses.push(r.status);return r;
    });
    return json({...dialogueOutcome(result,b.cart,settings),statuses,audit},200,true);
   }
-  if(b.operation==="list")return json({providers:configuredProviders(cfg),defaults:{customerProvider:cfg.settings?.fallback||cfg.settings?.provider||"nvidia",attendantProvider:cfg.settings?.provider||"nvidia"},providerChain:configuredProviders(cfg),probeIds,scenarios:scenarios.map(({id,persona})=>({id,persona}))},200,true);
+  if(b.operation==="list"){cfg??=await configuration();const durableReady=await engineReady();return json({labRevision:LAB_REVISION,durableReady,providers:configuredProviders(cfg),defaults:{customerProvider:cfg.settings?.fallback||cfg.settings?.provider||"nvidia",attendantProvider:cfg.settings?.provider||"nvidia"},providerChain:configuredProviders(cfg),probeIds,scenarios:scenarios.map(({id,persona})=>({id,persona}))},200,true);}
+  if(b.operation==="diagnose"){
+   cfg??=await configuration();
+   if(!configuredProviders(cfg).includes(b.provider))return json({error:"Provedor não configurado"},400,true);
+   return json(await diagnoseProvider(b.provider,cfg,(await engineReady())?gatewayFetch(rpc,fetch,{scope:"lab"}):fetch),200,true);
+  }
   if(b.operation==="start_run"){
+   if(b.metadata?.durable===true&&(!(await engineReady())||b.metadata.labRevision!==LAB_REVISION))return json({error:"Schema ou revisão Engine V2 indisponível"},409,true);
    const runId=await rpc("pf_test_start_run",{p_actor:actor.id,p_metadata:b.metadata||{}});
    return json({ok:true,runId},200,true);
+  }
+  if(b.operation==="run_status"){
+   if(typeof b.runId!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(b.runId))return json({error:"Execução inválida"},400,true);
+   const rows=await select("pf_test_runs","select=id,status,metadata&id=eq."+encodeURIComponent(b.runId)+"&created_by=eq."+encodeURIComponent(actor.id)+"&limit=1");
+   if(!Array.isArray(rows)||rows.length!==1)return json({error:"Execução não encontrada"},404,true);
+   return json({runId:rows[0].id,status:rows[0].status,metadata:rows[0].metadata},200,true);
+  }
+  if(b.operation==="lab_progress"){
+   if(typeof b.runId!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(b.runId)||!scenarios.some(s=>s.id===b.scenarioId))return json({error:"Execução inválida"},400,true);
+   return json(await rpc("pf_engine_lab_progress",{p_run:b.runId,p_actor:actor.id,p_scenario:b.scenarioId})||{nextTurn:0,session:null,calls:{customer:0,attendant:0}},200,true);
   }
   if(b.operation==="save_scenario"){
    if(typeof b.runId!=="string"||typeof b.scenarioId!=="string"||!scenarios.some(s=>s.id===b.scenarioId)||!b.result||typeof b.result!=="object")return json({error:"Relatório de cenário inválido"},400,true);
@@ -67,9 +89,14 @@ Deno.serve(async req=>{
   if(b.operation==="create_test_order"){
    if(typeof b.runId!=="string"||typeof b.scenarioId!=="string"||!scenarios.some(s=>s.id===b.scenarioId)||!b.cart||typeof b.cart!=="object")return json({error:"Pedido de teste inválido"},400,true);
    try{
-    const orderId=await rpc("pf_test_create_order",{p_run:b.runId,p_actor:actor.id,p_scenario:b.scenarioId,p_cart:b.cart});
+    const rows=await select("pf_test_runs","select=metadata&id=eq."+encodeURIComponent(b.runId)+"&created_by=eq."+encodeURIComponent(actor.id)+"&status=eq.running&limit=1");
+    if(!rows?.length)return json({error:"Execução inválida"},409,true);
+    const session=rows[0].metadata?.durable===true?await rpc("pf_engine_lab_read",{p_run:b.runId,p_actor:actor.id,p_scenario:b.scenarioId}):null;
+    if(rows[0].metadata?.durable===true&&(!session?.done||session.cart?.phase!=="confirmed"))return json({error:"Pedido durável ainda não confirmado"},409,true);
+    const orderId=await rpc("pf_test_create_order",{p_run:b.runId,p_actor:actor.id,p_scenario:b.scenarioId,p_cart:session?.cart||b.cart});
     return json({ok:true,orderId},200,true);
    }catch(error){
+    if([429,500,502,503,504].includes(error?.status)||["AbortError","TimeoutError","TypeError"].includes(error?.name))throw error;
     const message=String(error?.message||"");
     const allowed=["Execução de teste inválida","Carrinho não confirmado","Pedido incompleto","Entrega sem endereço ou pagamento","Bairro inválido","Taxa divergente","Troco não informado","Quantidade inválida","Produto inválido","Adicionais inválidos","Tamanho inválido","Sabores inválidos","Preço de sabor indisponível","Adicional inválido","Item não permite sabores/adicionais","Total divergente do catálogo"];
     const reason=allowed.find(x=>message.includes(x));
@@ -85,12 +112,23 @@ Deno.serve(async req=>{
    if(typeof b.runId!=="string")return json({error:"Execução inválida"},400,true);
    return json(await rpc("pf_test_cleanup_run",{p_run:b.runId,p_actor:actor.id}),200,true);
   }
+  cfg??=await configuration();
   const available=configuredProviders(cfg);
   const validChain=(chain,primary)=>chain===undefined||Array.isArray(chain)&&chain.length>=1&&chain.length<=3&&chain[0]===primary&&new Set(chain).size===chain.length&&chain.every(p=>available.includes(p));
   if(!scenarios.some(s=>s.id===b.scenarioId)||!available.includes(b.customerProvider)||!available.includes(b.attendantProvider)||!validChain(b.customerFallbackChain,b.customerProvider)||!validChain(b.attendantFallbackChain,b.attendantProvider))return json({error:"Cenário, provedores ou cadeia de fallback inválidos"},400,true);
-  if(b.operation==="step")return json(await evalStep(b,cfg),200,true);
-  if(b.operation==="probe"&&probeIds.includes(b.scenarioId))return json(await probe(b,cfg),200,true);
-  if(b.operation==="run"&&internal)return json(await runScenario(b,cfg),200,true);
+  if(b.operation==="step"){
+   if(b.durable===true){
+    if(!actor||typeof b.runId!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(b.runId)||!Number.isSafeInteger(b.turn)||b.turn<0||b.turn>13)return json({error:"Turno durável inválido"},400,true);
+    const rows=await select("pf_test_runs","select=metadata&id=eq."+encodeURIComponent(b.runId)+"&created_by=eq."+encodeURIComponent(actor.id)+"&status=eq.running&limit=1");
+    const meta=rows?.[0]?.metadata;
+    if(!meta?.durable||meta.labRevision!==LAB_REVISION||!["customer","attendant"].every(role=>JSON.stringify(meta.providerChain?.[role])===JSON.stringify(role==="customer"?b.customerFallbackChain:b.attendantFallbackChain)))return json({error:"Execução incompatível com o modo durável"},409,true);
+    const upstream=gatewayFetch(rpc,fetch,{intervalMs:b.providerIntervalMs,onEvent:(entry:unknown)=>console.log("PF_ENGINE_GATE",JSON.stringify(entry))});
+    return json(await durableLabStep({rpc,actor:actor.id,body:b,execute:(session:unknown,onCustomer:any)=>evalStep({...b,session},cfg,upstream,{onCustomer})}),200,true);
+   }
+   return json(await evalStep(b,cfg,await engineReady()?gatewayFetch(rpc,fetch,{scope:"lab",intervalMs:b.providerIntervalMs}):fetch),200,true);
+  }
+  if(b.operation==="probe"&&probeIds.includes(b.scenarioId))return json(await probe(b,cfg,await engineReady()?gatewayFetch(rpc,fetch,{scope:"lab"}):fetch),200,true);
+  if(b.operation==="run"&&internal)return json(await runScenario(b,cfg,await engineReady()?gatewayFetch(rpc,fetch,{scope:"lab"}):fetch),200,true);
   return json({error:"Operação inválida"},400,true);
  }catch(e){
   // An upstream model failure is not a malformed client request. Expose only
@@ -103,10 +141,14 @@ Deno.serve(async req=>{
   const providerAttempts=Array.isArray(e?.providerAttempts)?e.providerAttempts.slice(0,3):undefined;
   if(provider){
    const status=Number(provider[1]);
-   return json({error:"Provedor do cliente virtual retornou HTTP "+status+".",errorCode:"PROVIDER_HTTP_"+status,providerStatus:status,providerRole:e?.providerRole==="attendant"?"attendant":"customer",providerAttempts,retryAfter:typeof e?.retryAfter==="string"?e.retryAfter.slice(0,64):null,calls},status===429?429:502,true);
+   return json({error:"Provedor "+(e?.providerRole==="attendant"?"do atendente":"do cliente virtual")+" retornou HTTP "+status+".",errorCode:"PROVIDER_HTTP_"+status,providerStatus:status,providerRole:e?.providerRole==="attendant"?"attendant":"customer",providerAttempts,providerDiagnostic:e?.providerDiagnostic,retryAfter:typeof e?.retryAfter==="string"?e.retryAfter.slice(0,64):null,pendingCustomer:e?.providerRole==="attendant"?e?.pendingCustomer:undefined,calls},status===429?429:502,true);
   }
+  if(message==="GATEWAY_TOKEN_BUDGET"||message==="GATEWAY_INVALID_LIMIT")return json({error:"Orçamento configurado do provedor incompatível com a requisição.",errorCode:message,providerRole:e?.providerRole==="attendant"?"attendant":"customer",providerAttempts,calls,pendingCustomer:e?.pendingCustomer},422,true);
+  if(message==="GATEWAY_DEFERRED")return json({error:"Gateway ocupado; o turno permanece pendente.",errorCode:message,providerRole:e?.providerRole==="attendant"?"attendant":"customer",providerAttempts,calls,retryAfter:e?.retryAfter||null,pendingCustomer:e?.pendingCustomer},503,true);
+  if(message==="LAB_TURN_BUSY"||message==="LAB_TURN_CONFLICT"||message==="LAB_TURN_STALE")return json({error:"Turno ocupado ou incompatível com o checkpoint.",errorCode:message,retryAfter:e?.retryAfter||null},message==="LAB_TURN_CONFLICT"?409:503,true);
+  if(message==="TURN_BUDGET_EXHAUSTED")return json({error:"Orçamento de processamento do turno esgotado.",errorCode:message,providerRole:"attendant",providerAttempts,calls,turnBudget:e?.turnBudget,pendingCustomer:e?.pendingCustomer},422,true);
   if(model)return json({error:"O cliente virtual recebeu uma resposta inválida do provedor.",errorCode:model[1],providerRole:e?.providerRole==="attendant"?"attendant":"customer",providerAttempts,calls},502,true);
-  if(timeout)return json({error:"Tempo esgotado ao consultar o provedor do cliente virtual.",errorCode:"CUSTOMER_PROVIDER_TIMEOUT",providerRole:e?.providerRole==="attendant"?"attendant":"customer",providerAttempts,calls},504,true);
+  if(timeout)return json({error:"Tempo esgotado ao consultar o provedor.",errorCode:e?.providerRole==="attendant"?"ATTENDANT_PROVIDER_TIMEOUT":"CUSTOMER_PROVIDER_TIMEOUT",providerRole:e?.providerRole==="attendant"?"attendant":"customer",providerAttempts,calls,pendingCustomer:e?.providerRole==="attendant"?e?.pendingCustomer:undefined},504,true);
   const runtimeType=["TypeError","RangeError","SyntaxError","ReferenceError","URIError"].includes(e?.name)?e.name:"UNKNOWN";
   return json({error:e.status===401?"Sessão inválida":e.status===403?"Acesso negado":"Falha interna no laboratório.",errorCode:e.status===401?"UNAUTHORIZED":e.status===403?"FORBIDDEN":"LAB_RUNTIME",runtimeType},e.status===401?401:e.status===403?403:500,true)
  }

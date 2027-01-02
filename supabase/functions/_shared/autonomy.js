@@ -45,3 +45,24 @@ export function canExecuteActions(used, requested) {
     reason: allowed ? null : "TOOL_ACTION_BUDGET_EXCEEDED"
   };
 }
+
+// One budget for the whole turn, shared by all planning rounds and providers.
+// Transport is the only layer that consumes calls; local catalog work is free.
+export function createTurnBudget({maxCalls=6,maxMs=55000,now=Date.now}={}){
+ if(!Number.isSafeInteger(maxCalls)||maxCalls<1||maxCalls>24||!Number.isFinite(maxMs)||maxMs<1000||maxMs>120000)throw Error("INVALID_TURN_BUDGET");
+ const started=now();let calls=0,exhausted=null;
+ const remaining=()=>Math.max(0,maxMs-(now()-started));
+ function reserve(){
+  if(calls>=maxCalls||remaining()<=0){exhausted=calls>=maxCalls?"calls":"deadline";throw Object.assign(Error("TURN_BUDGET_EXHAUSTED"),{code:"TURN_BUDGET_EXHAUSTED",budgetReason:exhausted});}
+  calls++;
+ }
+ return {
+  snapshot:()=>({calls,maxCalls,maxMs,elapsedMs:Math.max(0,now()-started),exhausted}),
+  wrap(fetcher){return async(url,init={})=>{
+   reserve();
+   const signal=AbortSignal.timeout(Math.max(1,Math.floor(remaining())));
+   try{return await fetcher(url,{...init,signal:init.signal?AbortSignal.any([init.signal,signal]):signal});}
+   catch(error){if(signal.aborted)exhausted="deadline";throw error;}
+  };},
+ };
+}

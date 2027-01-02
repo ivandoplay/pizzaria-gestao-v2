@@ -88,7 +88,7 @@ export function parseModelObject(value){
  throw Error("MODEL_JSON");
 }
 const BASIC_OUTPUT_SCHEMA={type:"object",properties:{reply:{type:"string"},order:{type:["object","null"],additionalProperties:true}},required:["reply","order"],additionalProperties:true};
-export async function chat(provider,model,key,prompt,fetcher=fetch,policy="",history=[],temperature=0.2,outputSchema=BASIC_OUTPUT_SCHEMA,reasoningEffort="high",privacyOptions={}){
+export async function chat(provider,model,key,prompt,fetcher=fetch,policy="",history=[],temperature=0.2,outputSchema=BASIC_OUTPUT_SCHEMA,reasoningEffort="high",privacyOptions={},generationOptions={}){
  if(privacyOptions.sensitive===true&&!canProviderProcessPersonalData(provider,privacyOptions.flags||{}))throw Error("PRIVACY_ROUTE_BLOCKED");
  const generationTemperature=Number.isFinite(Number(temperature))?Math.max(0,Math.min(1,Number(temperature))):0.2;
  if(!providers.includes(provider)||!model||!key)throw Error("Provedor ou modelo conversacional não configurado");
@@ -114,7 +114,7 @@ export async function chat(provider,model,key,prompt,fetcher=fetch,policy="",his
    messages:[{role:"system",content:systemContent},...turns],
    temperature:generationTemperature,
    top_p:0.95,
-   max_tokens:provider==="kilo"?4096:2048,
+   max_tokens:Number.isSafeInteger(generationOptions.maxTokens)&&generationOptions.maxTokens>=128&&generationOptions.maxTokens<=4096?generationOptions.maxTokens:provider==="kilo"?4096:2048,
    stream:false,
    ...(provider==="kilo"?{}:{response_format:{type:"json_schema",json_schema:{name:"pizza_flow_response",strict:false,schema}}}),
    ...(provider==="nvidia"&&model==="nvidia/nemotron-3.5-super-vl-120b-a12b"?{chat_template_kwargs:{enable_thinking:false},reasoning_effort:"low"}:{})

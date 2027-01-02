@@ -68,7 +68,7 @@ export function groundedInformation(state,text,settings){
  const advance=/\b(?:adiantad[oa]|antecipad[oa]|antecipadamente|antes de (?:buscar|retirar|receber|entregar)|pagar antes|pix (?:agora|antes)|chave(?: pix)?|comprovante|deixar pago|deixar pago ja)\b/.test(t);
  const answers=[];
  if(hours&&!product){
-  const days=["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"],rows=days.flatMap((d,i)=>settings.hours?.[i]?.open&&settings.hours?.[i]?.close?[d+": "+settings.hours[i].open+"–"+settings.hours[i].close]:[]);
+  const days=["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"],rows=days.flatMap((d,i)=>settings.hours?.[i]?.open&&settings.hours?.[i]?.close?[d+": "+settings.hours[i].open+"–"+settings.hours[i].close]:settings.hours?.[i]===null?[d+": Fechado"]:[]);
   answers.push(rows.length?"*Horários de atendimento*\n"+rows.join("\n")+"\n\nHorário de Brasília.":"Ainda não temos os horários de atendimento cadastrados. Posso ajudar com outra informação enquanto isso.");
  }
  if(payment&&!product){
@@ -212,11 +212,22 @@ export function optionReference(text,options){
  return {recognized:false,ids:[]};
 }
 
+// Normalize only generated replies. Preserve URLs, code spans and file paths.
+export function formatReplyForWhatsApp(value){
+ const text=String(value??"");
+ const protectedPart=/(\x60\x60\x60[\s\S]*?\x60\x60\x60|\x60[^\x60\n]*\x60|https?:\/\/[^\s]+|\b[A-Za-z]:\\[^\s]+|\\\\(?![nr]\\)[^\\\s]+\\[^\s]+)/g;
+ return text.split(protectedPart).map((part,i)=>i%2?part:part
+  .replace(/\\+(?:r\\+n|n)/g,"\n")
+  .replace(/(?:[ \t]*<\s*linha\s+em\s+branco\s*>[ \t]*)+/gi,"\n\n")
+  .replace(/R\$[ \t]*\$[ \t]*(?=\d)/g,"R$ ")
+  .replace(/[ \t]+\n/g,"\n").replace(/\n{3,}/g,"\n\n")
+ ).join("").trim();
+}
 // Shared outcome policy across live transport, sandbox and evaluator.
 // Text equality is not evidence of failure: legitimate FAQ answers can repeat.
 export function dialogueOutcome(result,previous,settings={}){
  if(!result?.cart||result.silent)return result;
- let cart={...result.cart,choice:null},reply=result.reply||"";
+ let cart={...result.cart,choice:null},reply=formatReplyForWhatsApp(result.reply);
  const failed=result.fallback===true;
  const misses=failed?(Number(previous?.misses)||0)+1:0;
  const awaitingReview=cart.phase==="review"&&!!cart.quote&&cart.awaiting==="review";

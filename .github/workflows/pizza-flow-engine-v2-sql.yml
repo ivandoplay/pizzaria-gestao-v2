@@ -1,0 +1,32 @@
+name: Pizza Flow Engine V2 SQL
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sql-contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci_disposable_only
+          POSTGRES_DB: pizza_flow
+        options: >-
+          --health-cmd "pg_isready -U postgres -d pizza_flow"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Apply SQL in disposable PostgreSQL
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          for sql in test/sql/engine-v2-baseline.sql supabase/engine-v2/install.sql supabase/engine-v2/live-integration.sql test/sql/engine-v2-contracts.sql; do
+            echo "Validating $sql"
+            docker exec -i "$POSTGRES_CONTAINER" psql -X -U postgres -d pizza_flow -v ON_ERROR_STOP=1 < "$sql"
+          done

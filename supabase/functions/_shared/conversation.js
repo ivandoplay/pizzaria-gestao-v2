@@ -215,7 +215,7 @@ export function optionReference(text,options){
 // Normalize only generated replies. Preserve URLs, code spans and file paths.
 export function formatReplyForWhatsApp(value){
  const text=String(value??"");
- const protectedPart=/(\x60\x60\x60[\s\S]*?\x60\x60\x60|\x60[^\x60\n]*\x60|https?:\/\/[^\s]+|[A-Za-z]:\\[^\s]+|\\\\(?![nr]\\)[^\\\s]+\\[^\s]+)/g;
+ const protectedPart=/(\x60\x60\x60[\s\S]*?\x60\x60\x60|\x60[^\x60\n]*\x60|https?:\/\/[^\s]+|\b[A-Za-z]:\\[^\s]+|\\\\(?![nr]\\)[^\\\s]+\\[^\s]+)/g;
  return text.split(protectedPart).map((part,i)=>i%2?part:part
   .replace(/\\+(?:r\\+n|n)/g,"\n")
   .replace(/(?:[ \t]*<\s*linha\s+em\s+branco\s*>[ \t]*)+/gi,"\n\n")

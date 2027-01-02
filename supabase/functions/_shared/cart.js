@@ -3208,6 +3208,21 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
   currentCart.method="Pix";currentCart.pixTiming=currentCart.mode;currentCart.changeFor=null;
   try{return {...finishSelection(state,currentCart),preserveQuestion:true,rule:"deterministic_explicit_payment_recovery",fallback:false,provider:null,modelUsed:false};}catch{}
  }
+ // An exact standalone purchase does not need model interpretation. Reject
+ // ambiguous modifiers, quantities, questions and checkout clauses; those
+ // continue through the existing semantic/compound paths.
+ if(settings.engine_v2===true&&settings.storeOpen!==false&&!currentCart.items.length&&!currentCart.closed&&!currentCart.support?.active&&!currentCart.pendingPizza&&!currentCart.pendingDrink&&!currentCart.correction&&!currentCart.editPizza&&currentCart.phase!=="confirmed"){
+  const phrase=String(text||"").trim().replace(/^\s*(?:oi|ol[aá]|opa|bom dia|boa tarde|boa noite)[!,. ]+/i,"");
+  if(/^(?:(?:eu )?(?:quero|queria|gostaria de|vou querer|me ve|me manda) (?:uma |1 )?)pizza\b/.test(norm(phrase))&&!/[?;:]/.test(phrase)){
+   const exact=pizzaRequest(state,phrase);
+   if(exact?.item?.size&&!exact.invalidSize){
+    try{
+     const line=catalogItem(state,exact.item),next={...currentCart,items:[exact.item],pendingPizza:false,selectedSize:"",phase:"collect",quote:null};
+     return {...finishSelection(state,next,"Anotei:\n• "+line.qty+"× "+line.name+" — "+br(line.price*line.qty)),preserveQuestion:true,rule:"deterministic_v2_exact_purchase",fallback:false,provider:null,modelUsed:false};
+    }catch{}
+   }
+  }
+ }
  const faqText=String(text||"");
  // Record a clearly stated fulfillment preference even before the first item.
  if(!currentCart.items.length&&!currentCart.closed&&!currentCart.support?.active&&currentCart.phase!=="confirmed"){

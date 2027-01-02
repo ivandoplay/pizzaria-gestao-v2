@@ -2641,7 +2641,8 @@ const unqualifiedCoca=!explicitNoDrink(text)&&/\bcoca(?:[ -]?cola)?\b/.test(norm
  // A single explicit pizza request is stored before answering side questions.
  // Incomplete pizzas retain their flavors while waiting only for the size.
  const explicitPizzaCue=/\b(?:quero|queria|gostaria|vou querer|adiciona|adicione|coloca|coloque|inclui|inclua|pedir|anota|anote)\b/i.test(String(text||""));
- const explicitPizzaRequest=cart.phase!=="confirmed"&&!cart.items.length&&explicitPizzaCue&&!/[?]/.test(String(text||""))?pizzaRequest(state,String(text||"").replace(/^\s*(?:oi|ol[aá]|opa|bom dia|boa tarde|boa noite)(?:[,! ]+tudo bem)?[?!,. ]*/i,"")):null;
+ const explicitPizzaText=String(text||"").replace(/^\s*(?:oi|ol[aá]|opa|bom dia|boa tarde|boa noite)(?:[,! ]+tudo bem)?[?!,. ]*/i,"");
+ const explicitPizzaRequest=cart.phase!=="confirmed"&&!cart.items.length&&explicitPizzaCue&&!/[?]/.test(explicitPizzaText)?pizzaRequest(state,explicitPizzaText):null;
  if(explicitPizzaRequest?.item?.flavors?.length>=2&&!explicitPizzaRequest.item.size){
   const item=explicitPizzaRequest.item,next={...cart,items:[item],phase:"collect",quote:null,awaiting:"",pendingPizza:false,selectedSize:""};
   try{return {...finishSelection(state,next,item.size?"Anotei "+catalogItem(state,item).name+".":""),rule:"deterministic_explicit_pizza_capture",fallback:false,provider:null,modelUsed:false};}

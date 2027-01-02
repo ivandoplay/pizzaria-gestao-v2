@@ -1002,3 +1002,17 @@ test("repeated catalog question stays concise even while a cart is active",async
  assert.match(result.reply,/Já mostrei/i);
  assert.doesNotMatch(result.reply,/Calabresa — R\\$/i);
 });
+
+
+test("first-turn delivery pizza and known neighborhood are captured without a provider call",async()=>{
+ const state=seed();let calls=0;
+ const result=await cartTurn(state,null,"Quero uma pizza grande de calabresa para entregar na Rua das Flores, Centro",settings,env,async()=>{calls++;throw Error("explicit delivery details must be captured locally")});
+ assert.equal(calls,0);
+ assert.equal(result.modelUsed,false);
+ assert.equal(result.cart.items.length,1);
+ assert.equal(result.cart.items[0].size,"G");
+ assert.equal(result.cart.mode,"delivery");
+ assert.equal(result.cart.address,"Rua das Flores");
+ assert.equal(result.cart.zone,"Centro");
+ assert.equal(result.cart.phase,"collect");
+});

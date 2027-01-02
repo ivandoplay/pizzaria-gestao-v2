@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {reviewFingerprint,canCommitReviewedOrder,commitApproval} from "../supabase/functions/_shared/order-state.js";
-import {gatewayFetch,durableLabStep,retryAfterMs} from "../supabase/functions/_shared/engine-gateway.js";
+import {gatewayFetch,durableLabStep,retryAfterMs,providerBudget,requestBudget,remainingQuotaDelay} from "../supabase/functions/_shared/engine-gateway.js";
 
 const reviewed=()=>({phase:"review",awaiting:"review",items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],quote:{lines:[{name:"Calabresa",qty:1,price:4800,note:""}],subtotal:4800,fee:0,total:4800},customer:"Ana Teste",mode:"pickup",method:"Pix",pixTiming:"pickup",address:"",zone:"",changeFor:null});
 test("V2 confirmation binds every commercial field and requires current standalone approval",async()=>{
@@ -53,4 +53,48 @@ test("durable lab does not overwrite an uncertain completion",async()=>{
  const rpc=async(name)=>{actions.push(name);if(name.endsWith("claim"))return {status:"acquired",lease:"lease-one",session:null};throw Error("response lost")};
  await assert.rejects(()=>durableLabStep({rpc,actor:"actor",body:{runId:"run",scenarioId:"checkout",turn:0},execute:async()=>({done:true})}),/response lost/);
  assert.deepEqual(actions,["pf_engine_lab_claim","pf_engine_lab_checkpoint"]);
+});
+
+test("gateway uses explicit RPM/TPM and records measured tokens without sending payload into RPC",async()=>{
+ const ops=[],events=[];
+ const fetcher=async()=>new Response(JSON.stringify({usage:{total_tokens:123},choices:[]}),{status:200,headers:{"x-ratelimit-remaining-tokens":"0","x-ratelimit-reset-tokens":"12s"}});
+ const wrapped=gatewayFetch(async(name,args)=>{ops.push({name,args});return name.endsWith("acquire")?{status:"acquired",lease:"lease"}:{status:"released",cooldownMs:12000}},fetcher,{limits:()=>({rpm:30,tpm:10000}),onEvent:e=>events.push(e)});
+ const res=await wrapped("https://integrate.api.nvidia.com/v1/chat/completions",{body:JSON.stringify({model:"test/model",messages:[{content:"SECRET_PROMPT"}],max_tokens:100}),headers:{Authorization:"SECRET_KEY"}});
+ assert.equal((await res.json()).usage.total_tokens,123);
+ assert.equal(ops[0].args.p_rpm,30);assert.equal(ops[0].args.p_tpm,10000);
+ assert.equal(ops[0].args.p_model,"test/model");
+ assert.ok(ops[0].args.p_estimated_tokens>=100);
+ assert.equal(ops[1].args.p_actual_tokens,123);
+ assert.equal(ops[1].args.p_quota_reset_ms,12000);
+ assert.doesNotMatch(JSON.stringify({ops,events}),/SECRET/);
+});
+test("gateway waits for short spacing, not a full provider cooldown",async()=>{
+ let now=0,attempts=0,actual=0;
+ const wrapped=gatewayFetch(async(name)=>name.endsWith("acquire")?(++attempts===1?{status:"deferred",reason:"spacing",retryMs:1000}:{status:"acquired",lease:"lease"}):{status:"released"},async()=>{actual++;return new Response("{}",{status:200});},{now:()=>now,wait:async ms=>{now+=ms;},limits:()=>({rpm:0,tpm:0})});
+ await wrapped("https://integrate.api.nvidia.com/v1/chat/completions");
+ assert.equal(attempts,2);assert.equal(actual,1);assert.equal(now,1005);
+});
+test("gateway rejects impossible configured token budget without upstream calls",async()=>{
+ let actual=0;
+ const wrapped=gatewayFetch(async()=>({status:"rejected",reason:"request_exceeds_token_budget"}),async()=>{actual++;},{limits:()=>({rpm:0,tpm:10})});
+ await assert.rejects(()=>wrapped("https://integrate.api.nvidia.com"),e=>e.status===422&&e.message==="GATEWAY_TOKEN_BUDGET");
+ assert.equal(actual,0);
+ assert.deepEqual(providerBudget("nvidia",name=>({"PF_NVIDIA_RPM":"60","PF_NVIDIA_TPM":"120000"}[name])),{rpm:60,tpm:120000});
+ assert.throws(()=>providerBudget("nvidia",()=>"bad"),/GATEWAY_INVALID_LIMIT/);
+ assert.equal(requestBudget({body:"{}"}).model,"unknown");
+ assert.equal(remainingQuotaDelay(new Headers({"x-ratelimit-remaining-requests":"0","x-ratelimit-reset-requests":"5s"}),0),5000);
+});
+test("lab auth refresh is single flight across parallel workers",async()=>{
+ const {createSessionToken}=await import("../scripts/pizza-flow-lab.mjs");
+ let now=0,refreshes=0;
+ const token=createSessionToken({access_token:"first",refresh_token:"refresh",expires_in:600},async()=>{refreshes++;await new Promise(resolve=>setImmediate(resolve));return {access_token:"second",refresh_token:"rotated",expires_in:600}},{now:()=>now});
+ assert.equal(await token(),"first");now=500000;
+ assert.deepEqual(await Promise.all(Array.from({length:25},()=>token())),Array(25).fill("second"));
+ assert.equal(refreshes,1);
+});
+test("lab staging configuration refuses non-Supabase URLs and partial configuration",async()=>{
+ const {labTarget}=await import("../scripts/pizza-flow-lab.mjs");
+ assert.throws(()=>labTarget({PF_LAB_SUPABASE_URL:"https://example.invalid",PF_LAB_SUPABASE_ANON_KEY:"sb_publishable_fixture",PF_LAB_ADMIN_EMAIL:"admin@example.invalid"}),/URL de homologação inválida/);
+ assert.throws(()=>labTarget({PF_LAB_SUPABASE_ANON_KEY:"sb_publishable_fixture"}),/juntos/);
+ assert.equal(labTarget({PF_LAB_SUPABASE_URL:"https://fixture.supabase.co",PF_LAB_SUPABASE_ANON_KEY:"sb_publishable_fixture",PF_LAB_ADMIN_EMAIL:"admin@example.invalid"}).staging,true);
 });

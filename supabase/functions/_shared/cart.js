@@ -3200,7 +3200,7 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
  const rawInitial=String(text||"");
  if(!currentCart.items.length&&currentCart.phase!=="confirmed"&&!rawInitial.includes("?")){
   const requestedMode=/\b(?:comer|consumir|consumo) (?:no local|aqui|na pizzaria|no estabelecimento)\b/i.test(norm(rawInitial))?"dine_in":/\b(?:retirada|retirar|retiro|buscar|pegar|balcao|balc[aã]o)\b/i.test(norm(rawInitial))?"pickup":/\b(?:entrega|entregar|delivery)\b/i.test(norm(rawInitial))?"delivery":null;
-  const pizzaClause=rawInitial.split(/\s+(?:e\s+)?(?:quero|para|vou)\s+(?:comer|consumir)\b|\s+e\s+(?:uma?|dois?|duas?)\s+(?:coca(?:[- ]cola)?|guarana|guaran[aá]|refrigerante|bebida)\b/i)[0].trim();
+  const pizzaClause=rawInitial.replace(/^\s*(?:sim|ok|certo|beleza)[,!. ]+/i,"").split(/\s+(?:e\s+)?(?:quero|para|vou)\s+(?:comer|consumir)\b|\s+e\s+(?:uma?|dois?|duas?)\s+(?:coca(?:[- ]cola)?|guarana|guaran[aá]|refrigerante|bebida)\b/i)[0].trim();
   const parsedPizza=pizzaRequest(state,pizzaClause);
   const t=norm(rawInitial);
   const drinkCue=/\b(?:quero|queria|gostaria|vou querer|me ve|me manda|adiciona|adicione|coloca|inclui|anota|anote)\b/.test(t);
@@ -3209,7 +3209,7 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
   const deliveryAddressMatch=requestedMode==="delivery"?/(?:entrega|entregar)\s+(?:na|em|para)\s+((?:rua|r\.|avenida|av\.|travessa|alameda|estrada|rodovia|praca)\s+[^.!?]+)/i.exec(rawInitial):null;
   const deliveryStreet=deliveryAddressMatch?.[1]?.split(",")[0]?.trim()||"";
   const deliveryZone=deliveryAddressMatch?state.zones.find(zone=>norm(deliveryAddressMatch[1]).includes(norm(zone.name))):null;
-  if(parsedPizza?.item?.size&&parsedPizza.item.flavors?.length===1&&(requestedMode==="dine_in"||(requestedMode==="delivery"&&deliveryStreet&&deliveryZone)||(drinkCue&&coca&&volume))){
+  if(parsedPizza?.item?.size&&parsedPizza.item.flavors?.length===1&&(requestedMode==="dine_in"||requestedMode==="pickup"||(requestedMode==="delivery"&&deliveryStreet&&deliveryZone)||(drinkCue&&coca&&volume))){
    const items=[parsedPizza.item];
    if(drinkCue&&coca&&volume){
     const ml=volume[1]?350:2000;

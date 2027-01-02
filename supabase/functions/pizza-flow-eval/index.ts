@@ -57,11 +57,11 @@ Deno.serve(async req=>{
    });
    return json({...dialogueOutcome(result,b.cart,settings),statuses,audit},200,true);
   }
-  if(b.operation==="list"){cfg??=await configuration();return json({labRevision:LAB_REVISION,providers:configuredProviders(cfg),defaults:{customerProvider:cfg.settings?.fallback||cfg.settings?.provider||"nvidia",attendantProvider:cfg.settings?.provider||"nvidia"},providerChain:configuredProviders(cfg),probeIds,scenarios:scenarios.map(({id,persona})=>({id,persona}))},200,true);}
+  if(b.operation==="list"){cfg??=await configuration();let durableReady=false;try{const ready=await rpc("pf_engine_lab_ready");durableReady=ready?.ready===true&&ready.schemaVersion===2;}catch{}return json({labRevision:LAB_REVISION,durableReady,providers:configuredProviders(cfg),defaults:{customerProvider:cfg.settings?.fallback||cfg.settings?.provider||"nvidia",attendantProvider:cfg.settings?.provider||"nvidia"},providerChain:configuredProviders(cfg),probeIds,scenarios:scenarios.map(({id,persona})=>({id,persona}))},200,true);}
   if(b.operation==="diagnose"){
    cfg??=await configuration();
    if(!configuredProviders(cfg).includes(b.provider))return json({error:"Provedor não configurado"},400,true);
-   return json(await diagnoseProvider(b.provider,cfg),200,true);
+   return json(await diagnoseProvider(b.provider,cfg,b.durable===true?gatewayFetch(rpc,fetch,{scope:"lab"}):fetch),200,true);
   }
   if(b.operation==="start_run"){
    const runId=await rpc("pf_test_start_run",{p_actor:actor.id,p_metadata:b.metadata||{}});
@@ -72,6 +72,10 @@ Deno.serve(async req=>{
    const rows=await select("pf_test_runs","select=id,status,metadata&id=eq."+encodeURIComponent(b.runId)+"&created_by=eq."+encodeURIComponent(actor.id)+"&limit=1");
    if(!Array.isArray(rows)||rows.length!==1)return json({error:"Execução não encontrada"},404,true);
    return json({runId:rows[0].id,status:rows[0].status,metadata:rows[0].metadata},200,true);
+  }
+  if(b.operation==="lab_progress"){
+   if(typeof b.runId!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(b.runId)||!scenarios.some(s=>s.id===b.scenarioId))return json({error:"Execução inválida"},400,true);
+   return json(await rpc("pf_engine_lab_progress",{p_run:b.runId,p_actor:actor.id,p_scenario:b.scenarioId})||{nextTurn:0,session:null,calls:{customer:0,attendant:0}},200,true);
   }
   if(b.operation==="save_scenario"){
    if(typeof b.runId!=="string"||typeof b.scenarioId!=="string"||!scenarios.some(s=>s.id===b.scenarioId)||!b.result||typeof b.result!=="object")return json({error:"Relatório de cenário inválido"},400,true);
@@ -88,6 +92,7 @@ Deno.serve(async req=>{
     const orderId=await rpc("pf_test_create_order",{p_run:b.runId,p_actor:actor.id,p_scenario:b.scenarioId,p_cart:session?.cart||b.cart});
     return json({ok:true,orderId},200,true);
    }catch(error){
+    if([429,500,502,503,504].includes(error?.status)||["AbortError","TimeoutError","TypeError"].includes(error?.name))throw error;
     const message=String(error?.message||"");
     const allowed=["Execução de teste inválida","Carrinho não confirmado","Pedido incompleto","Entrega sem endereço ou pagamento","Bairro inválido","Taxa divergente","Troco não informado","Quantidade inválida","Produto inválido","Adicionais inválidos","Tamanho inválido","Sabores inválidos","Preço de sabor indisponível","Adicional inválido","Item não permite sabores/adicionais","Total divergente do catálogo"];
     const reason=allowed.find(x=>message.includes(x));
@@ -134,6 +139,7 @@ Deno.serve(async req=>{
    const status=Number(provider[1]);
    return json({error:"Provedor "+(e?.providerRole==="attendant"?"do atendente":"do cliente virtual")+" retornou HTTP "+status+".",errorCode:"PROVIDER_HTTP_"+status,providerStatus:status,providerRole:e?.providerRole==="attendant"?"attendant":"customer",providerAttempts,providerDiagnostic:e?.providerDiagnostic,retryAfter:typeof e?.retryAfter==="string"?e.retryAfter.slice(0,64):null,pendingCustomer:e?.providerRole==="attendant"&&status===429?e?.pendingCustomer:undefined,calls},status===429?429:502,true);
   }
+  if(message==="GATEWAY_TOKEN_BUDGET"||message==="GATEWAY_INVALID_LIMIT")return json({error:"Orçamento configurado do provedor incompatível com a requisição.",errorCode:message,providerRole:e?.providerRole==="attendant"?"attendant":"customer",providerAttempts,calls,pendingCustomer:e?.pendingCustomer},422,true);
   if(message==="GATEWAY_DEFERRED")return json({error:"Gateway ocupado; o turno permanece pendente.",errorCode:message,providerRole:e?.providerRole==="attendant"?"attendant":"customer",providerAttempts,calls,retryAfter:e?.retryAfter||null,pendingCustomer:e?.pendingCustomer},503,true);
   if(message==="LAB_TURN_BUSY"||message==="LAB_TURN_CONFLICT"||message==="LAB_TURN_STALE")return json({error:"Turno ocupado ou incompatível com o checkpoint.",errorCode:message,retryAfter:e?.retryAfter||null},message==="LAB_TURN_CONFLICT"?409:503,true);
   if(message==="TURN_BUDGET_EXHAUSTED")return json({error:"Orçamento de processamento do turno esgotado.",errorCode:message,providerRole:"attendant",providerAttempts,calls,turnBudget:e?.turnBudget,pendingCustomer:e?.pendingCustomer},422,true);

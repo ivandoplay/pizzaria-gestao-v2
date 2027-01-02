@@ -840,7 +840,7 @@ test("direct flavor correction replaces only the named flavor and preserves size
 });
 
 test("polite explicit confirmation is recognized without another model call",async()=>{
- const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"",lineId:"pizza-1"}],customer:"Ana Teste",mode:"pickup",phase:"review",awaiting:"review",offered:true,quote:{subtotal:4800,fee:0,total:4800,lines:[]}};
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"",lineId:"pizza-1"}],customer:"Ana Teste",mode:"pickup",phase:"review",awaiting:"review",offered:true,quote:{subtotal:4800,fee:0,total:4800,lines:[{qty:1,name:"Calabresa · Grande",price:4800,note:""}]}};
  const result=await cartTurn(seed(),stored,"Sim, pode confirmar, obrigada!",settings,env,async()=>{throw Error("clear confirmation must be deterministic")});
  assert.equal(result.cart.phase,"confirmed");
  assert.equal(result.rule,"deterministic_review_confirmation");

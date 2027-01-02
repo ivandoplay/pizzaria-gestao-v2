@@ -143,23 +143,29 @@ export function rateLimitDelay(error,now=Date.now()){
  const parsed=raw?(Number.isFinite(Number(raw))?Number(raw)*1000:Date.parse(raw)-now):0;
  return Math.max(60000,Number.isFinite(parsed)?parsed:0);
 }
-async function retryCall(runLimited,token,payload,onRetry=()=>{}){
- const delays=[2000,5000,10000,20000];
- for(let attempt=0;;attempt++){
-  try{return await runLimited(()=>call(token,payload));}
+export function isAdmissionDeferred(error){return ["GATEWAY_DEFERRED","LAB_TURN_BUSY"].includes(error?.data?.errorCode);}
+export async function retryCall(runLimited,token,payload,onRetry=()=>{},{invoke=call,wait=sleep,now=Date.now,jitter=()=>Math.floor(Math.random()*1000),log=console.log}={}){
+ const delays=[2000,5000,10000,20000];let failures=0,deferrals=0;
+ const started=now();
+ for(;;){
+  try{return await runLimited(()=>invoke(token,payload));}
   catch(error){
-   if(!isTransient(error)||attempt>=delays.length)throw error;
+   const deferred=payload.operation==="step"&&isAdmissionDeferred(error);
+   if(deferred){if(++deferrals>120||now()-started>=1800000)throw error;}
+   else if(!isTransient(error)||failures>=delays.length)throw error;
    await onRetry(error);
-   if(error.data?.providerDiagnostic)console.log("  [DIAGNÓSTICO DO PROVEDOR]",JSON.stringify(error.data.providerDiagnostic));
+   if(error.data?.providerDiagnostic)log("  [DIAGNÓSTICO DO PROVEDOR]",JSON.stringify(error.data.providerDiagnostic));
    if(payload.operation==="step"&&!payload.durable&&error.data?.pendingCustomer)payload.session={...(payload.session||{}),pendingCustomer:error.data.pendingCustomer};
    const retryAfter=error.retryAfter||error.data?.retryAfter;
-   const headerWait=retryAfter?(Number.isFinite(Number(retryAfter))?Number(retryAfter)*1000:Date.parse(retryAfter)-Date.now()):0;
-   const wait=Math.max(delays[attempt],error.status===429?rateLimitDelay(error):Math.min(120000,Number.isFinite(headerWait)?headerWait:0))+Math.floor(Math.random()*1000);
-   console.log("  [RECUPERAÇÃO] "+payload.operation+" "+(payload.scenarioId||"")+" — "+(error.data?.errorCode||error.status||error.name)+"; tentativa "+(attempt+2)+"/5 em "+Math.round(wait/1000)+"s");
-   await sleep(wait);
+   const headerWait=retryAfter?(Number.isFinite(Number(retryAfter))?Number(retryAfter)*1000:Date.parse(retryAfter)-now()):0;
+   const delay=deferred?Math.max(1000,Math.min(120000,Number.isFinite(headerWait)?headerWait:1000)):Math.max(delays[failures++],error.status===429?rateLimitDelay(error,now()):Math.min(120000,Number.isFinite(headerWait)?headerWait:0));
+   const duration=delay+jitter();
+   log("  "+(deferred?"[AGENDADO]":"[RECUPERAÇÃO]")+" "+payload.operation+" "+(payload.scenarioId||"")+" — "+(error.data?.errorCode||error.status||error.name)+"; "+(deferred?"aguardando capacidade":"tentativa "+(failures+1)+"/5")+" em "+Math.round(duration/1000)+"s");
+   await wait(duration);
   }
  }
 }
+
 async function cleanup(token,runId){
  const result=await call(token,{operation:"cleanup_run",runId});
  console.log("Limpeza concluída:",JSON.stringify(result));
@@ -271,7 +277,7 @@ async function main(){
  console.log("Execução paralela:",concurrency,"cenários ativos; máximo de",effectiveConcurrency,"requisições de diálogo simultâneas e intervalo mínimo por chamada interna de",Math.max(providerIntervalArg,500),"ms entre chamadas.");
  if(parallelArg>config.scenarios.length)console.log("Aviso: foram solicitados",parallelArg,"paralelos, mas há apenas",config.scenarios.length,"cenários nesta bateria.");
  const startedAt=new Date().toISOString();
- const started=resumeId?{runId:resumeId}:await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.8.0",durable,labRevision:LAB_REVISION,gitCommit,customerProvider,attendantProvider,providerChain:{customer:activeCustomerChain,attendant:activeAttendantChain},scenarioCount:config.scenarios.length,parallelism:concurrency,providerConcurrency:effectiveConcurrency,providerIntervalMs:Math.max(providerIntervalArg,500),startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
+ const started=resumeId?{runId:resumeId}:await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.9.0",durable,labRevision:LAB_REVISION,gitCommit,customerProvider,attendantProvider,providerChain:{customer:activeCustomerChain,attendant:activeAttendantChain},scenarioCount:config.scenarios.length,parallelism:concurrency,providerConcurrency:effectiveConcurrency,providerIntervalMs:Math.max(providerIntervalArg,500),startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
  const runId=started.runId;
  if(!runId)throw new Error("Não foi possível abrir a execução no Supabase.");
  console.log("\nExecução:",runId,"\n");

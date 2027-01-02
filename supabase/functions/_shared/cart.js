@@ -251,7 +251,7 @@ function fulfillmentChoice(text){
  t=t.replace(/^(?:(?:vai ser|sera|e|quero|queria|prefiro|vou|pode ser|gostaria de|vamos|vou querer|vou consumir|vou comer|quero consumir|quero comer|comer|para|pra)\s+)+/,"");
  t=t.replace(/^(?:para|pra)\s+/,"").replace(/\s+(?:mesmo|por favor|pfv)$/,"");
  if(/^(?:entrega|delivery|entregar|em casa|receber em casa)(?: no endereco)?$/.test(t))return "delivery";
- if(/^(?:na retirada|retirada|retirar|retiro|buscar|busco|balcao|retirar ai|buscar ai|pegar no balcao|vou buscar)(?:\s+(?:no|ao|aqui no|ai no)\s+(?:balcao|local|estabelecimento|loja|pizzaria))?$/.test(t)||/^(?:retirar|buscar) (?:ai|aqui|la|pessoalmente)$/.test(t))return "pickup";
+ if(/^(?:na retirada|retirada|retirar|retiro|buscar|busco|balcao|retirar ai|buscar ai|pegar no balcao|vou buscar)(?:\s+(?:no|na|ao|aqui no|ai no)\s+(?:balcao|local|estabelecimento|loja|pizzaria))?$/.test(t)||/^(?:retirar|buscar) (?:ai|aqui|la|pessoalmente)$/.test(t))return "pickup";
  if(/^(?:consumo no local|consumir no local|consumir aqui|consumir ai|comer no local|comer ai|comer aqui|comer la|comer na (?:pizzaria|loja)|no local|no salao|salao|para comer ai|consumir ai|comer no estabelecimento|ficar ai|ficar aqui|mesa|vou ficar|aqui mesmo|aqui|ai)$/.test(t))return "dine_in";
  return null;
 }
@@ -408,7 +408,7 @@ function compoundCheckout(state,original,raw){
  const set=(key,value)=>{if(seen.has(key)&&next[key]!==value)throw Error("Dados conflitantes");seen.add(key);next[key]=value;changed=true};
  // Parse the full delivery address before splitting its street, neighborhood and
  // house number into separate clauses. This preserves "Rua X, Centro, nº 25".
- const deliveryAddress=/(?:\b(?:entrega|entregar)\s+(?:na|em|para)\s+|\b(?:o\s+)?endereco(?:\s+de\s+entrega)?\s+(?:e|é|:)\s*)((?:rua|r\.|avenida|av\.|travessa|alameda|estrada|rodovia|praca)\s+[^.!?]+)/i.exec(cleanedRaw);
+ const deliveryAddress=/(?:\b(?:entrega|entregar)\s+(?:na|em|para)\s+|\b(?:o\s+)?endere[cç]o(?:\s+de\s+entrega)?\s+(?:e|é|:)\s*)((?:rua|r\.|avenida|av\.|travessa|alameda|estrada|rodovia|praca)\s+[^.!?]+)/i.exec(cleanedRaw);
  if(deliveryAddress){
   const tail=deliveryAddress[1],streetMatch=/^(?:rua|r\.|avenida|av\.|travessa|alameda|estrada|rodovia|praca)\s+[^,;]+/i.exec(tail);
   const explicitNumber=/\b(?:n[uú]mero|numero|n[º°.]|#)\s*(\d+[a-z]?)\b/i.exec(tail);
@@ -443,7 +443,7 @@ function compoundCheckout(state,original,raw){
    if(/^(?:por favor|obrigad[oa]|pfv|mesmo|uma? unidade|1 unidade|uma? unidade|1 unidade)$/.test(t))continue;
    if(/^(?:nao quero bebidas?|sem bebidas?|dispenso bebidas?|nao precis[oa] de bebidas?|nao obrigad[oa]|(?:so|somente) (?:a pizza|isso)(?: mesmo)?)$/.test(t)||(t==="nao"&&original.awaiting==="upsell")){if(t==="nao obrigad[oa]"&&original.awaiting!=="upsell"&&!original.drinkList&&!original.pendingDrink&&!seen.has("pizza"))return null;set("offered",true);next.pendingDrink=false;delete next.drinkList;next.optionsContext=null;continue;}
    const selectedMode=fulfillmentChoice(t);if(selectedMode){set("mode",selectedMode);continue;}
-   const deliveryPrefix=/^(?:(?:entrega|entregar)\s+|(?:o\s+)?endereco(?: de entrega)?\s+(?:(?:e|é|:)\s*)?)(?:na|em|para\s+)?/i.exec(p);
+   const deliveryPrefix=/^(?:(?:entrega|entregar)\s+|(?:o\s+)?endere[cç]o(?: de entrega)?\s+(?:(?:e|é|:)\s*)?)(?:na|em|para\s+)?/i.exec(p);
    const streetSource=deliveryPrefix?p.slice(deliveryPrefix[0].length):p;
    const street=/\b(?:rua|r\.|avenida|av\.|travessa|alameda|estrada|rodovia|praca)\s+[^,.;!?]+?(?:\s*,?\s*(?:n(?:[º°.]|umero)?\s*)?\d+[a-z]?)?(?=$|[,.;!?])/i.exec(streetSource);
    if(street){if(!seen.has("address"))set("address",street[0].trim().replace(/\s*,\s*/g,", "));if(deliveryPrefix||!next.mode)set("mode","delivery");continue;}

@@ -140,3 +140,36 @@ test("lab diagnostics recognize explicit RPM and TPM abbreviations",async()=>{
   assert.equal(d.reason,reason);
  }
 });
+
+test("turn runtime shares a finite request budget between providers",async()=>{
+ const {createTurnBudget}=await import("../supabase/functions/_shared/autonomy.js");
+ const budget=createTurnBudget({maxCalls:2,maxMs:55000});
+ let actual=0;
+ const wrapped=budget.wrap(async()=>{actual++;return {status:200};});
+ await wrapped("https://integrate.api.nvidia.com/v1/chat/completions");
+ await wrapped("https://openrouter.ai/api/v1/chat/completions");
+ await assert.rejects(()=>wrapped("https://ai-gateway.kilo.ai/api/v1/chat/completions"),e=>e.code==="TURN_BUDGET_EXHAUSTED"&&e.budgetReason==="calls");
+ assert.equal(actual,2);
+ assert.equal(budget.snapshot().exhausted,"calls");
+});
+test("turn runtime refuses an upstream request after its shared deadline",async()=>{
+ const {createTurnBudget}=await import("../supabase/functions/_shared/autonomy.js");
+ let now=0,calls=0;
+ const budget=createTurnBudget({maxCalls:6,maxMs:55000,now:()=>now});
+ const wrapped=budget.wrap(async()=>{calls++;return {status:200};});
+ await wrapped("https://integrate.api.nvidia.com");
+ now=55000;
+ await assert.rejects(()=>wrapped("https://integrate.api.nvidia.com"),e=>e.budgetReason==="deadline");
+ assert.equal(calls,1);
+ assert.equal(budget.snapshot().exhausted,"deadline");
+});
+test("turn runtime preserves the upstream abort signal",async()=>{
+ const {createTurnBudget}=await import("../supabase/functions/_shared/autonomy.js");
+ const controller=new AbortController();
+ const budget=createTurnBudget({maxCalls:2,maxMs:55000});
+ await budget.wrap(async(url,init)=>{
+  assert.equal(init.signal.aborted,false);controller.abort();
+  assert.equal(init.signal.aborted,true);
+  return {status:200};
+ })("https://integrate.api.nvidia.com",{signal:controller.signal});
+});

@@ -3200,7 +3200,7 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
  const rawInitial=String(text||"");
  if(!currentCart.items.length&&currentCart.phase!=="confirmed"&&!rawInitial.includes("?")){
   const requestedMode=/\b(?:comer|consumir|consumo) (?:no local|aqui|na pizzaria|no estabelecimento)\b/i.test(norm(rawInitial))?"dine_in":/\b(?:retirada|retirar|retiro|buscar|pegar|balcao|balc[aã]o)\b/i.test(norm(rawInitial))?"pickup":/\b(?:entrega|entregar|delivery)\b/i.test(norm(rawInitial))?"delivery":null;
-  const pizzaClause=rawInitial.replace(/^\s*(?:sim|ok|certo|beleza)[,!. ]+/i,"").split(/\s+(?:e\s+)?(?:quero|para|vou)\s+(?:comer|consumir)\b|\s+e\s+(?:uma?|dois?|duas?)\s+(?:coca(?:[- ]cola)?|guarana|guaran[aá]|refrigerante|bebida)\b/i)[0].trim();
+  const pizzaClause=rawInitial.replace(/^\s*(?:oi|ol[aá]|opa|bom dia|boa tarde|boa noite)(?:[,! ]+tudo bem)?[?!,. ]*/i,"").replace(/^\s*(?:sim|ok|certo|beleza)[,!. ]+/i,"").split(/[.!?]/)[0].split(/\s+e\s+(?:uma?|dois?|duas?)\s+(?:coca(?:[- ]cola)?|guarana|guaran[aá]|refrigerante|bebida)\b/i)[0].trim();
   const parsedPizza=pizzaRequest(state,pizzaClause);
   const t=norm(rawInitial);
   const drinkCue=/\b(?:quero|queria|gostaria|vou querer|me ve|me manda|adiciona|adicione|coloca|inclui|anota|anote)\b/.test(t);

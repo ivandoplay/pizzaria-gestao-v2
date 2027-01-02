@@ -4,7 +4,7 @@ import {chat,providers} from "./integrations.js";
 import {dialogueOutcome} from "./conversation.js";
 
 // All scenarios use the fixed synthetic seed. Goals are private to the simulator and grader.
-export const LAB_REVISION="2027-01-02-report-audit-2";
+export const LAB_REVISION="2027-01-02-report-audit-3";
 export const scenarios=[
  {id:"checkout",persona:"Cliente objetivo, informal.",goal:"Comprar exatamente uma pizza grande de calabresa, retirar no balcão, nome Ana Teste, pagar Pix na retirada. Recusar bebida. Confirmar somente ao receber o resumo correto.",opening:"Quero uma pizza grande de calabresa",kind:"checkout"},
  {id:"dine_in",persona:"Cliente informal que quer comer na pizzaria.",goal:"Comprar uma pizza grande de calabresa. Recusar bebida. Escolher comer no local, informar nome Ana Teste, não informar forma de pagamento e confirmar apenas o resumo correto. Não informar endereço.",opening:"Quero uma pizza grande de calabresa",kind:"dine_in"},

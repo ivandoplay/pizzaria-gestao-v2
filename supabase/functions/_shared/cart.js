@@ -2927,6 +2927,8 @@ const unqualifiedCoca=/\bcoca(?:[ -]?cola)?\b/.test(norm(text))&&!/\b(?:350\s*ml
   // Do not spend another model round merely to phrase the acknowledgement: a provider
   // failure after the mutation made customers retry and accidentally duplicate drinks.
   if(mutationActions.length&&!results.some(x=>x.ok===false)){
+   // A refusal in response to the beverage offer stays recorded even when the same turn edits a pizza.
+   if(stored?.awaiting==="upsell"&&/^(?:nao[, ]+obrigad[oa]|nao quero bebidas?|sem bebidas?|dispenso bebidas?)\b/i.test(norm(text))){cart.offered=true;cart.pendingDrink=false;delete cart.drinkList;cart.optionsContext=null;}
    const lastMutation=mutationActions.at(-1);
    const itemLabel=item=>{try{const line=catalogItem(state,item);return line.qty+"× "+line.name+" — "+br(line.qty*line.price);}catch{return null;}};
    const labels=cart.items.map(itemLabel).filter(Boolean);

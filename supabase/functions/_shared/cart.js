@@ -262,7 +262,8 @@ function applyMode(c,mode){
 }
 function extractCustomerName(text){
  const m=/(?:meu nome\s*(?:é|e|:)?|me chamo|nome\s*(?:é|e|:)?\s*(?:de\s+)?|já falei que\s+meu nome\s*(?:é|e)|ja falei que\s+meu nome\s*e)\s*([\p{L}][\p{L}'-]*(?:\s+[\p{L}][\p{L}'-]*){0,4})(?=$|[.!?,;]|\s+(?:e|para|pra|pode|quero|nao|não|retirada|retirar|pix|dinheiro|cartao|cartão)\b)/iu.exec(String(text||""));
- return m&&m[1].trim().split(/\s+/).length>=2?m[1].trim():"";
+ const name=m?.[1]?.replace(/\s+(?:e\s+)?(?:pagamento|pago|pagarei|vou pagar|pix|dinheiro|cart[aã]o|troco|retirada|entrega)\b.*$/iu,"").trim()||"";
+ return name.split(/\s+/).length>=2?name:"";
 }
 function needsChange(c){return c.mode==="delivery"&&c.method==="Dinheiro"}
 function quote(state,c){

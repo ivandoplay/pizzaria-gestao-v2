@@ -19,7 +19,18 @@ export async function reviewFingerprint(cart){
  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(snapshot)));
  return Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,"0")).join("");
 }
+export function normalizeReviewCart(cart){
+ if(!cart)return cart;
+ const next={...cart},expected={delivery:"delivery",pickup:"pickup",dine_in:"establishment"}[next.mode];
+ if(next.method==="Pix"&&expected&&["","delivery","pickup","establishment",null,undefined].includes(next.pixTiming))next.pixTiming=expected;
+ if(next.method!=="Pix")next.pixTiming="";
+ return next;
+}
 export function reviewReady(cart){
+ if(!cart||!["delivery","pickup","dine_in"].includes(cart.mode)||!String(cart.customer||"").trim())return false;
+ if(cart.mode==="delivery"&&(!String(cart.address||"").trim()||!String(cart.zone||"").trim()||!["Pix","Dinheiro","Cartão"].includes(cart.method)))return false;
+ if(cart.mode!=="delivery"&&!["","Pix","Dinheiro","Cartão",null,undefined].includes(cart.method))return false;
+ if(cart.method==="Pix"&&cart.pixTiming!=={delivery:"delivery",pickup:"pickup",dine_in:"establishment"}[cart.mode])return false;
  return cart?.phase==="review"&&cart.awaiting==="review"&&Array.isArray(cart.items)&&cart.items.length>0&&!!cart.quote&&Number.isSafeInteger(cart.quote.total)&&cart.quote.total>0&&!cart.pendingPizza&&!cart.pendingDrink&&!cart.correction&&!cart.editPizza&&!cart.needsReview;
 }
 // Match only the standalone approvals that the existing SQL commit accepts.

@@ -4,7 +4,7 @@ import {chat,providers} from "./integrations.js";
 import {dialogueOutcome} from "./conversation.js";
 
 // All scenarios use the fixed synthetic seed. Goals are private to the simulator and grader.
-export const LAB_REVISION="2027-01-02-report-audit-4";
+export const LAB_REVISION="2027-01-02-report-audit-5";
 export const scenarios=[
  {id:"checkout",persona:"Cliente objetivo, informal.",goal:"Comprar exatamente uma pizza grande de calabresa, retirar no balcão, nome Ana Teste, pagar Pix na retirada. Recusar bebida. Confirmar somente ao receber o resumo correto.",opening:"Quero uma pizza grande de calabresa",kind:"checkout"},
  {id:"dine_in",persona:"Cliente informal que quer comer na pizzaria.",goal:"Comprar uma pizza grande de calabresa. Recusar bebida. Escolher comer no local, informar nome Ana Teste, não informar forma de pagamento e confirmar apenas o resumo correto. Não informar endereço.",opening:"Quero uma pizza grande de calabresa",kind:"dine_in"},
@@ -180,7 +180,44 @@ export function gradeScenario(s,cart,trace,requireModelProof=false){
 }
 // Lab-only pacing, applied to each actual upstream HTTP request, not merely
 // the edge invocation. Do not sleep through a provider cooldown on the edge.
-export function pacedLabFetch(fetcher,intervalMs,{now=Date.now,wait=ms=>new Promise(r=>setTimeout(r,ms))}={}){
+// Whitelisted diagnostic fields only: never record raw provider bodies, keys,
+// prompts, request content, or arbitrary response headers.
+export async function labProviderDiagnostic(response){
+ const headers={};
+ for(const key of ["retry-after","x-ratelimit-limit","x-ratelimit-remaining","x-ratelimit-reset","x-ratelimit-limit-requests","x-ratelimit-remaining-requests","x-ratelimit-reset-requests","x-ratelimit-limit-tokens","x-ratelimit-remaining-tokens","x-ratelimit-reset-tokens","x-should-retry"]){
+  const v=response.headers?.get?.(key);
+  if(typeof v==="string"&&v.length<=80&&/^[a-zA-Z0-9 .,:+-]+$/.test(v))headers[key]=v;
+ }
+ let reason=response.status===429?"unknown_throttle":response.status>=500?"upstream_error":response.status>=400?"request_error":"ok";
+ if(response.status===429||response.status===402){
+  try{
+   const reader=response.clone().body?.getReader();
+   if(reader){
+    const dec=new TextDecoder();let raw="",size=0;
+    while(size<4096){const {value,done}=await reader.read();if(done)break;size+=value.byteLength;raw+=dec.decode(value.slice(0,Math.max(0,4096-(size-value.byteLength))),{stream:true});}
+    // Do not await cancellation of the cloned tee while the original branch is unread.
+    void reader.cancel().catch(()=>{});
+    if(/insufficient.quota|quota.exhausted|daily.limit|daily.quota|credit.balance|insufficient.credit|billing|payment.required/i.test(raw))reason="quota_or_billing";
+    else if(/overload|capacity|temporarily.unavailable|concurrency|too.many.concurrent/i.test(raw))reason="capacity_or_concurrency";
+    else if(/tokens.per.minute|token.rate|token.limit|\\btpm\\b/i.test(raw))reason="token_rate";
+    else if(/requests.per.minute|request.rate|rate.limit|too.many.requests|\\brpm\\b/i.test(raw))reason="request_rate";
+   }
+  }catch{/* Missing or unreadable diagnostic body is not a new failure. */}
+ }
+ return {status:response.status,reason,headers};
+}
+export async function diagnoseProvider(provider,cfg,fetcher=fetch){
+ const target=isolated(cfg,provider),start=Date.now();let diagnostic=null,calls=0;
+ try{
+  await chat(provider,target.model,target.key,'Responda apenas JSON {"reply":"ok","order":null}.',async(...args)=>{
+   calls++;const response=await fetcher(...args);diagnostic=await labProviderDiagnostic(response);return response;
+  });
+  return {provider,model:target.model,ok:true,calls,elapsedMs:Date.now()-start,diagnostic};
+ }catch(error){
+  return {provider,model:target.model,ok:false,calls,elapsedMs:Date.now()-start,diagnostic,errorCode:/^MODEL_[A-Z_]+$/.test(String(error?.message))?error.message:diagnostic?.status>=400?"PROVIDER_HTTP_"+diagnostic.status:"TRANSPORT_OR_CONFIG"};
+ }
+}
+export function pacedLabFetch(fetcher,intervalMs,{now=Date.now,wait=ms=>new Promise(r=>setTimeout(r,ms)),onThrottle=()=>{}}={}){
  let nextStart=0;const blocked=new Map();
  return async (...args)=>{
   const host=new URL(String(args[0])).hostname;
@@ -190,6 +227,7 @@ export function pacedLabFetch(fetcher,intervalMs,{now=Date.now,wait=ms=>new Prom
   if(blocked.has(host))throw blocked.get(host);
   const response=await fetcher(...args);
   if(response.status===429){
+   onThrottle(await labProviderDiagnostic(response));
    const error=Object.assign(Error("Provedor HTTP 429"),{status:429,retryAfter:response.headers?.get?.("retry-after")||null,labBlocked:true});
    blocked.set(host,error);
   }
@@ -199,7 +237,8 @@ export function pacedLabFetch(fetcher,intervalMs,{now=Date.now,wait=ms=>new Prom
 export async function evalStep({scenarioId,customerProvider,attendantProvider,customerFallbackChain,attendantFallbackChain,session,providerIntervalMs},cfg,fetcher=fetch){
  const s=scenarios.find(x=>x.id===scenarioId);if(!s)throw Error("Selecione um cenário válido");
  const paced=Number.isFinite(providerIntervalMs)&&providerIntervalMs>=0;
- if(paced)fetcher=pacedLabFetch(fetcher,Math.max(500,Math.min(10000,providerIntervalMs)));
+ const diagnostics=[];
+ if(paced)fetcher=pacedLabFetch(fetcher,Math.max(500,Math.min(10000,providerIntervalMs)),{onThrottle:d=>diagnostics.push(d)});
  const customer=isolated(cfg,customerProvider),attendant=isolated(cfg,attendantProvider);
  const availableProviders=configuredProviders(cfg);
  const normalizeChain=(value,primary)=>{if(!Array.isArray(value)||!value.length)return [primary,...availableProviders.filter(p=>p!==primary)];if(value.length>3||value[0]!==primary||new Set(value).size!==value.length||value.some(p=>!availableProviders.includes(p)))throw Error("Cadeia de fallback inválida");return value.slice()};
@@ -238,7 +277,7 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,cu
    if(String(e?.message||"")==="PRIVACY_ROUTE_BLOCKED")break;
   }
  }
- if(!first){const error=lastCustomerError||Error("Nenhum provedor do cliente virtual respondeu");throw Object.assign(error,{evalCalls:calls,providerAttempts:customerAttempts,providerRole:"customer"});}
+ if(!first){const error=lastCustomerError||Error("Nenhum provedor do cliente virtual respondeu");throw Object.assign(error,{evalCalls:calls,providerAttempts:customerAttempts,providerRole:"customer",providerDiagnostic:diagnostics.at(-1)});}
  const customerReply=clean(first.reply).slice(0,1000);
  const ending=/\s*\[FIM\][.! ]*$/i.test(customerReply);
  let text=customerReply.replace(/\s*\[FIM\][.! ]*$/i,"").trim();
@@ -256,7 +295,7 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,cu
  // A provider outage is not a customer-visible dialogue turn in the lab.
  // Preserve the exact simulated customer utterance and the previous cart for retry.
  if(paced&&result.rule==="ai_provider_unavailable"&&attendantAttempts.some(a=>a.status===429||a.error==="RATE_GATE")){
-  const error=Object.assign(Error("Provedor HTTP 429"),{status:429,retryAfter:attendantRetryAfter,evalCalls:calls,providerRole:"attendant",providerAttempts:attendantAttempts,pendingCustomer:{reply:customerReply,provider:usedCustomerProvider,attempts:customerAttempts,httpOk:customerOk,httpCalls:customerHttpOk}});
+  const error=Object.assign(Error("Provedor HTTP 429"),{status:429,retryAfter:attendantRetryAfter,evalCalls:calls,providerRole:"attendant",providerAttempts:attendantAttempts,providerDiagnostic:diagnostics.at(-1),pendingCustomer:{reply:customerReply,provider:usedCustomerProvider,attempts:customerAttempts,httpOk:customerOk,httpCalls:customerHttpOk}});
   throw error;
  }
  cart=result.cart;

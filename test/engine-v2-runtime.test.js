@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {reviewFingerprint,canCommitReviewedOrder,commitApproval} from "../supabase/functions/_shared/order-state.js";
+import {reviewFingerprint,canCommitReviewedOrder,commitApproval,normalizeReviewCart,reviewReady} from "../supabase/functions/_shared/order-state.js";
 import {gatewayFetch,durableLabStep,retryAfterMs,providerBudget,requestBudget,remainingQuotaDelay} from "../supabase/functions/_shared/engine-gateway.js";
 
 const reviewed=()=>({phase:"review",awaiting:"review",items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],quote:{lines:[{name:"Calabresa",qty:1,price:4800,note:""}],subtotal:4800,fee:0,total:4800},customer:"Ana Teste",mode:"pickup",method:"Pix",pixTiming:"pickup",address:"",zone:"",changeFor:null});
@@ -97,4 +97,28 @@ test("lab staging configuration refuses non-Supabase URLs and partial configurat
  assert.throws(()=>labTarget({PF_LAB_SUPABASE_URL:"https://example.invalid",PF_LAB_SUPABASE_ANON_KEY:"sb_publishable_fixture",PF_LAB_ADMIN_EMAIL:"admin@example.invalid"}),/URL de homologação inválida/);
  assert.throws(()=>labTarget({PF_LAB_SUPABASE_ANON_KEY:"sb_publishable_fixture"}),/juntos/);
  assert.equal(labTarget({PF_LAB_SUPABASE_URL:"https://fixture.supabase.co",PF_LAB_SUPABASE_ANON_KEY:"sb_publishable_fixture",PF_LAB_ADMIN_EMAIL:"admin@example.invalid"}).staging,true);
+});
+
+test("V2 integrates a complete pickup review with the existing commercial engine",async()=>{
+ const {seed}=await import("../supabase/functions/_shared/core.js");
+ const {cartTurnAi}=await import("../supabase/functions/_shared/cart.js");
+ const settings={provider:"nvidia",test_mode:true,engine_v2:true,history:[],upsell:true};
+ const noModel=async()=>{throw Error("explicit checkout should not require provider");};
+ const state=seed();
+ const a=await cartTurnAi(state,null,"Oi, quero uma pizza grande de calabresa, só uma, pra retirar no balcão. Meu nome é Ana Teste. Vou pagar Pix na retirada e não quero bebida.",settings,{},noModel);
+ assert.equal(a.cart.phase,"review");
+ assert.equal(a.cart.reviewFingerprint,await reviewFingerprint(a.cart));
+ assert.equal(a.cart.pixTiming,"pickup");
+ assert.match(a.reply,/Pagamento: Pix na retirada/);
+ const b=await cartTurnAi(state,a.cart,"Sim.",settings,{},noModel);
+ assert.equal(b.cart.phase,"confirmed");
+ assert.equal(b.cart.quote.total,4800);
+});
+test("V2 refuses review fingerprint without complete checkout and preserves invalid advance Pix",()=>{
+ const cart=reviewed();
+ assert.equal(reviewReady(cart),true);
+ assert.equal(reviewReady({...cart,customer:""}),false);
+ assert.equal(reviewReady({...cart,mode:"delivery",address:"",zone:""}),false);
+ assert.equal(normalizeReviewCart({...cart,mode:"dine_in",pixTiming:""}).pixTiming,"establishment");
+ assert.equal(reviewReady(normalizeReviewCart({...cart,pixTiming:"advance"})),false);
 });

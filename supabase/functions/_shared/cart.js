@@ -258,7 +258,7 @@ function fullMenu(state){
  return "Claro! 😊 Vou te enviar nosso cardápio. Dá uma olhadinha e, se precisar, é só me chamar!\n\n"+sections.join("\n\n");
 }
 const onsite=c=>c.mode==="pickup"||c.mode==="dine_in";
-const modeQuestion="Como você prefere receber seu pedido: posso entregar, deixar para você retirar no balcão ou preparar para comer aqui. Pode me responder por mensagem ou mandar um áudio, do jeito que ficar melhor para você.";
+const modeQuestion="Como você prefere receber seu pedido: entrega, retirada no balcão ou consumo no local?";
 function fulfillmentChoice(text){
  let t=norm(text).replace(/[?!.,]+$/,"").trim();
  t=t.replace(/^(?:na verdade|agora|mudei de ideia)[, ]+/,"");
@@ -299,7 +299,7 @@ function orderPreview(state,c){
   const q=quote(state,c);
   const lines=q.lines.map(x=>`• ${x.qty}× ${x.name} — ${br(x.qty*x.price)}`);
   const ent = !onsite(c)&&q.fee!==null ? `Entrega${c.zone?` (${c.zone})`:``}: ${br(q.fee)}` : null;
-  return [`*Confira seu pedido:*`, ...lines, ``, `Subtotal: ${br(q.subtotal)}`, ...(ent?[ent]:[]), ...(q.total!==null?[`*Total: ${br(q.total)}*`]:[]), ``].join("\n");
+  return [`*Confira seu pedido:*`, ...lines, ``, ...(onsite(c)?[c.mode==="dine_in"?"Consumo no local":"Retirada no balcão"]:[`Subtotal: ${br(q.subtotal)}`]), ...(ent?[ent]:[]), ...(q.total!==null?[`*Total: ${br(q.total)}*`]:[]), ``].join("\n");
  }catch{
   try{
    const lines=c.items.map(x=>{ try{const l=catalogItem(state,x); return `• ${l.qty}× ${l.name} — ${br(l.qty*l.price)}`}catch{return null}}).filter(Boolean);
@@ -2717,6 +2717,7 @@ const unqualifiedCoca=/\bcoca(?:[ -]?cola)?\b/.test(norm(text))&&!/\b(?:350\s*ml
  const failedActionCounts=new Map();
  let totalToolActions=0;
  const mutationActions=[];
+ const itemsBeforeMutation=JSON.parse(JSON.stringify(cart.items));
  const productId=value=>Number.isSafeInteger(value)?value:state.products.find(p=>norm(p.name)===norm(String(value||""))&&available(p))?.id??null;
  let lastDecision=null;
  for(let round=0;round<AI_AUTONOMY_LIMITS.maxModelRounds;round++){
@@ -2927,8 +2928,16 @@ const unqualifiedCoca=/\bcoca(?:[ -]?cola)?\b/.test(norm(text))&&!/\b(?:350\s*ml
   // failure after the mutation made customers retry and accidentally duplicate drinks.
   if(mutationActions.length&&!results.some(x=>x.ok===false)){
    const lastMutation=mutationActions.at(-1);
-   const ack=lastMutation==="cart.add_items"?"Pronto, atualizei seu pedido.":lastMutation==="cart.remove_item"?"Pronto, removi o item solicitado.":"Pronto, atualizei o item do seu pedido.";
+   const itemLabel=item=>{try{const line=catalogItem(state,item);return line.qty+"× "+line.name+" — "+br(line.qty*line.price);}catch{return null;}};
+   const labels=cart.items.map(itemLabel).filter(Boolean);
+   const changedLabels=labels.slice();
+   for(const label of itemsBeforeMutation.map(itemLabel).filter(Boolean)){const index=changedLabels.indexOf(label);if(index>=0)changedLabels.splice(index,1);}
+   const ack=lastMutation==="cart.add_items"?"Anotei seu pedido.":lastMutation==="cart.remove_item"?"Removi o item solicitado.":"Atualizei seu pedido.";
    const finished=finishSelection(state,cart,ack);
+   if(finished.cart.awaiting==="upsell"&&labels.length){
+    const detail=changedLabels.length?changedLabels:labels;
+    finished.reply=(lastMutation==="cart.add_items"?"Anotei:":lastMutation==="cart.update_item"?"Ficou assim:":"Seu pedido ficou assim:")+"\n"+detail.map(x=>"• "+x).join("\n")+"\n\n"+finished.reply.slice(ack.length).trim();
+   }
    return {...finished,preserveQuestion:true,rule:"ai_only_mutation_committed",fallback:false,provider:decision.provider,modelUsed:true};
   }
   const completedReview=results.find(x=>x.action==="checkout.request_confirmation"&&x.ready===true);
@@ -3098,19 +3107,20 @@ function deterministicCartRemoval(state,cart,text){
  const keepOnly=/(?:fica|ficar|deixa|deixar|quero|vou ficar)\s+(?:s[oó]|somente|apenas)\s+(?:com\s+)?(.+?)(?:[.!?;,]|$)/i.exec(raw)||/quero\s+retirar\s+s[oó]\s+(.+?)(?:[.!?;,]|$)/i.exec(raw);
  if(keepOnly){const phrase=norm(keepOnly[1]).replace(/^(?:a|uma)\s+/,""),pReq=pizzaRequest(state,phrase.startsWith("pizza")?phrase:"pizza "+phrase),ids=new Set([...(pReq?.item?.flavors||state.products.filter(p=>p.category==="Pizza"&&mentioned(p,phrase,state)).map(p=>p.id)),...state.products.filter(p=>p.category==="Bebida"&&mentioned(p,phrase,state)).map(p=>p.id)]);
   if(ids.size)next.items=next.items.filter(item=>{const p=state.products.find(x=>x.id===item.product),lineIds=p?.category==="Pizza"?(item.flavors?.length?item.flavors:[item.product]):[item.product],keep=lineIds.some(id=>ids.has(id))&&(!pReq?.item?.size||item.size===pReq.item.size);if(!keep)removed.push(item);return keep;});
+  else if(/^(?:pizza|pizzas)(?: mesmo)?$/.test(phrase)){next.items=next.items.filter(item=>{const keep=state.products.find(x=>x.id===item.product)?.category==="Pizza";if(!keep)removed.push(item);return keep;});}
  }
  if(!removed.length&&/(?:nao\s+(?:quero|vou querer)\s+(?:mais\s+)?(?:nenhuma?\s+)?(?:a\s+)?(?:coca(?:[- ]cola)?|bebida|refrigerante)|(?:sem|dispenso)\s+(?:mais\s+)?(?:a\s+)?(?:coca(?:[- ]cola)?|bebida|refrigerante))/i.test(t)){
-  next.items=next.items.filter(item=>state.products.find(p=>p.id===item.product)?.category!=="Bebida");removed=cart.items.filter(item=>!next.items.some(x=>x.lineId===item.lineId));
+  next.items=next.items.filter(item=>{const product=state.products.find(p=>p.id===item.product);const remove=product?.category==="Bebida"&&(!/\bcoca(?:[- ]cola)?\b/i.test(t)||/coca/i.test(product.name));if(remove)removed.push(item);return !remove;});
  }
  if(!removed.length&&/\b(?:retirar|retire|retira|tirar|tira|tire|remove|remover|remova|cancela|cancelar)\s+(?:a\s+|o\s+)?(?:coca(?:[- ]cola)?|bebida|refrigerante)\b/i.test(t)){
   const drinks=next.items.filter(item=>state.products.find(p=>p.id===item.product)?.category==="Bebida");
   const named=drinks.filter(item=>{const p=state.products.find(x=>x.id===item.product);return p&&mentioned(p,raw,state)});
   const targets=named.length===1?named:drinks.length===1?drinks:[];
-  if(targets.length){const ids=new Set(targets.map(x=>x.lineId));next.items=next.items.filter(x=>!ids.has(x.lineId));removed=cart.items.filter(x=>ids.has(x.lineId));}
+  if(targets.length){const selected=new Set(targets);next.items=next.items.filter(x=>!selected.has(x));removed=targets;}
  }
  if(!removed.length){const cancel=/\b(?:cancelar|cancele|cancela|remover|remove|remova|tirar|tira|retirar|retire)\s+(?:a\s+)?pizza\s+(?:(?:pequena|media|m[eé]dia|grande)\s+)?(?:de\s+)?(.+?)(?=\s+(?:e\s+)?(?:ficar|fica|manter|mantendo|deixar|deixa)\b|[.!?;,]|$)/i.exec(raw);
   if(cancel){const clause=norm(cancel[0]),size=state.pizzaSizes.find(z=>clause.includes(norm(z.name))),flavors=state.products.filter(p=>p.category==="Pizza"&&mentioned(p,cancel[1],state)).map(p=>p.id),found=next.items.filter(item=>state.products.find(p=>p.id===item.product)?.category==="Pizza"&&(!size||item.size===size.code)&&(item.flavors||[item.product]).some(id=>flavors.includes(id)));
-   if(found.length===1){removed=found;const ids=new Set(found.map(x=>x.lineId));next.items=next.items.filter(x=>!ids.has(x.lineId));}
+   if(found.length===1){removed=found;const selected=new Set(found);next.items=next.items.filter(x=>!selected.has(x));}
   }
  }
  if(!removed.length)return null;
@@ -3124,8 +3134,8 @@ function deterministicCartRemoval(state,cart,text){
  }
  next.pendingDrink=false;next.offered=true;next.awaiting="";next.quote=null;next.phase="collect";next.lastQuestion="";next.optionsContext=null;delete next.drinkList;
  if(modes.length===1)applyMode(next,modes[0]);if(name)next.customer=name;
- if(!next.items.length)return {cart:next,reply:"Retirei o item solicitado. O que você gostaria de manter no pedido?",preserveQuestion:true,rule:"deterministic_cart_item_removal"};
- try{return {...finishSelection(state,next,"Atualizei os itens conforme pediu."),preserveQuestion:true,rule:"deterministic_cart_item_removal",fallback:false,provider:null,modelUsed:false};}catch{return null;}
+ if(!next.items.length)return {cart:next,reply:"Retirei o item solicitado. Seu carrinho está vazio. Quer pedir outra coisa?",preserveQuestion:true,rule:"deterministic_cart_item_removal",fallback:false,provider:null,modelUsed:false};
+ try{const labels=removed.map(item=>catalogItem(state,item).name);const ack="Retirei "+labels.join(" e ")+" do pedido.";const result=finishSelection(state,next,ack);if(result.cart.phase==="review")result.reply=ack+"\n\n"+result.reply;return {...result,preserveQuestion:true,rule:"deterministic_cart_item_removal",fallback:false,provider:null,modelUsed:false};}catch{return null;}
 }
 export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
  const policy=aiPolicy(settings);

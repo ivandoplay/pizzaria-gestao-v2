@@ -81,7 +81,11 @@ Deno.serve(async req=>{
   if(b.operation==="create_test_order"){
    if(typeof b.runId!=="string"||typeof b.scenarioId!=="string"||!scenarios.some(s=>s.id===b.scenarioId)||!b.cart||typeof b.cart!=="object")return json({error:"Pedido de teste inválido"},400,true);
    try{
-    const orderId=await rpc("pf_test_create_order",{p_run:b.runId,p_actor:actor.id,p_scenario:b.scenarioId,p_cart:b.cart});
+    const rows=await select("pf_test_runs","select=metadata&id=eq."+encodeURIComponent(b.runId)+"&created_by=eq."+encodeURIComponent(actor.id)+"&status=eq.running&limit=1");
+    if(!rows?.length)return json({error:"Execução inválida"},409,true);
+    const session=rows[0].metadata?.durable===true?await rpc("pf_engine_lab_read",{p_run:b.runId,p_actor:actor.id,p_scenario:b.scenarioId}):null;
+    if(rows[0].metadata?.durable===true&&(!session?.done||session.cart?.phase!=="confirmed"))return json({error:"Pedido durável ainda não confirmado"},409,true);
+    const orderId=await rpc("pf_test_create_order",{p_run:b.runId,p_actor:actor.id,p_scenario:b.scenarioId,p_cart:session?.cart||b.cart});
     return json({ok:true,orderId},200,true);
    }catch(error){
     const message=String(error?.message||"");

@@ -2,7 +2,7 @@
 import readline from "node:readline";
 import {stdin,stdout,argv,exit} from "node:process";
 import {execFileSync} from "node:child_process";
-import {mkdir,writeFile,rename} from "node:fs/promises";
+import {mkdir,writeFile,rename,readFile,open} from "node:fs/promises";
 import {homedir} from "node:os";
 import {join} from "node:path";
 import {pathToFileURL} from "node:url";
@@ -102,9 +102,19 @@ export async function runWithRateGate(gate,runTransport,task){
 }
 export async function writeJsonCheckpoint(path,value){
  const tmp=path+".tmp";
- await writeFile(tmp,JSON.stringify(value,null,2),"utf8");
+ const handle=await open(tmp,"w");
+ try{await handle.writeFile(JSON.stringify(value,null,2),"utf8");await handle.sync();}finally{await handle.close();}
  await rename(tmp,path);
 }
+export function validateResumeCheckpoint(value,expected){
+ if(!value||value.runId!==expected.runId||value.scenarioId!==expected.scenarioId||value.labRevision!==expected.labRevision||value.gitCommit!==expected.gitCommit||!Number.isSafeInteger(value.turn)||value.turn<0||value.turn>14||!value.session||typeof value.session!=="object")throw Error("Checkpoint incompatível: "+expected.scenarioId);
+ const trace=value.session.trace??[];
+ if(!Array.isArray(trace)||trace.length%2!==0||trace.length>28||trace.some((m,i)=>m?.role!==(i%2===0?"customer":"assistant")||typeof m.text!=="string"))throw Error("Histórico inválido no checkpoint: "+expected.scenarioId);
+ if(value.session.pendingCustomer&&typeof value.session.pendingCustomer.reply!=="string")throw Error("Mensagem pendente inválida no checkpoint");
+ if(!["customer","attendant"].every(k=>Number.isSafeInteger(value.calls?.[k])&&value.calls[k]>=0))throw Error("Contadores inválidos no checkpoint");
+ return value;
+}
+async function readOptionalJson(path){try{return JSON.parse(await readFile(path,"utf8"));}catch(error){if(error.code==="ENOENT")return null;throw error;}}
 export function rateLimitDelay(error,now=Date.now()){
  const raw=error.retryAfter||error.data?.retryAfter;
  const parsed=raw?(Number.isFinite(Number(raw))?Number(raw)*1000:Date.parse(raw)-now):0;
@@ -152,6 +162,15 @@ async function main(){
  console.log("Revisão do laboratório:",LAB_REVISION,"| commit:",gitCommit||"não identificado");
  if(!Array.isArray(config.scenarios)||!config.scenarios.length)throw new Error("Nenhum cenário disponível.");
  const option=(...names)=>{for(let i=2;i<argv.length;i++){if(names.includes(argv[i]))return argv[i+1]||"";}return "";};
+ const resumeId=option("--resume");
+ if(argv.includes("--resume")&&!resumeId)throw Error("Use --resume ID_DA_EXECUCAO");
+ if(resumeId&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(resumeId))throw Error("ID de execução inválido.");
+ const manifest=resumeId?await readOptionalJson(join(homedir(),"pizza-flow-lab-runs",resumeId,"manifest.json")):null;
+ if(resumeId&&(!manifest||manifest.runId!==resumeId||manifest.labRevision!==LAB_REVISION||!gitCommit||manifest.gitCommit!==gitCommit||JSON.stringify(manifest.scenarioIds)!==JSON.stringify(config.scenarios.map(s=>s.id))))throw Error("Retomada exige o manifesto original e o mesmo código/revisão. Não misture versões.");
+ if(resumeId){
+  const remote=await call(token,{operation:"run_status",runId:resumeId});
+  if(remote.status!=="running"||remote.metadata?.gitCommit!==gitCommit||remote.metadata?.labRevision!==LAB_REVISION||JSON.stringify(remote.metadata?.providerChain)!==JSON.stringify(manifest.providerChain))throw Error("Execução não está aberta ou não corresponde ao manifesto local.");
+ }
  const customerOverride=option("--customer","--customer-provider");
  const attendantOverride=option("--attendant","--attendant-provider");
  const providerChain=config.providerChain?.length?config.providerChain:config.providers;
@@ -162,13 +181,14 @@ async function main(){
   if(override&&chain[0]!==override)throw new Error("O primeiro provedor de --"+label+"-chain deve ser igual ao --"+label+" informado.");
   return chain;
  };
- const customerChain=parseChain(option("--customer-chain"),customerOverride,config.defaults?.customerProvider||config.providers?.[0],"customer")||null;
- const attendantChain=parseChain(option("--attendant-chain"),attendantOverride,config.defaults?.attendantProvider||config.providers?.[0],"attendant")||null;
+ const customerChain=parseChain(option("--customer-chain")||manifest?.providerChain?.customer?.join(","),customerOverride,config.defaults?.customerProvider||config.providers?.[0],"customer")||null;
+ const attendantChain=parseChain(option("--attendant-chain")||manifest?.providerChain?.attendant?.join(","),attendantOverride,config.defaults?.attendantProvider||config.providers?.[0],"attendant")||null;
  const customerProvider=customerChain?.[0]||customerOverride||config.defaults?.customerProvider||config.providers?.[0];
  const attendantProvider=attendantChain?.[0]||attendantOverride||config.defaults?.attendantProvider||config.providers?.[0];
  const orderedChain=(primary,requested)=>requested||[primary,...providerChain.filter(p=>p!==primary)];
  const activeCustomerChain=orderedChain(customerProvider,customerChain);
  const activeAttendantChain=orderedChain(attendantProvider,attendantChain);
+ if(manifest&&(JSON.stringify(activeCustomerChain)!==JSON.stringify(manifest.providerChain.customer)||JSON.stringify(activeAttendantChain)!==JSON.stringify(manifest.providerChain.attendant)))throw Error("A retomada não permite trocar os provedores da execução original.");
  if(!config.providers?.includes(customerProvider)||!config.providers?.includes(attendantProvider))throw new Error("Provedor solicitado não está disponível. Disponíveis: "+(config.providers||[]).join(", "));
  if(customerOverride||attendantOverride||customerChain||attendantChain)console.log("Sobrescrita somente nesta execução; configuração do Pizza Flow não será alterada.");
  console.log("Cliente virtual:",activeCustomerChain.map(x=>x.toUpperCase()).join(" → "));
@@ -221,12 +241,14 @@ async function main(){
  console.log("Execução paralela:",concurrency,"cenários ativos; máximo de",Math.min(providerConcurrencyArg,5),"requisições de diálogo simultâneas e intervalo mínimo por chamada interna de",Math.max(providerIntervalArg,500),"ms entre chamadas.");
  if(parallelArg>config.scenarios.length)console.log("Aviso: foram solicitados",parallelArg,"paralelos, mas há apenas",config.scenarios.length,"cenários nesta bateria.");
  const startedAt=new Date().toISOString();
- const started=await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.5.1",labRevision:LAB_REVISION,gitCommit,customerProvider,attendantProvider,providerChain:{customer:activeCustomerChain,attendant:activeAttendantChain},scenarioCount:config.scenarios.length,parallelism:concurrency,providerConcurrency:Math.min(providerConcurrencyArg,5),providerIntervalMs:Math.max(providerIntervalArg,500),startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
+ const started=resumeId?{runId:resumeId}:await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.6.0",labRevision:LAB_REVISION,gitCommit,customerProvider,attendantProvider,providerChain:{customer:activeCustomerChain,attendant:activeAttendantChain},scenarioCount:config.scenarios.length,parallelism:concurrency,providerConcurrency:Math.min(providerConcurrencyArg,5),providerIntervalMs:Math.max(providerIntervalArg,500),startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
  const runId=started.runId;
  if(!runId)throw new Error("Não foi possível abrir a execução no Supabase.");
  console.log("\nExecução:",runId,"\n");
  const reportDir=join(homedir(),"pizza-flow-lab-runs",runId);await mkdir(reportDir,{recursive:true});
  console.log("Cópia local das transcrições:",reportDir);
+ if(!resumeId)await writeJsonCheckpoint(join(reportDir,"manifest.json"),{runId,labRevision:LAB_REVISION,gitCommit,scenarioIds:config.scenarios.map(s=>s.id),providerChain:{customer:activeCustomerChain,attendant:activeAttendantChain},startedAt});
+ else console.log("Retomando checkpoints da execução original; pedidos existentes serão reconciliados pela chave de cenário.");
  const summary={technicalFailures:0,retries:0,reportFailures:0,total:config.scenarios.length,completed:0,passed:0,failed:0,ordersCreated:0,orderFailures:0,totalModelCalls:0,totalLatencyMs:0,providerUsage:{customer:{},attendant:{}},providerAttempts:{customer:{},attendant:{}}};
  let fatal=false;
  async function runOne(scenario,index){
@@ -235,8 +257,17 @@ async function main(){
   let session=null,lastCount=0,scenarioError=null,scenarioErrorCode=null,orderId=null;
   const scenarioCalls={customer:0,attendant:0};
   const scenarioStart=Date.now();
-  const checkpoint=async(current,turn)=>{try{await writeJsonCheckpoint(join(reportDir,scenario.id+".checkpoint.json"),{runId,scenarioId:scenario.id,labRevision:LAB_REVISION,gitCommit,turn,session:current,calls:scenarioCalls,updatedAt:new Date().toISOString()});}catch(error){fatal=true;console.log("  "+tag+" ERRO NO CHECKPOINT LOCAL: "+String(error.message||error));}};
-  for(let turn=0;turn<14;turn++){
+  let startTurn=0,previousElapsed=0;
+  if(resumeId){
+   const saved=await readOptionalJson(join(reportDir,scenario.id+".checkpoint.json"));
+   if(saved){const valid=validateResumeCheckpoint(saved,{runId,scenarioId:scenario.id,labRevision:LAB_REVISION,gitCommit});
+    session=valid.session;Object.assign(scenarioCalls,valid.calls);startTurn=valid.turn;lastCount=session.trace?.length||0;
+    previousElapsed=Number.isFinite(valid.elapsedMs)&&valid.elapsedMs>=0?valid.elapsedMs:0;
+    console.log("  "+tag+" RETOMADA: "+startTurn+" turnos concluídos.");
+   }
+  }
+  const checkpoint=async(current,turn)=>{try{await writeJsonCheckpoint(join(reportDir,scenario.id+".checkpoint.json"),{runId,scenarioId:scenario.id,labRevision:LAB_REVISION,gitCommit,turn,session:current,calls:scenarioCalls,elapsedMs:previousElapsed+Date.now()-scenarioStart,updatedAt:new Date().toISOString()});}catch(error){fatal=true;console.log("  "+tag+" ERRO NO CHECKPOINT LOCAL: "+String(error.message||error));}};
+  for(let turn=startTurn;turn<14&&!session?.done;turn++){
    try{
     session=await retryCall(runStepLimited,token,{operation:"step",scenarioId:scenario.id,customerProvider,attendantProvider,customerFallbackChain:activeCustomerChain,attendantFallbackChain:activeAttendantChain,providerIntervalMs:Math.max(providerIntervalArg,500),session},async error=>{summary.retries++;scenarioCalls.customer+=error.data?.calls?.customer||0;scenarioCalls.attendant+=error.data?.calls?.attendant||0;if(error.data?.pendingCustomer)await checkpoint({...session,pendingCustomer:error.data.pendingCustomer},turn);});
     scenarioCalls.customer+=session.calls?.customer||0;scenarioCalls.attendant+=session.calls?.attendant||0;
@@ -254,6 +285,7 @@ async function main(){
    }catch(error){
     const reported=error.data?.calls||{};
     scenarioCalls.customer+=reported.customer||0;scenarioCalls.attendant+=reported.attendant||0;
+    if(error.data?.pendingCustomer)await checkpoint({...session,pendingCustomer:error.data.pendingCustomer},turn);
     scenarioErrorCode=error.data?.errorCode||null;
     const detail=[scenarioErrorCode,error.message||error.data?.error].filter(Boolean).join(" — ");
     scenarioError=String(detail||error).slice(0,220);
@@ -273,7 +305,7 @@ async function main(){
   }
   const calls=scenarioCalls;
   for(const message of session?.trace||[]){const role=message.role==="customer"?"customer":message.role==="assistant"?"attendant":null;const provider=message.modelProvider;if(role&&provider)summary.providerUsage[role][provider]=(summary.providerUsage[role][provider]||0)+1;if(role)for(const attempt of message.modelAttempts||[]){const key=String(attempt.provider||"unknown"),counts=summary.providerAttempts[role][key]??={ok:0,failed:0,reasons:{}};const status=Number(attempt.status);const failure=attempt.ok===false||status>=400||!!attempt.error;if(failure){counts.failed++;const reason=String(attempt.error||("HTTP "+status));counts.reasons[reason]=(counts.reasons[reason]||0)+1;}else counts.ok++;}}
-  const elapsedMs=Date.now()-scenarioStart;
+  const elapsedMs=previousElapsed+Date.now()-scenarioStart;
   summary.totalModelCalls+=(calls.customer||0)+(calls.attendant||0);
   summary.totalLatencyMs+=elapsedMs;
   const grade=session?.grade||{passed:false,failed:["scenario_error"]};
@@ -282,7 +314,7 @@ async function main(){
   const passed=!scenarioError&&grade.passed===true&&Object.values(independentChecks).every(Boolean);
   summary.completed++;if(passed)summary.passed++;else summary.failed++;if(scenarioError)summary.technicalFailures++;
   const result={scenarioId:scenario.id,persona:scenario.persona,passed,reason:session?.reason||"error",error:scenarioError,errorCode:scenarioErrorCode,grade,independentChecks,trace:session?.trace||[],cart:session?.cart||null,calls,elapsedMs,orderId,finishedAt:new Date().toISOString()};
-  try{await writeFile(join(reportDir,scenario.id+".json"),JSON.stringify(result,null,2),"utf8");}catch(error){fatal=true;console.log("  "+tag+" ERRO NA CÓPIA LOCAL: "+String(error.message||error));}
+  try{await writeJsonCheckpoint(join(reportDir,scenario.id+".json"),result);}catch(error){fatal=true;console.log("  "+tag+" ERRO NA CÓPIA LOCAL: "+String(error.message||error));}
   try{await retryCall(runPersistenceLimited,token,{operation:"save_scenario",runId,scenarioId:scenario.id,result},()=>{summary.retries++;});}
   catch(error){fatal=true;summary.reportFailures++;console.log("  "+tag+" ERRO AO SALVAR RELATÓRIO: "+String(error.message||error));}
   console.log("  "+tag+" RESULTADO: "+(passed?"APROVADO":"FALHOU")+" | chamadas "+((calls.customer||0)+(calls.attendant||0))+" | "+Math.round(result.elapsedMs/1000)+"s"+(grade.failed?.length?" | "+grade.failed.join(", "):""));
@@ -300,7 +332,7 @@ async function main(){
  summary.finishedAt=new Date().toISOString();
  summary.averageLatencyMs=summary.completed?Math.round(summary.totalLatencyMs/summary.completed):0;
  summary.customerProvider=customerProvider;summary.attendantProvider=attendantProvider;summary.providerChain={customer:activeCustomerChain,attendant:activeAttendantChain};
- try{await writeFile(join(reportDir,"summary.json"),JSON.stringify({...summary,runId,status:finalStatus},null,2),"utf8");}catch(error){fatal=true;console.log("Aviso: cópia local do resumo não gravada: "+String(error.message||error));}
+ try{await writeJsonCheckpoint(join(reportDir,"summary.json"),{...summary,runId,status:finalStatus});}catch(error){fatal=true;console.log("Aviso: cópia local do resumo não gravada: "+String(error.message||error));}
  try{await runPersistenceLimited(()=>call(token,{operation:"finish_run",runId,status:finalStatus,summary}));}
  catch(error){fatal=true;console.log("Aviso: não foi possível fechar o relatório: "+String(error.message||error));}
  console.log("\n========== RELATÓRIO ==========");

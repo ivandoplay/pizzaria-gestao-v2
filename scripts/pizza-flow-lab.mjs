@@ -221,7 +221,7 @@ async function main(){
  summary.averageLatencyMs=summary.completed?Math.round(summary.totalLatencyMs/summary.completed):0;
  summary.customerProvider=customerProvider;summary.attendantProvider=attendantProvider;summary.providerChain={customer:activeCustomerChain,attendant:activeAttendantChain};
  try{await call(token,{operation:"finish_run",runId,status:finalStatus,summary});}
- catch(error){console.log("Aviso: não foi possível fechar o relatório: "+String(error.message||error));}
+ catch(error){fatal=true;console.log("Aviso: não foi possível fechar o relatório: "+String(error.message||error));}
  console.log("\n========== RELATÓRIO ==========");
  console.log("Execução:",runId);
  console.log("Cenários:",summary.completed+"/"+summary.total);
@@ -232,10 +232,11 @@ async function main(){
  console.log("Cadeia cliente:",summary.providerChain.customer.join(" → "));
  console.log("Cadeia atendente:",summary.providerChain.attendant.join(" → "));
  console.log("Latência média por cenário:",Math.round(summary.averageLatencyMs/1000)+"s");
- console.log("Relatório e transcrições salvos no Supabase.");
+ console.log(fatal?"Relatório incompleto: houve falha de persistência.":"Relatório e transcrições salvos no Supabase.");
  console.log("Pedidos de teste identificados internamente e visíveis no painel.");
  console.log("Nenhuma mensagem WhatsApp enviada; estoque e impressão física não são acionados.");
  console.log("\nPara apagar somente os pedidos e o relatório desta execução:");
- console.log("node pizza-flow-lab.mjs --cleanup "+runId);
+ console.log("node scripts/pizza-flow-lab.mjs --cleanup "+runId);
+ if(fatal||summary.failed||summary.orderFailures||summary.completed!==summary.total)process.exitCode=1;
 }
 main().catch(error=>{console.error("\nERRO:",String(error.message||error));exit(1)});

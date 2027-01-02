@@ -1,4 +1,5 @@
 import {seed} from "../_shared/core.js";
+import {gatewayFetch,durableLabStep} from "../_shared/engine-gateway.js";
 import {cartTurnAi as cartTurn} from "../_shared/cart.js";
 import {dialogueOutcome} from "../_shared/conversation.js";
 import {authenticateLabAdmin,configuration,equalSecret,json,parse,cors,rpc,select} from "../_shared/common.js";
@@ -102,7 +103,17 @@ Deno.serve(async req=>{
   const available=configuredProviders(cfg);
   const validChain=(chain,primary)=>chain===undefined||Array.isArray(chain)&&chain.length>=1&&chain.length<=3&&chain[0]===primary&&new Set(chain).size===chain.length&&chain.every(p=>available.includes(p));
   if(!scenarios.some(s=>s.id===b.scenarioId)||!available.includes(b.customerProvider)||!available.includes(b.attendantProvider)||!validChain(b.customerFallbackChain,b.customerProvider)||!validChain(b.attendantFallbackChain,b.attendantProvider))return json({error:"Cenário, provedores ou cadeia de fallback inválidos"},400,true);
-  if(b.operation==="step")return json(await evalStep(b,cfg),200,true);
+  if(b.operation==="step"){
+   if(b.durable===true){
+    if(!actor||typeof b.runId!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(b.runId)||!Number.isSafeInteger(b.turn)||b.turn<0||b.turn>13)return json({error:"Turno durável inválido"},400,true);
+    const rows=await select("pf_test_runs","select=metadata&id=eq."+encodeURIComponent(b.runId)+"&created_by=eq."+encodeURIComponent(actor.id)+"&status=eq.running&limit=1");
+    const meta=rows?.[0]?.metadata;
+    if(!meta?.durable||meta.labRevision!==LAB_REVISION||!["customer","attendant"].every(role=>JSON.stringify(meta.providerChain?.[role])===JSON.stringify(role==="customer"?b.customerFallbackChain:b.attendantFallbackChain)))return json({error:"Execução incompatível com o modo durável"},409,true);
+    const upstream=gatewayFetch(rpc,fetch,{intervalMs:b.providerIntervalMs,onEvent:(entry:unknown)=>console.log("PF_ENGINE_GATE",JSON.stringify(entry))});
+    return json(await durableLabStep({rpc,actor:actor.id,body:b,execute:(session:unknown,onCustomer:any)=>evalStep({...b,session},cfg,upstream,{onCustomer})}),200,true);
+   }
+   return json(await evalStep(b,cfg),200,true);
+  }
   if(b.operation==="probe"&&probeIds.includes(b.scenarioId))return json(await probe(b,cfg),200,true);
   if(b.operation==="run"&&internal)return json(await runScenario(b,cfg),200,true);
   return json({error:"Operação inválida"},400,true);
@@ -119,6 +130,7 @@ Deno.serve(async req=>{
    const status=Number(provider[1]);
    return json({error:"Provedor "+(e?.providerRole==="attendant"?"do atendente":"do cliente virtual")+" retornou HTTP "+status+".",errorCode:"PROVIDER_HTTP_"+status,providerStatus:status,providerRole:e?.providerRole==="attendant"?"attendant":"customer",providerAttempts,providerDiagnostic:e?.providerDiagnostic,retryAfter:typeof e?.retryAfter==="string"?e.retryAfter.slice(0,64):null,pendingCustomer:e?.providerRole==="attendant"&&status===429?e?.pendingCustomer:undefined,calls},status===429?429:502,true);
   }
+  if(message==="LAB_TURN_BUSY"||message==="LAB_TURN_CONFLICT"||message==="LAB_TURN_STALE")return json({error:"Turno ocupado ou incompatível com o checkpoint.",errorCode:message,retryAfter:e?.retryAfter||null},message==="LAB_TURN_CONFLICT"?409:503,true);
   if(message==="TURN_BUDGET_EXHAUSTED")return json({error:"Orçamento de processamento do turno esgotado.",errorCode:message,providerRole:"attendant",providerAttempts,calls,turnBudget:e?.turnBudget,pendingCustomer:e?.pendingCustomer},422,true);
   if(model)return json({error:"O cliente virtual recebeu uma resposta inválida do provedor.",errorCode:model[1],providerRole:e?.providerRole==="attendant"?"attendant":"customer",providerAttempts,calls},502,true);
   if(timeout)return json({error:"Tempo esgotado ao consultar o provedor do cliente virtual.",errorCode:"CUSTOMER_PROVIDER_TIMEOUT",providerRole:e?.providerRole==="attendant"?"attendant":"customer",providerAttempts,calls},504,true);

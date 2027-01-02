@@ -1,7 +1,7 @@
 import {seed} from "../_shared/core.js";
 import {cartTurnAi as cartTurn} from "../_shared/cart.js";
 import {dialogueOutcome} from "../_shared/conversation.js";
-import {authenticateLabAdmin,configuration,equalSecret,json,parse,cors,rpc} from "../_shared/common.js";
+import {authenticateLabAdmin,configuration,equalSecret,json,parse,cors,rpc,select} from "../_shared/common.js";
 import {LAB_REVISION,scenarios,configuredProviders,evalStep,runScenario,probe,probeIds,diagnoseProvider} from "../_shared/dialogue-eval.js";
 // Internal synthetic audit uses a time-bound signature, not the raw webhook secret.
  // SQL pg_net serializes JSONB as text. Sign exactly those UTF-8 bytes, scoped to this endpoint.
@@ -65,6 +65,12 @@ Deno.serve(async req=>{
   if(b.operation==="start_run"){
    const runId=await rpc("pf_test_start_run",{p_actor:actor.id,p_metadata:b.metadata||{}});
    return json({ok:true,runId},200,true);
+  }
+  if(b.operation==="run_status"){
+   if(typeof b.runId!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(b.runId))return json({error:"Execução inválida"},400,true);
+   const rows=await select("pf_test_runs","select=id,status,metadata&id=eq."+encodeURIComponent(b.runId)+"&created_by=eq."+encodeURIComponent(actor.id)+"&limit=1");
+   if(!Array.isArray(rows)||rows.length!==1)return json({error:"Execução não encontrada"},404,true);
+   return json({runId:rows[0].id,status:rows[0].status,metadata:rows[0].metadata},200,true);
   }
   if(b.operation==="save_scenario"){
    if(typeof b.runId!=="string"||typeof b.scenarioId!=="string"||!scenarios.some(s=>s.id===b.scenarioId)||!b.result||typeof b.result!=="object")return json({error:"Relatório de cenário inválido"},400,true);

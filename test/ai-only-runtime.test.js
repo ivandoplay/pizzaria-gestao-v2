@@ -1041,3 +1041,34 @@ test("live audit: explicit onsite affirmation with deferred payment confirms rev
  const result=await cartTurn(state,stored,"Sim, pago no estabelecimento.",settings,env,async()=>{throw Error("unexpected network")});
  assert.equal(result.cart.phase,"confirmed");
 });
+
+test("live v128: name and recovered house number are retained with a summary question",async()=>{
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],mode:"delivery",address:"Rua das Flores",zone:"Centro",phase:"collect",awaiting:"name",offered:true};
+ const result=await cartTurn(seed(),stored,"Oi! Sou a Ana Teste. O endereço é Rua das Flores, Centro, nº 25. Quero pagar no Pix na entrega. Confere: 1 calabresa grande, total R$ 53,00?",settings,env,async()=>{throw Error("unexpected network")});
+ assert.equal(result.cart.customer,"Ana Teste",result.reply);assert.equal(result.cart.address,"Rua das Flores, 25");assert.equal(result.cart.method,"Pix");assert.equal(result.cart.phase,"review");
+});
+test("live v128: explicit reviewed size correction cannot confirm stale size",async()=>{
+ const stored={items:[{product:1,qty:1,size:"M",flavors:[1],extras:[],note:""}],customer:"Ana Teste",mode:"pickup",phase:"review",awaiting:"review",offered:true,quote:{total:4000,subtotal:4000,fee:0}};
+ const result=await cartTurn(seed(),stored,"Antes de confirmar, quero mudar a pizza para grande, continua calabresa, para retirar, no nome Ana Teste.",settings,env,async()=>{throw Error("unexpected network")});
+ assert.equal(result.cart.items[0].size,"G",result.reply);assert.equal(result.cart.phase,"review");assert.equal(result.cart.quote.total,4800);
+});
+test("live v128: a second pizza while beverage volume is pending preserves both intentions",async()=>{
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],pendingDrink:true,offered:true,phase:"collect",awaiting:"drink"};
+ const result=await cartTurn(seed(),stored,"Coca-Cola, sem volume por enquanto. Ah, e queria também uma pizza média de quatro queijos.",settings,env,async()=>{throw Error("unexpected network")});
+ assert.equal(result.cart.items.length,2,result.reply);assert.equal(result.cart.pendingDrink,true);
+});
+test("live v128: beverage choice and explicit additional pizza cannot lose the chosen beverage",async()=>{
+ const stored={items:[],pendingDrink:true,offered:true,phase:"collect",awaiting:"drink"};
+ const result=await cartTurn(seed(),stored,"Coca-Cola 350 ml, por favor. E quero também uma pizza grande de calabresa. É para retirar, no nome Ana Teste.",settings,env,async()=>{throw Error("unexpected network")});
+ assert.equal(result.cart.items.length,2,result.reply);assert.equal(result.cart.mode,"pickup");assert.equal(result.cart.customer,"Ana Teste");assert.equal(result.cart.phase,"review");
+});
+test("live v128: explicit onsite payment deferral removes a previously selected Pix method",async()=>{
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"Ana Teste",mode:"pickup",method:"Pix",pixTiming:"pickup",phase:"review",awaiting:"review",offered:true,quote:{total:4800,subtotal:4800,fee:0}};
+ const result=await cartTurn(seed(),stored,"Quero pagar no estabelecimento, não Pix.",settings,env,async()=>{throw Error("unexpected network")});
+ assert.equal(result.cart.method,"",result.reply);assert.equal(result.cart.phase,"review");
+});
+test("live v128: a payment question after a pizza purchase is answered without choosing Pix",async()=>{
+ const fetcher=async()=>response(turn("order_change","",[{name:"cart.add_items",arguments:{items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:"",evidence:"pizza grande de calabresa"}]}}]));
+ const result=await cartTurn(seed(),null,"Quero uma pizza grande de calabresa. Vocês aceitam Pix?",settings,env,fetcher);
+ assert.match(result.reply,/aceitamos Pix/i);assert.equal(result.cart.items.length,1);assert.equal(result.cart.method,"");
+});

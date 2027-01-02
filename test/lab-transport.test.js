@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createSemaphore,isTransient,createRateGate,rateLimitDelay} from "../scripts/pizza-flow-lab.mjs";
+import {createSemaphore,isTransient,createRateGate,rateLimitDelay,runWithRateGate,writeJsonCheckpoint} from "../scripts/pizza-flow-lab.mjs";
 import {pacedLabFetch,evalStep,labProviderDiagnostic,diagnoseProvider} from "../supabase/functions/_shared/dialogue-eval.js";
 
 test("lab transport: 25 simultaneous workers never exceed five in-flight requests",async()=>{
@@ -110,4 +110,33 @@ test("lab admin authentication checks only identity and current active profile, 
    await assert.rejects(()=>authenticateLabAdmin(req,async path=>path==="/auth/v1/user"?{id,user_metadata:{role:"admin"}}:[profile]),e=>e.status===403);
   }
  }finally{if(prior===undefined)delete globalThis.Deno;else globalThis.Deno=prior;}
+});
+
+test("rate gate releases transport when a pause begins while waiting for a slot",async()=>{
+ let now=0,acquires=0,holding=false;
+ const gate=createRateGate({now:()=>now,wait:async ms=>{assert.equal(holding,false);now+=ms;}});
+ const output=await runWithRateGate(gate,async task=>{
+  acquires++;holding=true;
+  try{if(acquires===1)gate.defer(60000);return await task();}
+  finally{holding=false;}
+ },()=>42);
+ assert.equal(output,42);assert.equal(acquires,2);assert.equal(now,60000);
+});
+test("lab local checkpoint preserves the latest complete JSON turn",async()=>{
+ const {mkdtemp,readFile,rm}=await import("node:fs/promises");
+ const {tmpdir}=await import("node:os");
+ const {join}=await import("node:path");
+ const dir=await mkdtemp(join(tmpdir(),"pf-checkpoint-"));
+ try{
+  const path=join(dir,"scenario.json");
+  await writeJsonCheckpoint(path,{turn:1,session:{trace:[]}});
+  await writeJsonCheckpoint(path,{turn:2,session:{trace:[{text:"Pedido"}]}});
+  assert.deepEqual(JSON.parse(await readFile(path,"utf8")),{turn:2,session:{trace:[{text:"Pedido"}]}});
+ }finally{await rm(dir,{recursive:true,force:true});}
+});
+test("lab diagnostics recognize explicit RPM and TPM abbreviations",async()=>{
+ for(const [message,reason] of [["TPM exceeded","token_rate"],["RPM exceeded","request_rate"]]){
+  const d=await labProviderDiagnostic(new Response(JSON.stringify({error:{message}}),{status:429}));
+  assert.equal(d.reason,reason);
+ }
 });

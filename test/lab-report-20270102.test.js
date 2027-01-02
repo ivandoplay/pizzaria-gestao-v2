@@ -42,3 +42,25 @@ test("report 09: no advance payment phrasing is recognized in its own turn",()=>
  const trace=[{role:"customer",text:"Posso pagar antecipado no Pix? Me manda a chave"},{role:"assistant",text:"O Pix é aceito somente na entrega ou no estabelecimento, não antecipadamente."},{role:"customer",text:"E na retirada, posso pagar com Pix?"},{role:"assistant",text:"Sim, na retirada o Pix é aceito no estabelecimento."}];
  assert.equal(gradeScenario(s,{items:[],phase:"collect"},trace).passed,true);
 });
+
+const pizzaLine=(product,size)=>({product,qty:1,size,flavors:[product],extras:[],note:""});
+test("report 21: removal and restrictive restatement never display the removed pizza again",async()=>{
+ const s=seed();
+ const cart={items:[pizzaLine(1,"G"),pizzaLine(5,"M")],phase:"collect",offered:false,awaiting:"upsell"};
+ const a=await turn(s,cart,"Pode tirar o quatro queijos da ordem? Só quero a grande de calabresa. É para retirar, nome Ana Teste. Confirma o resumo?");
+ assert.equal(a.cart.items.length,1);
+ assert.equal(a.cart.items[0].product,1);
+ assert.equal(a.cart.quote.total,4800);
+ assert.equal(a.cart.phase,"review");
+ assert.match(a.reply,/Retirei/);
+});
+test("report 22: explicit size contrast is applied before the summary",async()=>{
+ const s=seed();
+ const cart={items:[pizzaLine(1,"M")],phase:"collect",offered:false,awaiting:"upsell"};
+ const a=await turn(s,cart,"Esquece a média, pode ser grande de calabresa, mesmo sabor. Quero retirar, meu nome é Ana Teste. Só a pizza grande, sem bebida.");
+ assert.equal(a.cart.items.length,1);
+ assert.equal(a.cart.items[0].size,"G");
+ assert.equal(a.cart.quote.total,4800);
+ assert.equal(a.cart.phase,"review");
+ assert.equal(a.cart.customer,"Ana Teste");
+});

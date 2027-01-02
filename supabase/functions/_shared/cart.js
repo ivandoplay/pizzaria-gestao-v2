@@ -2,6 +2,7 @@ import {chat,providerOrder,simpleCustomerReply,privacyOptionsFor,canProviderProc
 import {interpretTurn} from "./orchestrator.js";
 import {AI_AUTONOMY_LIMITS,actionFingerprint,canExecuteActions,selectReasoningEffort,createTurnBudget} from "./autonomy.js";
 import {catalogItem} from "./core.js";
+import {reviewFingerprint,reviewReady,canCommitReviewedOrder} from "./order-state.js";
 import {applyOperations,identifyLines} from "./agent.js";
 import {agentPolicy,recentDialogue,groundedInformation,courtesy,informationalCourtesy,trainingAnswer,optionReference,safeModelReply,retrievedKnowledge,groundedKnowledge,dialogueResponse,aiPolicy,humanRequest} from "./conversation.js";
 const norm=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
@@ -3157,7 +3158,34 @@ function deterministicCartRemoval(state,cart,text){
  try{const labels=removed.map(item=>catalogItem(state,item).name);const ack="Retirei "+labels.join(" e ")+" do pedido.";const result=finishSelection(state,next,ack);if(result.cart.phase==="review")result.reply=ack+"\n\n"+result.reply;return {...result,preserveQuestion:true,rule:"deterministic_cart_item_removal",fallback:false,provider:null,modelUsed:false};}catch{return null;}
 }
 const TURN_BUDGET=Symbol("pizza_flow_turn_budget");
+const REVIEW_GUARD=Symbol("pizza_flow_review_guard");
 export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
+ if(settings.engine_v2===true&&!settings[REVIEW_GUARD]){
+  const previous=stored?JSON.parse(JSON.stringify(stored)):null;
+  const result=await cartTurnAi(state,stored,text,{...settings,[REVIEW_GUARD]:true},env,fetcher);
+  if(!result?.cart)return result;
+  let next={...result.cart};
+  if(next.phase==="confirmed"&&previous?.phase!=="confirmed"){
+   let allowed=false;
+   try{allowed=settings.storeOpen!==false&&await canCommitReviewedOrder(previous,next,text)&&sameReviewedQuote(quote(state,next),previous.quote)&&!missing(state,{...next});}catch{}
+   if(!allowed){
+    const retained=previous?{...previous}:next;
+    try{
+     const review=finishSelection(state,retained);
+     if(reviewReady(review.cart))review.cart.reviewFingerprint=await reviewFingerprint(review.cart);
+     else delete review.cart.reviewFingerprint;
+     return {...result,...review,reply:review.cart.phase==="review"?"Confira o pedido antes de confirmar.\n\n"+review.reply:review.reply,rule:"engine_v2_review_required",fallback:false,modelUsed:result.modelUsed};
+    }catch{return {...result,cart:previous||empty(),reply:"Preciso conferir os itens antes de registrar o pedido.",rule:"engine_v2_review_invalid",fallback:false};}
+   }
+  }
+  if(reviewReady(next)){
+   const hash=await reviewFingerprint(next);
+   const shown=typeof result.reply==="string"&&/Resumo do pedido/i.test(result.reply)&&/Posso confirmar esse pedido\?/i.test(result.reply);
+   if(shown||previous?.reviewFingerprint===hash)next.reviewFingerprint=hash;
+   else delete next.reviewFingerprint;
+  }else if(next.phase!=="confirmed")delete next.reviewFingerprint;
+  return {...result,cart:next};
+ }
  if(settings.turn_budget&&!settings[TURN_BUDGET]){
   const budget=createTurnBudget(settings.turn_budget);
   const result=await cartTurnAi(state,stored,text,{...settings,[TURN_BUDGET]:true},env,budget.wrap(fetcher));

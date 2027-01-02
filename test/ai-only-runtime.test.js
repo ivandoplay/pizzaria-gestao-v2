@@ -1072,3 +1072,23 @@ test("live v128: a payment question after a pizza purchase is answered without c
  const result=await cartTurn(seed(),null,"Quero uma pizza grande de calabresa. Vocês aceitam Pix?",settings,env,fetcher);
  assert.match(result.reply,/aceitamos Pix/i);assert.equal(result.cart.items.length,1);assert.equal(result.cart.method,"");
 });
+
+test("live v128: first-turn pizza pickup retains beverage refusal and supplied name",async()=>{
+ const result=await cartTurn(seed(),null,"Quero uma pizza grande de calabresa, sem bebida, pra retirar no balcão. Sou a Ana Teste. Confere pra mim: pizza grande de calabresa, sem bebida, retirada no balcão?",settings,env,async()=>{throw Error("unexpected network")});
+ assert.equal(result.cart.items.length,1,result.reply);assert.equal(result.cart.customer,"Ana Teste");assert.equal(result.cart.mode,"pickup");assert.equal(result.cart.phase,"review");assert.equal(result.cart.items[0].note||"","");
+});
+test("live v128: order correction preserves name supplied after the flavor change",async()=>{
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],phase:"collect",awaiting:"upsell",offered:true};
+ const result=await cartTurn(seed(),stored,"Pode trocar a pizza grande de calabresa por uma grande de Margherita, só o sabor. Não quero bebida. Meu nome é Ana Teste.",settings,env,async()=>{throw Error("unexpected network")});
+ assert.equal(result.cart.items.length,1);assert.equal(result.cart.items[0].product,2);assert.equal(result.cart.customer,"Ana Teste",result.reply);
+});
+test("a confirmation explicitly describing a different size must not confirm the stale reviewed pizza",async()=>{
+ const stored={items:[{product:1,qty:1,size:"M",flavors:[1],extras:[],note:""}],customer:"Ana Teste",mode:"pickup",phase:"review",awaiting:"review",offered:true,quote:{total:4000,subtotal:4000,fee:0}};
+ const result=await cartTurn(seed(),stored,"Sim, pode confirmar o pedido: pizza grande de calabresa, retirada no balcão.",settings,env,async()=>{throw Error("unexpected network")});
+ assert.equal(result.cart.phase,"review",result.reply);assert.match(result.reply,/não confirmei/i);
+});
+test("same total does not authorize confirmation when the reviewed item description changed",async()=>{
+ const stored={items:[{product:1,qty:1,size:"G",flavors:[1],extras:[],note:""}],customer:"Ana Teste",mode:"pickup",phase:"review",awaiting:"review",offered:true,quote:{lines:[{qty:1,name:"Outro sabor · Grande",price:4800,note:""}],total:4800,subtotal:4800,fee:0}};
+ const result=await cartTurn(seed(),stored,"Sim",settings,env,async()=>{throw Error("unexpected network")});
+ assert.equal(result.cart.phase,"review",result.reply);assert.match(result.reply,/Calabresa/);
+});

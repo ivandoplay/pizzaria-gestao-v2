@@ -2,6 +2,9 @@
 import readline from "node:readline";
 import {stdin,stdout,argv,exit} from "node:process";
 import {execFileSync} from "node:child_process";
+import {mkdir,writeFile} from "node:fs/promises";
+import {homedir} from "node:os";
+import {join} from "node:path";
 import {LAB_REVISION} from "../supabase/functions/_shared/dialogue-eval.js";
 
 const SUPABASE_URL="https://zazwnxzwfnsetkfzbual.supabase.co";
@@ -13,14 +16,14 @@ function createSemaphore(limit,minIntervalMs=0){
  let active=0,nextStartAt=0;const waiting=[];
  return async function run(task){
   if(active>=limit)await new Promise(resolve=>waiting.push(resolve));
-  active++;
+  else active++;
   try{
    const now=Date.now(),startAt=Math.max(now,nextStartAt);
    nextStartAt=startAt+minIntervalMs;
    const wait=startAt-now;
    if(wait>0)await sleep(wait);
    return await task();
-  }finally{active--;waiting.shift()?.()}
+  }finally{const next=waiting.shift();if(next)next();else active--;}
  };
 }
 
@@ -71,17 +74,23 @@ async function login(){
  return session.access_token;
 }
 const call=(token,payload)=>request(EDGE,payload,token);
-async function stepWithRetry(token,payload){
- const delays=[10000,20000,40000,60000];
+// Only retry operations that are safe to repeat. A step has no database side effects;
+// save_scenario overwrites the same scenario key. Order creation is serialized and
+// the RPC checks the existing run/scenario link before inserting a new order.
+function isTransient(error){
+ return [429,500,502,503,504,546].includes(error.status)||["AbortError","TimeoutError","TypeError"].includes(error.name);
+}
+async function retryCall(runLimited,token,payload,onRetry=()=>{}){
+ const delays=[2000,5000,10000,20000];
  for(let attempt=0;;attempt++){
-  try{return await call(token,payload);}
+  try{return await runLimited(()=>call(token,payload));}
   catch(error){
-   const retryable=error.status===429||/Provedor do cliente virtual retornou HTTP 429|HTTP 429/i.test(String(error.message||""));
-   if(!retryable||attempt>=delays.length)throw error;
-   const retryAfter=error.retryAfter||error.data?.retryAfter||null;
+   if(!isTransient(error)||attempt>=delays.length)throw error;
+   onRetry(error);
+   const retryAfter=error.retryAfter||error.data?.retryAfter;
    const headerWait=retryAfter?(Number.isFinite(Number(retryAfter))?Number(retryAfter)*1000:Date.parse(retryAfter)-Date.now()):0;
-   const wait=Math.max(delays[attempt],Math.min(120000,Number.isFinite(headerWait)?headerWait:0));
-   console.log("  [RATE LIMIT] "+payload.scenarioId+" — tentativa "+(attempt+2)+"/"+(delays.length+1)+" em "+Math.round(wait/1000)+"s");
+   const wait=Math.max(delays[attempt],Math.min(120000,Number.isFinite(headerWait)?headerWait:0))+Math.floor(Math.random()*1000);
+   console.log("  [RECUPERAÇÃO] "+payload.operation+" "+(payload.scenarioId||"")+" — "+(error.data?.errorCode||error.status||error.name)+"; tentativa "+(attempt+2)+"/5 em "+Math.round(wait/1000)+"s");
    await sleep(wait);
   }
  }
@@ -150,15 +159,23 @@ async function main(){
   return 1000;
  })();
  if(!Number.isSafeInteger(providerIntervalArg)||providerIntervalArg<0)throw new Error("Use --provider-interval-ms com um inteiro não negativo. Padrão: 1000.");
- const runProviderLimited=createSemaphore(providerConcurrencyArg,providerIntervalArg);
- console.log("Execução paralela:",concurrency,"cenários ativos; máximo de",providerConcurrencyArg,"chamadas simultâneas e intervalo mínimo de",providerIntervalArg,"ms entre chamadas.");
+ const runProviderLimited=createSemaphore(Math.min(providerConcurrencyArg,5),Math.max(providerIntervalArg,500));
+ const runWriteLimited=createSemaphore(1,250);
+ // All requests share the same bounded transport budget, including writes.
+ const runTransportLimited=createSemaphore(5,250);
+ const runStepLimited=task=>runProviderLimited(()=>runTransportLimited(task));
+ const runPersistenceLimited=task=>runWriteLimited(()=>runTransportLimited(task));
+ if(providerConcurrencyArg>5||providerIntervalArg<500)console.log("Proteção de carga: requisições de diálogo limitadas a 5, intervalo mínimo de 500 ms; os cenários continuam ativos em paralelo.");
+ console.log("Execução paralela:",concurrency,"cenários ativos; máximo de",Math.min(providerConcurrencyArg,5),"requisições de diálogo simultâneas e intervalo mínimo de",Math.max(providerIntervalArg,500),"ms entre chamadas.");
  if(parallelArg>config.scenarios.length)console.log("Aviso: foram solicitados",parallelArg,"paralelos, mas há apenas",config.scenarios.length,"cenários nesta bateria.");
  const startedAt=new Date().toISOString();
- const started=await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.4.8",labRevision:LAB_REVISION,gitCommit,customerProvider,attendantProvider,providerChain:{customer:activeCustomerChain,attendant:activeAttendantChain},scenarioCount:config.scenarios.length,parallelism:concurrency,providerConcurrency:providerConcurrencyArg,providerIntervalMs:providerIntervalArg,startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
+ const started=await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.4.8",labRevision:LAB_REVISION,gitCommit,customerProvider,attendantProvider,providerChain:{customer:activeCustomerChain,attendant:activeAttendantChain},scenarioCount:config.scenarios.length,parallelism:concurrency,providerConcurrency:Math.min(providerConcurrencyArg,5),providerIntervalMs:Math.max(providerIntervalArg,500),startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
  const runId=started.runId;
  if(!runId)throw new Error("Não foi possível abrir a execução no Supabase.");
  console.log("\nExecução:",runId,"\n");
- const summary={total:config.scenarios.length,completed:0,passed:0,failed:0,ordersCreated:0,orderFailures:0,totalModelCalls:0,totalLatencyMs:0,providerUsage:{customer:{},attendant:{}},providerAttempts:{customer:{},attendant:{}}};
+ const reportDir=join(homedir(),"pizza-flow-lab-runs",runId);await mkdir(reportDir,{recursive:true});
+ console.log("Cópia local das transcrições:",reportDir);
+ const summary={technicalFailures:0,retries:0,reportFailures:0,total:config.scenarios.length,completed:0,passed:0,failed:0,ordersCreated:0,orderFailures:0,totalModelCalls:0,totalLatencyMs:0,providerUsage:{customer:{},attendant:{}},providerAttempts:{customer:{},attendant:{}}};
  let fatal=false;
  async function runOne(scenario,index){
   const tag="["+String(index+1).padStart(2,"0")+"/"+config.scenarios.length+"]";
@@ -168,7 +185,7 @@ async function main(){
   const scenarioStart=Date.now();
   for(let turn=0;turn<14;turn++){
    try{
-    session=await runProviderLimited(()=>stepWithRetry(token,{operation:"step",scenarioId:scenario.id,customerProvider,attendantProvider,customerFallbackChain:activeCustomerChain,attendantFallbackChain:activeAttendantChain,session}));
+    session=await retryCall(runStepLimited,token,{operation:"step",scenarioId:scenario.id,customerProvider,attendantProvider,customerFallbackChain:activeCustomerChain,attendantFallbackChain:activeAttendantChain,session},error=>{summary.retries++;scenarioCalls.customer+=error.data?.calls?.customer||0;scenarioCalls.attendant+=error.data?.calls?.attendant||0;});
     scenarioCalls.customer+=session.calls?.customer||0;scenarioCalls.attendant+=session.calls?.attendant||0;scenarioLatency+=session.elapsedMs||0;
     const trace=session.trace||[];
     for(const message of trace.slice(lastCount)){
@@ -194,7 +211,7 @@ async function main(){
   }
   if(session?.cart?.phase==="confirmed"){
    try{
-    const created=await call(token,{operation:"create_test_order",runId,scenarioId:scenario.id,cart:session.cart});
+    const created=await runPersistenceLimited(()=>call(token,{operation:"create_test_order",runId,scenarioId:scenario.id,cart:session.cart}));
     orderId=created.orderId||null;
     if(!orderId)throw Error("Backend não retornou ID do pedido");
     if(orderId){summary.ordersCreated++;console.log("  "+tag+" PEDIDO NO PAINEL: #"+orderId);}
@@ -202,17 +219,18 @@ async function main(){
   }
   const calls=scenarioCalls;
   for(const message of session?.trace||[]){const role=message.role==="customer"?"customer":message.role==="assistant"?"attendant":null;const provider=message.modelProvider;if(role&&provider)summary.providerUsage[role][provider]=(summary.providerUsage[role][provider]||0)+1;if(role)for(const attempt of message.modelAttempts||[]){const key=String(attempt.provider||"unknown"),counts=summary.providerAttempts[role][key]??={ok:0,failed:0,reasons:{}};const status=Number(attempt.status);const failure=attempt.ok===false||status>=400||!!attempt.error;if(failure){counts.failed++;const reason=String(attempt.error||("HTTP "+status));counts.reasons[reason]=(counts.reasons[reason]||0)+1;}else counts.ok++;}}
-  const elapsedMs=scenarioLatency||Date.now()-scenarioStart;
+  const elapsedMs=Date.now()-scenarioStart;
   summary.totalModelCalls+=(calls.customer||0)+(calls.attendant||0);
   summary.totalLatencyMs+=elapsedMs;
   const grade=session?.grade||{passed:false,failed:["scenario_error"]};
   const trace=session?.trace||[];
   const independentChecks={nonEmptyReplies:trace.every(x=>x.role!=="assistant"||typeof x.text==="string"&&x.text.trim().length>0),confirmedPersisted:session?.cart?.phase!=="confirmed"||!!orderId,completed:session?.done===true};
   const passed=!scenarioError&&grade.passed===true&&Object.values(independentChecks).every(Boolean);
-  summary.completed++;if(passed)summary.passed++;else summary.failed++;
+  summary.completed++;if(passed)summary.passed++;else summary.failed++;if(scenarioError)summary.technicalFailures++;
   const result={scenarioId:scenario.id,persona:scenario.persona,passed,reason:session?.reason||"error",error:scenarioError,errorCode:scenarioErrorCode,grade,independentChecks,trace:session?.trace||[],cart:session?.cart||null,calls,elapsedMs,orderId,finishedAt:new Date().toISOString()};
-  try{await call(token,{operation:"save_scenario",runId,scenarioId:scenario.id,result});}
-  catch(error){fatal=true;console.log("  "+tag+" ERRO AO SALVAR RELATÓRIO: "+String(error.message||error));}
+  try{await writeFile(join(reportDir,scenario.id+".json"),JSON.stringify(result,null,2),"utf8");}catch(error){fatal=true;console.log("  "+tag+" ERRO NA CÓPIA LOCAL: "+String(error.message||error));}
+  try{await retryCall(runPersistenceLimited,token,{operation:"save_scenario",runId,scenarioId:scenario.id,result},()=>{summary.retries++;});}
+  catch(error){fatal=true;summary.reportFailures++;console.log("  "+tag+" ERRO AO SALVAR RELATÓRIO: "+String(error.message||error));}
   console.log("  "+tag+" RESULTADO: "+(passed?"APROVADO":"FALHOU")+" | chamadas "+((calls.customer||0)+(calls.attendant||0))+" | "+Math.round(result.elapsedMs/1000)+"s"+(grade.failed?.length?" | "+grade.failed.join(", "):""));
  }
  let nextIndex=0;
@@ -228,7 +246,8 @@ async function main(){
  summary.finishedAt=new Date().toISOString();
  summary.averageLatencyMs=summary.completed?Math.round(summary.totalLatencyMs/summary.completed):0;
  summary.customerProvider=customerProvider;summary.attendantProvider=attendantProvider;summary.providerChain={customer:activeCustomerChain,attendant:activeAttendantChain};
- try{await call(token,{operation:"finish_run",runId,status:finalStatus,summary});}
+ try{await writeFile(join(reportDir,"summary.json"),JSON.stringify({...summary,runId,status:finalStatus},null,2),"utf8");}catch(error){fatal=true;console.log("Aviso: cópia local do resumo não gravada: "+String(error.message||error));}
+ try{await runPersistenceLimited(()=>call(token,{operation:"finish_run",runId,status:finalStatus,summary}));}
  catch(error){fatal=true;console.log("Aviso: não foi possível fechar o relatório: "+String(error.message||error));}
  console.log("\n========== RELATÓRIO ==========");
  console.log("Execução:",runId);
@@ -236,6 +255,8 @@ async function main(){
  console.log("Aprovados:",summary.passed," | Falhas:",summary.failed);
  console.log("Pedidos de teste gravados:",summary.ordersCreated," | Falhas ao gravar:",summary.orderFailures);
  console.log("Chamadas de IA:",summary.totalModelCalls);
+ console.log("Falhas técnicas:",summary.technicalFailures," | Recuperações tentadas:",summary.retries," | Relatórios não gravados:",summary.reportFailures);
+ console.log("Cópia local:",reportDir);
  console.log("Uso de provedores por turno:",JSON.stringify(summary.providerUsage));
  console.log("Tentativas e falhas por provedor:",JSON.stringify(summary.providerAttempts));
  console.log("Cadeia cliente:",summary.providerChain.customer.join(" → "));

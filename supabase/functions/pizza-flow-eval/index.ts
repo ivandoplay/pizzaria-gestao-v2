@@ -1,8 +1,8 @@
 import {seed} from "../_shared/core.js";
 import {cartTurnAi as cartTurn} from "../_shared/cart.js";
 import {dialogueOutcome} from "../_shared/conversation.js";
-import {authenticate,configuration,equalSecret,json,parse,cors,rpc} from "../_shared/common.js";
-import {LAB_REVISION,scenarios,configuredProviders,evalStep,runScenario,probe,probeIds} from "../_shared/dialogue-eval.js";
+import {authenticateLabAdmin,configuration,equalSecret,json,parse,cors,rpc} from "../_shared/common.js";
+import {LAB_REVISION,scenarios,configuredProviders,evalStep,runScenario,probe,probeIds,diagnoseProvider} from "../_shared/dialogue-eval.js";
 // Internal synthetic audit uses a time-bound signature, not the raw webhook secret.
  // SQL pg_net serializes JSONB as text. Sign exactly those UTF-8 bytes, scoped to this endpoint.
 async function signedAudit(req:Request,key:unknown){
@@ -26,12 +26,14 @@ Deno.serve(async req=>{
  try{
   // The queue secret already used for internal PizzaFlow jobs authorizes bounded, synthetic batches.
   // Browser operations require the existing authenticated administrator role.
-  const cfg=await configuration();
-  const internal=req.headers.has("x-pf-audit-signature")&&await signedAudit(req.clone(),cfg.WEBHOOK_SECRET);
-  const actor=internal?null:await authenticate(req);
+  let cfg:Awaited<ReturnType<typeof configuration>>|undefined;
+  const internal=req.headers.has("x-pf-audit-signature")&&await signedAudit(req.clone(),(cfg=await configuration()).WEBHOOK_SECRET);
+  const actor=internal?null:await authenticateLabAdmin(req);
   const b=await parse(req,64000);
+  if(internal&&!["turn","run"].includes(b.operation))return json({error:"Operação interna não autorizada"},403,true);
   // Internal single-turn audit. No customer database, order commits or outbound messaging.
   if(internal&&b.operation==="turn"){
+   cfg??=await configuration();
    const p=b.attendantProvider;
    const available=configuredProviders(cfg);
    const fallback=typeof b.attendantFallback==="string"?b.attendantFallback:"";
@@ -54,7 +56,12 @@ Deno.serve(async req=>{
    });
    return json({...dialogueOutcome(result,b.cart,settings),statuses,audit},200,true);
   }
-  if(b.operation==="list")return json({labRevision:LAB_REVISION,providers:configuredProviders(cfg),defaults:{customerProvider:cfg.settings?.fallback||cfg.settings?.provider||"nvidia",attendantProvider:cfg.settings?.provider||"nvidia"},providerChain:configuredProviders(cfg),probeIds,scenarios:scenarios.map(({id,persona})=>({id,persona}))},200,true);
+  if(b.operation==="list"){cfg??=await configuration();return json({labRevision:LAB_REVISION,providers:configuredProviders(cfg),defaults:{customerProvider:cfg.settings?.fallback||cfg.settings?.provider||"nvidia",attendantProvider:cfg.settings?.provider||"nvidia"},providerChain:configuredProviders(cfg),probeIds,scenarios:scenarios.map(({id,persona})=>({id,persona}))},200,true);}
+  if(b.operation==="diagnose"){
+   cfg??=await configuration();
+   if(!configuredProviders(cfg).includes(b.provider))return json({error:"Provedor não configurado"},400,true);
+   return json(await diagnoseProvider(b.provider,cfg),200,true);
+  }
   if(b.operation==="start_run"){
    const runId=await rpc("pf_test_start_run",{p_actor:actor.id,p_metadata:b.metadata||{}});
    return json({ok:true,runId},200,true);
@@ -85,6 +92,7 @@ Deno.serve(async req=>{
    if(typeof b.runId!=="string")return json({error:"Execução inválida"},400,true);
    return json(await rpc("pf_test_cleanup_run",{p_run:b.runId,p_actor:actor.id}),200,true);
   }
+  cfg??=await configuration();
   const available=configuredProviders(cfg);
   const validChain=(chain,primary)=>chain===undefined||Array.isArray(chain)&&chain.length>=1&&chain.length<=3&&chain[0]===primary&&new Set(chain).size===chain.length&&chain.every(p=>available.includes(p));
   if(!scenarios.some(s=>s.id===b.scenarioId)||!available.includes(b.customerProvider)||!available.includes(b.attendantProvider)||!validChain(b.customerFallbackChain,b.customerProvider)||!validChain(b.attendantFallbackChain,b.attendantProvider))return json({error:"Cenário, provedores ou cadeia de fallback inválidos"},400,true);
@@ -103,7 +111,7 @@ Deno.serve(async req=>{
   const providerAttempts=Array.isArray(e?.providerAttempts)?e.providerAttempts.slice(0,3):undefined;
   if(provider){
    const status=Number(provider[1]);
-   return json({error:"Provedor "+(e?.providerRole==="attendant"?"do atendente":"do cliente virtual")+" retornou HTTP "+status+".",errorCode:"PROVIDER_HTTP_"+status,providerStatus:status,providerRole:e?.providerRole==="attendant"?"attendant":"customer",providerAttempts,retryAfter:typeof e?.retryAfter==="string"?e.retryAfter.slice(0,64):null,pendingCustomer:e?.providerRole==="attendant"&&status===429?e?.pendingCustomer:undefined,calls},status===429?429:502,true);
+   return json({error:"Provedor "+(e?.providerRole==="attendant"?"do atendente":"do cliente virtual")+" retornou HTTP "+status+".",errorCode:"PROVIDER_HTTP_"+status,providerStatus:status,providerRole:e?.providerRole==="attendant"?"attendant":"customer",providerAttempts,providerDiagnostic:e?.providerDiagnostic,retryAfter:typeof e?.retryAfter==="string"?e.retryAfter.slice(0,64):null,pendingCustomer:e?.providerRole==="attendant"&&status===429?e?.pendingCustomer:undefined,calls},status===429?429:502,true);
   }
   if(model)return json({error:"O cliente virtual recebeu uma resposta inválida do provedor.",errorCode:model[1],providerRole:e?.providerRole==="attendant"?"attendant":"customer",providerAttempts,calls},502,true);
   if(timeout)return json({error:"Tempo esgotado ao consultar o provedor do cliente virtual.",errorCode:"CUSTOMER_PROVIDER_TIMEOUT",providerRole:e?.providerRole==="attendant"?"attendant":"customer",providerAttempts,calls},504,true);

@@ -2,7 +2,7 @@ import {seed} from "../_shared/core.js";
 import {cartTurnAi as cartTurn} from "../_shared/cart.js";
 import {dialogueOutcome} from "../_shared/conversation.js";
 import {authenticate,configuration,equalSecret,json,parse,cors,rpc} from "../_shared/common.js";
-import {scenarios,configuredProviders,evalStep,runScenario,probe,probeIds} from "../_shared/dialogue-eval.js";
+import {LAB_REVISION,scenarios,configuredProviders,evalStep,runScenario,probe,probeIds} from "../_shared/dialogue-eval.js";
 // Internal synthetic audit uses a time-bound signature, not the raw webhook secret.
  // SQL pg_net serializes JSONB as text. Sign exactly those UTF-8 bytes, scoped to this endpoint.
 async function signedAudit(req:Request,key:unknown){
@@ -54,7 +54,7 @@ Deno.serve(async req=>{
    });
    return json({...dialogueOutcome(result,b.cart,settings),statuses,audit},200,true);
   }
-  if(b.operation==="list")return json({providers:configuredProviders(cfg),defaults:{customerProvider:cfg.settings?.fallback||cfg.settings?.provider||"nvidia",attendantProvider:cfg.settings?.provider||"nvidia"},providerChain:configuredProviders(cfg),probeIds,scenarios:scenarios.map(({id,persona})=>({id,persona}))},200,true);
+  if(b.operation==="list")return json({labRevision:LAB_REVISION,providers:configuredProviders(cfg),defaults:{customerProvider:cfg.settings?.fallback||cfg.settings?.provider||"nvidia",attendantProvider:cfg.settings?.provider||"nvidia"},providerChain:configuredProviders(cfg),probeIds,scenarios:scenarios.map(({id,persona})=>({id,persona}))},200,true);
   if(b.operation==="start_run"){
    const runId=await rpc("pf_test_start_run",{p_actor:actor.id,p_metadata:b.metadata||{}});
    return json({ok:true,runId},200,true);

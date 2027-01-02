@@ -3231,12 +3231,14 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
  const closeIntent=/\b(?:pode encerrar(?: por aqui)?|pode fechar(?: por aqui)?|pode finalizar por aqui|era isso|so isso|obrigad[oa](?:,? era isso)?|valeu,? era isso)\b/i.test(norm(text));
  const newIntent=/\b(?:quanto|qual|quais|aceita(?:m)?|tem|horario|funcionamento|preco|valor|cardapio|entrega|retirada|retirar|pix|pedido|quero|queria|gostaria|vou pedir|adiciona|inclui)\b/i.test(norm(text));
  if(currentCart.closed){
-  const history=Array.isArray(settings.history)?settings.history:[];
-  const repeatedEarlierQuestion=history.some(entry=>(entry?.role==="user"||entry?.role==="customer")&&norm(entry.text||entry.content||"")===norm(text));
-  if(newIntent||String(text||"").includes("?")){delete currentCart.closed;delete currentCart.closedAfterQuestion;stored=currentCart;}
-  const explicitReopen=/\b(?:outra duvida|mais uma duvida|outra pergunta|quero fazer (?:um )?pedido|quero pedir|vamos voltar|retomar (?:o )?atendimento|pode me ajudar com outra coisa)\b/.test(norm(text));
-  if(!currentCart.closed||explicitReopen||newIntent||String(text||"").includes("?")){delete currentCart.closed;delete currentCart.closedAfterQuestion;stored=currentCart;}
-  else return {cart:currentCart,reply:"Tudo bem! Se precisar, é só chamar.",preserveQuestion:true,rule:"deterministic_conversation_closed",fallback:false,provider:null,modelUsed:false};
+   const history=Array.isArray(settings.history)?settings.history:[];
+   const normalized=norm(text);
+   const repeatedEarlierQuestion=history.some((entry,index)=>(entry?.role==="user"||entry?.role==="customer")&&norm(entry.text||entry.content||"")===normalized&&history.slice(index+1).some(x=>x?.role==="assistant"&&String(x.text||x.content||"").trim()));
+   const explicitReopen=/\b(?:outra duvida|mais uma duvida|outra pergunta|quero fazer (?:um )?pedido|quero pedir|vamos voltar|retomar (?:o )?atendimento|pode me ajudar com outra coisa)\b/.test(normalized);
+   if(!explicitReopen&&((currentCart.closedAfterQuestion&&normalized===norm(currentCart.closedAfterQuestion))||repeatedEarlierQuestion))
+    return {cart:currentCart,reply:"",silent:true,preserveQuestion:true,rule:"deterministic_conversation_closed_repeat",fallback:false,provider:null,modelUsed:false};
+   if(explicitReopen||newIntent||String(text||"").includes("?")){delete currentCart.closed;delete currentCart.closedAfterQuestion;stored=currentCart;}
+   else return {cart:currentCart,reply:"",silent:true,preserveQuestion:true,rule:"deterministic_conversation_closed",fallback:false,provider:null,modelUsed:false};
  }
  if(!currentCart.items.length&&!currentCart.support?.active&&closeIntent&&!newIntent&&!String(text||"").includes("?")){
   const prior=[...(Array.isArray(settings.history)?settings.history:[])].reverse().find(x=>x?.role==="user"||x?.role==="customer");

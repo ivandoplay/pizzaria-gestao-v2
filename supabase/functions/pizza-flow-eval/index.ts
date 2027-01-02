@@ -130,6 +130,7 @@ Deno.serve(async req=>{
    const status=Number(provider[1]);
    return json({error:"Provedor "+(e?.providerRole==="attendant"?"do atendente":"do cliente virtual")+" retornou HTTP "+status+".",errorCode:"PROVIDER_HTTP_"+status,providerStatus:status,providerRole:e?.providerRole==="attendant"?"attendant":"customer",providerAttempts,providerDiagnostic:e?.providerDiagnostic,retryAfter:typeof e?.retryAfter==="string"?e.retryAfter.slice(0,64):null,pendingCustomer:e?.providerRole==="attendant"&&status===429?e?.pendingCustomer:undefined,calls},status===429?429:502,true);
   }
+  if(message==="GATEWAY_DEFERRED")return json({error:"Gateway ocupado; o turno permanece pendente.",errorCode:message,providerRole:e?.providerRole==="attendant"?"attendant":"customer",providerAttempts,calls,retryAfter:e?.retryAfter||null,pendingCustomer:e?.pendingCustomer},503,true);
   if(message==="LAB_TURN_BUSY"||message==="LAB_TURN_CONFLICT"||message==="LAB_TURN_STALE")return json({error:"Turno ocupado ou incompatível com o checkpoint.",errorCode:message,retryAfter:e?.retryAfter||null},message==="LAB_TURN_CONFLICT"?409:503,true);
   if(message==="TURN_BUDGET_EXHAUSTED")return json({error:"Orçamento de processamento do turno esgotado.",errorCode:message,providerRole:"attendant",providerAttempts,calls,turnBudget:e?.turnBudget,pendingCustomer:e?.pendingCustomer},422,true);
   if(model)return json({error:"O cliente virtual recebeu uma resposta inválida do provedor.",errorCode:model[1],providerRole:e?.providerRole==="attendant"?"attendant":"customer",providerAttempts,calls},502,true);

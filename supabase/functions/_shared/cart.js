@@ -3108,7 +3108,7 @@ function deterministicCartRemoval(state,cart,text){
  const raw=String(text||""),t=norm(raw);if(!cart?.items?.length||cart.phase==="confirmed")return null;
  const name=extractCustomerName(raw),parts=raw.split(/[.!?;,]+/).map(x=>x.trim().replace(/^(?:sim|ok|certo)[, ]+/i,"")).filter(Boolean),modes=[...new Set(parts.map(fulfillmentChoice).filter(Boolean))];
  let next=JSON.parse(JSON.stringify(cart)),removed=[];
- const keepOnly=/(?:fica|ficar|deixa|deixar|quero|vou ficar)\s+(?:s[oó]|somente|apenas)\s+(?:com\s+)?(.+?)(?:[.!?;,]|$)/i.exec(raw)||/quero\s+retirar\s+s[oó]\s+(.+?)(?:[.!?;,]|$)/i.exec(raw);
+ const keepOnly=/(?:fica|ficar|deixa|deixar|quero|vou ficar)\s+(?:s[oó]|somente|apenas)\s+(?:com\s+)?(.+?)(?:[.!?;,]|$)/i.exec(raw)||/quero\s+retirar\s+s[oó]\s+(.+?)(?:[.!?;,]|$)/i.exec(raw)||(/\b(?:tirar|tira|remover|remove|cancelar|cancela)\b/.test(t)?/\b(?:s[oó]|somente|apenas)\s+quero\s+(?:ficar\s+com\s+)?(.+?)(?:[.!?;,]|$)/i.exec(raw):null);
  if(keepOnly){const phrase=norm(keepOnly[1]).replace(/^(?:a|uma)\s+/,""),pReq=pizzaRequest(state,phrase.startsWith("pizza")?phrase:"pizza "+phrase),ids=new Set([...(pReq?.item?.flavors||state.products.filter(p=>p.category==="Pizza"&&mentioned(p,phrase,state)).map(p=>p.id)),...state.products.filter(p=>p.category==="Bebida"&&mentioned(p,phrase,state)).map(p=>p.id)]);
   if(ids.size)next.items=next.items.filter(item=>{const p=state.products.find(x=>x.id===item.product),lineIds=p?.category==="Pizza"?(item.flavors?.length?item.flavors:[item.product]):[item.product],keep=lineIds.some(id=>ids.has(id))&&(!pReq?.item?.size||item.size===pReq.item.size);if(!keep)removed.push(item);return keep;});
   else if(/^(?:pizza|pizzas)(?: mesmo)?$/.test(phrase)){next.items=next.items.filter(item=>{const keep=state.products.find(x=>x.id===item.product)?.category==="Pizza";if(!keep)removed.push(item);return keep;});}
@@ -3128,6 +3128,8 @@ function deterministicCartRemoval(state,cart,text){
   }
  }
  if(!removed.length)return null;
+ // A keep-only description that matches no line is ambiguous, not permission to empty the cart.
+ if(keepOnly&&!next.items.length)return null;
  const missingPizza=/\b(?:faltou|ficou faltando|nao entrou|não entrou|nao colocou|não colocou|esqueceu)\b[^.!?]{0,100}\b(pizza\b[^.!?]*)/i.exec(raw);
  if(missingPizza){
   const requested=pizzaRequest(state,missingPizza[1].replace(/^(?:a|uma)\s+/i,""));
@@ -3315,6 +3317,21 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
   const preview=orderPreview(state,currentCart);
   return {cart:currentCart,reply:"Já anotei esses itens.\n\n"+(preview&&!pending.includes(preview.trim())?preview+"\n":"")+pending,preserveQuestion:true,rule:"idempotent_repeated_customer_message",fallback:false,modelUsed:false};
  }
+ // Handle an explicit contrast between the old and new size before checkout slots.
+ const sizeContrast=/^(?:oi[,! ]+)?(?:esquece|esque[cç]a|nao quero|nao e)\s+(?:a\s+)?(pequena|media|grande)[, ]+(?:e|pode ser|quero|prefiro)\s+(?:a\s+)?(pequena|media|grande)\b/.exec(norm(text));
+ if(sizeContrast&&currentCart.phase!=="confirmed"&&currentCart.items.length===1&&!currentCart.correction&&!currentCart.editPizza){
+  const existing=currentCart.items[0],oldSize=state.pizzaSizes.find(z=>norm(z.name)===sizeContrast[1]),target=state.pizzaSizes.find(z=>z.active&&norm(z.name)===sizeContrast[2]);
+  const flavorConflict=state.products.some(p=>p.category==="Pizza"&&!(existing.flavors||[existing.product]).includes(p.id)&&tokens(norm(text)).includes(tokens(p.name)));
+  if(oldSize&&target&&existing.size===oldSize.code&&existing.size!==target.code&&state.products.find(p=>p.id===existing.product)?.category==="Pizza"&&!flavorConflict){
+   try{
+    const updated={...existing,size:target.code};catalogItem(state,updated);
+    const next={...currentCart,items:[updated],phase:"collect",quote:null,awaiting:"",lastQuestion:""};
+    const tail=String(text).split(/[.!;]+/).slice(1).join(". ").replace(new RegExp("s[oó] a pizza "+target.name,"gi"),"só a pizza").trim();
+    const result=tail?compoundCheckout(state,next,tail):finishSelection(state,next);
+    if(result)return {...result,reply:"Atualizei o tamanho para "+target.name+".\n\n"+result.reply,preserveQuestion:true,rule:"deterministic_explicit_size_contrast",fallback:false,provider:null,modelUsed:false};
+   }catch{}
+  }
+ }
  // Correct an existing pizza size while the order is under review.
   const reviewSize=/\b(?:quero|confirmar|ficar com|mudar(?: a pizza)? para|trocar(?: a pizza)? para|prefiro)\s+(?:a\s+)?(pequena|media|grande)\b/i.exec(norm(text));
   if(currentCart.phase==="review"&&currentCart.quote&&currentCart.items.length===1&&reviewSize&&/\b(?:nao|trocar|mudar|alterar|em vez de)\b/i.test(norm(text))){
@@ -3329,7 +3346,7 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
     }catch{}
    }
   }
-  const removalResult=deterministicCartRemoval(state,currentCart,text);if(removalResult){const tail=String(text).split(/[.!;]+/).slice(1).join(". ").trim();const checkout=tail&&compoundCheckout(state,removalResult.cart,tail);return checkout?{...checkout,rule:removalResult.rule,fallback:false,provider:null,modelUsed:false}:removalResult;}
+  const removalResult=deterministicCartRemoval(state,currentCart,text);if(removalResult){const tail=String(text).split(/[.!;]+/).slice(1).join(". ").trim();const checkout=tail&&compoundCheckout(state,removalResult.cart,tail);return checkout?{...checkout,reply:removalResult.reply.split("\n\n")[0]+"\n\n"+checkout.reply,rule:removalResult.rule,fallback:false,provider:null,modelUsed:false}:removalResult;}
  const drinkCheckout=(currentCart.pendingDrink||currentCart.drinkList)&&/\b\d{1,5}\s*(?:ml|l|litros?|reais?)\b|r\$\s*\d/i.test(String(text))&&/\b(?:retirar|retirada|entrega|nome|me chamo)\b/i.test(String(text));
  const addressCheckout=currentCart.items.length>0&&/\b(?:rua|avenida|travessa)\b/i.test(String(text))&&/\b(?:nome|me chamo)\b/i.test(String(text))&&/\b(?:pix|dinheiro|cart[aã]o)\b/i.test(String(text));
  const compoundParts=String(text||"").split(/[.!;]|,(?!\d)/).map(x=>x.trim()).filter(Boolean);
@@ -3388,7 +3405,13 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
   const result=await aiOnlyTurn(state,currentCart,text,{...settings,agent_ops:true},env,fetcher);
   if(explicitName&&result?.cart?.items?.length&&!result.cart.customer){result.cart.customer=explicitName;if(result.cart.mode&&result.cart.offered){try{const completed=finishSelection(state,result.cart);if(completed.cart.phase==="review")return {...completed,preserveQuestion:true,rule:"deterministic_initial_name_checkout_capture",fallback:false,provider:null,modelUsed:false};}catch{}}}
   if(result?.rule==="deterministic_fulfillment_capture"&&norm(text).includes("obrigado")&&norm(text).includes("local")){result.rule="deterministic_fulfillment_clause_capture";if(result.cart?.mode==="dine_in"&&!/consumo no local/i.test(result.reply||""))result.reply="Perfeito, anotei o consumo no local. "+(result.reply||"Qual é o seu nome?");}
-  if(result?.reply&&result.cart?.phase!=="confirmed")result.reply=String(result.reply).replace(/(?:Posso|Vou) (?:te )?enviar a chave[^.!?]*[.!?]?/gi,"").trim().replace(/\b(?:seu )?pedido está pronto\b/gi,"seu pedido está anotado").replace(/\bpedido pronto\b/gi,"pedido anotado");
+  if(result?.reply&&result.cart?.phase!=="confirmed"&&/\b(?:ids? (?:exatos? |internos? )?(?:dos sabores|do catalogo|dos produtos)|identificadores? internos?)\b/.test(norm(result.reply))){
+    result.reply=result.cart?.items?.length?(conciseMissingPrompt(state,result.cart)||"Vou conferir os itens antes de mostrar o resumo."):"Não consegui identificar os itens com segurança. Pode me dizer quais sabores deseja?";
+   }
+   if(result?.reply&&result.cart?.phase!=="confirmed"&&onsite(result.cart)&&result.cart.items?.length&&result.cart.customer&&/\b(?:como (?:voce )?prefere pagar|qual (?:a )?forma de pagamento)\b/.test(norm(result.reply))&&!missing(state,result.cart)){
+    try{result.cart.quote=quote(state,result.cart);result.cart.phase="review";result.cart.awaiting="review";result.reply=render(result.cart.quote,result.cart);}catch{}
+   }
+   if(result?.reply&&result.cart?.phase!=="confirmed")result.reply=String(result.reply).replace(/(?:Posso|Vou) (?:te )?enviar a chave[^.!?]*[.!?]?/gi,"").trim().replace(/\b(?:seu )?pedido está pronto\b/gi,"seu pedido está anotado").replace(/\bpedido pronto\b/gi,"pedido anotado");
    return result?.provider&&result.provider!==settings.provider?{...result,fallback:true}:result;
  }catch(error){
   console.warn("PF_AI_ONLY_RUNTIME_FAILED",String(error?.message||"unknown").slice(0,180));

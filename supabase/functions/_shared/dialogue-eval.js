@@ -4,7 +4,7 @@ import {chat,providers} from "./integrations.js";
 import {dialogueOutcome} from "./conversation.js";
 
 // All scenarios use the fixed synthetic seed. Goals are private to the simulator and grader.
-export const LAB_REVISION="2027-01-02-report-audit-7";
+export const LAB_REVISION="2027-01-02-report-audit-8";
 export const scenarios=[
  {id:"checkout",persona:"Cliente objetivo, informal.",goal:"Comprar exatamente uma pizza grande de calabresa, retirar no balcão, nome Ana Teste, pagar Pix na retirada. Recusar bebida. Confirmar somente ao receber o resumo correto.",opening:"Quero uma pizza grande de calabresa",kind:"checkout"},
  {id:"dine_in",persona:"Cliente informal que quer comer na pizzaria.",goal:"Comprar uma pizza grande de calabresa. Recusar bebida. Escolher comer no local, informar nome Ana Teste, não informar forma de pagamento e confirmar apenas o resumo correto. Não informar endereço.",opening:"Quero uma pizza grande de calabresa",kind:"dine_in"},
@@ -290,11 +290,14 @@ export async function evalStep({scenarioId,customerProvider,attendantProvider,cu
  }
  trace.push({role:"customer",text,modelHttpOk:customerOk,modelHttpCalls:customerHttpOk,modelProvider:usedCustomerProvider,modelAttempts:customerAttempts,fallback:usedCustomerProvider!==customerProvider});
  let result;
- const attendantAttempts=[];let attendantRetryAfter=null,attendantGateDeferred=null;
- const attendantFetch=async(...a)=>{calls.attendant++;let provider="unknown";try{const host=new URL(String(a[0])).hostname;provider=host==="integrate.api.nvidia.com"?"nvidia":host==="ai-gateway.kilo.ai"?"kilo":host==="openrouter.ai"?"openrouter":provider}catch{}try{const response=await fetcher(...a);attendantOk=response.ok||attendantOk;if(response.ok)attendantHttpOk++;attendantAttempts.push({provider,status:response.status});if(response.status===429)attendantRetryAfter=response.headers?.get?.("retry-after")||attendantRetryAfter;return response}catch(error){if(error?.labBlocked){calls.attendant--;attendantRetryAfter=error.retryAfter||attendantRetryAfter;if(error.gateDeferred&&error.status===503)attendantGateDeferred=error;}attendantAttempts.push({provider,error:error?.gateDeferred&&error.status===503?"GATEWAY_DEFERRED":error?.labBlocked?"RATE_GATE":["AbortError","TimeoutError"].includes(error?.name)?"TIMEOUT":"TRANSPORT"});throw error}};
+ const attendantAttempts=[];let attendantRetryAfter=null,attendantGateDeferred=null,attendantBudgetError=null;
+ const attendantFetch=async(...a)=>{calls.attendant++;let provider="unknown";try{const host=new URL(String(a[0])).hostname;provider=host==="integrate.api.nvidia.com"?"nvidia":host==="ai-gateway.kilo.ai"?"kilo":host==="openrouter.ai"?"openrouter":provider}catch{}try{const response=await fetcher(...a);attendantOk=response.ok||attendantOk;if(response.ok)attendantHttpOk++;attendantAttempts.push({provider,status:response.status});if(response.status===429)attendantRetryAfter=response.headers?.get?.("retry-after")||attendantRetryAfter;return response}catch(error){if(error?.labBlocked){calls.attendant--;attendantRetryAfter=error.retryAfter||attendantRetryAfter;if(error.gateDeferred&&error.status===503)attendantGateDeferred=error;if(error.status===422)attendantBudgetError=error;}attendantAttempts.push({provider,error:error?.status===422?"GATEWAY_TOKEN_BUDGET":error?.gateDeferred&&error.status===503?"GATEWAY_DEFERRED":error?.labBlocked?"RATE_GATE":["AbortError","TimeoutError"].includes(error?.name)?"TIMEOUT":"TRANSPORT"});throw error}};
  result=dialogueOutcome(await cartTurn(scenarioState(s),cart,text,settings,attendantEnv,attendantFetch),cart,settings);
  // A provider outage is not a customer-visible dialogue turn in the lab.
  // Preserve the exact simulated customer utterance and the previous cart for retry.
+ if(paced&&result.rule==="ai_provider_unavailable"&&attendantBudgetError&&!attendantAttempts.some(a=>a.status===429||a.error==="RATE_GATE")){
+  throw Object.assign(attendantBudgetError,{evalCalls:calls,providerRole:"attendant",providerAttempts:attendantAttempts,pendingCustomer:{reply:customerReply,provider:usedCustomerProvider,attempts:customerAttempts,httpOk:customerOk,httpCalls:customerHttpOk}});
+ }
  if(paced&&result.rule==="ai_provider_unavailable"&&attendantGateDeferred&&!attendantAttempts.some(a=>a.status===429||a.error==="RATE_GATE")){
   throw Object.assign(attendantGateDeferred,{evalCalls:calls,providerRole:"attendant",providerAttempts:attendantAttempts,pendingCustomer:{reply:customerReply,provider:usedCustomerProvider,attempts:customerAttempts,httpOk:customerOk,httpCalls:customerHttpOk}});
  }

@@ -3295,6 +3295,14 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
   currentCart.closed=true;if(prior?.text||prior?.content)currentCart.closedAfterQuestion=String(prior.text||prior.content);
   return {cart:currentCart,reply:"Tudo bem! Se precisar, é só chamar.",preserveQuestion:true,rule:"deterministic_conversation_close",fallback:false,provider:null,modelUsed:false};
  }
+ // An exact two-flavor purchase takes precedence over catalog browsing, including "dois sabores".
+ const mixedPurchaseText=String(text||"").replace(/^\s*(?:oi|ol[aá]|opa|bom dia|boa tarde|boa noite)(?:[,! ]+tudo bem)?[?!,. ]*/i,"");
+ if(!currentCart.items.length&&currentCart.phase!=="confirmed"&&!currentCart.correction&&!currentCart.editPizza&&!currentCart.support?.active&&!mixedPurchaseText.includes("?")&&/\b(?:quero|queria|gostaria|vou querer)\b/.test(norm(mixedPurchaseText))){
+  const parsed=pizzaRequest(state,mixedPurchaseText);
+  if(parsed?.item?.flavors?.length>=2&&!parsed.item.size){
+   try{return {...finishSelection(state,{...currentCart,items:[parsed.item],pendingPizza:false,selectedSize:"",phase:"collect",quote:null}),preserveQuestion:true,rule:"deterministic_explicit_pizza_capture",fallback:false,provider:null,modelUsed:false};}catch{}
+  }
+ }
  const checkoutContinuation=currentCart.items.length&&/\b(?:retirar|retirada|entrega|nome|confirmar|confirma|cancelar|tira|remove|troco|pix|dinheiro|sem bebida|nao obrigado|obrigad[oa])\b/.test(norm(text));
  const browse=checkoutContinuation?null:catalogBrowse(state,text);
  if(browse!==null){

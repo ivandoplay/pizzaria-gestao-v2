@@ -64,3 +64,41 @@ test("report 22: explicit size contrast is applied before the summary",async()=>
  assert.equal(a.cart.phase,"review");
  assert.equal(a.cart.customer,"Ana Teste");
 });
+
+test("report 14: fulfillment preference sent before the product survives checkout",async()=>{
+ const s=seed();
+ const a=await turn(s,null,"Não quero bebida, vou retirar no balcão.");
+ assert.equal(a.cart.mode,"pickup");
+ const b=await turn(s,a.cart,"Quero uma pizza grande de calabresa. Meu nome é Ana Teste.");
+ assert.equal(b.cart.mode,"pickup");
+ assert.equal(b.cart.customer,"Ana Teste");
+ assert.equal(b.cart.phase,"review");
+});
+test("report 23: explicit purchase and hours consultation are handled together",async()=>{
+ const s=seed();
+ const hours=[{open:"18:00",close:"23:00"},null,...Array.from({length:5},()=>({open:"18:00",close:"23:00"}))];
+ const a=await cartTurnAi(s,null,"Oi! Quero uma pizza grande de calabresa. Antes de escolher a modalidade, você pode me dizer o horário de funcionamento?",{...settings,hours},{},noModel);
+ assert.equal(a.cart.items.length,1);
+ assert.equal(a.cart.items[0].product,1);
+ assert.equal(a.cart.items[0].size,"G");
+ assert.match(a.reply,/18:00/);
+ assert.match(a.reply,/23:00/);
+});
+test("report 24: bare name, separately supplied house number and delivery Pix are captured together",async()=>{
+ const s=seed();
+ const cart={items:[pizzaLine(1,"G")],phase:"collect",mode:"delivery",offered:true,address:"Rua das Flores",zone:"Centro",awaiting:"name"};
+ const a=await turn(s,cart,"Ana Teste. É na Rua das Flores, Centro, nº 25. Pode ser Pix na entrega, por favor.");
+ assert.equal(a.cart.customer,"Ana Teste");
+ assert.match(a.cart.address,/25/);
+ assert.equal(a.cart.method,"Pix");
+ assert.equal(a.cart.pixTiming,"delivery");
+ assert.equal(a.cart.phase,"review");
+ assert.equal(a.cart.quote.total,5300);
+});
+test("report 18: evaluator rejects compulsory payment questions for pickup",()=>{
+ const scenario=scenarios.find(x=>x.id==="two_pizzas");
+ const trace=[{role:"customer",text:"Quero retirar duas pizzas."},{role:"assistant",text:"Como você prefere pagar no estabelecimento: Pix, dinheiro ou cartão?"},{role:"customer",text:"Sim"},{role:"assistant",text:"Pedido confirmado!"}];
+ const cart={items:[pizzaLine(1,"G"),pizzaLine(5,"M")],phase:"confirmed",mode:"pickup",customer:"Ana Teste",quote:{total:10600,fee:0}};
+ const grade=gradeScenario(scenario,cart,trace);
+ assert.ok(grade.failed.includes("payment_not_required"));
+});

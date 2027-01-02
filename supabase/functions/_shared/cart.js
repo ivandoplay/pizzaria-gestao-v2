@@ -3111,7 +3111,7 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
     if(next.mode!=="delivery"){next.address="";next.zone="";next.changeFor=null;}
     try{
      const answer="Sim, aceitamos "+({pix:"Pix",dinheiro:"dinheiro",cartao:"cartão"})[norm(paymentFaq[1])]+". Na retirada, o pagamento é feito no estabelecimento.";
-     return {...finishSelection(state,next,answer),preserveQuestion:true,rule:"deterministic_payment_faq_checkout",fallback:false,provider:null,modelUsed:false};
+     const finished=finishSelection(state,next);return {...finished,reply:[answer,finished.reply].filter(Boolean).join("\n\n"),preserveQuestion:true,rule:"deterministic_payment_faq_checkout",fallback:false,provider:null,modelUsed:false};
     }catch{}
    }
   }

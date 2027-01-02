@@ -2415,6 +2415,19 @@ async function aiOnlyTurn(state,stored,text,settings,env,fetcher=fetch){
  }
  // Resolve a pending drink and an explicit pizza/checkout request as one
   // transaction before the single-item beverage shortcut can intercept it.
+  // An explicit additional pizza must not be swallowed by a pending drink choice.
+  if((cart.pendingDrink||cart.drinkList)&&cart.phase!=="confirmed"&&!cart.correction&&!cart.editPizza){
+   const addition=/\b(?:quero (?:tambem )?|adicionar |adiciona |adicione |incluir |inclua )(?:(?:tambem|mais) )?(?:uma |a |1 )?(pizza\s+[^.!?,]+?)(?=\s+antes de|\s+ao pedido|\s+no pedido|[.!?,]|$)/i.exec(norm(text));
+   const parsed=addition&&pizzaRequest(state,addition[1]);
+   if(parsed?.item?.size&&cart.items.length<30){
+    const item=parsed.item;
+    const duplicate=cart.items.some(x=>x.size===item.size&&JSON.stringify(x.flavors||[x.product])===JSON.stringify(item.flavors));
+    if(!duplicate){
+     const next=JSON.parse(JSON.stringify(cart));next.items.push(item);next.quote=null;next.phase="collect";
+     return {cart:next,reply:"Acrescentei "+catalogItem(state,item).name+" ao seu pedido.\n\n"+drinkMenu(state),preserveQuestion:true,rule:"deterministic_pending_drink_pizza_addition",fallback:false,provider:null,modelUsed:false};
+    }
+   }
+  }
   const pendingDrinkCompound=!!(cart.pendingDrink||cart.drinkList)&&/\bpizza\b/i.test(String(text||""))&&
    /\b(?:retirada|retirar|entrega|entregar|nome|me chamo|bairro|rua|pix|dinheiro|cart[aã]o)\b/i.test(String(text||""));
   if(pendingDrinkCompound){

@@ -194,8 +194,10 @@ async function main(){
   const remote=await call(token,{operation:"run_status",runId:resumeId});
   if(remote.status!=="running"||remote.metadata?.gitCommit!==gitCommit||remote.metadata?.labRevision!==LAB_REVISION||!!remote.metadata?.durable!==!!manifest.durable||!["customer","attendant"].every(role=>JSON.stringify(remote.metadata?.providerChain?.[role])===JSON.stringify(manifest.providerChain?.[role])))throw Error("Execução não está aberta ou não corresponde ao manifesto local.");
  }
- const durable=resumeId?manifest.durable===true:argv.includes("--durable");
- if(resumeId&&argv.includes("--durable")&&!durable)throw Error("Não é possível mudar o modo de uma execução existente.");
+ if(argv.includes("--legacy")&&argv.includes("--durable"))throw Error("Escolha somente um modo de execução.");
+ const durable=resumeId?manifest.durable===true:!argv.includes("--legacy");
+ if(resumeId&&((argv.includes("--durable")&&!durable)||(argv.includes("--legacy")&&durable)))throw Error("Não é possível mudar o modo de uma execução existente.");
+ if(!durable)console.log("Modo legado explícito: sem persistência distribuída dos turnos.");
  if(durable&&!config.durableReady)throw Error("O banco remoto ainda não possui o schema Engine V2 validado. Instale em homologação antes de iniciar.");
  if(durable)console.log("Modo durável: checkpoints no banco e gateway compartilhado entre execuções.");
  const customerOverride=option("--customer","--customer-provider");
@@ -257,10 +259,10 @@ async function main(){
    try{
     const result=await task();
     const throttled=(result?.trace||[]).slice(-2).some(m=>(m.modelAttempts||[]).some(a=>Number(a.status)===429||/HTTP 429/.test(String(a.error||""))));
-    if(throttled)rateGate.defer(60000);
+    if(throttled&&(!durable||new Set([...activeCustomerChain,...activeAttendantChain]).size===1))rateGate.defer(60000);
     return result;
    }catch(error){
-    if(error.status===429||error.data?.errorCode==="PROVIDER_HTTP_429"){const delay=rateLimitDelay(error);rateGate.defer(delay);console.log("  [PAUSA GLOBAL] HTTP 429; novas chamadas suspensas por pelo menos "+Math.ceil(delay/1000)+"s.");}
+    if((!durable||new Set([...activeCustomerChain,...activeAttendantChain]).size===1)&&(error.status===429||error.data?.errorCode==="PROVIDER_HTTP_429")){const delay=rateLimitDelay(error);rateGate.defer(delay);console.log("  [PAUSA GLOBAL] HTTP 429; novas chamadas suspensas por pelo menos "+Math.ceil(delay/1000)+"s.");}
     throw error;
    }
  }));
@@ -269,7 +271,7 @@ async function main(){
  console.log("Execução paralela:",concurrency,"cenários ativos; máximo de",effectiveConcurrency,"requisições de diálogo simultâneas e intervalo mínimo por chamada interna de",Math.max(providerIntervalArg,500),"ms entre chamadas.");
  if(parallelArg>config.scenarios.length)console.log("Aviso: foram solicitados",parallelArg,"paralelos, mas há apenas",config.scenarios.length,"cenários nesta bateria.");
  const startedAt=new Date().toISOString();
- const started=resumeId?{runId:resumeId}:await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.7.0",durable,labRevision:LAB_REVISION,gitCommit,customerProvider,attendantProvider,providerChain:{customer:activeCustomerChain,attendant:activeAttendantChain},scenarioCount:config.scenarios.length,parallelism:concurrency,providerConcurrency:effectiveConcurrency,providerIntervalMs:Math.max(providerIntervalArg,500),startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
+ const started=resumeId?{runId:resumeId}:await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.8.0",durable,labRevision:LAB_REVISION,gitCommit,customerProvider,attendantProvider,providerChain:{customer:activeCustomerChain,attendant:activeAttendantChain},scenarioCount:config.scenarios.length,parallelism:concurrency,providerConcurrency:effectiveConcurrency,providerIntervalMs:Math.max(providerIntervalArg,500),startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
  const runId=started.runId;
  if(!runId)throw new Error("Não foi possível abrir a execução no Supabase.");
  console.log("\nExecução:",runId,"\n");

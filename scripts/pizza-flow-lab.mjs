@@ -2,7 +2,7 @@
 import readline from "node:readline";
 import {stdin,stdout,argv,exit} from "node:process";
 import {execFileSync} from "node:child_process";
-import {mkdir,writeFile} from "node:fs/promises";
+import {mkdir,writeFile,rename} from "node:fs/promises";
 import {homedir} from "node:os";
 import {join} from "node:path";
 import {pathToFileURL} from "node:url";
@@ -86,8 +86,24 @@ export function createRateGate({now=Date.now,wait=sleep}={}){
  let blockedUntil=0;
  return {
   defer(ms){blockedUntil=Math.max(blockedUntil,now()+Math.max(0,ms));return blockedUntil;},
+  remaining(){return Math.max(0,blockedUntil-now());},
   async ready(){while(blockedUntil>now())await wait(blockedUntil-now());}
  };
+}
+// Never hold a shared transport slot during a provider pause: persistence
+// and other independent work must keep moving.
+export async function runWithRateGate(gate,runTransport,task){
+ const delayed=Symbol("rate_gate_delayed");
+ for(;;){
+  await gate.ready();
+  const result=await runTransport(()=>gate.remaining()>0?delayed:task());
+  if(result!==delayed)return result;
+ }
+}
+export async function writeJsonCheckpoint(path,value){
+ const tmp=path+".tmp";
+ await writeFile(tmp,JSON.stringify(value,null,2),"utf8");
+ await rename(tmp,path);
 }
 export function rateLimitDelay(error,now=Date.now()){
  const raw=error.retryAfter||error.data?.retryAfter;
@@ -100,7 +116,7 @@ async function retryCall(runLimited,token,payload,onRetry=()=>{}){
   try{return await runLimited(()=>call(token,payload));}
   catch(error){
    if(!isTransient(error)||attempt>=delays.length)throw error;
-   onRetry(error);
+   await onRetry(error);
    if(error.data?.providerDiagnostic)console.log("  [DIAGNÓSTICO DO PROVEDOR]",JSON.stringify(error.data.providerDiagnostic));
    if(payload.operation==="step"&&error.data?.pendingCustomer)payload.session={...(payload.session||{}),pendingCustomer:error.data.pendingCustomer};
    const retryAfter=error.retryAfter||error.data?.retryAfter;
@@ -189,10 +205,7 @@ async function main(){
  const runTransportLimited=createSemaphore(5,250);
  const rateGate=createRateGate();
  // Recheck the shared pause inside the transport slot before the next request.
- const runStepLimited=task=>runProviderLimited(async()=>{
-  await rateGate.ready();
-  return runTransportLimited(async()=>{
-   await rateGate.ready();
+ const runStepLimited=task=>runProviderLimited(()=>runWithRateGate(rateGate,runTransportLimited,async()=>{
    try{
     const result=await task();
     const throttled=(result?.trace||[]).slice(-2).some(m=>(m.modelAttempts||[]).some(a=>Number(a.status)===429||/HTTP 429/.test(String(a.error||""))));
@@ -202,8 +215,7 @@ async function main(){
     if(error.status===429||error.data?.errorCode==="PROVIDER_HTTP_429"){const delay=rateLimitDelay(error);rateGate.defer(delay);console.log("  [PAUSA GLOBAL] HTTP 429; novas chamadas suspensas por pelo menos "+Math.ceil(delay/1000)+"s.");}
     throw error;
    }
-  });
- });
+ }));
  const runPersistenceLimited=task=>runWriteLimited(()=>runTransportLimited(task));
  if(providerConcurrencyArg>5||providerIntervalArg<500)console.log("Proteção de carga: requisições de diálogo limitadas a 5, intervalo mínimo de 500 ms; os cenários continuam ativos em paralelo.");
  console.log("Execução paralela:",concurrency,"cenários ativos; máximo de",Math.min(providerConcurrencyArg,5),"requisições de diálogo simultâneas e intervalo mínimo por chamada interna de",Math.max(providerIntervalArg,500),"ms entre chamadas.");
@@ -223,10 +235,12 @@ async function main(){
   let session=null,lastCount=0,scenarioError=null,scenarioErrorCode=null,orderId=null;
   const scenarioCalls={customer:0,attendant:0};
   const scenarioStart=Date.now();
+  const checkpoint=async(current,turn)=>{try{await writeJsonCheckpoint(join(reportDir,scenario.id+".checkpoint.json"),{runId,scenarioId:scenario.id,labRevision:LAB_REVISION,gitCommit,turn,session:current,calls:scenarioCalls,updatedAt:new Date().toISOString()});}catch(error){fatal=true;console.log("  "+tag+" ERRO NO CHECKPOINT LOCAL: "+String(error.message||error));}};
   for(let turn=0;turn<14;turn++){
    try{
-    session=await retryCall(runStepLimited,token,{operation:"step",scenarioId:scenario.id,customerProvider,attendantProvider,customerFallbackChain:activeCustomerChain,attendantFallbackChain:activeAttendantChain,providerIntervalMs:Math.max(providerIntervalArg,500),session},error=>{summary.retries++;scenarioCalls.customer+=error.data?.calls?.customer||0;scenarioCalls.attendant+=error.data?.calls?.attendant||0;});
+    session=await retryCall(runStepLimited,token,{operation:"step",scenarioId:scenario.id,customerProvider,attendantProvider,customerFallbackChain:activeCustomerChain,attendantFallbackChain:activeAttendantChain,providerIntervalMs:Math.max(providerIntervalArg,500),session},async error=>{summary.retries++;scenarioCalls.customer+=error.data?.calls?.customer||0;scenarioCalls.attendant+=error.data?.calls?.attendant||0;if(error.data?.pendingCustomer)await checkpoint({...session,pendingCustomer:error.data.pendingCustomer},turn);});
     scenarioCalls.customer+=session.calls?.customer||0;scenarioCalls.attendant+=session.calls?.attendant||0;
+    await checkpoint(session,turn+1);
     const trace=session.trace||[];
     for(const message of trace.slice(lastCount)){
      const who=message.role==="customer"?"CLIENTE":"PIZZA FLOW";

@@ -2,7 +2,7 @@
 import readline from "node:readline";
 import {stdin,stdout,argv,exit} from "node:process";
 import {execFileSync} from "node:child_process";
-import {mkdir,writeFile,rename,readFile,open} from "node:fs/promises";
+import {mkdir,rename,readFile,open} from "node:fs/promises";
 import {homedir} from "node:os";
 import {join} from "node:path";
 import {pathToFileURL} from "node:url";
@@ -169,7 +169,7 @@ async function main(){
  if(resumeId&&(!manifest||manifest.runId!==resumeId||manifest.labRevision!==LAB_REVISION||!gitCommit||manifest.gitCommit!==gitCommit||JSON.stringify(manifest.scenarioIds)!==JSON.stringify(config.scenarios.map(s=>s.id))))throw Error("Retomada exige o manifesto original e o mesmo código/revisão. Não misture versões.");
  if(resumeId){
   const remote=await call(token,{operation:"run_status",runId:resumeId});
-  if(remote.status!=="running"||remote.metadata?.gitCommit!==gitCommit||remote.metadata?.labRevision!==LAB_REVISION||JSON.stringify(remote.metadata?.providerChain)!==JSON.stringify(manifest.providerChain))throw Error("Execução não está aberta ou não corresponde ao manifesto local.");
+  if(remote.status!=="running"||remote.metadata?.gitCommit!==gitCommit||remote.metadata?.labRevision!==LAB_REVISION||!["customer","attendant"].every(role=>JSON.stringify(remote.metadata?.providerChain?.[role])===JSON.stringify(manifest.providerChain?.[role])))throw Error("Execução não está aberta ou não corresponde ao manifesto local.");
  }
  const customerOverride=option("--customer","--customer-provider");
  const attendantOverride=option("--attendant","--attendant-provider");
@@ -249,7 +249,7 @@ async function main(){
  console.log("Cópia local das transcrições:",reportDir);
  if(!resumeId)await writeJsonCheckpoint(join(reportDir,"manifest.json"),{runId,labRevision:LAB_REVISION,gitCommit,scenarioIds:config.scenarios.map(s=>s.id),providerChain:{customer:activeCustomerChain,attendant:activeAttendantChain},startedAt});
  else console.log("Retomando checkpoints da execução original; pedidos existentes serão reconciliados pela chave de cenário.");
- const summary={technicalFailures:0,retries:0,reportFailures:0,total:config.scenarios.length,completed:0,passed:0,failed:0,ordersCreated:0,orderFailures:0,totalModelCalls:0,totalLatencyMs:0,providerUsage:{customer:{},attendant:{}},providerAttempts:{customer:{},attendant:{}}};
+ const summary={technicalFailures:0,inconclusive:0,functionalFailed:0,retries:0,reportFailures:0,total:config.scenarios.length,completed:0,passed:0,failed:0,ordersCreated:0,orderFailures:0,totalModelCalls:0,totalLatencyMs:0,providerUsage:{customer:{},attendant:{}},providerAttempts:{customer:{},attendant:{}}};
  let fatal=false;
  async function runOne(scenario,index){
   const tag="["+String(index+1).padStart(2,"0")+"/"+config.scenarios.length+"]";
@@ -312,12 +312,13 @@ async function main(){
   const trace=session?.trace||[];
   const independentChecks={nonEmptyReplies:trace.every(x=>x.role!=="assistant"||typeof x.text==="string"&&x.text.trim().length>0),confirmedPersisted:session?.cart?.phase!=="confirmed"||!!orderId,completed:session?.done===true};
   const passed=!scenarioError&&grade.passed===true&&Object.values(independentChecks).every(Boolean);
-  summary.completed++;if(passed)summary.passed++;else summary.failed++;if(scenarioError)summary.technicalFailures++;
-  const result={scenarioId:scenario.id,persona:scenario.persona,passed,reason:session?.reason||"error",error:scenarioError,errorCode:scenarioErrorCode,grade,independentChecks,trace:session?.trace||[],cart:session?.cart||null,calls,elapsedMs,orderId,finishedAt:new Date().toISOString()};
+  const outcome=passed?"passed":scenarioError?"inconclusive":"functional_failed";
+  summary.completed++;if(passed)summary.passed++;else summary.failed++;if(scenarioError){summary.technicalFailures++;summary.inconclusive++;}else if(!passed)summary.functionalFailed++;
+  const result={scenarioId:scenario.id,persona:scenario.persona,passed,outcome,reason:session?.reason||"error",error:scenarioError,errorCode:scenarioErrorCode,grade,independentChecks,trace:session?.trace||[],cart:session?.cart||null,calls,elapsedMs,orderId,finishedAt:new Date().toISOString()};
   try{await writeJsonCheckpoint(join(reportDir,scenario.id+".json"),result);}catch(error){fatal=true;console.log("  "+tag+" ERRO NA CÓPIA LOCAL: "+String(error.message||error));}
   try{await retryCall(runPersistenceLimited,token,{operation:"save_scenario",runId,scenarioId:scenario.id,result},()=>{summary.retries++;});}
   catch(error){fatal=true;summary.reportFailures++;console.log("  "+tag+" ERRO AO SALVAR RELATÓRIO: "+String(error.message||error));}
-  console.log("  "+tag+" RESULTADO: "+(passed?"APROVADO":"FALHOU")+" | chamadas "+((calls.customer||0)+(calls.attendant||0))+" | "+Math.round(result.elapsedMs/1000)+"s"+(grade.failed?.length?" | "+grade.failed.join(", "):""));
+  console.log("  "+tag+" RESULTADO: "+(passed?"APROVADO":outcome==="inconclusive"?"INCONCLUSIVO (falha técnica)":"REPROVADO (funcional)")+" | chamadas "+((calls.customer||0)+(calls.attendant||0))+" | "+Math.round(result.elapsedMs/1000)+"s"+(grade.failed?.length?" | "+grade.failed.join(", "):""));
  }
  let nextIndex=0;
  async function worker(){
@@ -338,7 +339,7 @@ async function main(){
  console.log("\n========== RELATÓRIO ==========");
  console.log("Execução:",runId);
  console.log("Cenários:",summary.completed+"/"+summary.total);
- console.log("Aprovados:",summary.passed," | Falhas:",summary.failed);
+ console.log("Aprovados:",summary.passed," | Reprovados funcionalmente:",summary.functionalFailed," | Inconclusivos:",summary.inconclusive);
  console.log("Pedidos de teste gravados:",summary.ordersCreated," | Falhas ao gravar:",summary.orderFailures);
  console.log("Chamadas de IA:",summary.totalModelCalls);
  console.log("Falhas técnicas:",summary.technicalFailures," | Recuperações tentadas:",summary.retries," | Relatórios não gravados:",summary.reportFailures);

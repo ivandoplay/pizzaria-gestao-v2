@@ -122,3 +122,32 @@ test("V2 refuses review fingerprint without complete checkout and preserves inva
  assert.equal(normalizeReviewCart({...cart,mode:"dine_in",pixTiming:""}).pixTiming,"establishment");
  assert.equal(reviewReady(normalizeReviewCart({...cart,pixTiming:"advance"})),false);
 });
+
+test("V2 handles exact catalog purchase locally, but refuses to guess an unknown modifier",async()=>{
+ const {seed}=await import("../supabase/functions/_shared/core.js");
+ const {cartTurnAi}=await import("../supabase/functions/_shared/cart.js");
+ const state=seed(),settings={provider:"nvidia",engine_v2:true,test_mode:true,history:[],upsell:true};
+ let calls=0;
+ const a=await cartTurnAi(state,null,"Quero uma pizza grande de calabresa",settings,{},async()=>{calls++;throw Error("unexpected");});
+ assert.equal(calls,0);assert.equal(a.modelUsed,false);assert.equal(a.rule,"deterministic_v2_exact_purchase");
+ assert.equal(a.cart.items.length,1);assert.equal(a.cart.items[0].size,"G");assert.match(a.reply,/48,00/);
+ const b=await cartTurnAi(state,null,"Quero uma pizza grande de calabresa com ingrediente misterioso",settings,{},async()=>{throw Error("not configured");});
+ assert.notEqual(b.rule,"deterministic_v2_exact_purchase");
+});
+test("scheduled capacity never spends the upstream failure budget",async()=>{
+ const {retryCall}=await import("../scripts/pizza-flow-lab.mjs");
+ let now=0,n=0;
+ const result=await retryCall(async task=>task(),null,{operation:"step",scenarioId:"checkout"},()=>{},{invoke:async()=>{
+  n++;
+  if(n<=7)throw Object.assign(Error("pending"),{status:503,data:{errorCode:"GATEWAY_DEFERRED",retryAfter:"15"}});
+  if(n===8)throw Object.assign(Error("upstream"),{status:502});
+  return {done:true};
+ },wait:async ms=>{now+=ms;},now:()=>now,jitter:()=>0,log:()=>{}});
+ assert.equal(n,9);assert.equal(now,107000);assert.equal(result.done,true);
+});
+test("shared gateway cooldown is scheduling, not a new HTTP 429",async()=>{
+ let actual=0;
+ const wrapped=gatewayFetch(async()=>({status:"deferred",reason:"cooldown",retryMs:65000}),async()=>{actual++;},{limits:()=>({rpm:0,tpm:0})});
+ await assert.rejects(()=>wrapped("https://integrate.api.nvidia.com"),e=>e.status===503&&e.message==="GATEWAY_DEFERRED"&&e.retryAfter==="65");
+ assert.equal(actual,0);
+});

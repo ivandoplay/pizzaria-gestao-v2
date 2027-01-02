@@ -3209,7 +3209,8 @@ export async function cartTurnAi(state,stored,text,settings,env,fetcher=fetch){
   const deliveryAddressMatch=requestedMode==="delivery"?/(?:entrega|entregar)\s+(?:na|em|para)\s+((?:rua|r\.|avenida|av\.|travessa|alameda|estrada|rodovia|praca)\s+[^.!?]+)/i.exec(rawInitial):null;
   const deliveryStreet=deliveryAddressMatch?.[1]?.split(",")[0]?.trim()||"";
   const deliveryZone=deliveryAddressMatch?state.zones.find(zone=>norm(deliveryAddressMatch[1]).includes(norm(zone.name))):null;
-  if(parsedPizza?.item?.size&&parsedPizza.item.flavors?.length===1&&(requestedMode==="dine_in"||(requestedMode==="delivery"&&deliveryStreet&&deliveryZone)||(drinkCue&&coca&&volume))){
+  const explicitPizzaPurchase=/\b(?:quero|queria|gostaria|vou querer|me ve|me manda|pode ser|adiciona|adicione|coloca|inclui|anota|anote|pedir|pedido)\b/.test(t);
+  if(parsedPizza?.item?.size&&parsedPizza.item.flavors?.length===1&&(requestedMode==="dine_in"||requestedMode==="delivery"||(explicitPizzaPurchase&&!coca)||(drinkCue&&coca&&volume))){
    const items=[parsedPizza.item];
    if(drinkCue&&coca&&volume){
     const ml=volume[1]?350:2000;

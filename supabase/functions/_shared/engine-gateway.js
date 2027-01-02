@@ -60,10 +60,10 @@ export function gatewayFetch(rpc,fetcher=fetch,{intervalMs=1000,scope="lab",now=
   }
   if(acquired?.status==="rejected")throw Object.assign(Error("GATEWAY_TOKEN_BUDGET"),{status:422,labBlocked:true,gateReason:acquired.reason});
   if(acquired?.status==="deferred"){
-   const cooldown=acquired.reason==="cooldown",quota=acquired.reason==="token_budget";
-   const delay=cooldown||quota?Math.max(1,Number(acquired.retryMs)||1000):Math.max(1000,Math.min(5000,Number(acquired.retryMs)||1000));
+   const capacity=acquired.reason==="capacity"||acquired.reason==="live_priority";
+   const delay=capacity?Math.max(1000,Math.min(5000,Number(acquired.retryMs)||1000)):Math.max(1000,Number(acquired.retryMs)||1000);
    onEvent({provider,model,status:"deferred",reason:acquired.reason,retryMs:delay});
-   throw Object.assign(Error(cooldown?"Provedor HTTP 429":"GATEWAY_DEFERRED"),{status:cooldown?429:503,retryAfter:String(Math.ceil(delay/1000)),labBlocked:true,gateDeferred:true,gateReason:acquired.reason});
+   throw Object.assign(Error("GATEWAY_DEFERRED"),{status:503,retryAfter:String(Math.ceil(delay/1000)),labBlocked:true,gateDeferred:true,gateReason:acquired.reason});
   }
   if(acquired?.status!=="acquired"||!acquired.lease)throw Error("GATEWAY_INVALID_LEASE");
   let status=0,retryMs=0,actualTokens=null,quotaResetMs=0;

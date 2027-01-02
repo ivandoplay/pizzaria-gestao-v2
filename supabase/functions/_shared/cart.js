@@ -258,7 +258,7 @@ function fullMenu(state){
  return "Claro! 😊 Vou te enviar nosso cardápio. Dá uma olhadinha e, se precisar, é só me chamar!\n\n"+sections.join("\n\n");
 }
 const onsite=c=>c.mode==="pickup"||c.mode==="dine_in";
-const modeQuestion="Como você prefere receber seu pedido? Posso entregar, ou você pode retirar no balcão ou comer aqui." ;
+const modeQuestion="Como você prefere receber seu pedido: posso entregar, ou você pode retirar no balcão ou comer aqui. Se preferir, pode mandar um áudio." ;
 function fulfillmentChoice(text){
  let t=norm(text).replace(/[?!.,]+$/,"").trim();
  t=t.replace(/^(?:na verdade|agora|mudei de ideia)[, ]+/,"");

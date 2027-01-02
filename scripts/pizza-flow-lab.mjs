@@ -101,9 +101,10 @@ async function retryCall(runLimited,token,payload,onRetry=()=>{}){
   catch(error){
    if(!isTransient(error)||attempt>=delays.length)throw error;
    onRetry(error);
+   if(payload.operation==="step"&&error.data?.pendingCustomer)payload.session={...(payload.session||{}),pendingCustomer:error.data.pendingCustomer};
    const retryAfter=error.retryAfter||error.data?.retryAfter;
    const headerWait=retryAfter?(Number.isFinite(Number(retryAfter))?Number(retryAfter)*1000:Date.parse(retryAfter)-Date.now()):0;
-   const wait=Math.max(delays[attempt],Math.min(120000,Number.isFinite(headerWait)?headerWait:0))+Math.floor(Math.random()*1000);
+   const wait=Math.max(delays[attempt],error.status===429?rateLimitDelay(error):Math.min(120000,Number.isFinite(headerWait)?headerWait:0))+Math.floor(Math.random()*1000);
    console.log("  [RECUPERAÇÃO] "+payload.operation+" "+(payload.scenarioId||"")+" — "+(error.data?.errorCode||error.status||error.name)+"; tentativa "+(attempt+2)+"/5 em "+Math.round(wait/1000)+"s");
    await sleep(wait);
   }
@@ -189,17 +190,17 @@ async function main(){
     if(throttled)rateGate.defer(60000);
     return result;
    }catch(error){
-    if(error.status===429||error.data?.errorCode==="PROVIDER_HTTP_429"){rateGate.defer(rateLimitDelay(error));}
+    if(error.status===429||error.data?.errorCode==="PROVIDER_HTTP_429"){const delay=rateLimitDelay(error);rateGate.defer(delay);console.log("  [PAUSA GLOBAL] HTTP 429; novas chamadas suspensas por pelo menos "+Math.ceil(delay/1000)+"s.");}
     throw error;
    }
   });
  });
  const runPersistenceLimited=task=>runWriteLimited(()=>runTransportLimited(task));
  if(providerConcurrencyArg>5||providerIntervalArg<500)console.log("Proteção de carga: requisições de diálogo limitadas a 5, intervalo mínimo de 500 ms; os cenários continuam ativos em paralelo.");
- console.log("Execução paralela:",concurrency,"cenários ativos; máximo de",Math.min(providerConcurrencyArg,5),"requisições de diálogo simultâneas e intervalo mínimo de",Math.max(providerIntervalArg,500),"ms entre chamadas.");
+ console.log("Execução paralela:",concurrency,"cenários ativos; máximo de",Math.min(providerConcurrencyArg,5),"requisições de diálogo simultâneas e intervalo mínimo por chamada interna de",Math.max(providerIntervalArg,500),"ms entre chamadas.");
  if(parallelArg>config.scenarios.length)console.log("Aviso: foram solicitados",parallelArg,"paralelos, mas há apenas",config.scenarios.length,"cenários nesta bateria.");
  const startedAt=new Date().toISOString();
- const started=await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.4.9",labRevision:LAB_REVISION,gitCommit,customerProvider,attendantProvider,providerChain:{customer:activeCustomerChain,attendant:activeAttendantChain},scenarioCount:config.scenarios.length,parallelism:concurrency,providerConcurrency:Math.min(providerConcurrencyArg,5),providerIntervalMs:Math.max(providerIntervalArg,500),startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
+ const started=await call(token,{operation:"start_run",metadata:{source:"termux-ai-dialogue-lab",version:"1.5.0",labRevision:LAB_REVISION,gitCommit,customerProvider,attendantProvider,providerChain:{customer:activeCustomerChain,attendant:activeAttendantChain},scenarioCount:config.scenarios.length,parallelism:concurrency,providerConcurrency:Math.min(providerConcurrencyArg,5),providerIntervalMs:Math.max(providerIntervalArg,500),startedAt,ordersVisibleInPanel:true,stockMutation:false,printSuppressed:true}});
  const runId=started.runId;
  if(!runId)throw new Error("Não foi possível abrir a execução no Supabase.");
  console.log("\nExecução:",runId,"\n");
@@ -215,7 +216,7 @@ async function main(){
   const scenarioStart=Date.now();
   for(let turn=0;turn<14;turn++){
    try{
-    session=await retryCall(runStepLimited,token,{operation:"step",scenarioId:scenario.id,customerProvider,attendantProvider,customerFallbackChain:activeCustomerChain,attendantFallbackChain:activeAttendantChain,session},error=>{summary.retries++;scenarioCalls.customer+=error.data?.calls?.customer||0;scenarioCalls.attendant+=error.data?.calls?.attendant||0;});
+    session=await retryCall(runStepLimited,token,{operation:"step",scenarioId:scenario.id,customerProvider,attendantProvider,customerFallbackChain:activeCustomerChain,attendantFallbackChain:activeAttendantChain,providerIntervalMs:Math.max(providerIntervalArg,500),session},error=>{summary.retries++;scenarioCalls.customer+=error.data?.calls?.customer||0;scenarioCalls.attendant+=error.data?.calls?.attendant||0;});
     scenarioCalls.customer+=session.calls?.customer||0;scenarioCalls.attendant+=session.calls?.attendant||0;
     const trace=session.trace||[];
     for(const message of trace.slice(lastCount)){

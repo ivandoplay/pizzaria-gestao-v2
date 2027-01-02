@@ -1113,3 +1113,10 @@ test("live v129: pickup preview acknowledges fulfillment without duplicate subto
  const result=await cartTurn(seed(),stored,"Retirar no balcão",settings,env,async()=>{throw Error("unexpected network")});
  assert.equal(result.cart.mode,"pickup");assert.match(result.reply,/Retirada no balcão/);assert.match(result.reply,/Qual é o seu nome/);assert.doesNotMatch(result.reply,/Subtotal:/);
 });
+
+test("live v129: declining drinks while editing pizza size does not trigger another upsell",async()=>{
+ const stored={items:[{lineId:"i1",product:1,qty:1,size:"M",flavors:[1],extras:[],note:""}],phase:"collect",awaiting:"upsell",offered:false};
+ const fetcher=async()=>response(turn("order_change","",[{name:"cart.update_item",arguments:{line_id:"i1",fields:{size:"G"},evidence:"mudar para grande, mesma calabresa"}}]));
+ const result=await cartTurn(seed(),stored,"Não, obrigado. Quero mudar para grande, mesma calabresa.",settings,env,fetcher);
+ assert.equal(result.cart.items[0].size,"G",result.reply);assert.equal(result.cart.offered,true);assert.doesNotMatch(result.reply,/Gostaria de acrescentar alguma bebida/);assert.match(result.reply,/retirar no balcão/i);
+});

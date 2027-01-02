@@ -103,7 +103,7 @@ Deno.serve(async req=>{
   const providerAttempts=Array.isArray(e?.providerAttempts)?e.providerAttempts.slice(0,3):undefined;
   if(provider){
    const status=Number(provider[1]);
-   return json({error:"Provedor do cliente virtual retornou HTTP "+status+".",errorCode:"PROVIDER_HTTP_"+status,providerStatus:status,providerRole:e?.providerRole==="attendant"?"attendant":"customer",providerAttempts,retryAfter:typeof e?.retryAfter==="string"?e.retryAfter.slice(0,64):null,calls},status===429?429:502,true);
+   return json({error:"Provedor "+(e?.providerRole==="attendant"?"do atendente":"do cliente virtual")+" retornou HTTP "+status+".",errorCode:"PROVIDER_HTTP_"+status,providerStatus:status,providerRole:e?.providerRole==="attendant"?"attendant":"customer",providerAttempts,retryAfter:typeof e?.retryAfter==="string"?e.retryAfter.slice(0,64):null,pendingCustomer:e?.providerRole==="attendant"&&status===429?e?.pendingCustomer:undefined,calls},status===429?429:502,true);
   }
   if(model)return json({error:"O cliente virtual recebeu uma resposta inválida do provedor.",errorCode:model[1],providerRole:e?.providerRole==="attendant"?"attendant":"customer",providerAttempts,calls},502,true);
   if(timeout)return json({error:"Tempo esgotado ao consultar o provedor do cliente virtual.",errorCode:"CUSTOMER_PROVIDER_TIMEOUT",providerRole:e?.providerRole==="attendant"?"attendant":"customer",providerAttempts,calls},504,true);
